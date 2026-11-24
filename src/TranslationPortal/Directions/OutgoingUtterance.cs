@@ -93,8 +93,8 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     /// </summary>
     public void Take(CapturedBlock block)
     {
-        var from = FrameAtOrAfter(block, Begun);
-        var to = End is { } end ? FrameAtOrAfter(block, end) : block.Samples.Length;
+        var from = block.First.FrameAtOrAfter(Begun, CapturedBlock.SampleRate, block.Samples.Length);
+        var to = End is { } end ? block.First.FrameAtOrAfter(end, CapturedBlock.SampleRate, block.Samples.Length) : block.Samples.Length;
         if (to > from)
         {
             samples!.AddRange(block.Samples.AsSpan(from, to - from));
@@ -112,27 +112,5 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
         var all = samples!.ToArray();
         samples = null;
         return all;
-    }
-
-    /// <summary>The first sample of <paramref name="block"/> captured at or after <paramref name="at"/>, or its length.</summary>
-    private static int FrameAtOrAfter(CapturedBlock block, Instant at)
-    {
-        if (at <= block.First)
-        {
-            return 0;
-        }
-
-        var frame = (((at - block.First).Ticks * CapturedBlock.SampleRate) + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond;
-        while (block.First.PlusFrames(frame, CapturedBlock.SampleRate) < at)
-        {
-            frame++;
-        }
-
-        while (frame > 0 && block.First.PlusFrames(frame - 1, CapturedBlock.SampleRate) >= at)
-        {
-            frame--;
-        }
-
-        return (int)Math.Min(frame, block.Samples.Length);
     }
 }

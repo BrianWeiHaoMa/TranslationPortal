@@ -43,6 +43,7 @@
   const modeIntents = new Set();
   let nextIntent = 1;
   const audioDevices = makeAudioDevicesView(postIntent);
+  const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
     const id = nextIntent++;
@@ -61,6 +62,7 @@
     for (const panel of viewPanels) {
       panel.hidden = panel.dataset.panel !== view;
     }
+    microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
 
   function element(tag, className, text) {
@@ -133,6 +135,7 @@
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     audioDevices.show(view);
+    microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
 
@@ -235,6 +238,8 @@
       showAnswer(message);
     } else if (message.type === 'entry') {
       showEntry(message);
+    } else if (message.type === 'microphone-level') {
+      microphoneMeters.read(message);
     }
   });
 

@@ -7,6 +7,7 @@
 <title>TranslationPortal</title>
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="audio-devices.css">
+<link rel="stylesheet" href="microphone-meter.css">
 </head>
 <body>
 <div class="window">
@@ -54,6 +55,10 @@
               <option value="" disabled selected>Waiting for devices…</option>
             </select>
             <p class="device-status" id="microphone-status"></p>
+            <div class="microphone-level" id="chooser-microphone-reading" hidden>
+              <label for="chooser-microphone-level">Speak to check the level</label>
+              <meter id="chooser-microphone-level" min="0" max="1" value="0"></meter>
+            </div>
           </section>
           <section class="device-card">
             <h2><label for="headphones-choice">Headphones</label></h2>
@@ -75,12 +80,17 @@
         <section class="side-card" data-panel="session-view" aria-label="Microphone">
           <h2>Microphone</h2>
           <p class="says" id="microphone-name"></p>
+          <div class="microphone-level" id="session-microphone-reading" hidden>
+            <span>Capturing</span>
+            <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
+          </div>
         </section>
       </aside>
     </div>
   </main>
 </div>
 <script src="audio-devices.js"></script>
+<script src="microphone-meter.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

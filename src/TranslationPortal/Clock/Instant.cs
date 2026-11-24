@@ -12,6 +12,33 @@ public readonly record struct Instant(long Ticks) : IComparable<Instant>
     public Instant PlusFrames(long frame, int sampleRate) =>
         new(Ticks + (frame * TimeSpan.TicksPerSecond / sampleRate));
 
+    /// <summary>The first frame at or after <paramref name="at"/>, capped at the packet's length.</summary>
+    internal int FrameAtOrAfter(Instant at, int sampleRate, int length)
+    {
+        if (at <= this)
+        {
+            return 0;
+        }
+
+        if (at >= PlusFrames(length, sampleRate))
+        {
+            return length;
+        }
+
+        var frame = (((at - this).Ticks * sampleRate) + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond;
+        while (PlusFrames(frame, sampleRate) < at)
+        {
+            frame++;
+        }
+
+        while (frame > 0 && PlusFrames(frame - 1, sampleRate) >= at)
+        {
+            frame--;
+        }
+
+        return (int)Math.Min(frame, length);
+    }
+
     public static Instant operator +(Instant instant, TimeSpan span) => new(instant.Ticks + span.Ticks);
 
     public static Instant operator -(Instant instant, TimeSpan span) => new(instant.Ticks - span.Ticks);

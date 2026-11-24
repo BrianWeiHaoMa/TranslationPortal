@@ -7,7 +7,7 @@ namespace TranslationPortal.Window;
 /// transcript: each view and entry Directions hands it is turned into its message and queued to the window's thread,
 /// which sends it to the page if one listens; a message sent while no page listens is lost, and made good when the page
 /// says it has loaded, which the host hands to Directions, which sends everything again. The host directs saved
-/// changes to SettingsIntents and other intents and acknowledgments to Directions.
+/// changes to SettingsIntents and other intents and acknowledgments to Directions. Pending meter readings coalesce.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -15,7 +15,11 @@ public sealed class WindowHost : IDirectionsListener
     private readonly Action<Action> toWindowThread;
     private DirectionsPart? directions;
     private SettingsIntents? saving;
-    private bool loadedBeforeDirections;
+    private long? loadedBeforeDirections;
+
+    // Directions owns the slot reference. The window only takes the reading inside a queued slot.
+    private long meterRevision;
+    private PendingLevel? pendingLevel;
 
     // Read and written on the window's thread only. After the page's process failed, a page connected still gets nothing
     // until it says it has loaded: until then it is the failed page or one loading, which would only lose it.
@@ -37,18 +41,15 @@ public sealed class WindowHost : IDirectionsListener
     internal void Attach(DirectionsPart started, SettingsIntents settingsIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
-        bool loaded;
         lock (gate)
         {
             directions = started;
             saving = settingsIntents;
-            loaded = loadedBeforeDirections;
-            loadedBeforeDirections = false;
-        }
-
-        if (loaded)
-        {
-            started.HandPageLoaded();
+            if (loadedBeforeDirections is { } generation)
+            {
+                started.HandPageLoaded(generation);
+                loadedBeforeDirections = null;
+            }
         }
     }
 
@@ -63,7 +64,7 @@ public sealed class WindowHost : IDirectionsListener
     public void DisconnectPage()
     {
         send = null;
-        pageGeneration++;
+        PageUnavailable();
     }
 
     /// <summary>
@@ -75,6 +76,7 @@ public sealed class WindowHost : IDirectionsListener
     {
         ArgumentNullException.ThrowIfNull(loadAgain);
         awaitingLoad = true;
+        PageUnavailable();
         loadAgain();
     }
 
@@ -89,6 +91,9 @@ public sealed class WindowHost : IDirectionsListener
                 pageGeneration++;
                 PageHasLoaded();
                 break;
+            case PageMicrophoneChooser chooser when !awaitingLoad && send is not null:
+                Attached()?.HandMicrophoneChooser(chooser.Visit);
+                break;
             case PageAcknowledged acknowledged:
                 Attached()?.HandAcknowledgment(acknowledged.Number, acknowledged.Revision);
                 break;
@@ -101,20 +106,64 @@ public sealed class WindowHost : IDirectionsListener
         }
     }
 
-    public void ViewChanged(DirectionsView view) => ToPage(WindowMessages.View(view));
+    public void ViewChanged(DirectionsView view)
+    {
+        if (meterRevision != view.MicrophoneMeter.Revision)
+        {
+            meterRevision = view.MicrophoneMeter.Revision;
+            pendingLevel?.Take();
+            pendingLevel = null;
+        }
+
+        ToPage(WindowMessages.View(view));
+    }
 
     public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
 
-    private void PageHasLoaded()
+    public void MicrophoneLevelChanged(MicrophoneMeterLevel level)
     {
-        DirectionsPart? attached;
-        lock (gate)
+        if (pendingLevel?.Replace(level) == true)
         {
-            attached = directions;
-            loadedBeforeDirections = attached is null;
+            return;
         }
 
-        attached?.HandPageLoaded();
+        // Each slot follows its view on the window's queue. A new revision can't reuse an earlier slot.
+        var delivery = new PendingLevel(level);
+        pendingLevel = delivery;
+        toWindowThread(() => DeliverLevel(delivery));
+    }
+
+    private void DeliverLevel(PendingLevel delivery)
+    {
+        if (delivery.Take() is { } level && !awaitingLoad && level.PageGeneration == pageGeneration)
+        {
+            send?.Invoke(WindowMessages.MicrophoneLevel(level));
+        }
+    }
+
+    private void PageHasLoaded()
+    {
+        lock (gate)
+        {
+            if (directions is null)
+            {
+                loadedBeforeDirections = pageGeneration;
+            }
+            else
+            {
+                directions.HandPageLoaded(pageGeneration);
+            }
+        }
+    }
+
+    private void PageUnavailable()
+    {
+        pageGeneration++;
+        lock (gate)
+        {
+            loadedBeforeDirections = null;
+            directions?.HandPageUnavailable(pageGeneration);
+        }
     }
 
     private void Ask(long id, Intent intent)
@@ -176,5 +225,20 @@ public sealed class WindowHost : IDirectionsListener
         {
             return directions;
         }
+    }
+
+    private sealed class PendingLevel(MicrophoneMeterLevel level)
+    {
+        private MicrophoneMeterLevel? latest = level;
+
+        public bool Replace(MicrophoneMeterLevel newer)
+        {
+            var previous = Volatile.Read(ref latest);
+            // A drained slot has no more queued callback; a different page needs its own slot behind the replay.
+            return previous is not null && previous.PageGeneration == newer.PageGeneration
+                && ReferenceEquals(Interlocked.CompareExchange(ref latest, newer, previous), previous);
+        }
+
+        public MicrophoneMeterLevel? Take() => Interlocked.Exchange(ref latest, null);
     }
 }

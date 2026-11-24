@@ -82,7 +82,9 @@ public sealed class AudioRig : IAudioListener
         }
     });
 
-    public void PresenceChanged(PresenceReport report) => Hear(report);
+    public void MicrophoneLevelMeasured(MicrophoneReading reading) => Hear(reading);
+
+    public void PresenceChanged(PresenceReport report, long? microphoneStream) => Hear(report);
 
     public AudioDeviceOptions? DeviceOptions { get; private set; }
 

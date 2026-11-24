@@ -8,9 +8,10 @@ namespace TranslationPortal.Window;
 /// <summary>
 /// The one definition of every message between the host and the page (Composition Window: "The host defines every
 /// message's shape"). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
-/// <c>answer</c>, an intent accepted or refused with its reason; and <c>entry</c>, one transcript entry whole at one
-/// revision. From the page: <c>loaded</c>, once it listens; <c>intent</c>, a name with string arguments and a number the
-/// answer repeats; and <c>acknowledged</c>, an entry's number and revision once the page shows that revision.
+/// <c>answer</c>, an intent accepted or refused with its reason; <c>entry</c>, one transcript entry at one revision;
+/// and <c>microphone-level</c>, a peak for the view's meter revision. From the page: <c>loaded</c>, once it listens;
+/// <c>intent</c>, a name with string arguments and a number the answer repeats; <c>acknowledged</c>, an entry's number
+/// and revision once shown; and <c>microphone-chooser</c>, a visit number on opening the chooser or null on leaving.
 /// </summary>
 public static class WindowMessages
 {
@@ -20,6 +21,8 @@ public static class WindowMessages
     public const string IntentType = "intent";
     public const string EntryType = "entry";
     public const string AcknowledgedType = "acknowledged";
+    public const string MicrophoneLevelType = "microphone-level";
+    public const string MicrophoneChooserType = "microphone-chooser";
 
     // The one table of the names the page is sent for an entry's outcome (G18).
     private static readonly (UtteranceOutcome Value, string Name)[] OutcomeNames =
@@ -81,6 +84,13 @@ public static class WindowMessages
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
             },
             ["microphone"] = Device(view.Microphone),
+            ["microphoneMeter"] = new JsonObject
+            {
+                ["revision"] = view.MicrophoneMeter.Revision,
+                ["sessionRevision"] = view.MicrophoneMeter.SessionRevision,
+                ["capturing"] = view.MicrophoneMeter.Capturing,
+                ["chooserVisit"] = view.MicrophoneMeter.ChooserVisit,
+            },
             ["headphones"] = Device(view.Headphones),
             ["virtualMicrophone"] = Said(
                 LackWords.VirtualMicrophone(view.VirtualMicrophone),
@@ -100,6 +110,13 @@ public static class WindowMessages
         };
         return message.ToJsonString();
     }
+
+    public static string MicrophoneLevel(MicrophoneMeterLevel level) => new JsonObject
+    {
+        ["type"] = MicrophoneLevelType,
+        ["revision"] = level.Revision,
+        ["peak"] = level.Peak,
+    }.ToJsonString();
 
     private static JsonObject Device(AudioDeviceView device) => new()
     {
@@ -186,6 +203,16 @@ public static class WindowMessages
         if (type == LoadedType)
         {
             return new PageLoaded();
+        }
+
+        if (type == MicrophoneChooserType && message.TryGetPropertyValue("visit", out var visit))
+        {
+            return visit switch
+            {
+                null => new PageMicrophoneChooser(null),
+                JsonValue scalar when scalar.TryGetValue<int>(out var number) && number > 0 => new PageMicrophoneChooser(number),
+                _ => null,
+            };
         }
 
         if (type == AcknowledgedType)
@@ -289,6 +316,9 @@ public abstract record PageMessage;
 
 /// <summary>The page has loaded and listens.</summary>
 public sealed record PageLoaded : PageMessage;
+
+/// <summary>The page has opened or closed the microphone chooser.</summary>
+public sealed record PageMicrophoneChooser(int? Visit) : PageMessage;
 
 /// <summary>The page shows revision <paramref name="Revision"/> of transcript entry <paramref name="Number"/>.</summary>
 public sealed record PageAcknowledged(int Number, int Revision) : PageMessage;

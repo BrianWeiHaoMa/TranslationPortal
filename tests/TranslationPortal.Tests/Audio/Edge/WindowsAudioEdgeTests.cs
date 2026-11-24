@@ -100,7 +100,9 @@ public sealed class WindowsAudioEdgeTests
 
         public void MicrophoneCaptured(CapturedBlock block) => Heard.Add(block);
 
-        public void PresenceChanged(PresenceReport report) => Heard.Add(report);
+        public void MicrophoneLevelMeasured(MicrophoneReading reading) => Heard.Add(reading);
+
+        public void PresenceChanged(PresenceReport report, long? microphoneStream) => Heard.Add(report);
 
         public void DeviceOptionsChanged(AudioDeviceOptions options)
         {

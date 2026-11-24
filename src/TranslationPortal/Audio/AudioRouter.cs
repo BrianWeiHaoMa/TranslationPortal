@@ -70,7 +70,7 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
-    /// <summary>While the result is not disposed, the microphone's blocks reach the listener. One at a time.</summary>
+    /// <summary>While the result is not disposed, the microphone's blocks and measured levels reach the listener.</summary>
     public IDisposable OpenMicrophoneCapture()
     {
         lock (stateGate)
@@ -344,7 +344,7 @@ public sealed partial class AudioRouter
 
     private void OpenMicrophone(string endpointId)
     {
-        var link = new CaptureLink(this, endpointId);
+        var link = new CaptureLink(this, endpointId, ++lastMicrophoneStream);
         if (Open(() => edge.OpenCapture(endpointId, link)) is not { } stream)
         {
             return;
@@ -395,7 +395,8 @@ public sealed partial class AudioRouter
     }
 
     private void ReportMicrophone(bool present, bool answer) =>
-        ReportDevicePresence(AudioDevice.Microphone, chosen, present ? microphone!.EndpointId : null, answer, ref microphoneReported);
+        ReportDevicePresence(AudioDevice.Microphone, chosen, present ? microphone!.EndpointId : null, answer,
+            ref microphoneReported, present ? microphone!.StreamNumber : null);
 
     private void Captured(CaptureLink link, ReadOnlySpan<float> frames, Instant firstFrame)
     {
@@ -417,6 +418,11 @@ public sealed partial class AudioRouter
                 {
                     outbox.Post(listener => listener.MicrophoneCaptured(block));
                 }
+            }
+
+            if (captureOpen)
+            {
+                ReportMicrophoneLevel(link, format, frames, instant);
             }
 
             if (cable is { Failed: false, Mix: { } mix })
@@ -516,8 +522,10 @@ public sealed partial class AudioRouter
         void IRenderSource.Failed() => Failure();
     }
 
-    private sealed class CaptureLink(AudioRouter router, string endpointId) : Link(router, endpointId), ICaptureTarget
+    private sealed class CaptureLink(AudioRouter router, string endpointId, long streamNumber) : Link(router, endpointId), ICaptureTarget
     {
+        public long StreamNumber { get; } = streamNumber;
+
         public MicrophoneCapture? Capture { get; set; }
 
         public Instant? Anchor { get; set; }

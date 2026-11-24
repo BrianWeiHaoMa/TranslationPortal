@@ -33,7 +33,8 @@ public sealed partial class AudioRouter
 
     // Under stateGate, report a change in the running endpoint even when the stored choice and readiness are unchanged.
     private void ReportDevicePresence(
-        AudioDevice device, DeviceChoice? choice, string? runningId, bool answer, ref PresenceReport? previous)
+        AudioDevice device, DeviceChoice? choice, string? runningId, bool answer, ref PresenceReport? previous,
+        long? microphoneStream = null)
     {
         if (choice is null)
         {
@@ -44,7 +45,7 @@ public sealed partial class AudioRouter
         if (answer || previous != report)
         {
             previous = report;
-            outbox.Post(listener => listener.PresenceChanged(report));
+            outbox.Post(listener => listener.PresenceChanged(report, microphoneStream));
         }
     }
 }

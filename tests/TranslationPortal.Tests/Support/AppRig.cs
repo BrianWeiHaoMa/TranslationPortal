@@ -121,6 +121,8 @@ public sealed class AppRig : IDisposable
     /// <summary>The latest view message sent.</summary>
     public JsonObject View => ViewsSent[^1];
 
+    public List<JsonObject> MicrophoneLevelsSent => Messages(WindowMessages.MicrophoneLevelType);
+
     /// <summary>The outgoing mode the latest view message names.</summary>
     public string Mode => (string)View["outgoing"]!["mode"]!;
 
@@ -191,6 +193,12 @@ public sealed class AppRig : IDisposable
     }
 
     public void PageLoaded() => PageSays("""{"type":"loaded"}""");
+
+    public void PageShowsMicrophoneChooser(int? visit) => PageSays(new JsonObject
+    {
+        ["type"] = WindowMessages.MicrophoneChooserType,
+        ["visit"] = visit,
+    }.ToJsonString());
 
     /// <summary>The page asks to switch the outgoing mode, as intent <paramref name="id"/>; returns the answer message sent.</summary>
     public JsonObject PageAsks(string mode, long id = 1)

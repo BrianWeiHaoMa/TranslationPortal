@@ -1,0 +1,24 @@
+.microphone-level {
+  display: grid;
+  gap: 5px;
+  width: 100%;
+  color: var(--text-2);
+  font-size: 13px;
+}
+
+.microphone-level meter {
+  appearance: none;
+  width: 100%;
+  height: 8px;
+}
+
+.microphone-level meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 4px;
+  background: var(--surface-3);
+}
+
+.microphone-level meter::-webkit-meter-optimum-value {
+  border-radius: 4px;
+  background: var(--teal-fill);
+}

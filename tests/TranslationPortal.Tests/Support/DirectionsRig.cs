@@ -243,6 +243,10 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
+    public void MicrophoneLevelChanged(MicrophoneMeterLevel level) => MicrophoneLevels.Add(level);
+
+    public List<MicrophoneMeterLevel> MicrophoneLevels { get; } = [];
+
     public void EntryChanged(TranscriptEntry entry)
     {
         lock (entries)

@@ -42,7 +42,7 @@ public sealed partial class DirectionsPart : IDisposable
     private string? runningMicrophoneId;
     private bool virtualMicrophonePresent;
     private VirtualCableListing cableListing = new(false, null);
-    private List<PresenceReport>? answersDuringChoice;
+    private List<(PresenceReport Report, long? Stream)>? answersDuringChoice;
 
     // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
     // behind such a block takes effect from here, never recalling what passed (STAGE: instants and confirming a gain).
@@ -107,8 +107,9 @@ public sealed partial class DirectionsPart : IDisposable
     /// change by its thread (the G18 entry: "Directions sends the state and every entry again"). An utterance whose entry
     /// the page had not acknowledged goes on waiting for the page to acknowledge it now.
     /// </summary>
-    public void HandPageLoaded() => thread.Post(() =>
+    internal void HandPageLoaded(long generation) => thread.Post(() =>
     {
+        ResetMicrophoneMeterPage(generation, available: true);
         lastView = null;
         Publish();
         transcript.PublishAll();
@@ -135,6 +136,7 @@ public sealed partial class DirectionsPart : IDisposable
     private void Begin()
     {
         router = startAudio(new AudioIntake(this));
+        router.SetMicrophoneLevelFrom(null);
         capture = router.OpenMicrophoneCapture();
         foreach (var engine in engines.Values)
         {
@@ -179,6 +181,7 @@ public sealed partial class DirectionsPart : IDisposable
         microphoneHanded = true;
         microphone = choice;
         runningMicrophoneId = null;
+        reportedMicrophoneStream = null;
         microphoneChosenAt = thread.NextPlace;
         answersDuringChoice = [];
         try
@@ -189,14 +192,14 @@ public sealed partial class DirectionsPart : IDisposable
         {
             var answers = answersDuringChoice;
             answersDuringChoice = null;
-            foreach (var answer in answers)
+            foreach (var (report, stream) in answers)
             {
-                TakeMicrophoneReport(answer);
+                TakeMicrophoneReport(report, stream);
             }
         }
     }
 
-    private void OnPresence(PresenceReport report, long place)
+    private void OnPresence(PresenceReport report, long? stream, long place)
     {
         if (report.Device == AudioDevice.VirtualMicrophone)
         {
@@ -208,17 +211,18 @@ public sealed partial class DirectionsPart : IDisposable
         }
         else if (place >= microphoneChosenAt)
         {
-            TakeMicrophoneReport(report);
+            TakeMicrophoneReport(report, stream);
         }
 
         Reconsider();
     }
 
-    private void TakeMicrophoneReport(PresenceReport report)
+    private void TakeMicrophoneReport(PresenceReport report, long? stream)
     {
         if (report.Choice == microphone)
         {
             runningMicrophoneId = report.EndpointId;
+            reportedMicrophoneStream = stream;
         }
     }
 
@@ -281,6 +285,7 @@ public sealed partial class DirectionsPart : IDisposable
         var begun = Latest(Instant.Max(at, translatingSince), capturedThrough);
         outgoing.Begin(begun, UtteranceStamp.Take(document!, facts.Engine!, facts.Profile!));
         router!.SetMicrophoneGain(MicrophoneGain(), begun);
+        Publish();
     }
 
     /// <summary>The release of a hold being captured ends its utterance there and closes the microphone; any other release does nothing.</summary>
@@ -294,6 +299,7 @@ public sealed partial class DirectionsPart : IDisposable
         var end = HoldEndsAt(at, held);
         outgoing.Release(end, capturedThrough);
         router!.SetMicrophoneGain(MicrophoneGain(), end);
+        Publish();
     }
 
     /// <summary>
@@ -312,6 +318,7 @@ public sealed partial class DirectionsPart : IDisposable
         if (held is not null)
         {
             router!.SetMicrophoneGain(MicrophoneGain(), HoldEndsAt(at, held));
+            Publish();
         }
     }
 
@@ -425,6 +432,7 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         var facts = Facts();
+        var microphoneView = DeviceView(AudioDevice.Microphone, document.Microphone, runningMicrophoneId);
         var view = new DirectionsView(
             mode,
             OutgoingNeeds.Lacks(OutgoingMode.PassThrough, facts),
@@ -433,9 +441,10 @@ public sealed partial class DirectionsPart : IDisposable
             document.Engine,
             document.Engine.IsLocal(),
             OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume),
-            DeviceView(AudioDevice.Microphone, document.Microphone, runningMicrophoneId),
+            microphoneView,
             DeviceView(AudioDevice.Headphones, document.Headphones, headphones.RunningEndpointId),
-            new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName));
+            new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName),
+            UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null));
         if (view != lastView)
         {
             lastView = view;
@@ -448,15 +457,17 @@ public sealed partial class DirectionsPart : IDisposable
     {
         public void MicrophoneCaptured(CapturedBlock block) => part.thread.Post(() => part.OnBlock(block));
 
-        public void PresenceChanged(PresenceReport report)
+        public void MicrophoneLevelMeasured(MicrophoneReading reading) => part.thread.Post(() => part.OnMicrophoneLevel(reading));
+
+        public void PresenceChanged(PresenceReport report, long? microphoneStream)
         {
             if (part.thread.IsCurrent && part.answersDuringChoice is { } answers && report.Device == AudioDevice.Microphone)
             {
-                answers.Add(report);
+                answers.Add((report, microphoneStream));
                 return;
             }
 
-            part.thread.Post(place => part.OnPresence(report, place));
+            part.thread.Post(place => part.OnPresence(report, microphoneStream, place));
         }
 
         public void VirtualCableListed(VirtualCableListing listing) => part.thread.Post(() =>

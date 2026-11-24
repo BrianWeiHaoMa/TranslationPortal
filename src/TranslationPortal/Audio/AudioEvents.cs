@@ -12,8 +12,11 @@ public interface IAudioListener
     /// <summary>A block of the chosen microphone's sound, while the caller keeps the capture open.</summary>
     void MicrophoneCaptured(CapturedBlock block);
 
-    /// <summary>A device's presence: the virtual microphone's from the start, a chosen microphone's or headphones' from when they are chosen.</summary>
-    void PresenceChanged(PresenceReport report);
+    /// <summary>The raw peak from a packet of the microphone's sound, while the caller keeps capture open.</summary>
+    void MicrophoneLevelMeasured(MicrophoneReading reading);
+
+    /// <summary>A device's presence. A running capture stream has a unique identifier for its level reports.</summary>
+    void PresenceChanged(PresenceReport report, long? microphoneStream = null);
 
     /// <summary>The allowed microphone and headphone options, reported whenever the active list changes.</summary>
     void DeviceOptionsChanged(AudioDeviceOptions options);
