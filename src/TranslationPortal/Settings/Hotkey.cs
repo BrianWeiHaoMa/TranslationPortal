@@ -8,6 +8,13 @@ public enum HotkeyAction
     Cancel,
 }
 
+/// <summary>A hotkey becoming held, or one of its keys let go.</summary>
+public enum KeyMotion
+{
+    Press,
+    Release,
+}
+
 [Flags]
 public enum HotkeyModifiers
 {

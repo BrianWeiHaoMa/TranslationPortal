@@ -1,12 +1,5 @@
 namespace TranslationPortal.Directions;
 
-/// <summary>A hotkey becoming held, or one of its keys let go.</summary>
-public enum KeyMotion
-{
-    Press,
-    Release,
-}
-
 /// <summary>What the page asks of Directions: a name with arguments.</summary>
 public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arguments)
 {
