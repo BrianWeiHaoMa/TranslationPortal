@@ -115,16 +115,20 @@ public sealed partial class AudioRouter
 
     /// <summary>
     /// Plays one clip on the virtual microphone beside the microphone. Refused while another has not ended. With no
-    /// virtual microphone running it ends lost at once.
+    /// virtual microphone running it ends lost at once. A monitor identifier pairs a headphone copy with this clip.
     /// </summary>
-    public void Play(Clip clip)
+    public void Play(Clip clip, long? monitorId = null)
     {
         CheckClip(clip);
+        if (monitorId == clip.Id)
+        {
+            throw new ArgumentException("The monitor copy needs its own clip identifier.", nameof(monitorId));
+        }
+
         RenderLink? link;
         lock (stateGate)
         {
-            RefuseSecondClip();
-            RefuseClipIdInUse(clip.Id);
+            CheckOutgoingClipSlot(clip.Id, monitorId);
             link = cable is { Failed: false, Mix: not null } ? cable : null;
         }
 
@@ -132,15 +136,32 @@ public sealed partial class AudioRouter
         var converted = link is null ? null : Convert(clip, link.Mix!.Format);
         lock (stateGate)
         {
-            RefuseSecondClip();
+            CheckOutgoingClipSlot(clip.Id, monitorId);
             if (link is null || link != cable || link.Failed)
             {
                 outbox.Post(listener => listener.ClipEnded(clip.Id, ClipEnd.LostWithEndpoint));
+                if (monitorId is { } lost)
+                {
+                    outbox.Post(listener => listener.ClipEnded(lost, ClipEnd.LostWithEndpoint));
+                }
             }
             else
             {
                 var notices = new List<Action<IAudioListener>>();
-                link.Mix!.Play(clip.Id, converted!, notices);
+                var mix = link.Mix!;
+                mix.Play(clip.Id, converted!, notices);
+                if (monitorId is { } id)
+                {
+                    if (mix.PlayingClip is { } source)
+                    {
+                        TakeMonitorCopy(id, clip, source, mix.Format.SampleRate);
+                    }
+                    else
+                    {
+                        notices.Add(listener => listener.ClipEnded(id, ClipEnd.PlayedWhole));
+                    }
+                }
+
                 outbox.PostAll(notices);
             }
         }
@@ -155,6 +176,7 @@ public sealed partial class AudioRouter
         {
             var notices = new List<Action<IAudioListener>>();
             cable?.Mix?.Stop(clipId, notices);
+            EndMonitorCopies(notices);
             outbox.PostAll(notices);
         }
 
@@ -189,11 +211,17 @@ public sealed partial class AudioRouter
         return samples;
     }
 
-    private void RefuseSecondClip()
+    private void CheckOutgoingClipSlot(long clipId, long? monitorId)
     {
         if (cable?.Mix?.HasClip == true)
         {
             throw new InvalidOperationException("A clip is playing; one clip at a time.");
+        }
+
+        RefuseClipIdInUse(clipId);
+        if (monitorId is { } id)
+        {
+            RefuseClipIdInUse(id);
         }
     }
 
@@ -231,6 +259,7 @@ public sealed partial class AudioRouter
                 cable = null;
                 var notices = new List<Action<IAudioListener>>();
                 oldCable.Mix?.Lose(notices);
+                EndMonitorCopies(notices);
                 outbox.PostAll(notices);
             }
         }
@@ -428,6 +457,7 @@ public sealed partial class AudioRouter
 
             var notices = new List<Action<IAudioListener>>();
             link.Mix?.Played(frame, at, notices);
+            EndMonitorCopies(notices);
             outbox.PostAll(notices);
         }
 
@@ -449,6 +479,7 @@ public sealed partial class AudioRouter
             {
                 var notices = new List<Action<IAudioListener>>();
                 cable.Mix?.Lose(notices);
+                EndMonitorCopies(notices);
                 outbox.PostAll(notices);
                 ReportCable(false);
             }

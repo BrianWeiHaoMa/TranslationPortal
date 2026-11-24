@@ -154,6 +154,12 @@ public sealed class SettingsStore
     public SettingsResult SetOutgoingOriginalVolume(double volume) =>
         Change(document => document with { OutgoingOriginalVolume = volume });
 
+    public SettingsResult SetModeSoundsSilenced(bool silenced) =>
+        Change(document => document with { ModeSoundsSilenced = silenced });
+
+    public SettingsResult SetMonitorVolume(double volume) =>
+        Change(document => document with { MonitorVolume = volume });
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);

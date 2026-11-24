@@ -60,6 +60,7 @@ public sealed partial class AudioRouter
                 var notices = new List<Action<IAudioListener>>();
                 oldCable?.Mix?.Lose(notices);
                 oldHeadphones?.Mix?.Lose(notices);
+                DetachMonitorCopies(notices);
                 outbox.PostAll(notices);
             }
 

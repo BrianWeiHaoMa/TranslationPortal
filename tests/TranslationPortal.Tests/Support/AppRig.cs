@@ -224,6 +224,17 @@ public sealed class AppRig : IDisposable
         return microphone;
     }
 
+    public StandInEndpoint MakeHeadphonesPresent()
+    {
+        var headphones = Edge.AddHeadphones(format: StandInAudioEdge.Mono48k);
+        Assert.True(Settings.ChooseHeadphones(new DeviceChoice(headphones.Endpoint.Id, headphones.Endpoint.Name)).IsSaved);
+        Settle();
+        Assert.True(headphones.Stream!.IsRunning);
+        return headphones;
+    }
+
+    public IDisposable DenyCreatingSettingsFiles() => folder.DenyCreatingFiles();
+
     /// <summary>Waits until Directions has handled everything handed to it, and the window's thread has sent what that queued.</summary>
     public void Settle()
     {

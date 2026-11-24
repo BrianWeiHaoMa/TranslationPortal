@@ -39,6 +39,12 @@ public sealed record SettingsDocument
     /// <summary>From 0 (silent) to 1 (full); silent until the user changes it (G26).</summary>
     public required double OutgoingOriginalVolume { get; init; }
 
+    /// <summary>Silences mode change sounds. Warnings and failure sounds still play (G30).</summary>
+    public bool ModeSoundsSilenced { get; init; }
+
+    /// <summary>From 0 (silent) to 1 (full), independent of the outgoing voice volume (G28).</summary>
+    public double MonitorVolume { get; init; }
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);

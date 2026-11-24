@@ -43,6 +43,8 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
     /// <summary>The identifier of the clip not yet ended, or null.</summary>
     public long? ClipId => clip?.Id;
 
+    public ClipPlayback? PlayingClip => clip;
+
     /// <summary>
     /// Takes frames of a microphone stream, <paramref name="firstFrame"/> being the capture instant of the first.
     /// A new <paramref name="stream"/> starts a new conversion, timed from its first frames here.
@@ -185,6 +187,7 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
     private void End(ClipEnd end, List<Action<IAudioListener>> notices)
     {
         var id = clip!.Id;
+        clip.End = end;
         clip = null;
         notices.Add(listener => listener.ClipEnded(id, end));
     }

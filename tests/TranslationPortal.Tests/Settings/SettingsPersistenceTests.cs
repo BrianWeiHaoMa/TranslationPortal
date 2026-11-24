@@ -22,6 +22,8 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.Null(document.SelectedProfile);
         Assert.Equal(0.0, document.OutgoingOriginalVolume);
         Assert.True(document.OutgoingVoiceVolume > 0.0);
+        Assert.False(document.ModeSoundsSilenced);
+        Assert.Equal(0.0, document.MonitorVolume);
         Assert.Null(document.HotkeyFor(HotkeyAction.Off));
         Assert.Null(document.HotkeyFor(HotkeyAction.Cancel));
         Assert.NotNull(document.HotkeyFor(HotkeyAction.PushToTalk));
@@ -56,6 +58,8 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.True(settings.ChooseVoice(EngineName.Local, Language.English, "af_heart").IsSaved);
         Assert.True(settings.SetOutgoingVoiceVolume(0.6).IsSaved);
         Assert.True(settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        Assert.True(settings.SetModeSoundsSilenced(true).IsSaved);
+        Assert.True(settings.SetMonitorVolume(0.75).IsSaved);
 
         var reopened = SettingsStore.Open(folder.Path).Current;
 
@@ -78,6 +82,8 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.Null(reopened.VoiceFor(EngineName.Gemini, Language.Japanese));
         Assert.Equal(0.6, reopened.OutgoingVoiceVolume);
         Assert.Equal(0.5, reopened.OutgoingOriginalVolume);
+        Assert.True(reopened.ModeSoundsSilenced);
+        Assert.Equal(0.75, reopened.MonitorVolume);
     }
 
     [Fact]
@@ -134,6 +140,8 @@ public sealed class SettingsPersistenceTests : IDisposable
         var document = SettingsStore.Open(folder.Path).Current;
 
         Assert.Equal(0.25, document.OutgoingOriginalVolume);
+        Assert.False(document.ModeSoundsSilenced);
+        Assert.Equal(0.0, document.MonitorVolume);
         Assert.Empty(document.Profiles);
         Assert.Equal(SettingsDocument.DefaultPushToTalk, document.HotkeyFor(HotkeyAction.PushToTalk));
         Assert.Null(document.HotkeyFor(HotkeyAction.Off));
@@ -171,6 +179,8 @@ public sealed class SettingsPersistenceTests : IDisposable
     [InlineData("{\"version\": \"0.1")]
     [InlineData("{\"version\": \"0.1.0\", \"engine\": \"whisper\"}")]
     [InlineData("{\"version\": \"0.1.0\", \"outgoingVoiceVolume\": 0}")]
+    [InlineData("{\"version\": \"0.1.0\", \"modeSoundsSilenced\": \"true\"}")]
+    [InlineData("{\"version\": \"0.1.0\", \"monitorVolume\": 2}")]
     [InlineData("{\"version\": \"999.0.0\"}")]
     [InlineData("{\"outgoingVoiceVolume\": 0.5}")]
     public void A_settings_file_this_build_cannot_read_whole_is_refused_and_left_as_it_is(string text)

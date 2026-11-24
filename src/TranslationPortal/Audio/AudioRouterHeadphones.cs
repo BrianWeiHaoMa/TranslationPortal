@@ -80,6 +80,8 @@ public sealed partial class AudioRouter
         {
             var notices = new List<Action<IAudioListener>>();
             headphones?.Mix?.Stop(clipId, notices);
+            monitorCopies.Find(copy => copy.Id == clipId)?.Stop();
+            EndMonitorCopies(notices);
             outbox.PostAll(notices);
         }
 
@@ -130,7 +132,8 @@ public sealed partial class AudioRouter
     /// <summary>Under stateGate: one identifier names one clip, so a report or a stop can never be taken for another's.</summary>
     private void RefuseClipIdInUse(long clipId)
     {
-        if (cable?.Mix?.ClipId == clipId || headphones?.Mix?.HasClip(clipId) == true)
+        if (cable?.Mix?.ClipId == clipId || headphones?.Mix?.HasClip(clipId) == true
+            || monitorCopies.Exists(copy => copy.Id == clipId))
         {
             throw new InvalidOperationException("A clip with that identifier has not ended.");
         }
@@ -158,6 +161,7 @@ public sealed partial class AudioRouter
                 headphones = null;
                 var notices = new List<Action<IAudioListener>>();
                 old.Mix?.Lose(notices);
+                DetachMonitorCopies(notices);
                 outbox.PostAll(notices);
             }
         }
@@ -204,6 +208,10 @@ public sealed partial class AudioRouter
         lock (stateGate)
         {
             link.Running = !link.Failed;
+            if (link.Running)
+            {
+                AttachMonitorCopies(stream.Format);
+            }
         }
     }
 
@@ -221,6 +229,7 @@ public sealed partial class AudioRouter
     {
         var notices = new List<Action<IAudioListener>>();
         headphones!.Mix?.Lose(notices);
+        DetachMonitorCopies(notices);
         outbox.PostAll(notices);
         ReportHeadphones(false, answer: false);
     }
@@ -231,7 +240,13 @@ public sealed partial class AudioRouter
         {
             if (link == headphones && !link.Failed && link.Mix is { } mix)
             {
+                var firstFrame = mix.FilledFrames;
                 mix.Fill(frames);
+                if (link.Running)
+                {
+                    FillMonitor(frames, mix.Format, firstFrame);
+                }
+
                 return;
             }
         }
@@ -250,6 +265,7 @@ public sealed partial class AudioRouter
 
             var notices = new List<Action<IAudioListener>>();
             link.Mix?.Played(frame, at, notices);
+            MonitorPlayed(frame, at, notices);
             outbox.PostAll(notices);
         }
 

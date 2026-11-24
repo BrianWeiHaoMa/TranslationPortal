@@ -13,9 +13,9 @@ internal sealed class HeadphonesMix(AudioFormat format)
 {
     private readonly List<ClipPlayback> clips = [];
     private readonly List<ClipPlayback> sounds = [];
-    private long filled;
-
     public AudioFormat Format { get; } = format;
+
+    public long FilledFrames { get; private set; }
 
     public bool HasClip(long clipId) => clips.Any(clip => clip.Id == clipId);
 
@@ -56,10 +56,10 @@ internal sealed class HeadphonesMix(AudioFormat format)
         frames.Clear();
         foreach (var playing in clips.Concat(sounds))
         {
-            playing.AddTo(frames, Format.Channels, filled);
+            playing.AddTo(frames, Format.Channels, FilledFrames);
         }
 
-        filled += frames.Length / Format.Channels;
+        FilledFrames += frames.Length / Format.Channels;
     }
 
     /// <summary>Frame <paramref name="frame"/> of the stream began to play at <paramref name="at"/>.</summary>

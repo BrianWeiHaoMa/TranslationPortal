@@ -13,13 +13,16 @@ namespace TranslationPortal.Directions;
 /// Directions' thread only (R1): each step's end, and Audio's reports, are handed back to it through
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// </summary>
-internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips) : IClipOwner
+internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips, Action playFailureSound) : IClipOwner
 {
     private static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
 
     // Only while translating does this hold anything: leaving translating discards every one (G12), and a hold begins
     // only while translating, so a clip is handed to the virtual microphone only while translating (the G6 entry).
     private readonly List<OutgoingUtterance> inOrder = [];
+
+    // A headset can still be draining the copy when the cable has already reported its end.
+    private readonly HashSet<long> monitorCopies = [];
 
     // The utterance whose clip Audio has, from the hand-over until Audio reports its end: no other clip is handed
     // before then (G7: one at a time), even after a stop, since a stopped clip plays out what the endpoint already has.
@@ -67,6 +70,13 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
             current.Stopping = true;
             voice.Stop(current.ClipId);
         }
+
+        foreach (var monitorId in monitorCopies)
+        {
+            voice.StopMonitor(monitorId);
+        }
+
+        monitorCopies.Clear();
 
         Held = null;
         foreach (var utterance in inOrder)
@@ -124,6 +134,7 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     /// </summary>
     public void ClipEnded(long clipId, ClipEnd end)
     {
+        monitorCopies.Remove(clipId);
         if (voicing is not { } current || current.ClipId != clipId)
         {
             return;
@@ -190,6 +201,7 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     private void Fail(OutgoingUtterance utterance, StepFailure failure)
     {
         transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.Failed, Failure = failure });
+        playFailureSound();
         inOrder.Remove(utterance);
         VoiceNext();
         StartNextSteps();
@@ -210,7 +222,9 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         var clip = next.Clip!;
         next.Clip = null;
         voicing = new Voicing(next, clips.Take(this));
-        voice.Play(new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume));
+        var monitorId = clips.Take(this);
+        monitorCopies.Add(monitorId);
+        voice.Play(new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume), monitorId);
     }
 
     /// <summary>Asks the stamped engine for one step and hands its end back to Directions' thread.</summary>
@@ -275,7 +289,9 @@ internal interface IOutgoingVoice
 {
     double Volume { get; }
 
-    void Play(Clip clip);
+    void Play(Clip clip, long monitorId);
 
     void Stop(long clipId);
+
+    void StopMonitor(long monitorId);
 }

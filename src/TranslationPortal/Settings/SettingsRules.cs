@@ -177,6 +177,11 @@ public static class SettingsRules
             return "The outgoing original volume is from silent to full.";
         }
 
+        if (!(document.MonitorVolume >= 0.0 && document.MonitorVolume <= 1.0))
+        {
+            return "The monitor volume must be from silent to full.";
+        }
+
         return null;
     }
 }

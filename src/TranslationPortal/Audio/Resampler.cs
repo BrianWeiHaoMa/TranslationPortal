@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace TranslationPortal.Audio;
 
 /// <summary>
@@ -44,8 +46,24 @@ public sealed class Resampler
         var output = new List<float>((int)((long)samples.Length * outRate / inRate) + 1);
         resampler.Process(samples, output);
         resampler.Process(new float[resampler.halfWidth + 1], output);
-        var length = (int)((((long)samples.Length * outRate) + inRate - 1) / inRate);
+        var length = (int)FramesAtRate(samples.Length, inRate, outRate);
         return output.Take(length).ToArray();
+    }
+
+    /// <summary>How many output frame instants fall within the span of these input frames.</summary>
+    public static long FramesAtRate(int frames, int inRate, int outRate) =>
+        (((long)frames * outRate) + inRate - 1) / inRate;
+
+    /// <summary>Samples one frame of a complete mono clip using the same conversion as <see cref="ConvertWhole"/>.</summary>
+    public float ReadMonoFrame(ReadOnlySpan<float> samples, long frame)
+    {
+        if (inRate == outRate)
+        {
+            return samples[(int)frame];
+        }
+
+        var numerator = frame * inRate;
+        return Interpolate(samples, 0, numerator / outRate, (double)(numerator % outRate) / outRate, 0);
     }
 
     /// <summary>Takes the next input frames and appends every output frame they complete.</summary>
@@ -79,7 +97,7 @@ public sealed class Resampler
             var fraction = (double)(numerator % outRate) / outRate;
             for (var channel = 0; channel < channels; channel++)
             {
-                output.Add(Interpolate(center, fraction, channel));
+                output.Add(Interpolate(CollectionsMarshal.AsSpan(history), historyStart, center, fraction, channel));
             }
 
             produced++;
@@ -95,16 +113,13 @@ public sealed class Resampler
         }
     }
 
-    private float Interpolate(long center, double fraction, int channel)
+    private float Interpolate(ReadOnlySpan<float> samples, long start, long center, double fraction, int channel)
     {
         double sum = 0;
-        for (var frame = center - halfWidth + 1; frame <= center + halfWidth; frame++)
+        var first = Math.Max(start, center - halfWidth + 1);
+        var last = Math.Min(start + samples.Length / channels - 1, center + halfWidth);
+        for (var frame = first; frame <= last; frame++)
         {
-            if (frame < historyStart)
-            {
-                continue;
-            }
-
             var distance = Math.Abs((center - frame) + fraction) * scale;
             if (distance >= ZeroCrossings)
             {
@@ -114,7 +129,7 @@ public sealed class Resampler
             var position = distance * TableResolution;
             var index = (int)position;
             var weight = Kernel[index] + ((Kernel[index + 1] - Kernel[index]) * (position - index));
-            sum += history[(int)((frame - historyStart) * channels) + channel] * weight;
+            sum += samples[(int)((frame - start) * channels) + channel] * weight;
         }
 
         return (float)(sum * scale);

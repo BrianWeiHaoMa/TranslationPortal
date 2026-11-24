@@ -9,6 +9,8 @@ namespace TranslationPortal.Audio;
 /// </summary>
 internal sealed class ClipPlayback(long id, float[] samples)
 {
+    private readonly ClipOutput output = new(id);
+
     /// <summary>
     /// The clip to hand from the next fill, or null for one that converted to no frames: that has nothing to play and
     /// ends at once, played whole with no start, so it never holds the place of the clips after it.
@@ -31,12 +33,12 @@ internal sealed class ClipPlayback(long id, float[] samples)
 
     public int Handed { get; private set; }
 
-    /// <summary>The stream frame its first sample was handed in, once it was.</summary>
-    public long? FirstFrame { get; private set; }
-
-    public bool Started { get; private set; }
+    /// <summary>How much of this clip the endpoint's clock has confirmed played, including the current frame.</summary>
+    public int PlayedFrames { get; private set; }
 
     public bool Stopped { get; private set; }
+
+    public ClipEnd? End { get; set; }
 
     /// <summary>Adds its next samples to <paramref name="frames"/>, the first of which is stream frame <paramref name="filled"/>.</summary>
     public void AddTo(Span<float> frames, int channels, long filled)
@@ -46,16 +48,17 @@ internal sealed class ClipPlayback(long id, float[] samples)
             return;
         }
 
-        var count = frames.Length / channels;
-        for (var frame = 0; frame < count && Handed < Samples.Length; frame++)
+        var count = Math.Min(frames.Length / channels, Samples.Length - Handed);
+        for (var frame = 0; frame < count; frame++)
         {
-            FirstFrame ??= filled + frame;
             var sample = Samples[Handed++];
             for (var channel = 0; channel < channels; channel++)
             {
                 frames[(frame * channels) + channel] += sample;
             }
         }
+
+        output.Handed(filled, count);
     }
 
     /// <summary>
@@ -70,7 +73,7 @@ internal sealed class ClipPlayback(long id, float[] samples)
         }
 
         Stopped = true;
-        return FirstFrame is null;
+        return output.FirstFrame is null;
     }
 
     /// <summary>
@@ -79,20 +82,56 @@ internal sealed class ClipPlayback(long id, float[] samples)
     /// </summary>
     public ClipEnd? Played(long frame, Instant at, int sampleRate, List<Action<IAudioListener>> notices)
     {
-        if (FirstFrame is not { } first)
+        if (output.FirstFrame is not { } first)
         {
             return null;
         }
 
-        if (!Started && frame >= first)
-        {
-            Started = true;
-            var startedAt = at - TimeSpan.FromTicks((frame - first) * TimeSpan.TicksPerSecond / sampleRate);
-            notices.Add(listener => listener.ClipStarted(Id, startedAt));
-        }
+        output.Played(frame, at, sampleRate, notices);
+        PlayedFrames = (int)Math.Clamp(frame - first + 1, 0, Handed);
 
         // A clip stopped once every sample was already handed plays whole all the same, and is reported so.
         var whole = Handed == Samples.Length;
-        return (whole || Stopped) && frame >= first + Handed ? (whole ? ClipEnd.PlayedWhole : ClipEnd.Stopped) : null;
+        return (whole || Stopped) && output.IsDrained ? (whole ? ClipEnd.PlayedWhole : ClipEnd.Stopped) : null;
+    }
+}
+
+/// <summary>Tracks the frames handed to one render stream and reports the clip's first audible frame once.</summary>
+internal sealed class ClipOutput(long id)
+{
+    private bool started;
+    private long through;
+    private long played;
+
+    public long? FirstFrame { get; private set; }
+
+    public bool IsDrained => FirstFrame is null || played >= through;
+
+    public void Handed(long first, int count)
+    {
+        if (count > 0)
+        {
+            FirstFrame ??= first;
+            through = first + count;
+        }
+    }
+
+    public void Played(long frame, Instant at, int rate, List<Action<IAudioListener>> notices)
+    {
+        played = frame;
+        if (!started && FirstFrame is { } first && frame >= first)
+        {
+            started = true;
+            var startedAt = at.PlusFrames(first - frame, rate);
+            notices.Add(listener => listener.ClipStarted(id, startedAt));
+        }
+    }
+
+    /// <summary>The old stream can no longer play, and the next one's frame numbering starts from zero.</summary>
+    public void Detach()
+    {
+        FirstFrame = null;
+        through = 0;
+        played = 0;
     }
 }

@@ -83,6 +83,8 @@ internal static class SettingsJson
             json.WriteEndObject();
             json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
             json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
+            json.WriteBoolean("modeSoundsSilenced", document.ModeSoundsSilenced);
+            json.WriteNumber("monitorVolume", document.MonitorVolume);
             json.WriteEndObject();
         }
 
@@ -112,6 +114,10 @@ internal static class SettingsJson
                 OutgoingOriginalVolume = Optional(root, "outgoingOriginalVolume") is { } originalVolume
                     ? Expect(originalVolume, JsonValueKind.Number).GetDouble()
                     : defaults.OutgoingOriginalVolume,
+                ModeSoundsSilenced = Optional(root, "modeSoundsSilenced")?.GetBoolean() ?? defaults.ModeSoundsSilenced,
+                MonitorVolume = Optional(root, "monitorVolume") is { } monitorVolume
+                    ? Expect(monitorVolume, JsonValueKind.Number).GetDouble()
+                    : defaults.MonitorVolume,
             };
         }
         catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)

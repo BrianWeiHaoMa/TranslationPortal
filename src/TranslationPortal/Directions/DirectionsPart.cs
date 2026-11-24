@@ -14,7 +14,7 @@ namespace TranslationPortal.Directions;
 /// cancel, or leaving translating, stops the voice and discards what waits (G12). Each run starts in off; nothing of the
 /// mode is saved (State, Everything else).
 /// </summary>
-public sealed class DirectionsPart : IDisposable
+public sealed partial class DirectionsPart : IDisposable
 {
     private readonly IClock clock;
     private readonly SettingsStore settings;
@@ -59,7 +59,7 @@ public sealed class DirectionsPart : IDisposable
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
         transcript = new Transcript(listener);
-        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this), clips);
+        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this), clips, PlayFailureSound);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -147,7 +147,13 @@ public sealed class DirectionsPart : IDisposable
     private void OnDocument(SettingsDocument handed)
     {
         var volumeBefore = document?.OutgoingOriginalVolume;
+        var monitorBefore = document?.MonitorVolume;
         document = handed;
+        if (handed.MonitorVolume != monitorBefore)
+        {
+            router!.SetMonitorVolume(handed.MonitorVolume);
+        }
+
         if (!microphoneHanded || handed.Microphone != microphone)
         {
             ChooseMicrophone(handed.Microphone);
@@ -348,12 +354,17 @@ public sealed class DirectionsPart : IDisposable
         if (lacks != OutgoingLacks.None)
         {
             setback = new OutgoingSetback(target, Refused: true, lacks);
+            PlayWarningSound();
             Publish();
             return IntentAnswer.No(OutgoingNeeds.Describe(target, lacks));
         }
 
         setback = null;
-        Enter(target);
+        if (Enter(target))
+        {
+            PlayModeSound(target);
+        }
+
         Publish();
         return IntentAnswer.Yes;
     }
@@ -366,16 +377,17 @@ public sealed class DirectionsPart : IDisposable
         {
             setback = new OutgoingSetback(mode, Refused: false, lacks);
             Enter(OutgoingMode.Off);
+            PlayWarningSound();
         }
 
         Publish();
     }
 
-    private void Enter(OutgoingMode target)
+    private bool Enter(OutgoingMode target)
     {
         if (target == mode)
         {
-            return;
+            return false;
         }
 
         if (mode == OutgoingMode.Translating)
@@ -391,6 +403,7 @@ public sealed class DirectionsPart : IDisposable
 
         mode = target;
         router!.SetMicrophoneGain(MicrophoneGain(), now);
+        return true;
     }
 
     private OutgoingFacts Facts() => new(
@@ -456,8 +469,10 @@ public sealed class DirectionsPart : IDisposable
     {
         public double Volume => part.document!.OutgoingVoiceVolume;
 
-        public void Play(Clip clip) => part.router!.Play(clip);
+        public void Play(Clip clip, long monitorId) => part.router!.Play(clip, monitorId);
 
         public void Stop(long clipId) => part.router!.Stop(clipId);
+
+        public void StopMonitor(long monitorId) => part.router!.StopOnHeadphones(monitorId);
     }
 }

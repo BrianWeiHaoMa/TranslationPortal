@@ -35,6 +35,9 @@ public static class Signals
     public static float[] Channel(float[] interleaved, int channels, int channel) =>
         Enumerable.Range(0, interleaved.Length / channels).Select(frame => interleaved[(frame * channels) + channel]).ToArray();
 
+    /// <summary>The nonzero samples of a test signal, in order, without their frame positions.</summary>
+    public static float[] NonSilent(IEnumerable<float> samples) => samples.Where(sample => sample != 0f).ToArray();
+
     /// <summary>The amplitude of the <paramref name="hertz"/> component of <paramref name="samples"/> (Goertzel).</summary>
     public static double AmplitudeAt(ReadOnlySpan<float> samples, double hertz, int sampleRate)
     {

@@ -13,10 +13,10 @@ public sealed class AudioRig : IAudioListener
 {
     private int hearing;
 
-    public AudioRig(AudioFormat? cable = null, bool withCable = true)
+    public AudioRig(AudioFormat? cable = null, bool withCable = true, TimeSpan? cableRenderAhead = null)
     {
         Edge = new StandInAudioEdge(Clock);
-        Cable = withCable ? Edge.AddVirtualCable(cable) : null;
+        Cable = withCable ? Edge.AddVirtualCable(cable, renderAhead: cableRenderAhead) : null;
         Router = AudioRouter.Start(Edge, this);
     }
 
@@ -57,9 +57,9 @@ public sealed class AudioRig : IAudioListener
     }
 
     /// <summary>Adds headphones, a playback endpoint that is not VB-CABLE's, by default in mono 48 kHz, and chooses them.</summary>
-    public StandInEndpoint ChooseHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null)
+    public StandInEndpoint ChooseHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null, TimeSpan? renderAhead = null)
     {
-        var headphones = Edge.AddHeadphones(id, name, format ?? StandInAudioEdge.Mono48k);
+        var headphones = Edge.AddHeadphones(id, name, format ?? StandInAudioEdge.Mono48k, renderAhead);
         Router.ChooseHeadphones(new DeviceChoice(id, name));
         return headphones;
     }

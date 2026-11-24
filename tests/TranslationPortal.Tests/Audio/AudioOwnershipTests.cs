@@ -56,7 +56,7 @@ public sealed class AudioOwnershipTests
             .ToList();
 
         string[] virtualMicrophone = ["ConfirmMicrophoneGainThrough", "Play", "SetMicrophoneGain", "Stop"];
-        string[] headphones = ["ChooseHeadphones", "PlayOnHeadphones", "PlaySound", "StopOnHeadphones"];
+        string[] headphones = ["ChooseHeadphones", "PlayOnHeadphones", "PlaySound", "SetMonitorVolume", "StopOnHeadphones"];
         string[] neither = ["ChooseMicrophone", "OpenMicrophoneCapture", "Shutdown"];
         Assert.Equal(virtualMicrophone.Concat(headphones).Concat(neither).Order(), operations);
     }

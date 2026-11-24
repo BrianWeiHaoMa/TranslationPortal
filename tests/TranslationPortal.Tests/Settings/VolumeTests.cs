@@ -3,7 +3,7 @@ using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Settings;
 
-/// <summary>The outgoing voice volume is never silent (G7); the original volume runs from silent to full (G26).</summary>
+/// <summary>The outgoing voice volume is never silent (G7); the original (G26) and monitor (G28) volumes run from silent to full.</summary>
 public sealed class VolumeTests : IDisposable
 {
     private readonly ScratchFolder folder = new();
@@ -55,6 +55,35 @@ public sealed class VolumeTests : IDisposable
         Assert.True(settings.SetOutgoingOriginalVolume(volume).IsSaved);
 
         Assert.Equal(volume, SettingsStore.Open(folder.Path).Current.OutgoingOriginalVolume);
+    }
+
+    [Theory]
+    [InlineData(-0.01)]
+    [InlineData(1.01)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void A_monitor_volume_outside_silent_to_full_is_refused_and_nothing_changes(double volume)
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        Assert.True(settings.SetMonitorVolume(0.3).IsSaved);
+        var before = File.ReadAllBytes(folder.File(SettingsStore.FileName));
+
+        Assert.Equal(SettingsOutcome.Refused, settings.SetMonitorVolume(volume).Outcome);
+
+        Assert.Equal(0.3, settings.Current.MonitorVolume);
+        Assert.Equal(before, File.ReadAllBytes(folder.File(SettingsStore.FileName)));
+    }
+
+    [Fact]
+    public void The_monitor_volume_can_be_turned_up_to_full_and_back_to_silent()
+    {
+        var settings = SettingsStore.Open(folder.Path);
+
+        Assert.True(settings.SetMonitorVolume(1.0).IsSaved);
+        Assert.Equal(1.0, SettingsStore.Open(folder.Path).Current.MonitorVolume);
+
+        Assert.True(settings.SetMonitorVolume(0.0).IsSaved);
+        Assert.Equal(0.0, SettingsStore.Open(folder.Path).Current.MonitorVolume);
     }
 
     [Fact]

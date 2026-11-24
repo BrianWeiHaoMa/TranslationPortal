@@ -7,7 +7,7 @@ namespace TranslationPortal.Tests.Support;
 /// The stand-in for Audio's Windows edge (R8), behaving as a real endpoint does. Time moves only through
 /// <see cref="Advance"/>, in periods of <see cref="Period"/>. A microphone delivers each period's frames only once the
 /// whole period has been captured, so sound reaches Audio after it was captured. A playback endpoint is handed frames
-/// <see cref="RenderAhead"/> before it plays them and says when each began to play, so what was handed, what played,
+/// by default <see cref="RenderAhead"/> before it plays them and says when each began to play, so what was handed, what played,
 /// and when are three separate facts a check can read. Safe to drive from two threads, as a real edge is: its callbacks
 /// run under its one lock, which opening, starting, and disposing a stream also take, so a stream disposed while a
 /// callback runs waits for it; <see cref="EndpointsChanged"/> is raised with no lock held.
@@ -38,15 +38,15 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
     /// VB-CABLE: its recording endpoint, named as installed unless the user renamed it in Windows, then its playback
     /// endpoint, which the virtual microphone plays to and which is returned.
     /// </summary>
-    public StandInEndpoint AddVirtualCable(AudioFormat? format = null, string recordingName = "CABLE Output (VB-Audio Virtual Cable)")
+    public StandInEndpoint AddVirtualCable(AudioFormat? format = null, string recordingName = "CABLE Output (VB-Audio Virtual Cable)", TimeSpan? renderAhead = null)
     {
         CableRecording = Add(new AudioEndpoint("cable-recording", recordingName, EndpointFlow.Capture, VirtualCableSide.Recording), Stereo48k);
-        return Add(new AudioEndpoint("cable-playback", "CABLE Input (VB-Audio Virtual Cable)", EndpointFlow.Render, VirtualCableSide.Playback), format ?? Stereo48k);
+        return Add(new AudioEndpoint("cable-playback", "CABLE Input (VB-Audio Virtual Cable)", EndpointFlow.Render, VirtualCableSide.Playback), format ?? Stereo48k, renderAhead);
     }
 
     /// <summary>A playback endpoint that is not VB-CABLE's, such as the user's headphones.</summary>
-    public StandInEndpoint AddHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null) =>
-        Add(new AudioEndpoint(id, name, EndpointFlow.Render), format ?? Stereo48k);
+    public StandInEndpoint AddHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null, TimeSpan? renderAhead = null) =>
+        Add(new AudioEndpoint(id, name, EndpointFlow.Render), format ?? Stereo48k, renderAhead);
 
     /// <summary>VB-CABLE's recording endpoint, once <see cref="AddVirtualCable"/> has added it.</summary>
     public StandInEndpoint? CableRecording { get; private set; }
@@ -129,9 +129,9 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 
     internal void Ended(StandInStream stream) => running.Remove(stream);
 
-    private StandInEndpoint Add(AudioEndpoint endpoint, AudioFormat format)
+    private StandInEndpoint Add(AudioEndpoint endpoint, AudioFormat format, TimeSpan? renderAhead = null)
     {
-        var added = new StandInEndpoint(this, endpoint, format);
+        var added = new StandInEndpoint(this, endpoint, format, renderAhead ?? RenderAhead);
         lock (Gate)
         {
             endpoints.Add(added);
@@ -162,11 +162,13 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 }
 
 /// <summary>One endpoint of the stand-in edge, and the records of its latest stream.</summary>
-public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoint, AudioFormat format)
+public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoint, AudioFormat format, TimeSpan renderAhead)
 {
     public AudioEndpoint Endpoint { get; } = endpoint;
 
     public AudioFormat Format { get; } = format;
+
+    public TimeSpan RenderAhead { get; } = renderAhead;
 
     public bool IsActive { get; private set; } = true;
 
@@ -413,7 +415,7 @@ public sealed class StandInStream : IEdgeStream
 
     private void FillAhead(long playing)
     {
-        var aheadFrames = Format.SampleRate * StandInAudioEdge.RenderAhead.Ticks / TimeSpan.TicksPerSecond;
+        var aheadFrames = Format.SampleRate * endpoint.RenderAhead.Ticks / TimeSpan.TicksPerSecond;
         var wanted = playing + aheadFrames - (HandedSamples.Count / Format.Channels);
         if (wanted <= 0)
         {
