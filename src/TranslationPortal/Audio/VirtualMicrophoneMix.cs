@@ -82,7 +82,18 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         waitingFrames = 0;
     }
 
-    public void Play(long clipId, float[] samples) => clip = new ClipPlayback(clipId, samples);
+    /// <summary>
+    /// Takes the clip, converted, to hand from the next fill. One that converted to no frames has nothing to play and
+    /// ends at once, played whole with no start, so it never holds the place of the clips after it.
+    /// </summary>
+    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices)
+    {
+        clip = new ClipPlayback(clipId, samples);
+        if (samples.Length == 0)
+        {
+            End(ClipEnd.PlayedWhole, notices);
+        }
+    }
 
     /// <summary>Hands nothing more of the clip; it ends once what was handed has played, at once if none was.</summary>
     public void Stop(long clipId, List<Action<IAudioListener>> notices)

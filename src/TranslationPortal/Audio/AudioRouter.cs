@@ -141,7 +141,9 @@ public sealed class AudioRouter
             }
             else
             {
-                link.Mix!.Play(clip.Id, converted!);
+                var notices = new List<Action<IAudioListener>>();
+                link.Mix!.Play(clip.Id, converted!, notices);
+                outbox.PostAll(notices);
             }
         }
 

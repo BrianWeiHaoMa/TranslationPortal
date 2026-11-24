@@ -185,6 +185,25 @@ public sealed class ClipTests
         Assert.Equal([new ClipEvent(11, null, ClipEnd.LostWithEndpoint)], rig.ClipEvents);
     }
 
+    [Theory]
+    [InlineData(24_000)]
+    [InlineData(Rate)]
+    public void A_clip_with_no_samples_ends_played_whole_once_with_no_start_and_the_next_clip_plays(int rate)
+    {
+        var rig = new AudioRig(StandInAudioEdge.Mono48k);
+
+        rig.Router.Play(new Clip(15, [], rate, 1));
+        Assert.Equal([new ClipEvent(15, null, ClipEnd.PlayedWhole)], rig.ClipEvents);
+        rig.Edge.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal([new ClipEvent(15, null, ClipEnd.PlayedWhole)], rig.ClipEvents);
+        Assert.All(rig.Cable!.Handed, sample => Assert.Equal(0f, sample));
+        rig.Router.Play(new Clip(16, Signals.Constant(0.5f, TimeSpan.FromMilliseconds(50), Rate), Rate, 1));
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Contains(0.5f, rig.Cable.Handed);
+        Assert.Equal(new ClipEvent(16, null, ClipEnd.PlayedWhole), rig.ClipEvents.Last());
+    }
+
     [Fact]
     public void A_second_clip_before_the_first_has_ended_is_refused()
     {
