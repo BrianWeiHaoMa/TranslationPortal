@@ -25,6 +25,8 @@ public sealed class DirectionsPart : IDisposable
     private readonly Action engineChanged;
     private readonly Transcript transcript;
     private readonly OutgoingUtterances outgoing;
+    private readonly ClipReports clips = new();
+    private readonly Headphones headphones;
 
     private AudioRouter? router;
     private IDisposable? capture;
@@ -57,7 +59,8 @@ public sealed class DirectionsPart : IDisposable
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
         transcript = new Transcript(listener);
-        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this));
+        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this), clips);
+        headphones = new Headphones(() => thread.NextPlace);
     }
 
     /// <summary>
@@ -150,6 +153,8 @@ public sealed class DirectionsPart : IDisposable
             ChooseMicrophone(handed.Microphone);
         }
 
+        headphones.Choose(handed, router!);
+
         Reconsider();
 
         // A volume saved during a hold governs the rest of it, from the instant Directions takes it (G26).
@@ -191,6 +196,10 @@ public sealed class DirectionsPart : IDisposable
         {
             virtualMicrophonePresent = report.IsPresent;
         }
+        else if (report.Device == AudioDevice.Headphones)
+        {
+            headphones.Take(report, place);
+        }
         else if (place >= microphoneChosenAt)
         {
             TakeMicrophoneReport(report);
@@ -201,7 +210,7 @@ public sealed class DirectionsPart : IDisposable
 
     private void TakeMicrophoneReport(PresenceReport report)
     {
-        if (report.Microphone == microphone)
+        if (report.Choice == microphone)
         {
             microphonePresent = report.IsPresent;
         }
@@ -437,9 +446,9 @@ public sealed class DirectionsPart : IDisposable
             part.Publish();
         });
 
-        public void ClipStarted(long clipId, Instant at) => part.thread.Post(() => part.outgoing.ClipStarted(clipId, at));
+        public void ClipStarted(long clipId, Instant at) => part.thread.Post(() => part.clips.Started(clipId, at));
 
-        public void ClipEnded(long clipId, ClipEnd end) => part.thread.Post(() => part.outgoing.ClipEnded(clipId, end));
+        public void ClipEnded(long clipId, ClipEnd end) => part.thread.Post(() => part.clips.Ended(clipId, end));
     }
 
     /// <summary>The virtual microphone's clip input at Audio, at the outgoing voice volume of the document in effect (G7).</summary>

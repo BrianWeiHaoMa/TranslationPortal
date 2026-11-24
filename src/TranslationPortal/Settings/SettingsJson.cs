@@ -59,17 +59,9 @@ internal static class SettingsJson
             json.WriteEndObject();
 
             json.WritePropertyName("microphone");
-            if (document.Microphone is { } microphone)
-            {
-                json.WriteStartObject();
-                json.WriteString("id", microphone.Id);
-                json.WriteString("name", microphone.Name);
-                json.WriteEndObject();
-            }
-            else
-            {
-                json.WriteNullValue();
-            }
+            WriteDevice(json, document.Microphone);
+            json.WritePropertyName("headphones");
+            WriteDevice(json, document.Headphones);
 
             json.WriteString("engine", document.Engine.Name());
 
@@ -111,6 +103,7 @@ internal static class SettingsJson
                 SelectedProfileId = Optional(root, "selectedProfile") is { } selected ? NullableString(selected) : defaults.SelectedProfileId,
                 Hotkeys = Optional(root, "hotkeys") is { } hotkeys ? ReadHotkeys(hotkeys, defaults) : defaults.Hotkeys,
                 Microphone = Optional(root, "microphone") is { } microphone ? ReadDevice(microphone) : defaults.Microphone,
+                Headphones = Optional(root, "headphones") is { } headphones ? ReadDevice(headphones) : defaults.Headphones,
                 Engine = Optional(root, "engine") is { } engine ? ParseEngine(engine) : defaults.Engine,
                 Voices = Optional(root, "voices") is { } voices ? ReadVoices(voices) : defaults.Voices,
                 OutgoingVoiceVolume = Optional(root, "outgoingVoiceVolume") is { } voiceVolume
@@ -216,6 +209,20 @@ internal static class SettingsJson
         }
 
         return Hotkey.FromVirtualKey(Expect(Required(element, "virtualKey"), JsonValueKind.Number).GetInt32(), modifiers);
+    }
+
+    private static void WriteDevice(Utf8JsonWriter json, DeviceChoice? device)
+    {
+        if (device is null)
+        {
+            json.WriteNullValue();
+            return;
+        }
+
+        json.WriteStartObject();
+        json.WriteString("id", device.Id);
+        json.WriteString("name", device.Name);
+        json.WriteEndObject();
     }
 
     private static DeviceChoice? ReadDevice(JsonElement element)

@@ -28,6 +28,7 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.NotNull(document.HotkeyFor(HotkeyAction.PassThrough));
         Assert.NotEqual(document.HotkeyFor(HotkeyAction.PushToTalk), document.HotkeyFor(HotkeyAction.PassThrough));
         Assert.Null(document.Microphone);
+        Assert.Null(document.Headphones);
         Assert.Empty(document.Voices);
         Assert.False(File.Exists(folder.File(SettingsStore.FileName)));
     }
@@ -49,6 +50,7 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.True(settings.AssignHotkey(HotkeyAction.Off, off).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.Cancel, cancel).IsSaved);
         Assert.True(settings.ChooseMicrophone(new DeviceChoice("{0.0.1.00000000}.{4b1c}", "Microphone (USB Audio)")).IsSaved);
+        Assert.True(settings.ChooseHeadphones(new DeviceChoice("{0.0.0.00000000}.{9d2e}", "Headphones (USB Audio)")).IsSaved);
         Assert.True(settings.ChooseEngine(EngineName.Gemini).IsSaved);
         Assert.True(settings.ChooseVoice(EngineName.Gemini, Language.English, "Kore").IsSaved);
         Assert.True(settings.ChooseVoice(EngineName.Local, Language.English, "af_heart").IsSaved);
@@ -69,6 +71,7 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.Equal(off, reopened.HotkeyFor(HotkeyAction.Off));
         Assert.Equal(cancel, reopened.HotkeyFor(HotkeyAction.Cancel));
         Assert.Equal(new DeviceChoice("{0.0.1.00000000}.{4b1c}", "Microphone (USB Audio)"), reopened.Microphone);
+        Assert.Equal(new DeviceChoice("{0.0.0.00000000}.{9d2e}", "Headphones (USB Audio)"), reopened.Headphones);
         Assert.Equal(EngineName.Gemini, reopened.Engine);
         Assert.Equal("Kore", reopened.VoiceFor(EngineName.Gemini, Language.English));
         Assert.Equal("af_heart", reopened.VoiceFor(EngineName.Local, Language.English));
@@ -134,6 +137,33 @@ public sealed class SettingsPersistenceTests : IDisposable
         Assert.Empty(document.Profiles);
         Assert.Equal(SettingsDocument.DefaultPushToTalk, document.HotkeyFor(HotkeyAction.PushToTalk));
         Assert.Null(document.HotkeyFor(HotkeyAction.Off));
+    }
+
+    [Fact]
+    public void A_document_saved_before_headphones_could_be_chosen_reads_as_none_chosen_and_keeps_its_microphone()
+    {
+        File.WriteAllText(folder.File(SettingsStore.FileName), """
+            {"version": "0.1.0", "microphone": {"id": "{0.0.1.00000000}.{4b1c}", "name": "Microphone (USB Audio)"}}
+            """);
+
+        var document = SettingsStore.Open(folder.Path).Current;
+
+        Assert.Null(document.Headphones);
+        Assert.Equal(new DeviceChoice("{0.0.1.00000000}.{4b1c}", "Microphone (USB Audio)"), document.Microphone);
+    }
+
+    [Theory]
+    [InlineData("", "Headphones (USB Audio)")]
+    [InlineData("{0.0.0.00000000}.{9d2e}", " ")]
+    public void Headphones_without_windows_identifier_and_name_are_refused_and_nothing_is_written(string id, string name)
+    {
+        var settings = SettingsStore.Open(folder.Path);
+
+        var result = settings.ChooseHeadphones(new DeviceChoice(id, name));
+
+        Assert.False(result.IsSaved);
+        Assert.Null(settings.Current.Headphones);
+        Assert.False(File.Exists(folder.File(SettingsStore.FileName)));
     }
 
     [Theory]

@@ -89,17 +89,27 @@ public static class SettingsRules
         return null;
     }
 
-    private static string? CheckChoices(SettingsDocument document)
+    /// <summary>A chosen device needs Windows' identifier and name, each whole text.</summary>
+    private static string? CheckDevice(DeviceChoice? device, string unnamed)
     {
-        if (document.Microphone is { } microphone
-            && (string.IsNullOrWhiteSpace(microphone.Id) || string.IsNullOrWhiteSpace(microphone.Name)))
+        if (device is null)
         {
-            return "A microphone needs Windows' identifier and name.";
+            return null;
         }
 
-        if (document.Microphone is { } named && (!IsWholeText(named.Id) || !IsWholeText(named.Name)))
+        if (string.IsNullOrWhiteSpace(device.Id) || string.IsNullOrWhiteSpace(device.Name))
         {
-            return HalfCharacter;
+            return unnamed;
+        }
+
+        return !IsWholeText(device.Id) || !IsWholeText(device.Name) ? HalfCharacter : null;
+    }
+
+    private static string? CheckChoices(SettingsDocument document)
+    {
+        if ((CheckDevice(document.Microphone, "A microphone needs Windows' identifier and name.") ?? CheckDevice(document.Headphones, "The headphones need Windows' identifier and name.")) is { } refusal)
+        {
+            return refusal;
         }
 
         if (!Enum.IsDefined(document.Engine))

@@ -11,17 +11,15 @@ namespace TranslationPortal.Directions;
 /// next proceeds (G19). One clip at a time is voiced on the virtual microphone through <paramref name="voice"/>: the
 /// oldest utterance's, once it is whole and the page has acknowledged the entry carrying its text (the G18 entry).
 /// Directions' thread only (R1): each step's end, and Audio's reports, are handed back to it through
-/// <paramref name="handBack"/>.
+/// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// </summary>
-internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice)
+internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips) : IClipOwner
 {
     private static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
 
     // Only while translating does this hold anything: leaving translating discards every one (G12), and a hold begins
     // only while translating, so a clip is handed to the virtual microphone only while translating (the G6 entry).
     private readonly List<OutgoingUtterance> inOrder = [];
-
-    private long lastClipId;
 
     // The utterance whose clip Audio has, from the hand-over until Audio reports its end: no other clip is handed
     // before then (G7: one at a time), even after a stop, since a stopped clip plays out what the endpoint already has.
@@ -211,7 +209,7 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         inOrder.Remove(next);
         var clip = next.Clip!;
         next.Clip = null;
-        voicing = new Voicing(next, ++lastClipId);
+        voicing = new Voicing(next, clips.Take(this));
         voice.Play(new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume));
     }
 

@@ -59,6 +59,45 @@ public sealed class RunningPartsTests
     }
 
     [Fact]
+    public void A_headphones_choice_saved_through_settings_opens_that_endpoint_and_one_not_listed_opens_nothing_until_it_is()
+    {
+        using var rig = new AppRig();
+        var headphones = rig.Edge.AddHeadphones("headphones-1", "Headphones (USB Audio)");
+        rig.Settle();
+        Assert.Null(headphones.Stream);
+
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice("headphones-1", "Headphones (USB Audio)")).IsSaved);
+        rig.Settle();
+        Assert.True(headphones.Stream!.IsRunning);
+
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice("headphones-2", "Speakers (Bluetooth)")).IsSaved);
+        rig.Settle();
+        Assert.True(headphones.Stream.IsDisposed);
+        Assert.DoesNotContain("headphones-2", rig.Edge.Opened);
+
+        var later = rig.Edge.AddHeadphones("headphones-2", "Speakers (Bluetooth)");
+        rig.Settle();
+        Assert.True(later.Stream!.IsRunning);
+    }
+
+    [Fact]
+    public void Shutdown_closes_the_headphones_stream_with_the_others()
+    {
+        var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        var headphones = rig.Edge.AddHeadphones("headphones-1", "Headphones (USB Audio)");
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice("headphones-1", "Headphones (USB Audio)")).IsSaved);
+        rig.Settle();
+        Assert.True(headphones.Stream!.IsRunning);
+
+        rig.Parts.Shutdown();
+
+        Assert.True(headphones.Stream.IsDisposed);
+        Assert.True(rig.Cable!.Stream!.IsDisposed);
+        rig.Dispose();
+    }
+
+    [Fact]
     public void A_part_failing_to_start_ends_every_part_already_started()
     {
         StandInEndpoint? microphone = null;

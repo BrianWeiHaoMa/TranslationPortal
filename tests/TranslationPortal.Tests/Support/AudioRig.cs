@@ -56,6 +56,14 @@ public sealed class AudioRig : IAudioListener
         return microphone;
     }
 
+    /// <summary>Adds headphones, a playback endpoint that is not VB-CABLE's, by default in mono 48 kHz, and chooses them.</summary>
+    public StandInEndpoint ChooseHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null)
+    {
+        var headphones = Edge.AddHeadphones(id, name, format ?? StandInAudioEdge.Mono48k);
+        Router.ChooseHeadphones(new DeviceChoice(id, name));
+        return headphones;
+    }
+
     /// <summary>
     /// The check's own answer to each thing Audio reported, run once it is recorded, on whichever thread reported it, as
     /// a listener calling back into Audio from a report would.

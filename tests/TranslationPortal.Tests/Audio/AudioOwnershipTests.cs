@@ -41,6 +41,11 @@ public sealed class AudioOwnershipTests
         Assert.Empty(offenders);
     }
 
+    /// <summary>
+    /// Every public operation of Audio, listed so that any new one fails here until it is placed: the virtual
+    /// microphone's two inputs are the microphone's gain (set and confirmed) and <c>Play</c>; the headphone operations
+    /// never reach it, as <c>HeadphonesTests</c> observe at the edge.
+    /// </summary>
     [Fact]
     public void The_virtual_microphones_only_inputs_are_the_microphone_gain_and_the_clip()
     {
@@ -50,8 +55,9 @@ public sealed class AudioOwnershipTests
             .Order()
             .ToList();
 
-        Assert.Equal(
-            ["ChooseMicrophone", "ConfirmMicrophoneGainThrough", "OpenMicrophoneCapture", "Play", "SetMicrophoneGain", "Shutdown", "Stop"],
-            operations);
+        string[] virtualMicrophone = ["ConfirmMicrophoneGainThrough", "Play", "SetMicrophoneGain", "Stop"];
+        string[] headphones = ["ChooseHeadphones", "PlayOnHeadphones", "PlaySound", "StopOnHeadphones"];
+        string[] neither = ["ChooseMicrophone", "OpenMicrophoneCapture", "Shutdown"];
+        Assert.Equal(virtualMicrophone.Concat(headphones).Concat(neither).Order(), operations);
     }
 }

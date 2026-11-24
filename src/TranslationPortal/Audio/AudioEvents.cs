@@ -12,13 +12,13 @@ public interface IAudioListener
     /// <summary>A block of the chosen microphone's sound, while the caller keeps the capture open.</summary>
     void MicrophoneCaptured(CapturedBlock block);
 
-    /// <summary>A device's presence: the virtual microphone's from the start, the chosen microphone's from when it is chosen.</summary>
+    /// <summary>A device's presence: the virtual microphone's from the start, a chosen microphone's or headphones' from when they are chosen.</summary>
     void PresenceChanged(PresenceReport report);
 
     /// <summary>What Windows lists of VB-CABLE, from the start and at every change; reported before the presence it explains.</summary>
     void VirtualCableListed(VirtualCableListing listing);
 
-    /// <summary>The clip's first sample began to play at the virtual-microphone endpoint at <paramref name="at"/>.</summary>
+    /// <summary>The clip's first sample began to play at its endpoint, the virtual microphone's or the headphones', at <paramref name="at"/>.</summary>
     void ClipStarted(long clipId, Instant at);
 
     /// <summary>The clip ended, once, when nothing more of it can play; after its start if it had one.</summary>
@@ -44,13 +44,14 @@ public enum AudioDevice
 {
     Microphone,
     VirtualMicrophone,
+    Headphones,
 }
 
 /// <summary>
-/// A device present or missing. For the microphone, <see cref="Microphone"/> names the choice the report is about, so a
-/// report about a microphone no longer chosen can be told apart; for the virtual microphone it is null.
+/// A device present or missing. For the microphone and the headphones, <see cref="Choice"/> names the choice the report
+/// is about, so a report about a device no longer chosen can be told apart; for the virtual microphone it is null.
 /// </summary>
-public sealed record PresenceReport(AudioDevice Device, DeviceChoice? Microphone, bool IsPresent);
+public sealed record PresenceReport(AudioDevice Device, DeviceChoice? Choice, bool IsPresent);
 
 /// <summary>How a clip ended.</summary>
 public enum ClipEnd
@@ -61,7 +62,7 @@ public enum ClipEnd
 }
 
 /// <summary>
-/// One clip for the virtual microphone: mono 32-bit float samples at their own rate, a gain from 0 to 1, and the
-/// identifier its start, end, and stop name. Audio converts it to the endpoint's format.
+/// One clip for the virtual microphone or the headphones: mono 32-bit float samples at their own rate, a gain from 0 to
+/// 1, and the identifier its start, end, and stop name, one clip's for the run. Audio converts it to the endpoint's format.
 /// </summary>
 public sealed record Clip(long Id, float[] Samples, int SampleRate, double Gain);

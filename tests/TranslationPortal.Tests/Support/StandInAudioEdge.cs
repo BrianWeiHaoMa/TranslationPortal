@@ -44,6 +44,10 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         return Add(new AudioEndpoint("cable-playback", "CABLE Input (VB-Audio Virtual Cable)", EndpointFlow.Render, VirtualCableSide.Playback), format ?? Stereo48k);
     }
 
+    /// <summary>A playback endpoint that is not VB-CABLE's, such as the user's headphones.</summary>
+    public StandInEndpoint AddHeadphones(string id = "headphones-1", string name = "Headphones (USB Audio)", AudioFormat? format = null) =>
+        Add(new AudioEndpoint(id, name, EndpointFlow.Render), format ?? Stereo48k);
+
     /// <summary>VB-CABLE's recording endpoint, once <see cref="AddVirtualCable"/> has added it.</summary>
     public StandInEndpoint? CableRecording { get; private set; }
 

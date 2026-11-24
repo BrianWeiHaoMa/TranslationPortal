@@ -40,6 +40,9 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
 
     public bool HasClip => clip is not null;
 
+    /// <summary>The identifier of the clip not yet ended, or null.</summary>
+    public long? ClipId => clip?.Id;
+
     /// <summary>
     /// Takes frames of a microphone stream, <paramref name="firstFrame"/> being the capture instant of the first.
     /// A new <paramref name="stream"/> starts a new conversion, timed from its first frames here.
@@ -82,29 +85,14 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         waitingFrames = 0;
     }
 
-    /// <summary>
-    /// Takes the clip, converted, to hand from the next fill. One that converted to no frames has nothing to play and
-    /// ends at once, played whole with no start, so it never holds the place of the clips after it.
-    /// </summary>
-    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices)
-    {
-        clip = new ClipPlayback(clipId, samples);
-        if (samples.Length == 0)
-        {
-            End(ClipEnd.PlayedWhole, notices);
-        }
-    }
+    /// <summary>Takes the clip, converted, to hand from the next fill (<see cref="ClipPlayback.Take"/>).</summary>
+    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices) =>
+        clip = ClipPlayback.Take(clipId, samples, notices);
 
     /// <summary>Hands nothing more of the clip; it ends once what was handed has played, at once if none was.</summary>
     public void Stop(long clipId, List<Action<IAudioListener>> notices)
     {
-        if (clip is null || clip.Id != clipId || clip.Stopped)
-        {
-            return;
-        }
-
-        clip.Stopped = true;
-        if (clip.FirstFrame is null)
+        if (clip is not null && clip.Id == clipId && clip.Stop())
         {
             End(ClipEnd.Stopped, notices);
         }
@@ -126,43 +114,16 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         frames.Clear();
         var count = frames.Length / Format.Channels;
         FillMicrophone(frames, count);
-        if (clip is { Stopped: false } playing)
-        {
-            for (var frame = 0; frame < count && playing.Handed < playing.Samples.Length; frame++)
-            {
-                playing.FirstFrame ??= filled + frame;
-                var sample = playing.Samples[playing.Handed++];
-                for (var channel = 0; channel < Format.Channels; channel++)
-                {
-                    frames[(frame * Format.Channels) + channel] += sample;
-                }
-            }
-        }
-
+        clip?.AddTo(frames, Format.Channels, filled);
         filled += count;
     }
 
     /// <summary>Frame <paramref name="frame"/> of the stream began to play at <paramref name="at"/>.</summary>
     public void Played(long frame, Instant at, List<Action<IAudioListener>> notices)
     {
-        if (clip is not { FirstFrame: { } first } playing)
+        if (clip?.Played(frame, at, Format.SampleRate, notices) is { } end)
         {
-            return;
-        }
-
-        if (!playing.Started && frame >= first)
-        {
-            playing.Started = true;
-            var startedAt = at - TimeSpan.FromTicks((frame - first) * TimeSpan.TicksPerSecond / Format.SampleRate);
-            var id = playing.Id;
-            notices.Add(listener => listener.ClipStarted(id, startedAt));
-        }
-
-        // A clip stopped once every sample was already handed plays whole all the same, and is reported so.
-        var whole = playing.Handed == playing.Samples.Length;
-        if ((whole || playing.Stopped) && frame >= first + playing.Handed)
-        {
-            End(whole ? ClipEnd.PlayedWhole : ClipEnd.Stopped, notices);
+            End(end, notices);
         }
     }
 
@@ -242,22 +203,5 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         public int Remaining(int channels) => (Samples.Length / channels) - Consumed;
 
         public Instant InstantOfNext(int sampleRate) => Start.PlusFrames(FirstFrame + Consumed, sampleRate);
-    }
-
-    private sealed class ClipPlayback(long id, float[] samples)
-    {
-        public long Id { get; } = id;
-
-        /// <summary>The clip in the stream's rate, at its gain, one sample per frame for every channel.</summary>
-        public float[] Samples { get; } = samples;
-
-        public int Handed { get; set; }
-
-        /// <summary>The stream frame its first sample was handed in, once it was.</summary>
-        public long? FirstFrame { get; set; }
-
-        public bool Started { get; set; }
-
-        public bool Stopped { get; set; }
     }
 }

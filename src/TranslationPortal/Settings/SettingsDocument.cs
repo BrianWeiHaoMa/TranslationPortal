@@ -25,6 +25,9 @@ public sealed record SettingsDocument
 
     public required DeviceChoice? Microphone { get; init; }
 
+    /// <summary>The playback endpoint chosen as the headphones; null when none is.</summary>
+    public required DeviceChoice? Headphones { get; init; }
+
     public required EngineName Engine { get; init; }
 
     /// <summary>The voice chosen per engine and language, by the name its engine gives it; absent means the engine's default.</summary>
@@ -59,6 +62,7 @@ public sealed record SettingsDocument
             .Add(HotkeyAction.PushToTalk, DefaultPushToTalk)
             .Add(HotkeyAction.PassThrough, DefaultPassThrough),
         Microphone = null,
+        Headphones = null,
         Engine = EngineName.Local,
         Voices = ImmutableDictionary<VoiceSlot, string>.Empty,
         OutgoingVoiceVolume = 1.0,

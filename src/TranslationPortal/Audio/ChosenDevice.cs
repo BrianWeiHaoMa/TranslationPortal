@@ -22,4 +22,11 @@ internal static class ChosenDevice
         var byName = ofFlow.Where(endpoint => endpoint.Name == choice.Name).ToList();
         return byName.Count == 1 ? byName[0] : null;
     }
+
+    /// <summary>
+    /// The headphones a stored choice means: as <see cref="Find"/> does among the playback endpoints, VB-CABLE's playback
+    /// endpoint being none of them, by its identifier or its name (Composition Audio: never VB-CABLE's playback endpoint).
+    /// </summary>
+    public static AudioEndpoint? FindHeadphones(IReadOnlyList<AudioEndpoint> active, DeviceChoice choice) =>
+        Find([.. active.Where(endpoint => endpoint.CableSide == VirtualCableSide.None)], choice, EndpointFlow.Render);
 }

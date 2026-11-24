@@ -1,0 +1,64 @@
+namespace TranslationPortal.Audio;
+
+/// <summary>
+/// The product's sounds, played only on the headphones (G30, G19, G33). Each has its own samples. The two of the
+/// incoming direction are not here yet.
+/// </summary>
+public enum ProductSound
+{
+    EnteredTranslating,
+    EnteredPassThrough,
+    WentOff,
+
+    /// <summary>Played instead of a mode's sound when a switch is refused or a direction is turned off (G21).</summary>
+    Warning,
+
+    /// <summary>An utterance failed (G19).</summary>
+    Failure,
+
+    /// <summary>The control beside the headphones' chooser (G33).</summary>
+    HeadphonesTest,
+}
+
+/// <summary>The samples of each <see cref="ProductSound"/>: short tones, mono, at <see cref="SampleRate"/>, made once.</summary>
+internal static class ProductSounds
+{
+    public const int SampleRate = 48_000;
+
+    private const double Level = 0.3;
+
+    // Rising for translating, one tone for pass-through, falling for off, three quick low beeps for the warning, a low
+    // falling pair for a failure, and a longer two-tone chord for the test: told apart without a look at the window.
+    private static readonly IReadOnlyDictionary<ProductSound, float[]> Made = new Dictionary<ProductSound, float[]>
+    {
+        [ProductSound.EnteredTranslating] = Tones((660, 0, 90), (880, 0, 120)),
+        [ProductSound.EnteredPassThrough] = Tones((660, 0, 150)),
+        [ProductSound.WentOff] = Tones((880, 0, 90), (440, 0, 120)),
+        [ProductSound.Warning] = Tones((400, 0, 70), (0, 0, 40), (400, 0, 70), (0, 0, 40), (400, 0, 70)),
+        [ProductSound.Failure] = Tones((330, 0, 150), (220, 0, 220)),
+        [ProductSound.HeadphonesTest] = Tones((523, 659, 600)),
+    };
+
+    public static float[] Samples(ProductSound sound) => Made[sound];
+
+    /// <summary>Segments of one or two summed tones (0 for none) lasting the given milliseconds, each faded in and out.</summary>
+    private static float[] Tones(params (double First, double Second, int Milliseconds)[] segments)
+    {
+        var samples = new List<float>();
+        foreach (var (first, second, milliseconds) in segments)
+        {
+            var count = SampleRate * milliseconds / 1_000;
+            var fade = SampleRate * 5 / 1_000;
+            var voices = (first > 0 ? 1 : 0) + (second > 0 ? 1 : 0);
+            for (var index = 0; index < count; index++)
+            {
+                var time = (double)index / SampleRate;
+                var envelope = Math.Min(1.0, Math.Min(index, count - 1 - index) / (double)fade);
+                var value = (first > 0 ? Math.Sin(2 * Math.PI * first * time) : 0) + (second > 0 ? Math.Sin(2 * Math.PI * second * time) : 0);
+                samples.Add(voices == 0 ? 0f : (float)(Level * envelope * value / voices));
+            }
+        }
+
+        return [.. samples];
+    }
+}

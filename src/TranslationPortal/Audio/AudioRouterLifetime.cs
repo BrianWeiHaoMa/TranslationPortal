@@ -31,7 +31,7 @@ public sealed partial class AudioRouter
 
     /// <summary>
     /// Closes every stream Audio opened, leaving the virtual microphone silent, and ends its subscription to the edge.
-    /// A clip still playing is reported ended, lost with its endpoint, before this returns; after that nothing more is
+    /// A clip still playing, on either endpoint, is reported ended, lost with its endpoint, before this returns; after that nothing more is
     /// reported and no stream is opened, whatever is called or whatever notice the edge had already raised. Audio
     /// started on Windows also releases the edge it made. Called once the caller has stopped calling, never from the
     /// listener; a second call does nothing.
@@ -40,6 +40,7 @@ public sealed partial class AudioRouter
     {
         RenderLink? oldCable;
         CaptureLink? oldMicrophone;
+        HeadphonesLink? oldHeadphones;
         edge.EndpointsChanged -= EndpointsChanged;
         lock (deviceGate)
         {
@@ -53,15 +54,19 @@ public sealed partial class AudioRouter
                 shutDown = true;
                 (oldCable, cable) = (cable, null);
                 (oldMicrophone, microphone) = (microphone, null);
+                (oldHeadphones, headphones) = (headphones, null);
                 chosen = null;
+                headphonesChosen = null;
                 var notices = new List<Action<IAudioListener>>();
                 oldCable?.Mix?.Lose(notices);
+                oldHeadphones?.Mix?.Lose(notices);
                 outbox.PostAll(notices);
             }
 
             // Outside the state lock, which the edge's callbacks take: disposing waits for one in progress.
             oldCable?.Stream?.Dispose();
             oldMicrophone?.Stream?.Dispose();
+            oldHeadphones?.Stream?.Dispose();
         }
 
         // Returns only once every report, the clip's end included, has reached the listener, even through another

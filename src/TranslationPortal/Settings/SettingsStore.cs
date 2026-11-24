@@ -138,6 +138,9 @@ public sealed class SettingsStore
     public SettingsResult ChooseMicrophone(DeviceChoice microphone) =>
         Change(document => document with { Microphone = microphone });
 
+    public SettingsResult ChooseHeadphones(DeviceChoice headphones) =>
+        Change(document => document with { Headphones = headphones });
+
     public SettingsResult ChooseEngine(EngineName engine) =>
         Change(document => document with { Engine = engine });
 

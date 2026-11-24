@@ -54,6 +54,23 @@ public sealed class WindowsAudioEdgeTests
         Assert.Equal(heard, listener.Heard.Count);
     }
 
+    [Fact]
+    public void Audio_started_on_Windows_reports_headphones_it_cannot_find_missing_and_plays_nothing_on_them()
+    {
+        var listener = new RecordingListener();
+        var router = AudioRouter.StartOnWindows(new SystemClock(), listener);
+        var choice = new DeviceChoice(NoSuchEndpoint, "No Such Headphones");
+
+        router.ChooseHeadphones(choice);
+        var tookSound = router.PlaySound(ProductSound.HeadphonesTest);
+        router.PlayOnHeadphones(new Clip(1, [0.5f, 0.5f], 48_000, 1));
+        router.Shutdown();
+
+        Assert.Contains(new PresenceReport(AudioDevice.Headphones, choice, false), listener.Heard);
+        Assert.False(tookSound);
+        Assert.Contains((1L, ClipEnd.LostWithEndpoint), listener.Heard);
+    }
+
     [Theory]
     [InlineData(EndpointFlow.Render, "VB-Audio Virtual Cable", VirtualCableSide.Playback)]
     [InlineData(EndpointFlow.Capture, "VB-Audio Virtual Cable", VirtualCableSide.Recording)]

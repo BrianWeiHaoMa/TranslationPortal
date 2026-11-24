@@ -5,9 +5,9 @@ using TranslationPortal.Settings;
 namespace TranslationPortal.Audio;
 
 /// <summary>
-/// The Audio part above its Windows edge, as far as the outgoing direction needs it: the chosen microphone's captured
-/// sound, the virtual microphone with its two inputs (the microphone through one gain, and one clip at a time), and the
-/// presence of both devices (Composition Audio). Its caller (Directions) calls it from one thread; the edge calls it
+/// The Audio part above its Windows edge: the chosen microphone's captured sound, the virtual microphone with its two
+/// inputs (the microphone through one gain, and one clip at a time), the chosen headphones (the partial
+/// <c>AudioRouterHeadphones.cs</c>), and the presence of each (Composition Audio). Its caller (Directions) calls it from one thread; the edge calls it
 /// from its own. Whatever it reports reaches the listener in the order it happened, never while a lock is held.
 /// </summary>
 public sealed partial class AudioRouter
@@ -119,14 +119,12 @@ public sealed partial class AudioRouter
     /// </summary>
     public void Play(Clip clip)
     {
-        ArgumentNullException.ThrowIfNull(clip);
-        ArgumentNullException.ThrowIfNull(clip.Samples);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clip.SampleRate, nameof(clip));
-        CheckGain(clip.Gain, nameof(clip));
+        CheckClip(clip);
         RenderLink? link;
         lock (stateGate)
         {
             RefuseSecondClip();
+            RefuseClipIdInUse(clip.Id);
             link = cable is { Failed: false, Mix: not null } ? cable : null;
         }
 
@@ -161,6 +159,14 @@ public sealed partial class AudioRouter
         }
 
         outbox.Drain();
+    }
+
+    private static void CheckClip(Clip clip)
+    {
+        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(clip.Samples);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(clip.SampleRate, nameof(clip));
+        CheckGain(clip.Gain, nameof(clip));
     }
 
     private static void CheckGain(double level, string name)
@@ -202,10 +208,10 @@ public sealed partial class AudioRouter
     }
 
     /// <summary>
-    /// Brings both devices' streams in line with what Windows lists and reports presence: a stream that failed, or whose
+    /// Brings every device's streams in line with what Windows lists and reports presence: a stream that failed, or whose
     /// endpoint went or is no longer the one meant, is closed, and the endpoint meant now is opened. Under deviceGate.
     /// </summary>
-    private void Reconcile(bool answerMicrophone)
+    private void Reconcile(bool answerMicrophone, bool answerHeadphones = false)
     {
         if (IsShutDown())
         {
@@ -267,6 +273,8 @@ public sealed partial class AudioRouter
                 ReportMicrophone(microphone is { Failed: false }, answerMicrophone);
             }
         }
+
+        ReconcileHeadphones(active, answerHeadphones);
     }
 
     private RenderLink? CurrentCable()
@@ -447,6 +455,10 @@ public sealed partial class AudioRouter
             else if (link == microphone)
             {
                 ReportMicrophone(false, answer: false);
+            }
+            else if (link == headphones)
+            {
+                HeadphonesFailed();
             }
         }
 
