@@ -1,0 +1,40 @@
+using System.Reflection;
+using TranslationPortal.Audio;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Audio;
+
+/// <summary>Only Audio reaches its Windows edge, and the virtual microphone keeps exactly its two inputs (R2).</summary>
+public sealed class AudioOwnershipTests
+{
+    [Fact]
+    public void No_product_source_outside_audio_names_the_windows_edge()
+    {
+        var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
+        var audioFolder = Path.Combine(product, "Audio") + Path.DirectorySeparatorChar;
+
+        var offenders = Directory.EnumerateFiles(product, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.StartsWith(audioFolder, StringComparison.OrdinalIgnoreCase))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(path => File.ReadAllText(path).Contains("Audio.Edge", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(RepositoryRoot.Path, path))
+            .ToList();
+
+        Assert.NotEmpty(Directory.EnumerateFiles(Path.Combine(audioFolder, "Edge"), "*.cs"));
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void The_virtual_microphones_only_inputs_are_the_microphone_gain_and_the_clip()
+    {
+        var operations = typeof(AudioRouter)
+            .GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            .Select(method => method.Name)
+            .Order()
+            .ToList();
+
+        Assert.Equal(
+            ["ChooseMicrophone", "ConfirmMicrophoneGainThrough", "OpenMicrophoneCapture", "Play", "SetMicrophoneGain", "Stop"],
+            operations);
+    }
+}

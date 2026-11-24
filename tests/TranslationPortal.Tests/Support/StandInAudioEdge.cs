@@ -1,0 +1,309 @@
+using TranslationPortal.Audio.Edge;
+using TranslationPortal.Clock;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// The stand-in for Audio's Windows edge (R8), behaving as a real endpoint does. Time moves only through
+/// <see cref="Advance"/>, in periods of <see cref="Period"/>. A microphone delivers each period's frames only once the
+/// whole period has been captured, so sound reaches Audio after it was captured. A playback endpoint is handed frames
+/// <see cref="RenderAhead"/> before it plays them and says when each began to play, so what was handed, what played,
+/// and when are three separate facts a check can read.
+/// </summary>
+public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
+{
+    public static readonly TimeSpan Period = TimeSpan.FromMilliseconds(10);
+    public static readonly TimeSpan RenderAhead = TimeSpan.FromMilliseconds(20);
+    public static readonly AudioFormat Stereo48k = new(48_000, 2);
+    public static readonly AudioFormat Mono48k = new(48_000, 1);
+
+    private readonly List<StandInEndpoint> endpoints = [];
+    private readonly List<StandInStream> running = [];
+
+    public event Action? EndpointsChanged;
+
+    public StandInClock Clock { get; } = clock;
+
+    /// <summary>The identifier of every stream opened, in order.</summary>
+    public List<string> Opened { get; } = [];
+
+    public StandInEndpoint AddMicrophone(string id, string name, AudioFormat? format = null) =>
+        Add(new AudioEndpoint(id, name, EndpointFlow.Capture), format ?? Mono48k);
+
+    /// <summary>VB-CABLE: its recording endpoint, then its playback endpoint, which the virtual microphone plays to and which is returned.</summary>
+    public StandInEndpoint AddVirtualCable(AudioFormat? format = null)
+    {
+        CableRecording = Add(new AudioEndpoint("cable-recording", "CABLE Output (VB-Audio Virtual Cable)", EndpointFlow.Capture, VirtualCableSide.Recording), Stereo48k);
+        return Add(new AudioEndpoint("cable-playback", "CABLE Input (VB-Audio Virtual Cable)", EndpointFlow.Render, VirtualCableSide.Playback), format ?? Stereo48k);
+    }
+
+    /// <summary>VB-CABLE's recording endpoint, once <see cref="AddVirtualCable"/> has added it.</summary>
+    public StandInEndpoint? CableRecording { get; private set; }
+
+    public IReadOnlyList<AudioEndpoint> ActiveEndpoints() =>
+        endpoints.Where(endpoint => endpoint.IsActive).Select(endpoint => endpoint.Endpoint).ToList();
+
+    public IEdgeStream OpenCapture(string endpointId, ICaptureTarget target) =>
+        Open(endpointId, EndpointFlow.Capture, endpoint => new StandInStream(this, endpoint, target, null));
+
+    public IEdgeStream OpenRender(string endpointId, IRenderSource source) =>
+        Open(endpointId, EndpointFlow.Render, endpoint => new StandInStream(this, endpoint, null, source));
+
+    /// <summary>Moves the clock by <paramref name="span"/>, a period at a time, running every started stream at each step.</summary>
+    public void Advance(TimeSpan span)
+    {
+        while (span > TimeSpan.Zero)
+        {
+            var step = span < Period ? span : Period;
+            Clock.Advance(step);
+            span -= step;
+
+            // Capture before render, as a real capture packet precedes the render period that could carry it.
+            foreach (var stream in running.Where(stream => stream.Target is not null).ToList())
+            {
+                stream.Step();
+            }
+
+            foreach (var stream in running.Where(stream => stream.Source is not null).ToList())
+            {
+                stream.Step();
+            }
+        }
+    }
+
+    internal void RaiseEndpointsChanged() => EndpointsChanged?.Invoke();
+
+    internal void Started(StandInStream stream) => running.Add(stream);
+
+    internal void Ended(StandInStream stream) => running.Remove(stream);
+
+    private StandInEndpoint Add(AudioEndpoint endpoint, AudioFormat format)
+    {
+        var added = new StandInEndpoint(this, endpoint, format);
+        endpoints.Add(added);
+        RaiseEndpointsChanged();
+        return added;
+    }
+
+    private StandInStream Open(string endpointId, EndpointFlow flow, Func<StandInEndpoint, StandInStream> make)
+    {
+        var endpoint = endpoints.SingleOrDefault(endpoint => endpoint.IsActive && endpoint.Endpoint.Id == endpointId && endpoint.Endpoint.Flow == flow)
+            ?? throw new AudioEdgeException($"No active {flow} endpoint {endpointId}.");
+        if (endpoint.RefusesToOpen)
+        {
+            throw new AudioEdgeException($"Windows refused to open {endpointId}.");
+        }
+
+        Opened.Add(endpointId);
+        var stream = make(endpoint);
+        endpoint.Stream = stream;
+        return stream;
+    }
+}
+
+/// <summary>One endpoint of the stand-in edge, and the records of its latest stream.</summary>
+public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoint, AudioFormat format)
+{
+    public AudioEndpoint Endpoint { get; } = endpoint;
+
+    public AudioFormat Format { get; } = format;
+
+    public bool IsActive { get; private set; } = true;
+
+    /// <summary>While true, Windows refuses to open a stream on it.</summary>
+    public bool RefusesToOpen { get; set; }
+
+    /// <summary>The latest stream opened on it, or null.</summary>
+    public StandInStream? Stream { get; internal set; }
+
+    /// <summary>Every frame handed to the latest stream, interleaved, frame n at index n × channels.</summary>
+    public float[] Handed => Stream?.HandedSamples.ToArray() ?? [];
+
+    /// <summary>How many of the handed frames have begun to play.</summary>
+    public long PlayedFrames => Stream?.PlayedFrames ?? 0;
+
+    public int FramesHanded => Handed.Length / Format.Channels;
+
+    /// <summary>The instant frame <paramref name="frame"/> of the latest stream was captured or began to play.</summary>
+    public Instant InstantOfFrame(long frame) => Stream!.StartedAt.PlusFrames(frame, Format.SampleRate);
+
+    /// <summary>Sound reaching the microphone from the next frame it has not yet begun to capture; returns that frame's instant.</summary>
+    public Instant Feed(float[] interleaved)
+    {
+        var stream = Stream is { IsRunning: true } running ? running : throw new InvalidOperationException("No running capture stream.");
+        return stream.Feed(interleaved);
+    }
+
+    /// <summary>The endpoint goes (unplugged, disabled): its stream fails and Windows reports the change (S7).</summary>
+    public void Remove()
+    {
+        IsActive = false;
+        Stream?.Fail();
+        edge.RaiseEndpointsChanged();
+    }
+
+    /// <summary>The endpoint comes back.</summary>
+    public void Return()
+    {
+        IsActive = true;
+        edge.RaiseEndpointsChanged();
+    }
+
+    /// <summary>Its stream fails while Windows still lists the endpoint active.</summary>
+    public void FailStream() => Stream?.Fail();
+}
+
+/// <summary>One stream of the stand-in edge.</summary>
+public sealed class StandInStream : IEdgeStream
+{
+    private readonly StandInAudioEdge edge;
+    private readonly StandInEndpoint endpoint;
+    private readonly List<float> air = [];
+    private long delivered;
+    private long reportedPlayed = -1;
+    private bool started;
+    private bool ended;
+
+    internal StandInStream(StandInAudioEdge edge, StandInEndpoint endpoint, ICaptureTarget? target, IRenderSource? source)
+    {
+        this.edge = edge;
+        this.endpoint = endpoint;
+        Target = target;
+        Source = source;
+        Format = endpoint.Format;
+    }
+
+    public AudioFormat Format { get; }
+
+    public ICaptureTarget? Target { get; }
+
+    public IRenderSource? Source { get; }
+
+    public Instant StartedAt { get; private set; }
+
+    public bool IsRunning => started && !ended;
+
+    public bool IsDisposed { get; private set; }
+
+    public List<float> HandedSamples { get; } = [];
+
+    public long PlayedFrames => reportedPlayed + 1;
+
+    public void Start()
+    {
+        if (started || ended)
+        {
+            throw new InvalidOperationException("Started twice, or after it ended.");
+        }
+
+        started = true;
+        StartedAt = edge.Clock.Now;
+        edge.Started(this);
+        if (Source is not null)
+        {
+            FillAhead(0);
+        }
+    }
+
+    public void Dispose()
+    {
+        IsDisposed = true;
+        End();
+    }
+
+    internal Instant Feed(float[] interleaved)
+    {
+        var next = Math.Max(delivered + (air.Count / Format.Channels), ElapsedFrames());
+        while (delivered + (air.Count / Format.Channels) < next)
+        {
+            air.AddRange(new float[Format.Channels]);
+        }
+
+        air.AddRange(interleaved);
+        return StartedAt.PlusFrames(next, Format.SampleRate);
+    }
+
+    internal void Fail()
+    {
+        if (!IsRunning)
+        {
+            return;
+        }
+
+        End();
+        if (Target is not null)
+        {
+            Target.Failed();
+        }
+        else
+        {
+            Source!.Failed();
+        }
+    }
+
+    internal void Step()
+    {
+        if (!IsRunning)
+        {
+            return;
+        }
+
+        if (Target is not null)
+        {
+            // Only whole periods are delivered, each once all of it has been captured.
+            var periodFrames = Format.SampleRate * StandInAudioEdge.Period.Ticks / TimeSpan.TicksPerSecond;
+            var due = ElapsedFrames() / periodFrames * periodFrames;
+            if (due > delivered)
+            {
+                var count = (int)(due - delivered) * Format.Channels;
+                var block = new float[count];
+                var fromAir = Math.Min(count, air.Count);
+                air.CopyTo(0, block, 0, fromAir);
+                air.RemoveRange(0, fromAir);
+                var first = StartedAt.PlusFrames(delivered, Format.SampleRate);
+                delivered = due;
+                Target.Captured(block, first);
+            }
+
+            return;
+        }
+
+        var playing = ElapsedFrames();
+        if (playing > reportedPlayed && playing < HandedSamples.Count / Format.Channels)
+        {
+            reportedPlayed = playing;
+            Source!.Played(playing, StartedAt.PlusFrames(playing, Format.SampleRate));
+        }
+
+        if (IsRunning)
+        {
+            FillAhead(playing);
+        }
+    }
+
+    /// <summary>The frame whose capture or play begins at or just before now.</summary>
+    private long ElapsedFrames() => (edge.Clock.Now - StartedAt).Ticks * Format.SampleRate / TimeSpan.TicksPerSecond;
+
+    private void FillAhead(long playing)
+    {
+        var aheadFrames = Format.SampleRate * StandInAudioEdge.RenderAhead.Ticks / TimeSpan.TicksPerSecond;
+        var wanted = playing + aheadFrames - (HandedSamples.Count / Format.Channels);
+        if (wanted <= 0)
+        {
+            return;
+        }
+
+        var buffer = new float[wanted * Format.Channels];
+        Source!.Fill(buffer);
+        HandedSamples.AddRange(buffer);
+    }
+
+    private void End()
+    {
+        if (!ended)
+        {
+            ended = true;
+            edge.Ended(this);
+        }
+    }
+}

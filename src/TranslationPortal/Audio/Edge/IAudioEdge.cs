@@ -1,0 +1,104 @@
+using TranslationPortal.Clock;
+
+namespace TranslationPortal.Audio.Edge;
+
+/// <summary>Whether an endpoint records (a microphone, VB-CABLE's recording side) or plays.</summary>
+public enum EndpointFlow
+{
+    Capture,
+    Render,
+}
+
+/// <summary>Which side of VB-CABLE an endpoint is, if either (P1, S2).</summary>
+public enum VirtualCableSide
+{
+    None,
+
+    /// <summary>The playback endpoint the virtual microphone plays to.</summary>
+    Playback,
+
+    /// <summary>The recording endpoint a call app lists as the virtual microphone.</summary>
+    Recording,
+}
+
+/// <summary>An audio endpoint Windows lists as active. Recognising VB-CABLE's two endpoints is the edge's.</summary>
+public sealed record AudioEndpoint(string Id, string Name, EndpointFlow Flow, VirtualCableSide CableSide = VirtualCableSide.None);
+
+/// <summary>A stream's shared-mode format: interleaved 32-bit float frames of <see cref="Channels"/> samples.</summary>
+public readonly record struct AudioFormat(int SampleRate, int Channels)
+{
+    public static AudioFormat Mono16k { get; } = new(16_000, 1);
+}
+
+/// <summary>Windows refused to open or start a stream.</summary>
+public sealed class AudioEdgeException(string message) : Exception(message);
+
+/// <summary>
+/// The Windows edge of Audio: the only code that opens a Windows audio object (R2), WASAPI in shared mode. Everything
+/// above it is Audio's and runs on stand-ins in the checks (R8). The edge may call back on its own threads; it never
+/// calls a target or source before <see cref="IEdgeStream.Start"/> or after the stream is disposed. Every instant it
+/// reports is read from the clock it was handed (R7).
+/// </summary>
+public interface IAudioEdge
+{
+    /// <summary>The endpoints Windows lists as active now, of both flows.</summary>
+    IReadOnlyList<AudioEndpoint> ActiveEndpoints();
+
+    /// <summary>
+    /// Raised whenever an endpoint is added, removed, enabled, or disabled (S7), on a thread from which Audio may open
+    /// and close streams. Audio reads <see cref="ActiveEndpoints"/> again when it fires.
+    /// </summary>
+    event Action EndpointsChanged;
+
+    /// <summary>Opens a capture stream on the endpoint with this identifier, not yet started; throws <see cref="AudioEdgeException"/>.</summary>
+    IEdgeStream OpenCapture(string endpointId, ICaptureTarget target);
+
+    /// <summary>
+    /// Opens a render stream on the endpoint with this identifier, not yet started; throws <see cref="AudioEdgeException"/>.
+    /// The stream is opened on the identifier, never through a communications role, and opts out of ducking (S14).
+    /// </summary>
+    IEdgeStream OpenRender(string endpointId, IRenderSource source);
+}
+
+/// <summary>An open stream. Disposing it stops and releases it; no call reaches its target or source afterwards.</summary>
+public interface IEdgeStream : IDisposable
+{
+    AudioFormat Format { get; }
+
+    /// <summary>Starts the stream; throws <see cref="AudioEdgeException"/>. A render stream asks its source to fill its buffer first.</summary>
+    void Start();
+}
+
+/// <summary>What a capture stream delivers to.</summary>
+public interface ICaptureTarget
+{
+    /// <summary>
+    /// Frames captured, in the stream's format, after their last frame was captured. Frames are contiguous for the
+    /// life of the stream and frame n was captured at the first block's instant plus n frames: the edge keeps that true,
+    /// filling a gap Windows reports with silence and correcting for the device clock's drift from the clock it was
+    /// handed. <paramref name="firstFrame"/> is the instant this block's first frame was captured.
+    /// </summary>
+    void Captured(ReadOnlySpan<float> frames, Instant firstFrame);
+
+    /// <summary>The stream failed, as when its endpoint went (S7); nothing more arrives from it.</summary>
+    void Failed();
+}
+
+/// <summary>What a render stream plays from.</summary>
+public interface IRenderSource
+{
+    /// <summary>
+    /// Fill <paramref name="frames"/>, in the stream's format, with the next frames to play. What is written here is
+    /// handed to Windows and plays out within the device's own delay; nothing recalls it.
+    /// </summary>
+    void Fill(Span<float> frames);
+
+    /// <summary>
+    /// Frame <paramref name="frame"/> of the stream (counting every frame ever filled, from 0) began to play at
+    /// <paramref name="at"/>, and every frame before it had. Reported after the fact, with frame never decreasing.
+    /// </summary>
+    void Played(long frame, Instant at);
+
+    /// <summary>The stream failed, as when its endpoint went (S7); nothing more is filled or played.</summary>
+    void Failed();
+}

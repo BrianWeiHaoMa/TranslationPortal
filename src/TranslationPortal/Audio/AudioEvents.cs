@@ -1,0 +1,64 @@
+using TranslationPortal.Clock;
+using TranslationPortal.Settings;
+
+namespace TranslationPortal.Audio;
+
+/// <summary>
+/// What Audio hands its caller (Directions), in the order it happened. Calls come on Audio's or the edge's threads, one at
+/// a time; the listener queues them onto its own thread and never blocks.
+/// </summary>
+public interface IAudioListener
+{
+    /// <summary>A block of the chosen microphone's sound, while the caller keeps the capture open.</summary>
+    void MicrophoneCaptured(CapturedBlock block);
+
+    /// <summary>A device's presence: the virtual microphone's from the start, the chosen microphone's from when it is chosen.</summary>
+    void PresenceChanged(PresenceReport report);
+
+    /// <summary>The clip's first sample began to play at the virtual-microphone endpoint at <paramref name="at"/>.</summary>
+    void ClipStarted(long clipId, Instant at);
+
+    /// <summary>The clip ended, once, when nothing more of it can play; after its start if it had one.</summary>
+    void ClipEnded(long clipId, ClipEnd end);
+}
+
+/// <summary>
+/// Mono 16 kHz samples of the microphone, the first captured at <see cref="First"/>. While the capture stays open the
+/// blocks are contiguous: each block's first instant is the one before it plus its length.
+/// </summary>
+public sealed record CapturedBlock(float[] Samples, Instant First)
+{
+    public const int SampleRate = 16_000;
+
+    /// <summary>The instant the last sample was captured.</summary>
+    public Instant Last => First.PlusFrames(Samples.Length - 1, SampleRate);
+
+    /// <summary>The instant just after the last sample: the next block's <see cref="First"/>.</summary>
+    public Instant End => First.PlusFrames(Samples.Length, SampleRate);
+}
+
+public enum AudioDevice
+{
+    Microphone,
+    VirtualMicrophone,
+}
+
+/// <summary>
+/// A device present or missing. For the microphone, <see cref="Microphone"/> names the choice the report is about, so a
+/// report about a microphone no longer chosen can be told apart; for the virtual microphone it is null.
+/// </summary>
+public sealed record PresenceReport(AudioDevice Device, DeviceChoice? Microphone, bool IsPresent);
+
+/// <summary>How a clip ended.</summary>
+public enum ClipEnd
+{
+    PlayedWhole,
+    Stopped,
+    LostWithEndpoint,
+}
+
+/// <summary>
+/// One clip for the virtual microphone: mono 32-bit float samples at their own rate, a gain from 0 to 1, and the
+/// identifier its start, end, and stop name. Audio converts it to the endpoint's format.
+/// </summary>
+public sealed record Clip(long Id, float[] Samples, int SampleRate, double Gain);
