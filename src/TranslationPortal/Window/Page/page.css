@@ -1,4 +1,4 @@
-/* The page's look: dark tokens, the status header, the mode control, and the engine chip. */
+/* The page's look: dark tokens, the status header, the mode control, the engine chip, the setback, the side cards, and the transcript. */
 :root {
   color-scheme: dark;
   --bg: #0f1318;
@@ -16,6 +16,7 @@
   --amber: #f2b544;
   --amber-fill: #f2b544;
   --amber-ink: #2a1d03;
+  --red: #ff8a8a;
   --red-soft: rgba(255, 107, 107, .13);
   --red-line: rgba(255, 107, 107, .4);
   --blue: #7db4ff;
@@ -96,13 +97,70 @@ p { margin: 0; }
 .tag:empty { display: none; }
 .tag.is-local { background: var(--surface-3); color: var(--text-2); }
 .tag.is-cloud { background: var(--blue-soft); color: var(--blue); }
-.view { padding: 20px; }
-.refusal {
-  max-width: 720px;
+.view { display: flex; flex-direction: column; gap: 12px; padding: 20px; min-height: 0; }
+.refusal, .own-voice, .note {
   padding: 10px 14px;
   border: 1px solid var(--red-line);
   border-radius: 10px;
   background: var(--red-soft);
   color: var(--text);
 }
+.refusal-title { font-weight: 600; }
+.lacks { margin: 6px 0 0; padding-left: 18px; }
+.lacks .remedy { color: var(--text-2); }
+.own-voice { border-color: var(--amber); background: rgba(242, 181, 68, .12); }
+.note { border-color: var(--border-strong); background: var(--surface); }
+[hidden] { display: none !important; }
+a { color: var(--teal); }
 .waiting { color: var(--text-3); }
+.session { display: grid; grid-template-columns: 1fr 300px; gap: 16px; flex: 1; min-height: 0; }
+.transcript-pane, .side-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+.transcript-pane { display: flex; flex-direction: column; min-height: 0; padding: 14px 16px; }
+.pane-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.pane-head h1 { margin: 0; font-size: 15px; }
+.muted { color: var(--text-3); font-size: 12px; }
+.end { margin-left: auto; }
+.button {
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 7px;
+  background: var(--surface-3);
+  color: var(--text);
+  font: 500 13px var(--font);
+  cursor: pointer;
+}
+.button:disabled { cursor: default; opacity: .5; }
+.button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.transcript-empty { color: var(--text-3); }
+.transcript { flex: 1; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.entry {
+  display: grid;
+  grid-template-columns: 90px 1fr auto;
+  gap: 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--teal);
+  border-bottom: 1px solid var(--border);
+}
+.entry.in { border-left-color: #a78bfa; }
+.entry-dir { color: var(--text-3); font-size: 12px; font-weight: 600; }
+.entry-texts { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.line.recognized { color: var(--text-2); }
+.cause, .cause-name { color: var(--red); }
+.cause-name { font-size: 12px; font-weight: 600; }
+.entry-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; white-space: nowrap; }
+.outcome { padding: 1px 8px; border-radius: 6px; font-weight: 600; }
+.outcome.voiced, .outcome.pending { padding: 0; color: var(--text-2); font-weight: 500; }
+.outcome.cut-short { background: rgba(242, 181, 68, .16); color: var(--amber); }
+.outcome.not-voiced { background: var(--surface-3); color: var(--text-2); }
+.outcome.failed { background: var(--red-soft); color: var(--red); }
+.delay { color: var(--text-3); }
+.side { display: flex; flex-direction: column; gap: 12px; }
+.side-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
+.side-card h2 { margin: 0 0 4px; font-size: 13px; color: var(--text-2); }
+.side-card .remedy { color: var(--text-3); font-size: 13px; }
+.says.is-missing { color: var(--red); }

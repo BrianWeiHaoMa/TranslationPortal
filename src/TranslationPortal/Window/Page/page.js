@@ -1,7 +1,8 @@
 'use strict';
 
 // The page shows only what the host sends it and keeps nothing between runs. It tells the host once it listens, sends
-// each switch the user asks for as an intent, and shows the mode only as a view from the host says it is.
+// each switch and cancel the user asks for as an intent, and shows the mode only as a view from the host says it is.
+// Every text the host sends is put on the page as text, never as markup, so a translation shows exactly as voiced (G18).
 (() => {
   const webview = window.chrome && window.chrome.webview;
   const modeButtons = Array.from(document.querySelectorAll('.mode [data-mode]'));
@@ -9,7 +10,17 @@
   const engineName = document.getElementById('engine-name');
   const engineKind = document.getElementById('engine-kind');
   const refusal = document.getElementById('refusal');
+  const refusalTitle = document.getElementById('refusal-title');
+  const refusalItems = document.getElementById('refusal-items');
+  const ownVoice = document.getElementById('own-voice');
+  const note = document.getElementById('note');
   const waiting = document.getElementById('waiting');
+  const cancel = document.getElementById('cancel');
+  const transcript = document.getElementById('transcript');
+  const transcriptEmpty = document.getElementById('transcript-empty');
+  const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
+  const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
+  const microphoneName = document.getElementById('microphone-name');
 
   const nowWords = {
     'off': 'call hears nothing',
@@ -17,17 +28,85 @@
     'translating': 'call hears the translation',
   };
 
+  const outcomeWords = {
+    'voiced': 'Voiced',
+    'cut-short': 'Cut short',
+    'not-voiced': 'Not voiced',
+    'failed': 'Failed',
+  };
+
+  // Each entry shown, by number: its row and the revision it shows.
+  const shown = new Map();
+  // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
+  const modeIntents = new Set();
   let nextIntent = 1;
 
+  function element(tag, className, text) {
+    const made = document.createElement(tag);
+    if (className) {
+      made.className = className;
+    }
+    if (text !== undefined && text !== null) {
+      made.textContent = text;
+    }
+    return made;
+  }
+
+  // A remedy as text, the web address the host names in it, if any, as a link; the host's navigation rule sends a web
+  // address to the user's browser and lets nothing else leave the app's own files.
+  function fillRemedy(target, words) {
+    target.replaceChildren();
+    const address = typeof words.address === 'string' ? words.address : null;
+    const at = address ? words.remedy.indexOf(address) : -1;
+    if (at < 0) {
+      target.textContent = words.remedy;
+      return;
+    }
+    const link = element('a', null, address);
+    link.href = address;
+    target.append(words.remedy.slice(0, at), link, words.remedy.slice(at + address.length));
+  }
+
+  function showSetback(setback) {
+    refusal.hidden = !setback;
+    refusalItems.replaceChildren();
+    if (!setback) {
+      refusalTitle.textContent = '';
+      return;
+    }
+    refusalTitle.textContent = setback.title;
+    for (const item of setback.items) {
+      const row = element('li', 'lack');
+      row.dataset.lack = item.lack;
+      const remedy = element('span', 'remedy');
+      fillRemedy(remedy, item);
+      row.append(element('span', 'says', item.says), ' ', remedy);
+      refusalItems.append(row);
+    }
+  }
+
   function showView(view) {
-    const mode = view.outgoing.mode;
+    const outgoing = view.outgoing;
+    const mode = outgoing.mode;
     for (const button of modeButtons) {
       button.disabled = false;
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     }
-    const ownVoice = mode === 'pass-through' || (mode === 'translating' && view.outgoing.carriesOwnVoice);
-    outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoice ? 'call hears your own voice and the translation' : nowWords[mode]);
-    outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoice ? ' is-own-voice' : '');
+    const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
+    outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call hears your own voice and the translation' : nowWords[mode]);
+    outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
+    ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
+    cancel.disabled = mode !== 'translating';
+    showSetback(outgoing.setback);
+
+    virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
+    virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
+    fillRemedy(virtualMicrophoneRemedy, view.virtualMicrophone);
+    const microphone = view.microphone.name;
+    const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
+    microphoneName.textContent = microphone === null ? 'No microphone is chosen.' : microphone + (microphoneMissing ? ' · not connected' : '');
+    microphoneName.className = 'says' + (microphoneMissing ? ' is-missing' : '');
+
     engineName.textContent = view.engine.label;
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
@@ -35,8 +114,86 @@
   }
 
   function showAnswer(answer) {
-    refusal.hidden = answer.accepted;
-    refusal.textContent = answer.accepted ? '' : answer.reason;
+    const covered = modeIntents.delete(answer.id);
+    note.hidden = answer.accepted || covered;
+    note.textContent = note.hidden ? '' : answer.reason;
+  }
+
+  function progressWords(entry) {
+    if (entry.outcome) {
+      return outcomeWords[entry.outcome];
+    }
+    if (entry.delayMilliseconds !== null) {
+      return 'Voicing';
+    }
+    if (entry.translated !== null) {
+      return 'Waiting to be voiced';
+    }
+    return entry.recognized !== null ? 'Translating' : 'Recognizing';
+  }
+
+  function entryRow(entry) {
+    const id = 'entry-' + entry.number;
+    const row = element('li', 'entry ' + (entry.direction === 'outgoing' ? 'out' : 'in'));
+    row.id = id;
+    row.dataset.number = String(entry.number);
+    row.dataset.revision = String(entry.revision);
+    row.append(element('div', 'entry-dir', entry.direction === 'outgoing' ? 'Outgoing' : 'Incoming'));
+
+    const texts = element('div', 'entry-texts');
+    for (const [part, text] of [['recognized', entry.recognized], ['translated', entry.translated]]) {
+      if (text !== null) {
+        const line = element('p', 'line ' + part, text);
+        line.id = id + '-' + part;
+        texts.append(line);
+      }
+    }
+    if (entry.failure) {
+      const name = entry.failure.cause;
+      const causeName = element('p', 'cause-name', name.charAt(0).toUpperCase() + name.slice(1));
+      causeName.id = id + '-cause-name';
+      const cause = element('p', 'cause', entry.failure.sentence);
+      cause.id = id + '-cause';
+      texts.append(causeName, cause);
+    }
+    row.append(texts);
+
+    const meta = element('div', 'entry-meta');
+    const outcome = element('span', 'outcome ' + (entry.outcome || 'pending'), progressWords(entry));
+    outcome.id = id + '-outcome';
+    meta.append(outcome);
+    if (entry.delayMilliseconds !== null) {
+      const delay = element('span', 'delay', (entry.delayMilliseconds / 1000).toFixed(1) + ' s delay');
+      delay.id = id + '-delay';
+      meta.append(delay);
+    }
+    row.append(meta);
+    return row;
+  }
+
+  // Shows the entry unless a later revision of it is already shown, then acknowledges the revision the page shows: the
+  // acknowledgment follows the document showing it, so nothing is voiced that the page does not show (G18).
+  function showEntry(entry) {
+    const current = shown.get(entry.number);
+    if (current && current.revision > entry.revision) {
+      return;
+    }
+    if (!current || current.revision < entry.revision) {
+      const row = entryRow(entry);
+      if (current) {
+        current.row.replaceWith(row);
+      } else {
+        const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);
+        transcript.insertBefore(row, later || null);
+      }
+      shown.set(entry.number, { revision: entry.revision, row });
+      transcriptEmpty.hidden = true;
+      // The newest entry is kept in view, as the transcript scrolls.
+      if (row === transcript.lastElementChild) {
+        row.scrollIntoView({ block: 'nearest' });
+      }
+    }
+    webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
   }
 
   if (!webview) {
@@ -50,14 +207,23 @@
       showView(message);
     } else if (message.type === 'answer') {
       showAnswer(message);
+    } else if (message.type === 'entry') {
+      showEntry(message);
     }
   });
 
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
-      webview.postMessage({ type: 'intent', id: nextIntent++, name: 'outgoing-mode', arguments: { mode: button.dataset.mode } });
+      const id = nextIntent++;
+      modeIntents.add(id);
+      webview.postMessage({ type: 'intent', id, name: 'outgoing-mode', arguments: { mode: button.dataset.mode } });
     });
   }
+
+  // Cancels as the cancel hotkey does (G12).
+  cancel.addEventListener('click', () => {
+    webview.postMessage({ type: 'intent', id: nextIntent++, name: 'cancel', arguments: {} });
+  });
 
   webview.postMessage({ type: 'loaded' });
 })();

@@ -15,6 +15,9 @@ public interface IAudioListener
     /// <summary>A device's presence: the virtual microphone's from the start, the chosen microphone's from when it is chosen.</summary>
     void PresenceChanged(PresenceReport report);
 
+    /// <summary>What Windows lists of VB-CABLE, from the start and at every change; reported before the presence it explains.</summary>
+    void VirtualCableListed(VirtualCableListing listing);
+
     /// <summary>The clip's first sample began to play at the virtual-microphone endpoint at <paramref name="at"/>.</summary>
     void ClipStarted(long clipId, Instant at);
 

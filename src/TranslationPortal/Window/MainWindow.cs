@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
@@ -12,7 +13,7 @@ namespace TranslationPortal.Window;
 /// </summary>
 public sealed class MainWindow : Form
 {
-    private readonly WebView2 control = new() { Dock = DockStyle.Fill };
+    private WebView2 control = new() { Dock = DockStyle.Fill };
     private readonly WindowHost host;
     private readonly string pageFolder;
     private readonly string dataFolder;
@@ -76,6 +77,7 @@ public sealed class MainWindow : Form
             // The G2, N3 entry and S9: no crash data to Microsoft, no autofill, no password saving.
             var options = new CoreWebView2EnvironmentOptions { IsCustomCrashReportingEnabled = true };
             var environment = await CoreWebView2Environment.CreateAsync(null, dataFolder, options);
+            DeleteFailureReports(environment.FailureReportFolderPath);
             await control.EnsureCoreWebView2Async(environment);
             var core = control.CoreWebView2;
             core.Settings.IsGeneralAutofillEnabled = false;
@@ -98,8 +100,12 @@ public sealed class MainWindow : Form
                 }
             };
             core.WebMessageReceived += (_, args) => host.Receive(args.WebMessageAsJson);
-            core.ProcessFailed += (_, args) => PageFailed(core, args.ProcessFailedKind);
-            host.ConnectPage(core.PostWebMessageAsJson);
+            core.ProcessFailed += (_, args) =>
+            {
+                DeleteFailureReports(environment.FailureReportFolderPath);
+                PageFailed(core, args.ProcessFailedKind);
+            };
+            host.ConnectPage(text => SendToPage(core, text));
             core.Navigate(WindowNavigation.PageAddress.AbsoluteUri);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -108,18 +114,64 @@ public sealed class MainWindow : Form
         }
     }
 
-    // The page's process failing loses what it showed: it is loaded again and, once it says so, sent everything again.
-    private void PageFailed(CoreWebView2 core, CoreWebView2ProcessFailedKind kind)
+    // The page's process failing loses what it showed: the host has it loaded again and, once it says so, Directions sends
+    // it everything again (G18).
+    private void PageFailed(CoreWebView2 core, CoreWebView2ProcessFailedKind kind) => host.PageFailed(() =>
     {
-        host.DisconnectPage();
-        if (kind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
+        if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited)
         {
-            Failed?.Invoke("TranslationPortal's window stopped working.");
+            core.Navigate(WindowNavigation.PageAddress.AbsoluteUri);
             return;
         }
 
-        host.ConnectPage(core.PostWebMessageAsJson);
-        core.Navigate(WindowNavigation.PageAddress.AbsoluteUri);
+        // The browser's process took every process of the control with it: only a new control shows the page again.
+        host.DisconnectPage();
+        Controls.Remove(control);
+        control.Dispose();
+        control = new WebView2 { Dock = DockStyle.Fill };
+        Controls.Add(control);
+        _ = ShowPage();
+    });
+
+    // A crashed process of the control can leave a dump of its memory, which holds the transcript's text, in the failure
+    // report folder (WebView2 SDK 1.0.4314.35: "Most crashes will generate dumps" there); nothing captured is kept (N3).
+    // A dump still being written is left for the next failure or start.
+    private static void DeleteFailureReports(string folder)
+    {
+        try
+        {
+            if (!Directory.Exists(folder))
+            {
+                return;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    File.Delete(file);
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                {
+                }
+            }
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    // A message reaching the control as its processes fail is lost, as one sent while no page listens is: the page loaded
+    // again is sent everything again (G18).
+    private static void SendToPage(CoreWebView2 core, string text)
+    {
+        try
+        {
+            core.PostWebMessageAsJson(text);
+        }
+        catch (Exception e) when (e is InvalidOperationException or COMException)
+        {
+        }
     }
 
     private static void KeepToPage(string address, Action refuse)

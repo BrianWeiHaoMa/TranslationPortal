@@ -23,6 +23,7 @@ public sealed class DirectionsPart : IDisposable
     private readonly IDirectionsListener listener;
     private readonly DirectionsThread thread = new();
     private readonly Action engineChanged;
+    private readonly Transcript transcript;
     private readonly OutgoingUtterances outgoing;
 
     private AudioRouter? router;
@@ -38,6 +39,7 @@ public sealed class DirectionsPart : IDisposable
     private long microphoneChosenAt;
     private bool microphonePresent;
     private bool virtualMicrophonePresent;
+    private VirtualCableListing cableListing = new(false, null);
     private List<PresenceReport>? answersDuringChoice;
 
     // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
@@ -54,7 +56,8 @@ public sealed class DirectionsPart : IDisposable
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
-        outgoing = new OutgoingUtterances(new Transcript(listener), thread.Post, new VirtualMicrophoneVoice(this));
+        transcript = new Transcript(listener);
+        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this));
     }
 
     /// <summary>
@@ -96,13 +99,16 @@ public sealed class DirectionsPart : IDisposable
     public void HandAcknowledgment(int number, int revision) => thread.Post(() => outgoing.Acknowledge(number, revision));
 
     /// <summary>
-    /// The page has loaded and listens, from any thread: Directions sends it the whole view state again, ordered with
-    /// every later change by its thread, or the first one once it has one (the G18 entry: "sends the state … again").
+    /// The page has loaded and listens, from any thread: Directions sends it the whole view state again, or the first one
+    /// once it has one, and every transcript entry of the run, each at its latest revision, all ordered with every later
+    /// change by its thread (the G18 entry: "Directions sends the state and every entry again"). An utterance whose entry
+    /// the page had not acknowledged goes on waiting for the page to acknowledge it now.
     /// </summary>
     public void HandPageLoaded() => thread.Post(() =>
     {
         lastView = null;
         Publish();
+        transcript.PublishAll();
     });
 
     /// <summary>Completes once every event handed before the call has been handled.</summary>
@@ -399,7 +405,9 @@ public sealed class DirectionsPart : IDisposable
             setback,
             document.Engine,
             document.Engine.IsLocal(),
-            OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume));
+            OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume),
+            microphone?.Name,
+            new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName));
         if (view != lastView)
         {
             lastView = view;
@@ -422,6 +430,12 @@ public sealed class DirectionsPart : IDisposable
 
             part.thread.Post(place => part.OnPresence(report, place));
         }
+
+        public void VirtualCableListed(VirtualCableListing listing) => part.thread.Post(() =>
+        {
+            part.cableListing = listing;
+            part.Publish();
+        });
 
         public void ClipStarted(long clipId, Instant at) => part.thread.Post(() => part.outgoing.ClipStarted(clipId, at));
 

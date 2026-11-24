@@ -76,6 +76,17 @@ public sealed class AudioRig : IAudioListener
 
     public void PresenceChanged(PresenceReport report) => Hear(report);
 
+    /// <summary>Each listing of VB-CABLE Audio reported, in order; kept apart from <see cref="Events"/>.</summary>
+    public List<VirtualCableListing> Listings { get; } = [];
+
+    public void VirtualCableListed(VirtualCableListing listing)
+    {
+        lock (Listings)
+        {
+            Listings.Add(listing);
+        }
+    }
+
     public void ClipStarted(long clipId, Instant at) => Hear(new ClipEvent(clipId, at, null));
 
     public void ClipEnded(long clipId, ClipEnd end) => Hear(new ClipEvent(clipId, null, end));

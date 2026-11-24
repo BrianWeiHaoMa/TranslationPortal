@@ -3,10 +3,11 @@ using TranslationPortal.Directions;
 namespace TranslationPortal.Window;
 
 /// <summary>
-/// The Window part's host, between Directions and the page (Composition Window). It keeps no copy of the state: each
-/// view Directions hands it is turned into its message and queued to the window's thread, which sends it to the page if
-/// one is connected; a message sent while no page listens is lost, and made good when the page says it has loaded, which
-/// the host hands to Directions. The page's intents go to Directions and their answers back to the page.
+/// The Window part's host, between Directions and the page (Composition Window). It keeps no copy of the state or the
+/// transcript: each view and entry Directions hands it is turned into its message and queued to the window's thread,
+/// which sends it to the page if one listens; a message sent while no page listens is lost, and made good when the page
+/// says it has loaded, which the host hands to Directions, which sends everything again. The page's intents go to
+/// Directions and their answers back to the page; its acknowledgments go to Directions.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -15,8 +16,10 @@ public sealed class WindowHost : IDirectionsListener
     private DirectionsPart? directions;
     private bool loadedBeforeDirections;
 
-    // Read and written on the window's thread only.
+    // Read and written on the window's thread only. After the page's process failed, a page connected still gets nothing
+    // until it says it has loaded: until then it is the failed page or one loading, which would only lose it.
     private Action<string>? send;
+    private bool awaitingLoad;
 
     /// <param name="toWindowThread">
     /// Queues an action to the window's thread and returns at once, whatever that thread is doing: Directions calls the
@@ -56,6 +59,18 @@ public sealed class WindowHost : IDirectionsListener
     /// <summary>On the window's thread: no page listens any more; messages until the next connection are dropped.</summary>
     public void DisconnectPage() => send = null;
 
+    /// <summary>
+    /// On the window's thread: the page's process failed, and what the page showed is lost (G18). The host asks for the
+    /// page again through <paramref name="loadAgain"/> and sends nothing until the page says it has loaded; Directions
+    /// then sends the state and every entry again.
+    /// </summary>
+    public void PageFailed(Action loadAgain)
+    {
+        ArgumentNullException.ThrowIfNull(loadAgain);
+        awaitingLoad = true;
+        loadAgain();
+    }
+
     /// <summary>On the window's thread: a message the page sent, as JSON text.</summary>
     public void Receive(string json)
     {
@@ -63,7 +78,11 @@ public sealed class WindowHost : IDirectionsListener
         switch (WindowMessages.Read(json))
         {
             case PageLoaded:
+                awaitingLoad = false;
                 PageHasLoaded();
+                break;
+            case PageAcknowledged acknowledged:
+                Attached()?.HandAcknowledgment(acknowledged.Number, acknowledged.Revision);
                 break;
             case PageIntent { Intent: null } malformed:
                 Answer(malformed.Id, IntentAnswer.No("The page sent an intent this version cannot read."));
@@ -74,16 +93,9 @@ public sealed class WindowHost : IDirectionsListener
         }
     }
 
-    public void ViewChanged(DirectionsView view)
-    {
-        var text = WindowMessages.View(view);
-        toWindowThread(() => send?.Invoke(text));
-    }
+    public void ViewChanged(DirectionsView view) => ToPage(WindowMessages.View(view));
 
-    // Transcript entries are not shown yet, so none is acknowledged; with no engine in the app none is made.
-    public void EntryChanged(TranscriptEntry entry)
-    {
-    }
+    public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
 
     private void PageHasLoaded()
     {
@@ -118,9 +130,21 @@ public sealed class WindowHost : IDirectionsListener
             TaskScheduler.Default);
     }
 
-    private void Answer(long id, IntentAnswer answer)
+    private void Answer(long id, IntentAnswer answer) => ToPage(WindowMessages.Answer(id, answer));
+
+    private void ToPage(string text) => toWindowThread(() =>
     {
-        var text = WindowMessages.Answer(id, answer);
-        toWindowThread(() => send?.Invoke(text));
+        if (!awaitingLoad)
+        {
+            send?.Invoke(text);
+        }
+    });
+
+    private DirectionsPart? Attached()
+    {
+        lock (gate)
+        {
+            return directions;
+        }
     }
 }

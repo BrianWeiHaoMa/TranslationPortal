@@ -34,10 +34,13 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
     public StandInEndpoint AddMicrophone(string id, string name, AudioFormat? format = null) =>
         Add(new AudioEndpoint(id, name, EndpointFlow.Capture), format ?? Mono48k);
 
-    /// <summary>VB-CABLE: its recording endpoint, then its playback endpoint, which the virtual microphone plays to and which is returned.</summary>
-    public StandInEndpoint AddVirtualCable(AudioFormat? format = null)
+    /// <summary>
+    /// VB-CABLE: its recording endpoint, named as installed unless the user renamed it in Windows, then its playback
+    /// endpoint, which the virtual microphone plays to and which is returned.
+    /// </summary>
+    public StandInEndpoint AddVirtualCable(AudioFormat? format = null, string recordingName = "CABLE Output (VB-Audio Virtual Cable)")
     {
-        CableRecording = Add(new AudioEndpoint("cable-recording", "CABLE Output (VB-Audio Virtual Cable)", EndpointFlow.Capture, VirtualCableSide.Recording), Stereo48k);
+        CableRecording = Add(new AudioEndpoint("cable-recording", recordingName, EndpointFlow.Capture, VirtualCableSide.Recording), Stereo48k);
         return Add(new AudioEndpoint("cable-playback", "CABLE Input (VB-Audio Virtual Cable)", EndpointFlow.Render, VirtualCableSide.Playback), format ?? Stereo48k);
     }
 

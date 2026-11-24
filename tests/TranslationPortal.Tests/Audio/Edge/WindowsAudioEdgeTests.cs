@@ -85,6 +85,8 @@ public sealed class WindowsAudioEdgeTests
 
         public void PresenceChanged(PresenceReport report) => Heard.Add(report);
 
+        public void VirtualCableListed(VirtualCableListing listing) => Heard.Add(listing);
+
         public void ClipStarted(long clipId, Instant at) => Heard.Add((clipId, at));
 
         public void ClipEnded(long clipId, ClipEnd end) => Heard.Add((clipId, end));

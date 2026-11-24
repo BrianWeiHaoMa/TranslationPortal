@@ -214,7 +214,7 @@ public sealed partial class AudioRouter
 
         var active = edge.ActiveEndpoints();
         var playback = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Render && endpoint.CableSide == VirtualCableSide.Playback);
-        var recording = active.Any(endpoint => endpoint.Flow == EndpointFlow.Capture && endpoint.CableSide == VirtualCableSide.Recording);
+        var listing = VirtualCableListing.Of(active);
 
         RenderLink? oldCable = null;
         lock (stateGate)
@@ -238,7 +238,8 @@ public sealed partial class AudioRouter
         DeviceChoice? choice;
         lock (stateGate)
         {
-            ReportCable(cable is { Failed: false } && recording);
+            ReportListing(listing);
+            ReportCable(cable is { Failed: false } && listing.MicrophoneName is not null);
             choice = chosen;
         }
 

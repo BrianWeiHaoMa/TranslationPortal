@@ -7,9 +7,10 @@ namespace TranslationPortal.Window;
 
 /// <summary>
 /// The one definition of every message between the host and the page (Composition Window: "The host defines every
-/// message's shape"). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state, and
-/// <c>answer</c>, an intent accepted or refused with its reason. From the page: <c>loaded</c>, once it listens, and
-/// <c>intent</c>, a name with string arguments and a number the answer repeats.
+/// message's shape"). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
+/// <c>answer</c>, an intent accepted or refused with its reason; and <c>entry</c>, one transcript entry whole at one
+/// revision. From the page: <c>loaded</c>, once it listens; <c>intent</c>, a name with string arguments and a number the
+/// answer repeats; and <c>acknowledged</c>, an entry's number and revision once the page shows that revision.
 /// </summary>
 public static class WindowMessages
 {
@@ -17,6 +18,26 @@ public static class WindowMessages
     public const string AnswerType = "answer";
     public const string LoadedType = "loaded";
     public const string IntentType = "intent";
+    public const string EntryType = "entry";
+    public const string AcknowledgedType = "acknowledged";
+
+    // The one table of the names the page is sent for an entry's outcome (G18).
+    private static readonly (UtteranceOutcome Value, string Name)[] OutcomeNames =
+    [
+        (UtteranceOutcome.Voiced, "voiced"),
+        (UtteranceOutcome.CutShort, "cut-short"),
+        (UtteranceOutcome.NotVoiced, "not-voiced"),
+        (UtteranceOutcome.Failed, "failed"),
+    ];
+
+    // A failed step's causes, as the Engines boundary names them.
+    private static readonly (FailureCause Value, string Name)[] CauseNames =
+    [
+        (FailureCause.NoSpeech, "no speech"),
+        (FailureCause.ProviderUnreachable, "provider unreachable"),
+        (FailureCause.KeyRejected, "key rejected"),
+        (FailureCause.EngineError, "engine error"),
+    ];
 
     // The one table of the names the page is sent for what a mode lacks.
     private static readonly (OutgoingLacks Value, string Name)[] LackNames =
@@ -53,19 +74,62 @@ public static class WindowMessages
                         ["mode"] = OutgoingModeNames.Name(setback.Mode),
                         ["refused"] = setback.Refused,
                         ["lacked"] = Lacks(setback.Lacked),
+                        ["title"] = SetbackTitle(setback),
+                        ["items"] = new JsonArray([.. LackWords.For(setback, view).Select(item => (JsonNode)Said(item.Words, LackName(item.Lack)))]),
                     }
                     : null,
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
             },
+            ["microphone"] = new JsonObject { ["name"] = view.MicrophoneName },
+            ["virtualMicrophone"] = Said(
+                LackWords.VirtualMicrophone(view.VirtualMicrophone),
+                null,
+                new JsonObject
+                {
+                    ["present"] = view.VirtualMicrophone.Present,
+                    ["cableListed"] = view.VirtualMicrophone.CableListed,
+                    ["name"] = view.VirtualMicrophone.Name,
+                }),
             ["engine"] = new JsonObject
             {
                 ["name"] = view.Engine.Name(),
-                ["label"] = EngineLabels.First(entry => entry.Value == view.Engine).Label,
+                ["label"] = EngineLabel(view.Engine),
                 ["isLocal"] = view.EngineIsLocal,
             },
         };
         return message.ToJsonString();
     }
+
+    /// <summary>
+    /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
+    /// outcome once it has one, a failure's cause and sentence, and the delay in milliseconds once voicing starts.
+    /// </summary>
+    public static string Entry(TranscriptEntry entry)
+    {
+        ArgumentNullException.ThrowIfNull(entry);
+        var message = new JsonObject
+        {
+            ["type"] = EntryType,
+            ["number"] = entry.Number,
+            ["revision"] = entry.Revision,
+            ["direction"] = entry.Direction == Direction.Outgoing ? "outgoing" : "incoming",
+            ["recognized"] = entry.RecognizedText,
+            ["translated"] = entry.TranslatedText,
+            ["outcome"] = entry.Outcome is { } outcome ? OutcomeNames.First(name => name.Value == outcome).Name : null,
+            ["failure"] = entry.Failure is { } failure
+                ? new JsonObject
+                {
+                    ["cause"] = CauseNames.First(name => name.Value == failure.Cause).Name,
+                    ["sentence"] = failure.Sentence,
+                }
+                : null,
+            ["delayMilliseconds"] = entry.Delay is { } delay ? (long)Math.Round(delay.TotalMilliseconds) : null,
+        };
+        return message.ToJsonString();
+    }
+
+    /// <summary>What the window calls <paramref name="engine"/>.</summary>
+    public static string EngineLabel(EngineName engine) => EngineLabels.First(entry => entry.Value == engine).Label;
 
     /// <summary>The answer to the page's intent numbered <paramref name="id"/>.</summary>
     public static string Answer(long id, IntentAnswer answer)
@@ -111,6 +175,14 @@ public static class WindowMessages
             return new PageLoaded();
         }
 
+        if (type == AcknowledgedType)
+        {
+            return message["number"] is JsonValue number && number.TryGetValue<int>(out var entryNumber) && entryNumber > 0
+                && message["revision"] is JsonValue revision && revision.TryGetValue<int>(out var entryRevision) && entryRevision > 0
+                ? new PageAcknowledged(entryNumber, entryRevision)
+                : null;
+        }
+
         if (type != IntentType || message["id"] is not JsonValue idValue || !idValue.TryGetValue<long>(out var id))
         {
             return null;
@@ -126,6 +198,30 @@ public static class WindowMessages
 
     private static JsonArray Lacks(OutgoingLacks lacks) =>
         new([.. LackNames.Where(entry => lacks.HasFlag(entry.Value)).Select(entry => (JsonNode)JsonValue.Create(entry.Name))]);
+
+    private static string LackName(OutgoingLacks lack) => LackNames.First(entry => entry.Value == lack).Name;
+
+    private static string SetbackTitle(OutgoingSetback setback)
+    {
+        var mode = OutgoingModeNames.Name(setback.Mode);
+        var shown = char.ToUpperInvariant(mode[0]) + mode[1..];
+        return setback.Refused ? $"{shown} refused · nothing changed" : $"{shown} turned off · the call hears nothing";
+    }
+
+    // Words as the page is sent them, added to into when it is given.
+    private static JsonObject Said(Words words, string? lack, JsonObject? into = null)
+    {
+        var said = into ?? [];
+        if (lack is not null)
+        {
+            said["lack"] = lack;
+        }
+
+        said["says"] = words.Says;
+        said["remedy"] = words.Remedy;
+        said["address"] = words.Address;
+        return said;
+    }
 
     private static bool TryString(JsonNode? node, out string value)
     {
@@ -180,6 +276,9 @@ public abstract record PageMessage;
 
 /// <summary>The page has loaded and listens.</summary>
 public sealed record PageLoaded : PageMessage;
+
+/// <summary>The page shows revision <paramref name="Revision"/> of transcript entry <paramref name="Number"/>.</summary>
+public sealed record PageAcknowledged(int Number, int Revision) : PageMessage;
 
 /// <summary>An intent numbered <paramref name="Id"/>; <paramref name="Intent"/> is null when the page sent it malformed.</summary>
 public sealed record PageIntent(long Id, Intent? Intent) : PageMessage;

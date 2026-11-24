@@ -48,6 +48,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             listener => AudioRouter.Start(Edge, listener),
             all.Where(engine => engines is null || engines.Contains(engine.Name)),
             this);
+        Steps = new ScriptedSteps(Local, Gemini, Settle);
         Settle();
     }
 
@@ -146,14 +147,6 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public void Settle() => Directions.Drained().GetAwaiter().GetResult();
 
-    private object End<TGiven, T>(T value)
-    {
-        var step = (ScriptedStep<T>)OpenStep<TGiven>();
-        step.Succeed(value);
-        Settle();
-        return step.Given;
-    }
-
     /// <summary>Moves time, letting Directions handle each period's blocks before that period's render, as it keeps up in the app.</summary>
     public void Advance(TimeSpan span)
     {
@@ -173,18 +166,20 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         Settle();
     }
 
+    /// <summary>The scripted engines' steps, as the check ends or fails them.</summary>
+    public ScriptedSteps Steps { get; }
+
     /// <summary>Ends the one open <c>recognize</c> step with <paramref name="text"/>; returns what it was given.</summary>
-    public RecognizeGiven EndRecognize(string text) => (RecognizeGiven)End<RecognizeGiven, string>(text);
+    public RecognizeGiven EndRecognize(string text) => Steps.EndRecognize(text);
 
     /// <summary>Ends the one open <c>translate</c> step with <paramref name="text"/>; returns what it was given.</summary>
-    public TranslateGiven EndTranslate(string text) => (TranslateGiven)End<TranslateGiven, string>(text);
+    public TranslateGiven EndTranslate(string text) => Steps.EndTranslate(text);
 
     /// <summary>The clip <see cref="EndSynthesize"/> gives by default: 200 ms at 0.25, 24 kHz mono.</summary>
-    public static SynthesizedClip ShortClip { get; } = new(Signals.Constant(0.25f, TimeSpan.FromMilliseconds(200), 24_000), 24_000);
+    public static SynthesizedClip ShortClip => ScriptedSteps.ShortClip;
 
     /// <summary>Ends the one open <c>synthesize</c> step with <paramref name="clip"/>, by default <see cref="ShortClip"/>; returns what it was given.</summary>
-    public SynthesizeGiven EndSynthesize(SynthesizedClip? clip = null) =>
-        (SynthesizeGiven)End<SynthesizeGiven, SynthesizedClip>(clip ?? ShortClip);
+    public SynthesizeGiven EndSynthesize(SynthesizedClip? clip = null) => Steps.EndSynthesize(clip);
 
     /// <summary>A synthesized clip of one level, 24 kHz mono.</summary>
     public static SynthesizedClip ClipAt(float level, TimeSpan length) => new(Signals.Constant(level, length, 24_000), 24_000);
@@ -217,23 +212,13 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     public void Cancel() => Press(HotkeyAction.Cancel);
 
     /// <summary>Fails the one open step given a <typeparamref name="TGiven"/>.</summary>
-    public void FailStep<TGiven>(FailureCause cause, string sentence)
-    {
-        OpenStep<TGiven>().Fail(cause, sentence);
-        Settle();
-    }
+    public void FailStep<TGiven>(FailureCause cause, string sentence) => Steps.FailStep<TGiven>(cause, sentence);
 
     /// <summary>The one open step, of either engine, given a <typeparamref name="TGiven"/>.</summary>
-    public ScriptedStep OpenStep<TGiven>()
-    {
-        var open = Local.Steps.Concat(Gemini.Steps).Where(step => step.IsOpen && step.Given is TGiven).ToList();
-        Assert.True(open.Count == 1, $"{open.Count} open {typeof(TGiven).Name} steps, not one.");
-        return open[0];
-    }
+    public ScriptedStep OpenStep<TGiven>() => Steps.OpenStep<TGiven>();
 
     /// <summary>Every step of either engine given a <typeparamref name="TGiven"/>, open or ended, in the order each engine was asked.</summary>
-    public List<TGiven> Given<TGiven>() =>
-        Local.Steps.Concat(Gemini.Steps).Select(step => step.Given).OfType<TGiven>().ToList();
+    public List<TGiven> Given<TGiven>() => Steps.Given<TGiven>();
 
     /// <summary>
     /// The capture instant of each frame of a stereo 48 kHz ramp (frame n is (n + 1) / 2^20, <see cref="Signals.Ramp"/>),

@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Audio;
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Hotkeys;
@@ -36,6 +37,7 @@ public sealed class AppRig : IDisposable
         Local = new ScriptedEngine(EngineName.Local);
         Gemini = new ScriptedEngine(EngineName.Gemini);
         Host = new WindowHost(WindowThread.Post);
+        Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
         {
             ConnectPage();
@@ -85,6 +87,18 @@ public sealed class AppRig : IDisposable
 
     public WindowHost Host { get; }
 
+    /// <summary>The scripted engines' steps, as the check ends or fails them.</summary>
+    public ScriptedSteps Steps { get; }
+
+    /// <summary>
+    /// While true, the check, in the page's place, acknowledges each entry revision as the host sends it, as the page
+    /// does once it shows it; while false, it acknowledges with <see cref="Acknowledge"/>.
+    /// </summary>
+    public bool AcknowledgeEachEntry { get; set; }
+
+    /// <summary>How many times the host asked for the page to be loaded again.</summary>
+    public int LoadsAsked { get; private set; }
+
     public RunningParts Parts { get; }
 
     public DirectionsPart Directions => Parts.Directions;
@@ -109,6 +123,47 @@ public sealed class AppRig : IDisposable
 
     /// <summary>The outgoing mode the latest view message names.</summary>
     public string Mode => (string)View["outgoing"]!["mode"]!;
+
+    /// <summary>Every entry message sent, parsed, in order.</summary>
+    public List<JsonObject> EntriesSent => Messages(WindowMessages.EntryType);
+
+    /// <summary>The latest entry message sent for entry <paramref name="number"/>.</summary>
+    public JsonObject Entry(int number) => EntriesSent.Last(entry => (int)entry["number"]! == number);
+
+    /// <summary>The page acknowledges revision <paramref name="revision"/> of entry <paramref name="number"/>, by default its latest sent.</summary>
+    public void Acknowledge(int number, int? revision = null) =>
+        PageSays($$"""{"type":"acknowledged","number":{{number}},"revision":{{revision ?? (int)Entry(number)["revision"]!}}}""");
+
+    /// <summary>
+    /// The page's process fails, as the window tells the host: the host asks for the page again (counted in
+    /// <see cref="LoadsAsked"/>); the page is back once the check says it has loaded.
+    /// </summary>
+    public void PageFails()
+    {
+        WindowThread.Run(() => Host.PageFailed(() => LoadsAsked++));
+        Settle();
+    }
+
+    /// <summary>Moves time, letting Directions handle each period's blocks before that period's render, as it keeps up in the app.</summary>
+    public void Advance(TimeSpan span)
+    {
+        Edge.Advance(span);
+        Settle();
+    }
+
+    /// <summary>The push-to-talk key (F8) held at the keyboard edge for 0.3 s, then 50 ms more.</summary>
+    public void Hold()
+    {
+        Keyboard.Down(KeyboardKey.F8);
+        Settle();
+        Advance(TimeSpan.FromMilliseconds(300));
+        Keyboard.Up(KeyboardKey.F8);
+        Settle();
+        Advance(TimeSpan.FromMilliseconds(50));
+    }
+
+    /// <summary>One channel of every frame handed to the virtual microphone that is not silent: with the microphone silent, the clips'.</summary>
+    public List<float> ClipFrames() => Signals.Channel(Cable!.HandedToEveryStream, 2, 0).Where(sample => sample != 0).ToList();
 
     /// <summary>A page starts listening: the host's messages reach the check from now on.</summary>
     public void ConnectPage()
@@ -154,10 +209,13 @@ public sealed class AppRig : IDisposable
         Settle();
     }
 
-    /// <summary>A microphone added and chosen, a profile selected, the local engine selected and ready: translating needs nothing more.</summary>
-    public StandInEndpoint MakeEverythingPresent()
+    /// <summary>
+    /// A microphone added and chosen, by default in the virtual microphone's own format, a profile selected, the local
+    /// engine selected and ready: translating needs nothing more.
+    /// </summary>
+    public StandInEndpoint MakeEverythingPresent(AudioFormat? microphoneFormat = null)
     {
-        var microphone = Edge.AddMicrophone(MicrophoneId, MicrophoneName, StandInAudioEdge.Stereo48k);
+        var microphone = Edge.AddMicrophone(MicrophoneId, MicrophoneName, microphoneFormat ?? StandInAudioEdge.Stereo48k);
         Assert.True(Settings.ChooseMicrophone(new DeviceChoice(MicrophoneId, MicrophoneName)).IsSaved);
         var created = Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "We are playing Apex Legends.");
         Assert.True(Settings.SelectProfile(created.ProfileId!).IsSaved);
@@ -185,11 +243,17 @@ public sealed class AppRig : IDisposable
     private List<JsonObject> Messages(string type) =>
         Sent.Select(text => JsonNode.Parse(text)!.AsObject()).Where(message => (string)message["type"]! == type).ToList();
 
+    // On the window's thread, as the page receives each message.
     private void Record(string text)
     {
         lock (sent)
         {
             sent.Add(text);
+        }
+
+        if (AcknowledgeEachEntry && JsonNode.Parse(text) is JsonObject { } message && (string)message["type"]! == WindowMessages.EntryType)
+        {
+            Host.Receive($$"""{"type":"acknowledged","number":{{message["number"]}},"revision":{{message["revision"]}}}""");
         }
     }
 }

@@ -7,8 +7,9 @@ namespace TranslationPortal.Tests.Support;
 
 /// <summary>
 /// The page's shipped files run in headless Microsoft Edge with the check in the host's place: each step delivers a
-/// message as the host's text (as <c>PostWebMessageAsJson</c> does) or clicks a mode button, and the run gives back the
-/// document as the page left it and every message the page posted, as JSON text (as <c>WebMessageAsJson</c> gives it).
+/// message as the host's text (as <c>PostWebMessageAsJson</c> does) or clicks a button, and the run gives back the
+/// document as the page left it and every message the page posted, as JSON text (as <c>WebMessageAsJson</c> gives it),
+/// each with the document's text at the moment the page posted it.
 /// The page's own files are copied unchanged; the run adds only a script before the page's that stands in for
 /// <c>window.chrome.webview</c>, and one after it that takes the steps.
 /// </summary>
@@ -23,6 +24,9 @@ public static class HeadlessPage
     public static PageStep Deliver(string hostMessage) => new("deliver", hostMessage);
 
     public static PageStep ClickMode(string mode) => new("click", mode);
+
+    /// <summary>Clicks the element with <paramref name="id"/>.</summary>
+    public static PageStep Click(string id) => new("click-id", id);
 
     public static PageRun Run(params PageStep[] steps)
     {
@@ -47,7 +51,9 @@ public static class HeadlessPage
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
-        return new PageRun(dom, messages);
+        var shown = Regex.Match(dom, "<pre id=\"stand-in-shown\">(.*?)</pre>", RegexOptions.Singleline);
+        var shownWhenPosted = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(shown.Groups[1].Value))!;
+        return new PageRun(dom[..posted.Index], messages, shownWhenPosted);
     }
 
     private static string DumpDom(string index, string profile)
@@ -55,6 +61,8 @@ public static class HeadlessPage
         var start = new ProcessStartInfo(EdgePath)
         {
             RedirectStandardOutput = true,
+            // Edge prints the document as UTF-8, whatever the console's code page.
+            StandardOutputEncoding = System.Text.Encoding.UTF8,
             RedirectStandardError = true,
             UseShellExecute = false,
         };
@@ -76,13 +84,18 @@ public static class HeadlessPage
         return output.GetAwaiter().GetResult();
     }
 
-    // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text.
+    // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the
+    // document's text as it was when the page posted it.
     private const string HostStandIn = """
         'use strict';
         window.standInPosted = [];
+        window.standInShown = [];
         (() => {
           const webview = new EventTarget();
-          webview.postMessage = (message) => window.standInPosted.push(JSON.stringify(message));
+          webview.postMessage = (message) => {
+            window.standInPosted.push(JSON.stringify(message));
+            window.standInShown.push(document.body.textContent);
+          };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;
         })();
@@ -94,21 +107,44 @@ public static class HeadlessPage
             window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: JSON.parse(value) }));
           } else if (kind === 'click') {
             document.querySelector('.mode [data-mode="' + value + '"]').click();
+          } else if (kind === 'click-id') {
+            document.getElementById(value).click();
           }
         }
         const posted = document.createElement('pre');
         posted.id = 'stand-in-posted';
         posted.textContent = JSON.stringify(window.standInPosted);
-        document.body.appendChild(posted);
+        const shown = document.createElement('pre');
+        shown.id = 'stand-in-shown';
+        shown.textContent = JSON.stringify(window.standInShown);
+        document.body.append(posted, shown);
         """;
 }
 
 /// <summary>One step a <see cref="HeadlessPage"/> run takes.</summary>
 public sealed record PageStep(string Kind, string Value);
 
-/// <summary>The document a <see cref="HeadlessPage"/> run left, and what the page posted.</summary>
-public sealed record PageRun(string Dom, IReadOnlyList<string> Posted)
+/// <summary>
+/// The document a <see cref="HeadlessPage"/> run left, up to what the run added; what the page posted; and, for each
+/// message posted, the document's text at that moment.
+/// </summary>
+public sealed record PageRun(string Dom, IReadOnlyList<string> Posted, IReadOnlyList<string> ShownWhenPosted)
 {
+    /// <summary>Whether the document has an element with <paramref name="id"/>.</summary>
+    public bool Has(string id) => Dom.Contains($"id=\"{id}\"", StringComparison.Ordinal);
+
+    /// <summary>The number of each transcript row, in the order the document shows them.</summary>
+    public List<int> RowNumbers() =>
+        Regex.Matches(Dom, "<li[^>]*\\bdata-number=\"(\\d+)\"").Select(row => int.Parse(row.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+
+    /// <summary>Whether the element with <paramref name="id"/> carries the <c>disabled</c> attribute.</summary>
+    public bool IsDisabled(string id)
+    {
+        var tag = Regex.Match(Dom, $"<\\w+[^>]*\\bid=\"{Regex.Escape(id)}\"[^>]*>");
+        Assert.True(tag.Success, $"No element #{id}.");
+        return Regex.IsMatch(tag.Value, "\\sdisabled(=\"[^\"]*\")?[\\s>]");
+    }
+
     /// <summary>The text of the element with <paramref name="id"/>, decoded.</summary>
     public string TextOf(string id)
     {

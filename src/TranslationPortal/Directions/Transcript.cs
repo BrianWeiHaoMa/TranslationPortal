@@ -62,6 +62,15 @@ internal sealed class Transcript(IDirectionsListener listener)
         return revised;
     }
 
+    /// <summary>Publishes every entry's latest revision again, in number order, for a window that lost what it showed (the G18 entry).</summary>
+    public void PublishAll()
+    {
+        foreach (var entry in entries)
+        {
+            listener.EntryChanged(entry);
+        }
+    }
+
     /// <summary>The latest revision published of entry <paramref name="number"/>, or null when there is no such entry.</summary>
     public int? LatestRevision(int number) => number >= 1 && number <= entries.Count ? entries[number - 1].Revision : null;
 }

@@ -40,9 +40,17 @@ public enum OutgoingLacks
 public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLacks Lacked);
 
 /// <summary>
+/// The virtual microphone as the window shows it (G20, P1): whether it is present; whether Windows lists VB-CABLE at
+/// all; and the name Windows gives VB-CABLE's recording endpoint, as call apps list it, while Windows lists it.
+/// </summary>
+public sealed record VirtualMicrophoneView(bool Present, bool CableListed, string? Name);
+
+/// <summary>
 /// Directions' whole view state as the window is sent it: the outgoing mode; what pass-through and translating each lack
-/// now; the latest setback; which engine is selected and whether it is local or cloud (G1); and whether, translating,
-/// the call hears the user's own voice beside the translations, between holds too (G26).
+/// now; the latest setback; which engine is selected and whether it is local or cloud (G1); whether, translating, the
+/// call hears the user's own voice beside the translations, between holds too (G26); the name stored with the chosen
+/// microphone, or null when none is chosen, so one absent can still be named (the G23, G31 entry); and the virtual
+/// microphone.
 /// </summary>
 public sealed record DirectionsView(
     OutgoingMode Mode,
@@ -51,7 +59,9 @@ public sealed record DirectionsView(
     OutgoingSetback? Setback,
     EngineName Engine,
     bool EngineIsLocal,
-    bool TranslatingCarriesOwnVoice);
+    bool TranslatingCarriesOwnVoice,
+    string? MicrophoneName,
+    VirtualMicrophoneView VirtualMicrophone);
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
 public interface IDirectionsListener
