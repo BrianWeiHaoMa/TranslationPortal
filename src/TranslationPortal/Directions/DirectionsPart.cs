@@ -9,7 +9,8 @@ namespace TranslationPortal.Directions;
 /// The Directions part (Composition Directions): owns the outgoing mode on its one thread (R1). Every other part hands it
 /// events (a settings document, a presence report, captured sound, an engine's readiness, a key, an intent), and from
 /// its state it alone decides what the outgoing direction lacks (G21) and the microphone's gain at Audio (the G6 entry).
-/// Each run starts in off; nothing of the mode is saved (State, Everything else).
+/// While translating, each push-to-talk hold becomes one outgoing utterance (G8), taken through the engine's steps and
+/// shown in the transcript. Each run starts in off; nothing of the mode is saved (State, Everything else).
 /// </summary>
 public sealed class DirectionsPart : IDisposable
 {
@@ -20,6 +21,7 @@ public sealed class DirectionsPart : IDisposable
     private readonly IDirectionsListener listener;
     private readonly DirectionsThread thread = new();
     private readonly Action engineChanged;
+    private readonly OutgoingUtterances outgoing;
 
     private AudioRouter? router;
     private IDisposable? capture;
@@ -36,6 +38,11 @@ public sealed class DirectionsPart : IDisposable
     private bool virtualMicrophonePresent;
     private List<PresenceReport>? answersDuringChoice;
 
+    // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
+    // behind such a block takes effect from here, never recalling what passed (STAGE: instants and confirming a gain).
+    private Instant? capturedThrough;
+    private Instant translatingSince;
+
     private DirectionsPart(
         IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener)
     {
@@ -45,6 +52,7 @@ public sealed class DirectionsPart : IDisposable
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
+        outgoing = new OutgoingUtterances(new Transcript(listener), thread.Post);
     }
 
     /// <summary>
@@ -67,7 +75,7 @@ public sealed class DirectionsPart : IDisposable
     }
 
     /// <summary>A hotkey pressed or released at <paramref name="at"/>, from any thread.</summary>
-    public void HandKey(HotkeyAction hotkey, KeyMotion motion, Instant at) => thread.Post(() => OnKey(hotkey, motion));
+    public void HandKey(HotkeyAction hotkey, KeyMotion motion, Instant at) => thread.Post(() => OnKey(hotkey, motion, at));
 
     /// <summary>An intent from the page, from any thread; answered once Directions has handled it.</summary>
     public Task<IntentAnswer> HandIntent(Intent intent)
@@ -91,6 +99,7 @@ public sealed class DirectionsPart : IDisposable
         {
             subscription?.Dispose();
             capture?.Dispose();
+            outgoing.AbandonAll();
             foreach (var engine in engines.Values)
             {
                 engine.ReadinessChanged -= engineChanged;
@@ -113,6 +122,7 @@ public sealed class DirectionsPart : IDisposable
 
     private void OnDocument(SettingsDocument handed)
     {
+        var volumeBefore = document?.OutgoingOriginalVolume;
         document = handed;
         if (!microphoneHanded || handed.Microphone != microphone)
         {
@@ -120,6 +130,12 @@ public sealed class DirectionsPart : IDisposable
         }
 
         Reconsider();
+
+        // A volume saved during a hold governs the rest of it, from the instant Directions takes it (G26).
+        if (outgoing.Held is not null && handed.OutgoingOriginalVolume != volumeBefore)
+        {
+            router!.SetMicrophoneGain(MicrophoneGain(), Latest(clock.Now, capturedThrough));
+        }
     }
 
     /// <summary>
@@ -172,10 +188,29 @@ public sealed class DirectionsPart : IDisposable
 
     // Blocks reach Directions only after their last sample was captured, and everything handed before them has been
     // handled, so the gain is settled through their last instant: in pass-through this alone keeps sound flowing.
-    private void OnBlock(CapturedBlock block) => router!.ConfirmMicrophoneGainThrough(block.Last);
-
-    private void OnKey(HotkeyAction hotkey, KeyMotion motion)
+    private void OnBlock(CapturedBlock block)
     {
+        router!.ConfirmMicrophoneGainThrough(block.Last);
+        capturedThrough = block.End;
+        outgoing.Take(block);
+    }
+
+    private void OnKey(HotkeyAction hotkey, KeyMotion motion, Instant at)
+    {
+        if (hotkey == HotkeyAction.PushToTalk)
+        {
+            if (motion == KeyMotion.Press)
+            {
+                BeginHold(at);
+            }
+            else
+            {
+                EndHold(at);
+            }
+
+            return;
+        }
+
         if (motion != KeyMotion.Press)
         {
             return;
@@ -191,6 +226,42 @@ public sealed class DirectionsPart : IDisposable
                 break;
         }
     }
+
+    /// <summary>
+    /// A push-to-talk press: a hold begins only while translating (G8), never before translating was entered, stamped
+    /// with the choices as they stand (the stamp entry), and the microphone is carried at the original volume (G26).
+    /// </summary>
+    private void BeginHold(Instant at)
+    {
+        if (mode != OutgoingMode.Translating || outgoing.Held is not null)
+        {
+            return;
+        }
+
+        var facts = Facts();
+        var begun = Latest(Instant.Max(at, translatingSince), capturedThrough);
+        outgoing.Begin(begun, UtteranceStamp.Take(document!, facts.Engine!, facts.Profile!));
+        router!.SetMicrophoneGain(MicrophoneGain(), begun);
+    }
+
+    /// <summary>The release of a hold being captured ends its utterance there and closes the microphone; any other release does nothing.</summary>
+    private void EndHold(Instant at)
+    {
+        if (outgoing.Held is not { } held)
+        {
+            return;
+        }
+
+        var end = Latest(Instant.Max(at, held.Begun), capturedThrough);
+        outgoing.Release(end, capturedThrough);
+        router!.SetMicrophoneGain(MicrophoneGain(), end);
+    }
+
+    private double MicrophoneGain() =>
+        OutgoingNeeds.MicrophoneGain(mode, outgoing.Held is not null, document?.OutgoingOriginalVolume ?? 0);
+
+    private static Instant Latest(Instant at, Instant? capturedThrough) =>
+        capturedThrough is { } through ? Instant.Max(at, through) : at;
 
     private IntentAnswer OnIntent(Intent intent)
     {
@@ -241,11 +312,24 @@ public sealed class DirectionsPart : IDisposable
 
     private void Enter(OutgoingMode target)
     {
-        if (target != mode)
+        if (target == mode)
         {
-            router!.SetMicrophoneGain(OutgoingNeeds.MicrophoneGain(target), clock.Now);
-            mode = target;
+            return;
         }
+
+        if (mode == OutgoingMode.Translating)
+        {
+            outgoing.DiscardUnvoiced();
+        }
+
+        var now = clock.Now;
+        if (target == OutgoingMode.Translating)
+        {
+            translatingSince = now;
+        }
+
+        mode = target;
+        router!.SetMicrophoneGain(MicrophoneGain(), now);
     }
 
     private OutgoingFacts Facts() => new(
@@ -268,7 +352,8 @@ public sealed class DirectionsPart : IDisposable
             OutgoingNeeds.Lacks(OutgoingMode.Translating, facts),
             setback,
             document.Engine,
-            document.Engine.IsLocal());
+            document.Engine.IsLocal(),
+            OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume));
         if (view != lastView)
         {
             lastView = view;

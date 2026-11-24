@@ -122,7 +122,8 @@ public abstract class ScriptedStep(object given, CancellationToken abandon)
 
 public sealed class ScriptedStep<T> : ScriptedStep
 {
-    private readonly TaskCompletionSource<StepResult<T>> completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    // Continuations run as the check ends the step, so whatever the caller hands on is handed before the check goes on.
+    private readonly TaskCompletionSource<StepResult<T>> completion = new();
 
     public ScriptedStep(object given, CancellationToken abandon)
         : base(given, abandon)

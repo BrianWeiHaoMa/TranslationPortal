@@ -16,8 +16,12 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     public const string MicrophoneId = "mic-1";
     public const string MicrophoneName = "Headset Microphone";
 
+    /// <summary>The format of Audio's captured blocks: a microphone in it reaches Directions sample for sample.</summary>
+    public static readonly AudioFormat Mono16k = new(16_000, 1);
+
     private readonly ScratchFolder? ownFolder;
     private readonly List<DirectionsView> views = [];
+    private readonly List<TranscriptEntry> entries = [];
 
     /// <param name="folder">The settings folder; a scratch folder of the rig's own when null.</param>
     /// <param name="withCable">Whether VB-CABLE is installed.</param>
@@ -77,13 +81,31 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public DirectionsView View => Views[^1];
 
+    /// <summary>Every transcript entry revision Directions published, in order.</summary>
+    public IReadOnlyList<TranscriptEntry> Entries
+    {
+        get
+        {
+            lock (entries)
+            {
+                return [.. entries];
+            }
+        }
+    }
+
+    /// <summary>The latest revision of entry <paramref name="number"/>.</summary>
+    public TranscriptEntry Entry(int number) => Entries.Last(entry => entry.Number == number);
+
     /// <summary>The thread each view state was sent on.</summary>
     public List<int> ViewThreads { get; } = [];
 
-    /// <summary>Adds the user's microphone to Windows' list, in the virtual microphone's own format so its samples can be found there whole.</summary>
-    public StandInEndpoint AddMicrophone(string id = MicrophoneId, string name = MicrophoneName)
+    /// <summary>
+    /// Adds the user's microphone to Windows' list, by default in the virtual microphone's own format so its samples can
+    /// be found there whole; in <see cref="Mono16k"/>, its samples reach Directions whole.
+    /// </summary>
+    public StandInEndpoint AddMicrophone(string id = MicrophoneId, string name = MicrophoneName, AudioFormat? format = null)
     {
-        var microphone = Edge.AddMicrophone(id, name, StandInAudioEdge.Stereo48k);
+        var microphone = Edge.AddMicrophone(id, name, format ?? StandInAudioEdge.Stereo48k);
         Settle();
         return microphone;
     }
@@ -105,9 +127,9 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     }
 
     /// <summary>A microphone added and chosen, a profile selected, the local engine selected and ready: translating needs nothing more.</summary>
-    public StandInEndpoint MakeEverythingPresent()
+    public StandInEndpoint MakeEverythingPresent(AudioFormat? microphoneFormat = null)
     {
-        var microphone = AddMicrophone();
+        var microphone = AddMicrophone(format: microphoneFormat);
         ChooseMicrophone();
         SelectNewProfile();
         Local.SetReady(true);
@@ -116,6 +138,14 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     }
 
     public void Settle() => Directions.Drained().GetAwaiter().GetResult();
+
+    private object End<TGiven, T>(T value)
+    {
+        var step = (ScriptedStep<T>)OpenStep<TGiven>();
+        step.Succeed(value);
+        Settle();
+        return step.Given;
+    }
 
     /// <summary>Moves time, letting Directions handle each period's blocks before that period's render, as it keeps up in the app.</summary>
     public void Advance(TimeSpan span)
@@ -136,6 +166,35 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         Settle();
     }
 
+    /// <summary>Ends the one open <c>recognize</c> step with <paramref name="text"/>; returns what it was given.</summary>
+    public RecognizeGiven EndRecognize(string text) => (RecognizeGiven)End<RecognizeGiven, string>(text);
+
+    /// <summary>Ends the one open <c>translate</c> step with <paramref name="text"/>; returns what it was given.</summary>
+    public TranslateGiven EndTranslate(string text) => (TranslateGiven)End<TranslateGiven, string>(text);
+
+    /// <summary>Ends the one open <c>synthesize</c> step with a short clip; returns what it was given.</summary>
+    public SynthesizeGiven EndSynthesize() =>
+        (SynthesizeGiven)End<SynthesizeGiven, SynthesizedClip>(new SynthesizedClip(Signals.Constant(0.25f, TimeSpan.FromMilliseconds(200), 24_000), 24_000));
+
+    /// <summary>Fails the one open step given a <typeparamref name="TGiven"/>.</summary>
+    public void FailStep<TGiven>(FailureCause cause, string sentence)
+    {
+        OpenStep<TGiven>().Fail(cause, sentence);
+        Settle();
+    }
+
+    /// <summary>The one open step, of either engine, given a <typeparamref name="TGiven"/>.</summary>
+    public ScriptedStep OpenStep<TGiven>()
+    {
+        var open = Local.Steps.Concat(Gemini.Steps).Where(step => step.IsOpen && step.Given is TGiven).ToList();
+        Assert.True(open.Count == 1, $"{open.Count} open {typeof(TGiven).Name} steps, not one.");
+        return open[0];
+    }
+
+    /// <summary>Every step of either engine given a <typeparamref name="TGiven"/>, open or ended, in the order each engine was asked.</summary>
+    public List<TGiven> Given<TGiven>() =>
+        Local.Steps.Concat(Gemini.Steps).Select(step => step.Given).OfType<TGiven>().ToList();
+
     public IntentAnswer Switch(OutgoingMode mode) => Ask(Intent.SwitchOutgoing(mode));
 
     public IntentAnswer Ask(Intent intent) => Directions.HandIntent(intent).GetAwaiter().GetResult();
@@ -146,6 +205,14 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         {
             views.Add(view);
             ViewThreads.Add(Environment.CurrentManagedThreadId);
+        }
+    }
+
+    public void EntryChanged(TranscriptEntry entry)
+    {
+        lock (entries)
+        {
+            entries.Add(entry);
         }
     }
 

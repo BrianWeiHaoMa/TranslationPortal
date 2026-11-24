@@ -41,7 +41,8 @@ public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLa
 
 /// <summary>
 /// Directions' whole view state as the window is sent it: the outgoing mode; what pass-through and translating each lack
-/// now; the latest setback; and which engine is selected and whether it is local or cloud (G1).
+/// now; the latest setback; which engine is selected and whether it is local or cloud (G1); and whether, translating,
+/// the call hears the user's own voice beside the translations, between holds too (G26).
 /// </summary>
 public sealed record DirectionsView(
     OutgoingMode Mode,
@@ -49,11 +50,15 @@ public sealed record DirectionsView(
     OutgoingLacks TranslatingLacks,
     OutgoingSetback? Setback,
     EngineName Engine,
-    bool EngineIsLocal);
+    bool EngineIsLocal,
+    bool TranslatingCarriesOwnVoice);
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
 public interface IDirectionsListener
 {
     /// <summary>The view state changed; this is all of it.</summary>
     void ViewChanged(DirectionsView view);
+
+    /// <summary>A transcript entry was made or revised; this is all of it, its latest revision.</summary>
+    void EntryChanged(TranscriptEntry entry);
 }

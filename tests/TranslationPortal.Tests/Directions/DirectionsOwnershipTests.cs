@@ -31,6 +31,22 @@ public sealed class DirectionsOwnershipTests
     }
 
     [Fact]
+    public void Directions_and_engines_write_no_file_and_log_nothing()
+    {
+        var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
+        string[] writers = ["System.IO", "File.", "FileStream", "StreamWriter", "Console.", "Debug.", "Trace.", "ILogger", "EventLog"];
+
+        var offending = new[] { "Directions", "Engines" }
+            .SelectMany(part => Directory.EnumerateFiles(Path.Combine(product, part), "*.cs", SearchOption.AllDirectories))
+            .SelectMany(path => writers
+                .Where(writer => File.ReadAllText(path).Contains(writer, StringComparison.Ordinal))
+                .Select(writer => $"{Path.GetFileName(path)}: {writer}"))
+            .ToList();
+
+        Assert.Empty(offending);
+    }
+
+    [Fact]
     public async Task Events_handed_from_several_threads_are_handled_one_at_a_time_on_directions_own_thread()
     {
         using var rig = new DirectionsRig();

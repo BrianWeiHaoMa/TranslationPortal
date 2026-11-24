@@ -58,8 +58,20 @@ internal static class OutgoingNeeds
         return lacks;
     }
 
-    /// <summary>0 in off, 1 in pass-through, 0 in translating outside a hold.</summary>
-    public static double MicrophoneGain(OutgoingMode mode) => mode == OutgoingMode.PassThrough ? 1 : 0;
+    /// <summary>
+    /// 0 in off; 1 in pass-through; in translating, the outgoing original volume while a hold is being captured, and 0
+    /// otherwise (the G6 entry, G26).
+    /// </summary>
+    public static double MicrophoneGain(OutgoingMode mode, bool holdCaptured, double originalVolume) => mode switch
+    {
+        OutgoingMode.PassThrough => 1,
+        OutgoingMode.Translating when holdCaptured => originalVolume,
+        _ => 0,
+    };
+
+    /// <summary>Whether the call hears the user's own voice beside the translations: translating, with the original volume above silent (G26).</summary>
+    public static bool TranslatingCarriesOwnVoice(OutgoingMode mode, double originalVolume) =>
+        mode == OutgoingMode.Translating && originalVolume > 0;
 
     /// <summary>A refusal's reason: the mode and each thing it lacks.</summary>
     public static string Describe(OutgoingMode mode, OutgoingLacks lacks)
