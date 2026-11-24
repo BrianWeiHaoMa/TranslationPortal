@@ -30,6 +30,9 @@ public enum OutgoingLacks
 
     /// <summary>The selected engine does not offer one of the profile's languages.</summary>
     EngineLanguage = 16,
+
+    /// <summary>The chosen headphones are missing, or none are chosen.</summary>
+    Headphones = 32,
 }
 
 /// <summary>
@@ -38,6 +41,12 @@ public enum OutgoingLacks
 /// <see cref="Lacked"/>. It stays in the view until the user's next switch succeeds or another replaces it.
 /// </summary>
 public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLacks Lacked);
+
+/// <summary>A headphone test was refused or interrupted because something it needed was missing.</summary>
+public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked);
+
+/// <summary>The spoken test's current activity, prerequisites, and latest setback.</summary>
+public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingLacks Lacks, HeadphoneTestSetback? Setback);
 
 /// <summary>
 /// The virtual microphone as the window shows it (G20, P1): whether it is present; whether Windows lists VB-CABLE at
@@ -59,6 +68,7 @@ public sealed record DirectionsView(
     EngineName Engine,
     bool EngineIsLocal,
     bool TranslatingCarriesOwnVoice,
+    HeadphoneTestView HeadphoneTest,
     AudioDeviceView Microphone,
     AudioDeviceView Headphones,
     VirtualMicrophoneView VirtualMicrophone,

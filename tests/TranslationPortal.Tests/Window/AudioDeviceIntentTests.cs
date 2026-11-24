@@ -35,25 +35,39 @@ public sealed class AudioDeviceIntentTests
     }
 
     [Theory]
+    [InlineData(null)]
     [InlineData("microphone")]
     [InlineData("headphones")]
-    public async Task The_page_can_choose_an_endpoint_and_the_next_start_uses_the_saved_choice(string device)
+    public async Task The_page_can_choose_both_devices_and_the_next_start_uses_the_saved_choices(string? missingAtStartup)
     {
         using var rig = new AppRig();
-        AddEndpoint(rig.Edge, device, "device-1", "Desk Audio");
-        var chosen = AddEndpoint(rig.Edge, device, "device-2", "USB Headset");
+        AddEndpoint(rig.Edge, "microphone", "mic-1", "Desk microphone");
+        AddEndpoint(rig.Edge, "headphones", "headphones-1", "Desk headphones");
+        var microphone = AddEndpoint(rig.Edge, "microphone", "mic-2", "USB microphone");
+        var headphones = AddEndpoint(rig.Edge, "headphones", "headphones-2", "USB headphones");
+        (string Device, StandInEndpoint Chosen)[] choices = [("microphone", microphone), ("headphones", headphones)];
         rig.PageLoaded();
 
-        AssertAccepted(Ask(rig, 1, $"choose-{device}", chosen.Endpoint.Id));
-        AssertChoice(rig.View, device, chosen.Endpoint.Name, chosen.Endpoint.Id, present: true);
-        Assert.True(chosen.Stream?.IsRunning == true);
+        AssertAccepted(Ask(rig, 1, "choose-microphone", microphone.Endpoint.Id));
+        AssertAccepted(Ask(rig, 2, "choose-headphones", headphones.Endpoint.Id));
+        foreach (var (device, chosen) in choices)
+        {
+            AssertChoice(rig.View, device, chosen.Endpoint.Name, chosen.Endpoint.Id, present: true);
+            Assert.True(chosen.Stream?.IsRunning == true);
+        }
 
         rig.Parts.Shutdown();
         var reopened = SettingsStore.Open(rig.Settings.Folder);
-        Assert.Equal(ToChoice(chosen), SavedChoice(reopened, device));
-
         var clock = new StandInClock();
         var edge = new StandInAudioEdge(clock);
+        var available = choices.Select(choice =>
+        {
+            var (device, chosen) = choice;
+            Assert.Equal(ToChoice(chosen), SavedChoice(reopened, device));
+            // Windows can give the same device a new endpoint identifier.
+            var returned = device == missingAtStartup ? null : AddEndpoint(edge, device, $"new-{device}-id", chosen.Endpoint.Name);
+            return (device, chosen, returned);
+        }).ToArray();
         using var windowThread = new StandInWindowThread();
         var host = new WindowHost(windowThread.Post);
         var views = new List<JsonObject>();
@@ -78,15 +92,30 @@ public sealed class AudioDeviceIntentTests
             windowThread.Run(() => host.Receive("""{"type":"loaded"}"""));
             await restarted.Directions.Drained();
             windowThread.Drain();
-            AssertChoice(views[^1], device, chosen.Endpoint.Name, endpointId: null, present: false);
+            foreach (var (device, chosen, initiallyAvailable) in available)
+            {
+                var returned = initiallyAvailable;
+                if (returned is null)
+                {
+                    AssertChoice(views[^1], device, chosen.Endpoint.Name, endpointId: null, present: false);
+                    returned = AddEndpoint(edge, device, $"new-{device}-id", chosen.Endpoint.Name);
+                    await restarted.Directions.Drained();
+                    windowThread.Drain();
+                }
 
-            // Windows can give the same device a new endpoint identifier.
-            var returned = AddEndpoint(edge, device, "new-windows-id", chosen.Endpoint.Name);
-            await restarted.Directions.Drained();
-            windowThread.Drain();
-            AssertChoice(views[^1], device, chosen.Endpoint.Name, returned.Endpoint.Id, present: true);
-            Assert.True(returned.Stream?.IsRunning == true);
-            Assert.Equal(ToChoice(chosen), SavedChoice(SettingsStore.Open(reopened.Folder), device));
+                AssertChoice(views[^1], device, chosen.Endpoint.Name, returned.Endpoint.Id, present: true);
+                Assert.True(returned.Stream?.IsRunning == true);
+                returned.Remove();
+                await restarted.Directions.Drained();
+                windowThread.Drain();
+                AssertChoice(views[^1], device, chosen.Endpoint.Name, endpointId: null, present: false);
+                returned.Return();
+                await restarted.Directions.Drained();
+                windowThread.Drain();
+                AssertChoice(views[^1], device, chosen.Endpoint.Name, returned.Endpoint.Id, present: true);
+                Assert.True(returned.Stream?.IsRunning == true);
+                Assert.Equal(ToChoice(chosen), SavedChoice(SettingsStore.Open(reopened.Folder), device));
+            }
         }
         finally
         {

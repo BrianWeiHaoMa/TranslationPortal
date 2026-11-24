@@ -20,22 +20,19 @@ internal static class OutgoingNeeds
             return OutgoingLacks.None;
         }
 
+        var lacks = MicrophoneLack(facts) | (facts.VirtualMicrophonePresent ? OutgoingLacks.None : OutgoingLacks.VirtualMicrophone);
+        return mode == OutgoingMode.PassThrough ? lacks : lacks | TranslationLacks(facts);
+    }
+
+    public static OutgoingLacks HeadphoneTestLacks(OutgoingFacts facts, bool headphonesPresent) =>
+        MicrophoneLack(facts) | TranslationLacks(facts) | (headphonesPresent ? OutgoingLacks.None : OutgoingLacks.Headphones);
+
+    private static OutgoingLacks MicrophoneLack(OutgoingFacts facts) =>
+        facts.MicrophonePresent ? OutgoingLacks.None : OutgoingLacks.Microphone;
+
+    private static OutgoingLacks TranslationLacks(OutgoingFacts facts)
+    {
         var lacks = OutgoingLacks.None;
-        if (!facts.MicrophonePresent)
-        {
-            lacks |= OutgoingLacks.Microphone;
-        }
-
-        if (!facts.VirtualMicrophonePresent)
-        {
-            lacks |= OutgoingLacks.VirtualMicrophone;
-        }
-
-        if (mode == OutgoingMode.PassThrough)
-        {
-            return lacks;
-        }
-
         if (facts.Profile is null)
         {
             lacks |= OutgoingLacks.Profile;
@@ -74,7 +71,9 @@ internal static class OutgoingNeeds
         mode == OutgoingMode.Translating && originalVolume > 0;
 
     /// <summary>A refusal's reason: the mode and each thing it lacks.</summary>
-    public static string Describe(OutgoingMode mode, OutgoingLacks lacks)
+    public static string Describe(OutgoingMode mode, OutgoingLacks lacks) => Describe(OutgoingModeNames.Name(mode), lacks);
+
+    public static string Describe(string activity, OutgoingLacks lacks)
     {
         var missing = new List<string>();
         if (lacks.HasFlag(OutgoingLacks.Microphone))
@@ -85,6 +84,11 @@ internal static class OutgoingNeeds
         if (lacks.HasFlag(OutgoingLacks.VirtualMicrophone))
         {
             missing.Add("the virtual microphone");
+        }
+
+        if (lacks.HasFlag(OutgoingLacks.Headphones))
+        {
+            missing.Add("the headphones");
         }
 
         if (lacks.HasFlag(OutgoingLacks.Profile))
@@ -102,6 +106,6 @@ internal static class OutgoingNeeds
             missing.Add("an engine offering both of the profile's languages");
         }
 
-        return $"{OutgoingModeNames.Name(mode)} needs {string.Join(", ", missing)}.";
+        return $"{activity} needs {string.Join(", ", missing)}.";
     }
 }

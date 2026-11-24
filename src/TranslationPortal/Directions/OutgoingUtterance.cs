@@ -47,7 +47,7 @@ internal enum UtterancePhase
 /// <see cref="Begun"/> up to, not including, <see cref="End"/>, kept in memory with no limit on length, then its steps'
 /// results. Directions' thread only (R1).
 /// </summary>
-internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStamp stamp)
+internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStamp stamp, bool isTest)
 {
     private List<float>? samples = [];
 
@@ -60,6 +60,8 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     public Instant? End { get; private set; }
 
     public UtteranceStamp Stamp { get; } = stamp;
+
+    public bool IsTest { get; } = isTest;
 
     public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
 

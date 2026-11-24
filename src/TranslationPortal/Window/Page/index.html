@@ -33,7 +33,10 @@
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
-    <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
+    <div class="setbacks" id="setbacks" role="region" aria-label="Missing requirements" tabindex="0" hidden>
+      <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
+      <section class="refusal" id="headphone-test-refusal" role="alert" hidden><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></section>
+    </div>
     <p class="own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
     <p class="note" id="note" hidden></p>
     <div class="view-content">
@@ -41,8 +44,12 @@
         <div class="pane-head">
           <h1>Transcript</h1>
           <span class="muted">This run only · never saved</span>
-          <span class="end"><button type="button" class="button" id="cancel" disabled>Cancel</button></span>
+          <div class="end session-actions">
+            <button type="button" class="button" id="start-headphone-test" hidden disabled>Test in headphones</button>
+            <button type="button" class="button" id="cancel" disabled>Cancel</button>
+          </div>
         </div>
+        <p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p>
         <p class="transcript-empty" id="transcript-empty">Nothing translated yet this run.</p>
         <ol class="transcript" id="transcript"></ol>
       </section>

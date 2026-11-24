@@ -9,13 +9,15 @@
   const outgoingNow = document.getElementById('outgoing-now');
   const engineName = document.getElementById('engine-name');
   const engineKind = document.getElementById('engine-kind');
+  const setbacks = document.getElementById('setbacks');
   const refusal = document.getElementById('refusal');
-  const refusalTitle = document.getElementById('refusal-title');
-  const refusalItems = document.getElementById('refusal-items');
+  const testRefusal = document.getElementById('headphone-test-refusal');
   const ownVoice = document.getElementById('own-voice');
   const note = document.getElementById('note');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
+  const startTest = document.getElementById('start-headphone-test');
+  const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
   const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
@@ -41,6 +43,7 @@
   const shown = new Map();
   // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
   const modeIntents = new Set();
+  const testIntents = new Set();
   let nextIntent = 1;
   const audioDevices = makeAudioDevicesView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
@@ -91,22 +94,35 @@
     target.append(words.remedy.slice(0, at), link, words.remedy.slice(at + address.length));
   }
 
-  function showSetback(setback) {
-    refusal.hidden = !setback;
-    refusalItems.replaceChildren();
+  function showSetback(panel, setback) {
+    const title = panel.querySelector('.refusal-title');
+    const items = panel.querySelector('.lacks');
+    panel.hidden = !setback;
+    items.replaceChildren();
     if (!setback) {
-      refusalTitle.textContent = '';
+      title.textContent = '';
       return;
     }
-    refusalTitle.textContent = setback.title;
+    title.textContent = setback.title;
     for (const item of setback.items) {
       const row = element('li', 'lack');
       row.dataset.lack = item.lack;
       const remedy = element('span', 'remedy');
       fillRemedy(remedy, item);
       row.append(element('span', 'says', item.says), ' ', remedy);
-      refusalItems.append(row);
+      items.append(row);
     }
+  }
+
+  function showHeadphoneTest(mode, test) {
+    startTest.hidden = mode !== 'off' || test.active;
+    startTest.disabled = startTest.hidden;
+    cancel.disabled = mode !== 'translating' && !test.active;
+    testStatus.hidden = !test.active;
+    testStatus.textContent = test.active
+      ? (test.awaitingHold ? 'Hold your push-to-talk key and speak. The test plays in your headphones.' : 'Headphone test in progress.')
+      : '';
+    showSetback(testRefusal, test.setback);
   }
 
   function showView(view) {
@@ -120,8 +136,9 @@
     outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call hears your own voice and the translation' : nowWords[mode]);
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
     ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
-    cancel.disabled = mode !== 'translating';
-    showSetback(outgoing.setback);
+    showSetback(refusal, outgoing.setback);
+    showHeadphoneTest(mode, view.headphoneTest);
+    setbacks.hidden = refusal.hidden && testRefusal.hidden;
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
@@ -143,7 +160,7 @@
     if (audioDevices.answer(answer)) {
       return;
     }
-    const covered = modeIntents.delete(answer.id);
+    const covered = modeIntents.delete(answer.id) || (testIntents.delete(answer.id) && !testRefusal.hidden);
     note.hidden = answer.accepted || covered;
     note.textContent = note.hidden ? '' : answer.reason;
   }
@@ -188,6 +205,11 @@
     row.append(texts);
 
     const meta = element('div', 'entry-meta');
+    if (entry.isTest) {
+      const test = element('span', 'test-marker', 'Test');
+      test.id = id + '-test';
+      meta.append(test);
+    }
     const outcome = element('span', 'outcome ' + (entry.outcome || 'pending'), progressWords(entry));
     outcome.id = id + '-outcome';
     meta.append(outcome);
@@ -254,6 +276,7 @@
   }
 
   cancel.addEventListener('click', () => postIntent('cancel', {}));
+  startTest.addEventListener('click', () => testIntents.add(postIntent('start-headphone-test', {})));
 
   webview.postMessage({ type: 'loaded' });
 })();

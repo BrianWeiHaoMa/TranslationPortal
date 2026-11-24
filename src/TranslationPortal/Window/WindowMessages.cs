@@ -47,6 +47,7 @@ public static class WindowMessages
     [
         (OutgoingLacks.Microphone, "microphone"),
         (OutgoingLacks.VirtualMicrophone, "virtual-microphone"),
+        (OutgoingLacks.Headphones, "headphones"),
         (OutgoingLacks.Profile, "profile"),
         (OutgoingLacks.EngineNotReady, "engine-not-ready"),
         (OutgoingLacks.EngineLanguage, "engine-language"),
@@ -78,10 +79,23 @@ public static class WindowMessages
                         ["refused"] = setback.Refused,
                         ["lacked"] = Lacks(setback.Lacked),
                         ["title"] = SetbackTitle(setback),
-                        ["items"] = new JsonArray([.. LackWords.For(setback, view).Select(item => (JsonNode)Said(item.Words, LackName(item.Lack)))]),
+                        ["items"] = LackItems(LackWords.For(setback, view)),
                     }
                     : null,
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
+            },
+            ["headphoneTest"] = new JsonObject
+            {
+                ["active"] = view.HeadphoneTest.Active,
+                ["awaitingHold"] = view.HeadphoneTest.AwaitingHold,
+                ["lacks"] = Lacks(view.HeadphoneTest.Lacks),
+                ["setback"] = view.HeadphoneTest.Setback is { } testSetback
+                    ? new JsonObject
+                    {
+                        ["title"] = testSetback.Refused ? "Headphone test refused" : "Headphone test ended",
+                        ["items"] = LackItems(LackWords.For(testSetback, view)),
+                    }
+                    : null,
             },
             ["microphone"] = Device(view.Microphone),
             ["microphoneMeter"] = new JsonObject
@@ -143,6 +157,7 @@ public static class WindowMessages
             ["number"] = entry.Number,
             ["revision"] = entry.Revision,
             ["direction"] = entry.Direction == Direction.Outgoing ? "outgoing" : "incoming",
+            ["isTest"] = entry.IsTest,
             ["recognized"] = entry.RecognizedText,
             ["translated"] = entry.TranslatedText,
             ["outcome"] = entry.Outcome is { } outcome ? OutcomeNames.First(name => name.Value == outcome).Name : null,
@@ -240,6 +255,9 @@ public static class WindowMessages
         new([.. LackNames.Where(entry => lacks.HasFlag(entry.Value)).Select(entry => (JsonNode)JsonValue.Create(entry.Name))]);
 
     private static string LackName(OutgoingLacks lack) => LackNames.First(entry => entry.Value == lack).Name;
+
+    private static JsonArray LackItems(IEnumerable<(OutgoingLacks Lack, Words Words)> items) =>
+        new([.. items.Select(item => (JsonNode)Said(item.Words, LackName(item.Lack)))]);
 
     private static string SetbackTitle(OutgoingSetback setback)
     {

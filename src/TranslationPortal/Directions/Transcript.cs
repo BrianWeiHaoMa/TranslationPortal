@@ -5,7 +5,7 @@ namespace TranslationPortal.Directions;
 /// <summary>An utterance's outcome once it has one (G18); one that only waits has none.</summary>
 public enum UtteranceOutcome
 {
-    /// <summary>Its whole clip played on the virtual microphone (G7).</summary>
+    /// <summary>Its whole clip played (G7, G29).</summary>
     Voiced,
 
     /// <summary>Its clip was stopped, or lost with its endpoint, after it began to play (G12, G21).</summary>
@@ -32,7 +32,8 @@ public sealed record TranscriptEntry(
     string? TranslatedText,
     UtteranceOutcome? Outcome,
     StepFailure? Failure,
-    TimeSpan? Delay = null);
+    TimeSpan? Delay = null,
+    bool IsTest = false);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
@@ -44,9 +45,9 @@ internal sealed class Transcript(IDirectionsListener listener)
     private readonly List<TranscriptEntry> entries = [];
 
     /// <summary>A new entry for an utterance just begun, with the next number and nothing else yet.</summary>
-    public TranscriptEntry Open(Direction direction)
+    public TranscriptEntry Open(Direction direction, bool isTest)
     {
-        var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null);
+        var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest);
         entries.Add(entry);
         listener.EntryChanged(entry);
         return entry;

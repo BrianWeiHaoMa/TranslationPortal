@@ -7,18 +7,19 @@ namespace TranslationPortal.Directions;
 /// <summary>
 /// The outgoing utterances, in the order they began (the "Whole, in order" entry): the one being held, those whose
 /// samples are still arriving or whose steps are to come, and those holding their whole clip. One utterance at a time
-/// is taken through its stamped engine's three steps, oldest first; a failure marks it failed, retries nothing, and the
-/// next proceeds (G19). One clip at a time is voiced on the virtual microphone through <paramref name="voice"/>: the
+/// is taken through its stamped engine's three steps, oldest first; a failure marks it failed and the next proceeds
+/// (G19). One clip at a time is voiced through <paramref name="voice"/>, a test only in the headphones (G29): the
 /// oldest utterance's, once it is whole and the page has acknowledged the entry carrying its text (the G18 entry).
 /// Directions' thread only (R1): each step's end, and Audio's reports, are handed back to it through
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// </summary>
-internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips, Action playFailureSound) : IClipOwner
+internal sealed class OutgoingUtterances(
+    Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
+    Action playFailureSound, Action<bool> testFinished) : IClipOwner
 {
     private static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
 
-    // Only while translating does this hold anything: leaving translating discards every one (G12), and a hold begins
-    // only while translating, so a clip is handed to the virtual microphone only while translating (the G6 entry).
+    // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
 
     // A headset can still be draining the copy when the cable has already reported its end.
@@ -31,10 +32,13 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     /// <summary>The utterance whose hold is on, or null.</summary>
     public OutgoingUtterance? Held { get; private set; }
 
+    public bool HasActiveTest => inOrder.Any(utterance => utterance.IsTest)
+        || voicing is { Utterance.IsTest: true, Stopping: false };
+
     /// <summary>Begins a hold from <paramref name="begun"/>, stamped with <paramref name="stamp"/>; its entry is published at once.</summary>
-    public void Begin(Instant begun, UtteranceStamp stamp)
+    public void Begin(Instant begun, UtteranceStamp stamp, bool isTest)
     {
-        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing).Number, begun, stamp);
+        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest).Number, begun, stamp, isTest);
         inOrder.Add(utterance);
         Held = utterance;
     }
@@ -68,12 +72,19 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         if (voicing is { Stopping: false } current)
         {
             current.Stopping = true;
-            voice.Stop(current.ClipId);
+            if (current.Utterance.IsTest)
+            {
+                voice.StopOnHeadphones(current.ClipId);
+            }
+            else
+            {
+                voice.StopOnVirtualMicrophone(current.ClipId);
+            }
         }
 
         foreach (var monitorId in monitorCopies)
         {
-            voice.StopMonitor(monitorId);
+            voice.StopOnHeadphones(monitorId);
         }
 
         monitorCopies.Clear();
@@ -145,6 +156,11 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
             : UtteranceOutcome.NotVoiced;
         transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
         voicing = null;
+        if (current.Utterance.IsTest)
+        {
+            testFinished(!current.Stopping && end == ClipEnd.LostWithEndpoint);
+        }
+
         VoiceNext();
     }
 
@@ -203,6 +219,11 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.Failed, Failure = failure });
         playFailureSound();
         inOrder.Remove(utterance);
+        if (utterance.IsTest)
+        {
+            testFinished(false);
+        }
+
         VoiceNext();
         StartNextSteps();
     }
@@ -222,9 +243,16 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         var clip = next.Clip!;
         next.Clip = null;
         voicing = new Voicing(next, clips.Take(this));
+        var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume);
+        if (next.IsTest)
+        {
+            voice.PlayOnHeadphones(playback);
+            return;
+        }
+
         var monitorId = clips.Take(this);
         monitorCopies.Add(monitorId);
-        voice.Play(new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume), monitorId);
+        voice.PlayOnVirtualMicrophone(playback, monitorId);
     }
 
     /// <summary>Asks the stamped engine for one step and hands its end back to Directions' thread.</summary>
@@ -284,14 +312,16 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     }
 }
 
-/// <summary>Where Directions voices outgoing clips: the virtual microphone at Audio, at the outgoing voice volume now saved (G7).</summary>
+/// <summary>Audio's two clip routes, at the outgoing voice volume now saved (G7, G29).</summary>
 internal interface IOutgoingVoice
 {
     double Volume { get; }
 
-    void Play(Clip clip, long monitorId);
+    void PlayOnVirtualMicrophone(Clip clip, long monitorId);
 
-    void Stop(long clipId);
+    void PlayOnHeadphones(Clip clip);
 
-    void StopMonitor(long monitorId);
+    void StopOnVirtualMicrophone(long clipId);
+
+    void StopOnHeadphones(long clipId);
 }

@@ -101,6 +101,9 @@ p { margin: 0; }
 .view-nav { display: flex; gap: 6px; }
 .view-nav .button { background: transparent; border-color: transparent; color: var(--text-2); }
 .view-nav .button[aria-current="page"] { border-color: var(--edge); background: var(--surface); color: var(--text); }
+/* Keep both remedies reachable while leaving room for the Session controls. */
+.setbacks { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; max-height: 35vh; overflow-y: auto; }
+.setbacks .refusal { flex: 0 0 auto; overflow-wrap: anywhere; }
 .refusal, .own-voice, .note {
   padding: 10px 14px;
   border: 1px solid var(--red-line);
@@ -123,10 +126,12 @@ a { color: var(--teal); }
   border-radius: 12px;
 }
 .transcript-pane { display: flex; flex-direction: column; min-height: 0; padding: 14px 16px; }
-.pane-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px; }
+.pane-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; margin-bottom: 10px; }
 .pane-head h1 { margin: 0; font-size: 15px; }
 .muted { color: var(--text-3); font-size: 12px; }
 .end { margin-left: auto; }
+.session-actions { display: flex; align-items: center; gap: 8px; }
+.headphone-test-status { margin: 0 0 12px; color: var(--text-2); }
 .button {
   height: 28px;
   padding: 0 12px;
@@ -157,6 +162,7 @@ a { color: var(--teal); }
 .cause-name { font-size: 12px; font-weight: 600; }
 .entry-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; font-size: 12px; white-space: nowrap; }
 .outcome { padding: 1px 8px; border-radius: 6px; font-weight: 600; }
+.test-marker { padding: 1px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 600; }
 .outcome.voiced, .outcome.pending { padding: 0; color: var(--text-2); font-weight: 500; }
 .outcome.cut-short { background: rgba(242, 181, 68, .16); color: var(--amber); }
 .outcome.not-voiced { background: var(--surface-3); color: var(--text-2); }

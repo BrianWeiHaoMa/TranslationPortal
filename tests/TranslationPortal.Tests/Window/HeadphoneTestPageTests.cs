@@ -1,0 +1,163 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Hotkeys;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Window;
+
+public sealed class HeadphoneTestPageTests
+{
+    [Fact]
+    public void The_session_offers_one_spoken_test_and_replays_its_controls_meter_and_transcript()
+    {
+        using var rig = new AppRig(withCable: false);
+        var microphone = rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+
+        var idle = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        Assert.True(idle.IsShown("start-headphone-test"));
+        Assert.True(idle.IsDisabled("cancel"));
+        rig.PageSays(IntentPost(idle, "start-headphone-test"));
+        Assert.Empty(rig.EntriesSent);
+        rig.PageFails();
+        rig.PageLoaded();
+        var armed = HeadlessPage.Run(ShowView(rig));
+        Assert.False(armed.IsShown("start-headphone-test"));
+        Assert.True(armed.IsShown("headphone-test-status"));
+        Assert.Contains("push-to-talk", armed.TextOf("headphone-test-status"), StringComparison.OrdinalIgnoreCase);
+        Assert.False(armed.IsDisabled("cancel"));
+
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        microphone.Sound = _ => 0.5f;
+        rig.Advance(TimeSpan.FromMilliseconds(100));
+        var peak = rig.MicrophoneLevelsSent.Last().ToJsonString();
+        var held = HeadlessPage.Run(ShowView(rig), HeadlessPage.Deliver(peak));
+        Assert.True(held.IsShown("session-microphone-level"));
+        rig.Keyboard.Up(KeyboardKey.F8);
+        rig.Advance(TimeSpan.FromMilliseconds(50));
+        var released = HeadlessPage.Run(ShowView(rig), HeadlessPage.Deliver(peak));
+        Assert.False(released.IsShown("session-microphone-level"));
+
+        rig.Steps.EndRecognize("こんにちは");
+        rig.Steps.EndTranslate("Hello");
+        rig.Steps.EndSynthesize();
+        rig.PageFails();
+        rig.PageLoaded();
+        var waiting = HeadlessPage.Run(ShowView(rig), HeadlessPage.Deliver(rig.Entry(1).ToJsonString()));
+        var acknowledgement = Assert.Single(waiting.Posted, message => (string?)JsonNode.Parse(message)!["type"] == "acknowledged");
+        Assert.Equal("Test", waiting.TextOf("entry-1-test"));
+        Assert.False(waiting.IsDisabled("cancel"));
+        rig.PageSays(acknowledgement);
+        rig.Advance(TimeSpan.FromMilliseconds(500));
+
+        rig.PageFails();
+        rig.PageLoaded();
+        var finished = HeadlessPage.Run(ShowView(rig), HeadlessPage.Deliver(rig.Entry(1).ToJsonString()));
+        Assert.Equal("Test", finished.TextOf("entry-1-test"));
+        Assert.Equal("Voiced", finished.TextOf("entry-1-outcome"));
+        Assert.Equal("こんにちは", finished.TextOf("entry-1-recognized"));
+        Assert.Equal("Hello", finished.TextOf("entry-1-translated"));
+        Assert.True(finished.IsShown("entry-1-delay"));
+        Assert.True(finished.IsShown("start-headphone-test"));
+        Assert.True(finished.IsDisabled("cancel"));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_test_refusal_names_headphones_and_explains_how_to_resume_after_reload(bool previouslyChosen)
+    {
+        using var rig = new AppRig(withCable: false);
+        rig.MakeEverythingPresent();
+        if (previouslyChosen)
+        {
+            rig.MakeHeadphonesPresent().Remove();
+        }
+
+        rig.PageLoaded();
+        var page = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        rig.PageSays(IntentPost(page, "start-headphone-test"));
+        rig.PageFails();
+        rig.PageLoaded();
+
+        var refused = HeadlessPage.Run(HeadlessPage.Click("nav-audio-devices"), ShowView(rig));
+        Assert.True(refused.IsShown("headphone-test-refusal"));
+        var words = refused.TextOf("headphone-test-refusal-items");
+        Assert.Contains("headphones", words, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(previouslyChosen ? "Connect" : "Choose", words, StringComparison.Ordinal);
+        Assert.DoesNotContain("VB-CABLE", words, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void The_sessions_cancel_button_ends_a_test_that_has_not_yet_captured()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        var start = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        rig.PageSays(IntentPost(start, "start-headphone-test"));
+        var cancel = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("cancel"));
+        var posted = JsonNode.Parse(IntentPost(cancel, "cancel"))!.AsObject();
+        posted["id"] = 2;
+        rig.PageSays(posted.ToJsonString());
+        rig.Hold();
+        Assert.Empty(rig.EntriesSent);
+        var ended = HeadlessPage.Run(ShowView(rig));
+        Assert.True(ended.IsDisabled("cancel"));
+        Assert.True(ended.IsShown("start-headphone-test"));
+    }
+
+    [Fact]
+    public void Both_refusals_fit_without_crowding_out_the_session_controls()
+    {
+        using var rig = new AppRig(withCable: false);
+        var longName = string.Concat(Enumerable.Repeat("Disconnected USB audio endpoint ", 8)).TrimEnd();
+        Assert.True(rig.Settings.ChooseMicrophone(new DeviceChoice("missing-microphone", longName)).IsSaved);
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice("missing-headphones", longName)).IsSaved);
+        rig.PageLoaded();
+        Assert.False((bool)rig.PageAsks("translating")["accepted"]!);
+        var attempt = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        var post = JsonNode.Parse(IntentPost(attempt, "start-headphone-test"))!.AsObject();
+        post["id"] = 2;
+        rig.PageSays(post.ToJsonString());
+
+        var shown = HeadlessPage.RunAtSize(800, 560, ShowView(rig));
+        Assert.False(shown.IsHidden("headphone-test-refusal"));
+        Assert.False(shown.IsHidden("refusal"));
+        Assert.True(shown.IsShown("start-headphone-test"));
+    }
+
+    [Fact]
+    public void An_interrupted_test_and_a_refused_switch_are_both_replayed_after_page_recovery()
+    {
+        using var rig = new AppRig(withCable: false);
+        rig.MakeEverythingPresent();
+        var headphones = rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        var ready = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        rig.PageSays(IntentPost(ready, "start-headphone-test"));
+        rig.PageFails();
+        rig.Tap(KeyboardKey.F9);
+        headphones.Remove();
+        rig.Settle();
+        rig.PageLoaded();
+
+        var recovered = HeadlessPage.Run(ShowView(rig));
+        Assert.False(recovered.IsHidden("headphone-test-refusal"));
+        Assert.False(recovered.IsHidden("refusal"));
+        Assert.Contains("headphones", recovered.TextOf("headphone-test-refusal-items"), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("VB-CABLE", recovered.TextOf("refusal-items"), StringComparison.Ordinal);
+
+        Assert.True((bool)rig.PageAsks("off", id: 2)["accepted"]!);
+        var stillOff = HeadlessPage.Run(ShowView(rig));
+        Assert.False(stillOff.IsHidden("headphone-test-refusal"));
+    }
+
+    private static PageStep ShowView(AppRig rig) => HeadlessPage.Deliver(rig.View.ToJsonString());
+
+    private static string IntentPost(PageRun page, string name) =>
+        Assert.Single(page.Posted, message => (string?)JsonNode.Parse(message)!["name"] == name);
+}

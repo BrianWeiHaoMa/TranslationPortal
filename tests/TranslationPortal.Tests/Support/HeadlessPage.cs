@@ -32,7 +32,11 @@ public static class HeadlessPage
     public static PageStep ChooseOption(string id, string value) =>
         new("choose-option", JsonSerializer.Serialize(new[] { id, value }));
 
-    public static PageRun Run(params PageStep[] steps)
+    public static PageRun Run(params PageStep[] steps) => Run(null, steps);
+
+    public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), steps);
+
+    private static PageRun Run((int Width, int Height)? size, PageStep[] steps)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
@@ -51,7 +55,7 @@ public static class HeadlessPage
         File.WriteAllText(Path.Combine(page, "host-stand-in.js"), HostStandIn);
         File.WriteAllText(Path.Combine(page, "steps.js"), $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\n{TakeSteps}");
 
-        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"));
+        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"), size);
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
@@ -64,7 +68,7 @@ public static class HeadlessPage
 
     private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues);
 
-    private static string DumpDom(string index, string profile)
+    private static string DumpDom(string index, string profile, (int Width, int Height)? size)
     {
         var start = new ProcessStartInfo(EdgePath)
         {
@@ -74,6 +78,11 @@ public static class HeadlessPage
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        if (size is { } window)
+        {
+            start.ArgumentList.Add($"--window-size={window.Width},{window.Height}");
+        }
+
         foreach (var argument in new[] { "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri })
         {
             start.ArgumentList.Add(argument);

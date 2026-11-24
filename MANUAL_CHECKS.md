@@ -78,10 +78,10 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   3. If VB-Audio's Hi-Fi Cable or Cable A+B is installed, look at how `devices` marks them.
   4. `.\TranslationPortal.Probe.exe microphone "<the USB microphone>" --seconds 120`; unplug it halfway.
   5. Start the app. In Sound settings, disable both VB-CABLE devices, then enable them again.
-- **Pass:** step 1 says "VB-CABLE: both sides recognised" with the recording device's name; step 2 still recognises it, under its new name; step 3 marks no other cable as VB-CABLE; step 4 prints "The stream failed: Windows says the endpoint went." when unplugged and ends cleanly. In step 5 the window names the virtual microphone as call apps list it, then says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`, then names it again once enabled.
+  6. In Audio Devices choose the USB microphone. On Session select Pass-through. Unplug the microphone, then plug it back in while the app stays open.
+- **Pass:** step 1 says "VB-CABLE: both sides recognised" with the recording device's name; step 2 still recognises it, under its new name; step 3 marks no other cable as VB-CABLE; step 4 prints "The stream failed: Windows says the endpoint went." when unplugged and ends cleanly. In step 5 the window names the virtual microphone as call apps list it, then says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`, then names it again once enabled. In step 6 the app goes Off, names the missing microphone and how to reconnect or replace it, then shows that it is back. Select Pass-through again to resume.
 - **Failure:** VB-CABLE not recognised, or recognised only under its original name, or another cable taken for it (the app would play to the wrong device or say none is installed); the unplug not reported; the window not following the devices.
 - **Settles:** P1, G20, S7, G21's "the virtual microphone" for outgoing.
-- **Waiting:** the same with the app's microphone (unplugged: the outgoing direction goes off and the window names it missing; plugged back: named present) waits for the screen where the microphone is chosen.
 
 ## A hotkey acting while a full-screen game has focus
 
@@ -121,3 +121,54 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** the window left blank, the app ending, or a dump file left behind (it would hold what the page showed, against N3). The app deletes such dumps itself, so a pass shows none is kept, not that none was ever written.
 - **Settles:** G18 ("if the main window fails, it shows the whole transcript again once it recovers"); for N3, that no failure dump is left.
 - **Waiting:** the transcript itself coming back whole, and a translation that was waiting when the page ended voiced only after it is shown again, wait for an engine: with none, nothing fills a transcript. The same for Cancel stopping a translation being voiced (G12).
+
+## Device choices, microphone level, and headphone test sound
+
+- **Needs:** a signed-in desktop, two microphones, removable headphones, VB-CABLE, and a recorder set to CABLE Output.
+- **Do:**
+  1. Open Audio Devices. At 1280 × 800 and at the smallest window, check that the shared status and device controls are readable. Choose your microphone and headphones. Verify that neither end of VB-CABLE is offered.
+  2. With outgoing Off, speak softly, speak louder, then stop. Select the second microphone. Speak into each in turn, then unplug the chosen microphone. Reconnect it and verify the choice returns.
+  3. Record CABLE Output with outgoing Off. Play the headphone test sound. Play it again and unplug the headphones while it sounds. Reconnect them and play the sound once more.
+  4. While Audio Devices is open, rename the chosen headphone endpoint in Windows, then unplug and reconnect it. Kill TranslationPortal from Task Manager and restart it. Verify both choices in Audio Devices, then select Pass-through in Session and speak while recording CABLE Output.
+- **Pass:** the meter follows the chosen microphone and disappears when its stream is gone. The test sound plays in the chosen headphones, with only silence in the cable recording. The interrupted sound does not resume on reconnection. Choices stay visible while missing and become available again on return. After restart both devices are chosen, and pass-through carries the chosen microphone.
+- **Failure:** a missing or stale level or choice, a cut-off control, a test sound heard on CABLE Output or replayed after reconnection, or the wrong microphone carried in pass-through.
+- **Settles:** G6, G21, G23, G33, R2.
+
+## Pass-through, off, and warning sounds during a call
+
+- **Needs:** a signed-in desktop, a removable microphone, headphones, VB-CABLE, and a call app set to use CABLE Output. Have someone at the far end listen, or record CABLE Output in another program.
+- **Do:** With the devices chosen and outgoing Off, select Pass-through, then Off. Select Pass-through again and unplug the microphone. Reconnect it. While still Off, request Translating without a ready engine.
+- **Pass:** Pass-through and Off each have a distinct cue. Unplugging the microphone in Pass-through returns the app to Off with the warning instead of the Off cue. The refused switch plays the warning and leaves the mode Off. The far end hears none of these cues.
+- **Failure:** a cue is missing, confused with a different cue, or heard on the cable. A refusal or unplug leaves the outgoing mode active.
+- **Settles:** G6, G21, G30.
+
+## Translating cue, failure sound, and the Session microphone level
+
+- **Needs:** a signed-in desktop, ready engine, Japanese-to-English profile in push-to-talk, chosen microphone and headphones, VB-CABLE, and a call app using CABLE Output. Have someone at the far end listen, or record CABLE Output.
+- **Do:** With mode sounds on, focus a full-screen game and press F9 repeatedly. Return to Session in Translating and hold F8. Speak softly, then louder, then release. Switch to a configured cloud engine and interrupt the network before another held utterance. Repeat with mode sounds silenced, and try a switch to Translating from Off with the cloud key removed.
+- **Pass:** F9 brings the cue for the mode entered, and the translating cue differs from the pass-through and off cues. The Session meter moves during the hold and disappears at release. With mode sounds silenced, those three cues are quiet while the failed utterance and refused switch still have their separate headphone sounds. The failure is shown with its cause. None of the cues reaches CABLE Output.
+- **Failure:** an audible cue is missing or routed to the cable, the meter is stale or absent during capture, or the failed utterance plays or has no cause.
+- **Settles:** product Done when 10, G11, G19, G21, G30, G33.
+- **Waiting:** a real engine, profile controls and the mode-sounds setting control.
+
+## Monitoring the translated voice on real headphones
+
+- **Needs:** a signed-in desktop, removable headphones, microphone, VB-CABLE, ready engine and profile, and a recorder set to CABLE Output.
+- **Do:** In Translating, set monitor volume to half and the outgoing original volume to silent. Record CABLE Output and hold F8 long enough to produce a long translation. Repeat at a different outgoing voice volume with the same monitor volume. Cancel a translation during playback. During another, unplug and quickly reconnect the headphones.
+- **Pass:** the headphones carry the same words in step with the cable, at the monitor volume even as the cable voice volume changes. Cancel stops both after their buffers drain. The cable keeps playing through a headphone unplug. A quick reconnect resumes at the current position without replaying the start.
+- **Failure:** the outputs disagree in content, noticeably separate in time, stop independently on cancel, or restart the monitored translation from the beginning. Changes to outgoing voice volume change the headphone copy.
+- **Settles:** product Done when 11, G12, G28.
+- **Waiting:** a real engine, profile controls and the monitor volume control.
+
+## A spoken test in headphones while outgoing is off
+
+- **Needs:** a signed-in desktop, chosen microphone and headphones, a ready engine, a Japanese-to-English profile in push-to-talk, and a call app using CABLE Output. Have someone at the far end listen, or record CABLE Output.
+- **Do:**
+  1. With outgoing Off, select Test in headphones. Hold F8, speak a Japanese sentence and release. Try another F8 hold without starting a new test.
+  2. Start another test and cancel it while holding F8. Start again and switch to Pass-through while the English voice is playing.
+  3. Switch to Off and start another test. Before holding F8, end the WebView2 renderer as in the page recovery check. When Session returns, inspect the transcript and cancel the still-armed test from the window.
+  4. Disable VB-CABLE and run a test in Off. Unplug the headphones and try once more.
+- **Pass:** the Session meter follows the test hold. The English sentence plays once, in the selected English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test; switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose.
+- **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result.
+- **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
+- **Waiting:** a real engine, profile controls and the voice chooser for testing the chosen voice.

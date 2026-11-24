@@ -59,7 +59,7 @@ public sealed partial class DirectionsPart : IDisposable
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
         transcript = new Transcript(listener);
-        outgoing = new OutgoingUtterances(transcript, thread.Post, new VirtualMicrophoneVoice(this), clips, PlayFailureSound);
+        outgoing = new OutgoingUtterances(transcript, thread.Post, new OutgoingVoice(this), clips, PlayFailureSound, HeadphoneTestFinished);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -166,7 +166,7 @@ public sealed partial class DirectionsPart : IDisposable
         Reconsider();
 
         // A volume saved during a hold governs the rest of it, from the instant Directions takes it (G26).
-        if (outgoing.Held is not null && handed.OutgoingOriginalVolume != volumeBefore)
+        if (mode == OutgoingMode.Translating && CapturingOutgoing && handed.OutgoingOriginalVolume != volumeBefore)
         {
             router!.SetMicrophoneGain(MicrophoneGain(), Latest(clock.Now, capturedThrough));
         }
@@ -271,20 +271,29 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>
-    /// A push-to-talk press: a hold begins only while translating (G8), never before translating was entered, stamped
-    /// with the choices as they stand (the stamp entry), and the microphone is carried at the original volume (G26).
+    /// A push-to-talk press begins a translating hold or consumes an armed headphone test. Both use the same stamp
+    /// and capture. Only translating opens the virtual microphone's gain (G6, G8, G26, G29).
     /// </summary>
     private void BeginHold(Instant at)
     {
-        if (mode != OutgoingMode.Translating || outgoing.Held is not null)
+        var isTest = mode == OutgoingMode.Off;
+        if (CapturingOutgoing || (isTest ? !CanBeginHeadphoneTest(at) : mode != OutgoingMode.Translating))
         {
             return;
         }
 
         var facts = Facts();
-        var begun = Latest(Instant.Max(at, translatingSince), capturedThrough);
-        outgoing.Begin(begun, UtteranceStamp.Take(document!, facts.Engine!, facts.Profile!));
-        router!.SetMicrophoneGain(MicrophoneGain(), begun);
+        var begun = Latest(isTest ? at : Instant.Max(at, translatingSince), capturedThrough);
+        outgoing.Begin(begun, UtteranceStamp.Take(document!, facts.Engine!, facts.Profile!), isTest);
+        if (isTest)
+        {
+            headphoneTestArmedAt = null;
+        }
+        else
+        {
+            router!.SetMicrophoneGain(MicrophoneGain(), begun);
+        }
+
         Publish();
     }
 
@@ -298,18 +307,27 @@ public sealed partial class DirectionsPart : IDisposable
 
         var end = HoldEndsAt(at, held);
         outgoing.Release(end, capturedThrough);
-        router!.SetMicrophoneGain(MicrophoneGain(), end);
+        if (!held.IsTest)
+        {
+            router!.SetMicrophoneGain(MicrophoneGain(), end);
+        }
+
         Publish();
     }
 
     /// <summary>
     /// A cancel (G12): while translating, does what leaving translating does and stays translating; a hold being
-    /// captured ends at <paramref name="at"/>, the microphone closing from there. Outside translating it does nothing.
+    /// captured ends at <paramref name="at"/>, the microphone closing from there. A headphone test also ends.
     /// </summary>
     private void Cancel(Instant at)
     {
         if (mode != OutgoingMode.Translating)
         {
+            if (EndHeadphoneTest())
+            {
+                Publish();
+            }
+
             return;
         }
 
@@ -336,6 +354,13 @@ public sealed partial class DirectionsPart : IDisposable
         if (intent.Name == Intent.PlayHeadphoneTestName)
         {
             return PlayHeadphoneTest();
+        }
+
+        if (intent.Name == Intent.StartHeadphoneTestName)
+        {
+            return intent.Arguments is { Count: 0 }
+                ? StartHeadphoneTest()
+                : IntentAnswer.No("Starting a headphone test takes no arguments.");
         }
 
         if (intent.Name == Intent.CancelName)
@@ -384,7 +409,9 @@ public sealed partial class DirectionsPart : IDisposable
     /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
     private void Reconsider()
     {
-        var lacks = OutgoingNeeds.Lacks(mode, Facts());
+        var facts = Facts();
+        ReconsiderHeadphoneTest(facts);
+        var lacks = OutgoingNeeds.Lacks(mode, facts);
         if (lacks != OutgoingLacks.None)
         {
             setback = new OutgoingSetback(mode, Refused: false, lacks);
@@ -405,6 +432,11 @@ public sealed partial class DirectionsPart : IDisposable
         if (mode == OutgoingMode.Translating)
         {
             outgoing.DiscardUnvoiced();
+        }
+        else if (mode == OutgoingMode.Off)
+        {
+            EndHeadphoneTest();
+            headphoneTestSetback = null;
         }
 
         var now = clock.Now;
@@ -441,6 +473,7 @@ public sealed partial class DirectionsPart : IDisposable
             document.Engine,
             document.Engine.IsLocal(),
             OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume),
+            HeadphoneTestState(facts),
             microphoneView,
             DeviceView(AudioDevice.Headphones, document.Headphones, headphones.RunningEndpointId),
             new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName),
@@ -467,6 +500,11 @@ public sealed partial class DirectionsPart : IDisposable
                 return;
             }
 
+            if (part.thread.IsCurrent && report.Device == AudioDevice.Headphones && part.headphones.TakeDuringChoice(report))
+            {
+                return;
+            }
+
             part.thread.Post(place => part.OnPresence(report, microphoneStream, place));
         }
 
@@ -487,15 +525,17 @@ public sealed partial class DirectionsPart : IDisposable
         public void ClipEnded(long clipId, ClipEnd end) => part.thread.Post(() => part.clips.Ended(clipId, end));
     }
 
-    /// <summary>The virtual microphone's clip input at Audio, at the outgoing voice volume of the document in effect (G7).</summary>
-    private sealed class VirtualMicrophoneVoice(DirectionsPart part) : IOutgoingVoice
+    /// <summary>The app's outgoing clip inputs at Audio, at the voice volume of the document in effect (G7, G29).</summary>
+    private sealed class OutgoingVoice(DirectionsPart part) : IOutgoingVoice
     {
         public double Volume => part.document!.OutgoingVoiceVolume;
 
-        public void Play(Clip clip, long monitorId) => part.router!.Play(clip, monitorId);
+        public void PlayOnVirtualMicrophone(Clip clip, long monitorId) => part.router!.Play(clip, monitorId);
 
-        public void Stop(long clipId) => part.router!.Stop(clipId);
+        public void PlayOnHeadphones(Clip clip) => part.router!.PlayOnHeadphones(clip);
 
-        public void StopMonitor(long monitorId) => part.router!.StopOnHeadphones(monitorId);
+        public void StopOnVirtualMicrophone(long clipId) => part.router!.Stop(clipId);
+
+        public void StopOnHeadphones(long clipId) => part.router!.StopOnHeadphones(clipId);
     }
 }

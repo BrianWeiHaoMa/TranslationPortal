@@ -14,14 +14,15 @@ public static class LackWords
 {
     public const string VirtualCableAddress = "https://vb-audio.com/Cable/";
 
-    // What each lack is called once it is no longer missing, for a setback that still names it.
-    private static readonly (OutgoingLacks Lack, string Thing)[] Things =
+    // What each setback says about a prerequisite once it is available again.
+    private static readonly (OutgoingLacks Lack, string Restored)[] Restorations =
     [
-        (OutgoingLacks.Microphone, "Your microphone"),
-        (OutgoingLacks.VirtualMicrophone, "The virtual microphone"),
-        (OutgoingLacks.Profile, "A profile"),
-        (OutgoingLacks.EngineNotReady, "A ready engine"),
-        (OutgoingLacks.EngineLanguage, "An engine offering both of the profile's languages"),
+        (OutgoingLacks.Microphone, "Your microphone was missing; it is there now."),
+        (OutgoingLacks.VirtualMicrophone, "The virtual microphone was missing; it is there now."),
+        (OutgoingLacks.Headphones, "The headphone output became unavailable or changed."),
+        (OutgoingLacks.Profile, "A profile was missing; it is there now."),
+        (OutgoingLacks.EngineNotReady, "A ready engine was missing; it is there now."),
+        (OutgoingLacks.EngineLanguage, "An engine offering both of the profile's languages was missing; it is there now."),
     ];
 
     /// <summary>
@@ -34,18 +35,25 @@ public static class LackWords
         ArgumentNullException.ThrowIfNull(setback);
         ArgumentNullException.ThrowIfNull(view);
         var now = setback.Mode == OutgoingMode.PassThrough ? view.PassThroughLacks : view.TranslatingLacks;
-        foreach (var (lack, thing) in Things)
+        return For(setback.Lacked, now, view, "Switch again.", "Once nothing else is missing, switch again.");
+    }
+
+    public static IEnumerable<(OutgoingLacks Lack, Words Words)> For(HeadphoneTestSetback setback, DirectionsView view) =>
+        For(setback.Lacked, view.HeadphoneTest.Lacks, view, "Start another test.", "Once the other items are ready, start another test.");
+
+    private static IEnumerable<(OutgoingLacks Lack, Words Words)> For(
+        OutgoingLacks lacked, OutgoingLacks now, DirectionsView view, string retry, string retryWhenReady)
+    {
+        foreach (var (lack, restored) in Restorations)
         {
-            if (!(setback.Lacked | now).HasFlag(lack))
+            if (!(lacked | now).HasFlag(lack))
             {
                 continue;
             }
 
             yield return (lack, now.HasFlag(lack)
                 ? Missing(lack, view)
-                : new Words(
-                    $"{thing} was missing; it is there now.",
-                    now == OutgoingLacks.None ? "Switch again." : "Once nothing else is missing, switch again."));
+                : new Words(restored, now == OutgoingLacks.None ? retry : retryWhenReady));
         }
     }
 
@@ -83,6 +91,10 @@ public static class LackWords
             $"Your microphone, {name}, is not connected or is turned off.",
             "Connect it or turn it on in Windows' sound settings, or choose another microphone."),
         OutgoingLacks.Microphone => new Words("No microphone is chosen.", "Choose your microphone."),
+        OutgoingLacks.Headphones when view.Headphones.Name is { } name => new Words(
+            $"Your headphones, {name}, are not connected or are turned off.",
+            "Connect them or turn them on in Windows' sound settings, or choose other headphones in Audio Devices."),
+        OutgoingLacks.Headphones => new Words("No headphones are chosen.", "Choose your headphones in Audio Devices."),
         OutgoingLacks.VirtualMicrophone => VirtualMicrophone(view.VirtualMicrophone),
         OutgoingLacks.Profile => new Words("No profile is selected for the outgoing direction.", "Create a profile, or select one."),
         OutgoingLacks.EngineNotReady when view.Engine == EngineName.Gemini => new Words(

@@ -20,6 +20,11 @@ public sealed class ManualChecksTests
     [InlineData("A hotkey acting while a full-screen game has focus")]
     [InlineData("The app's window, a second start, and closing")]
     [InlineData("The page's process ended, and the transcript coming back")]
+    [InlineData("Device choices, microphone level, and headphone test sound")]
+    [InlineData("Pass-through, off, and warning sounds during a call")]
+    [InlineData("Translating cue, failure sound, and the Session microphone level")]
+    [InlineData("Monitoring the translated voice on real headphones")]
+    [InlineData("A spoken test in headphones while outgoing is off")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);
