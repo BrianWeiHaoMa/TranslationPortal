@@ -95,6 +95,16 @@ public sealed class DirectionsPart : IDisposable
     /// <summary>The page acknowledged revision <paramref name="revision"/> of transcript entry <paramref name="number"/>, from any thread.</summary>
     public void HandAcknowledgment(int number, int revision) => thread.Post(() => outgoing.Acknowledge(number, revision));
 
+    /// <summary>
+    /// The page has loaded and listens, from any thread: Directions sends it the whole view state again, ordered with
+    /// every later change by its thread, or the first one once it has one (the G18 entry: "sends the state … again").
+    /// </summary>
+    public void HandPageLoaded() => thread.Post(() =>
+    {
+        lastView = null;
+        Publish();
+    });
+
     /// <summary>Completes once every event handed before the call has been handled.</summary>
     public Task Drained() => thread.Drained();
 

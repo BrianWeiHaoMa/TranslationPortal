@@ -82,7 +82,22 @@ public sealed class WindowsKeyboardEdgeTests(ITestOutputHelper output)
         return true;
     }
 
-    private static IntPtr FindMessageWindow() => FindWindowExW(new IntPtr(-3), IntPtr.Zero, WindowsKeyboardEdge.WindowClassName, null);
+    // This process's own: another process running the app's keyboard edge (a check starting the executable) has one too.
+    private static IntPtr FindMessageWindow()
+    {
+        for (var window = FindWindowExW(new IntPtr(-3), IntPtr.Zero, WindowsKeyboardEdge.WindowClassName, null);
+            window != IntPtr.Zero;
+            window = FindWindowExW(new IntPtr(-3), window, WindowsKeyboardEdge.WindowClassName, null))
+        {
+            _ = GetWindowThreadProcessId(window, out var process);
+            if (process == Environment.ProcessId)
+            {
+                return window;
+            }
+        }
+
+        return IntPtr.Zero;
+    }
 
     private static uint SendScanCode(ushort scanCode, bool up)
     {
@@ -99,6 +114,9 @@ public sealed class WindowsKeyboardEdgeTests(ITestOutputHelper output)
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern IntPtr FindWindowExW(IntPtr parent, IntPtr after, string className, string? windowName);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr window, out int process);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern uint SendInput(uint count, Input[] inputs, int size);

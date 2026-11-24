@@ -1,0 +1,86 @@
+using TranslationPortal.Audio;
+using TranslationPortal.Clock;
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
+using TranslationPortal.Hotkeys;
+using TranslationPortal.Settings;
+using TranslationPortal.Window;
+
+namespace TranslationPortal.Start;
+
+/// <summary>Starts Audio on the one clock, reporting to <paramref name="listener"/>.</summary>
+public delegate AudioRouter AudioStart(IClock clock, IAudioListener listener);
+
+/// <summary>Starts Hotkeys on the one clock, with its assignments from <paramref name="settings"/>, reporting to <paramref name="receiver"/>.</summary>
+public delegate HotkeysPart HotkeysStart(IClock clock, SettingsStore settings, HotkeyReceiver receiver);
+
+/// <summary>
+/// The one place the parts are started together and handed each other's intakes (Composition): Directions, which
+/// starts Audio as its listener, the window's host joined to it, and Hotkeys handing each key to Directions. Every part
+/// reads the one clock it is given (R7). The app runs it on Windows' audio and keyboard; a check, on their stand-ins.
+/// </summary>
+public sealed class RunningParts
+{
+    private readonly HotkeysPart hotkeys;
+    private readonly DirectionsPart directions;
+    private readonly AudioRouter audio;
+    private bool shutDown;
+
+    private RunningParts(HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio)
+    {
+        this.hotkeys = hotkeys;
+        this.directions = directions;
+        this.audio = audio;
+    }
+
+    public DirectionsPart Directions => directions;
+
+    /// <summary>
+    /// Starts the parts over <paramref name="settings"/> with <paramref name="engines"/>, the window's
+    /// <paramref name="host"/> as Directions' listener. A part that fails to start ends every part already started, as
+    /// <see cref="Shutdown"/> does, and its failure is thrown.
+    /// </summary>
+    public static RunningParts Start(
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host)
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(startAudio);
+        ArgumentNullException.ThrowIfNull(startHotkeys);
+        ArgumentNullException.ThrowIfNull(engines);
+        ArgumentNullException.ThrowIfNull(host);
+        AudioRouter? audio = null;
+        DirectionsPart? directions = null;
+        try
+        {
+            directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), engines, host);
+            host.Attach(directions);
+            var hotkeys = startHotkeys(clock, settings, directions.HandKey);
+            return new RunningParts(hotkeys, directions, audio!);
+        }
+        catch
+        {
+            directions?.Dispose();
+            audio?.Shutdown();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Ends every part, leaving the virtual microphone silent and no thread, stream, or registration behind: Hotkeys
+    /// first, so no key arrives (a held one is released to Directions), then Directions, so nothing more is asked of
+    /// Audio, then Audio, closing every stream. A second call does nothing.
+    /// </summary>
+    public void Shutdown()
+    {
+        if (shutDown)
+        {
+            return;
+        }
+
+        shutDown = true;
+        hotkeys.Shutdown();
+        directions.Dispose();
+        audio.Shutdown();
+    }
+}

@@ -1,0 +1,195 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Audio;
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
+using TranslationPortal.Hotkeys;
+using TranslationPortal.Settings;
+using TranslationPortal.Start;
+using TranslationPortal.Window;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// The app's own composition (<see cref="RunningParts"/>) on R8's stand-ins: Settings on a scratch folder, Audio on
+/// <see cref="StandInAudioEdge"/>, Hotkeys on <see cref="StandInKeyboardEdge"/>, the stand-in clock, the scripted
+/// engine as <c>local</c> and <c>gemini</c>, and the window's host on a stand-in window thread, with the check in the
+/// page's place: it reads the message text the host sends and sends the page's messages as text.
+/// </summary>
+public sealed class AppRig : IDisposable
+{
+    public const string MicrophoneId = "mic-1";
+    public const string MicrophoneName = "Headset Microphone";
+
+    private readonly ScratchFolder folder = new();
+    private readonly List<string> sent = [];
+    private bool connected;
+
+    /// <param name="withCable">Whether VB-CABLE is installed.</param>
+    /// <param name="pageConnected">Whether a page listens from the start; otherwise the host's messages are lost until <see cref="ConnectPage"/>.</param>
+    /// <param name="beforeStart">Run on the window's thread after the page is connected and before the parts start.</param>
+    /// <param name="startHotkeys">Hotkeys' start; by default on <see cref="Keyboard"/>.</param>
+    public AppRig(bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null)
+    {
+        Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
+        Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
+        Settings = SettingsStore.Open(folder.Path);
+        Local = new ScriptedEngine(EngineName.Local);
+        Gemini = new ScriptedEngine(EngineName.Gemini);
+        Host = new WindowHost(WindowThread.Post);
+        if (pageConnected)
+        {
+            ConnectPage();
+        }
+
+        if (beforeStart is not null)
+        {
+            WindowThread.Run(() => beforeStart(this));
+        }
+
+        try
+        {
+            Parts = RunningParts.Start(
+                Clock,
+                Settings,
+                (clock, listener) => AudioRouter.Start(Edge, listener),
+                startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver)),
+                [Local, Gemini],
+                Host);
+        }
+        catch
+        {
+            WindowThread.Dispose();
+            folder.Dispose();
+            throw;
+        }
+
+        Settle();
+    }
+
+    public StandInClock Clock { get; } = new();
+
+    public StandInAudioEdge Edge { get; }
+
+    /// <summary>VB-CABLE's playback endpoint: what reaches it is what the call hears.</summary>
+    public StandInEndpoint? Cable { get; }
+
+    public StandInKeyboardEdge Keyboard { get; } = new();
+
+    public SettingsStore Settings { get; }
+
+    public ScriptedEngine Local { get; }
+
+    public ScriptedEngine Gemini { get; }
+
+    public StandInWindowThread WindowThread { get; } = new();
+
+    public WindowHost Host { get; }
+
+    public RunningParts Parts { get; }
+
+    public DirectionsPart Directions => Parts.Directions;
+
+    /// <summary>Every message the host sent the page, as text, in order.</summary>
+    public IReadOnlyList<string> Sent
+    {
+        get
+        {
+            lock (sent)
+            {
+                return [.. sent];
+            }
+        }
+    }
+
+    /// <summary>Every view message sent, parsed.</summary>
+    public List<JsonObject> ViewsSent => Messages(WindowMessages.ViewType);
+
+    /// <summary>The latest view message sent.</summary>
+    public JsonObject View => ViewsSent[^1];
+
+    /// <summary>The outgoing mode the latest view message names.</summary>
+    public string Mode => (string)View["outgoing"]!["mode"]!;
+
+    /// <summary>A page starts listening: the host's messages reach the check from now on.</summary>
+    public void ConnectPage()
+    {
+        if (!connected)
+        {
+            connected = true;
+            WindowThread.Run(() => Host.ConnectPage(Record));
+        }
+    }
+
+    /// <summary>The page sends <paramref name="json"/>, as the control hands it to the host on the window's thread.</summary>
+    public void PageSays(string json)
+    {
+        WindowThread.Run(() => Host.Receive(json));
+        Settle();
+
+        // An intent's answer comes once Directions has handled it, by way of the task it completes: wait for it.
+        if (WindowMessages.Read(json) is PageIntent intent)
+        {
+            Assert.True(
+                SpinWait.SpinUntil(() => Messages(WindowMessages.AnswerType).Any(answer => (long)answer["id"]! == intent.Id), TimeSpan.FromSeconds(5)),
+                $"Intent {intent.Id} was not answered.");
+        }
+    }
+
+    public void PageLoaded() => PageSays("""{"type":"loaded"}""");
+
+    /// <summary>The page asks to switch the outgoing mode, as intent <paramref name="id"/>; returns the answer message sent.</summary>
+    public JsonObject PageAsks(string mode, long id = 1)
+    {
+        PageSays($$$"""{"type":"intent","id":{{{id}}},"name":"outgoing-mode","arguments":{"mode":"{{{mode}}}"}}""");
+        return Messages(WindowMessages.AnswerType).Single(answer => (long)answer["id"]! == id);
+    }
+
+    /// <summary>The key's make and break at the keyboard edge, each with an instant of its own.</summary>
+    public void Tap(KeyboardKey key)
+    {
+        Clock.Advance(TimeSpan.FromMilliseconds(10));
+        Keyboard.Down(key);
+        Clock.Advance(TimeSpan.FromMilliseconds(10));
+        Keyboard.Up(key);
+        Settle();
+    }
+
+    /// <summary>A microphone added and chosen, a profile selected, the local engine selected and ready: translating needs nothing more.</summary>
+    public StandInEndpoint MakeEverythingPresent()
+    {
+        var microphone = Edge.AddMicrophone(MicrophoneId, MicrophoneName, StandInAudioEdge.Stereo48k);
+        Assert.True(Settings.ChooseMicrophone(new DeviceChoice(MicrophoneId, MicrophoneName)).IsSaved);
+        var created = Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "We are playing Apex Legends.");
+        Assert.True(Settings.SelectProfile(created.ProfileId!).IsSaved);
+        Local.SetReady(true);
+        Settle();
+        return microphone;
+    }
+
+    /// <summary>Waits until Directions has handled everything handed to it, and the window's thread has sent what that queued.</summary>
+    public void Settle()
+    {
+        SettleDirections();
+        WindowThread.Drain();
+    }
+
+    public void Dispose()
+    {
+        Parts.Shutdown();
+        WindowThread.Dispose();
+        folder.Dispose();
+    }
+
+    private void SettleDirections() => Parts?.Directions.Drained().GetAwaiter().GetResult();
+
+    private List<JsonObject> Messages(string type) =>
+        Sent.Select(text => JsonNode.Parse(text)!.AsObject()).Where(message => (string)message["type"]! == type).ToList();
+
+    private void Record(string text)
+    {
+        lock (sent)
+        {
+            sent.Add(text);
+        }
+    }
+}

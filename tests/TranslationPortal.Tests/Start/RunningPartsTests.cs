@@ -1,0 +1,92 @@
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Start;
+
+/// <summary>The app's composition: a key at the keyboard reaches Directions and the page (G11, G6), every part on one clock (R7), and its shutdown and failed start ending every part.</summary>
+public sealed class RunningPartsTests
+{
+    [Fact]
+    public void The_pass_through_key_at_the_keyboard_switches_the_mode_and_the_page_is_sent_it()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        Assert.Equal("off", rig.Mode);
+
+        rig.Tap(KeyboardKey.F9);
+        Assert.Equal("translating", rig.Mode);
+
+        rig.Tap(KeyboardKey.F9);
+        Assert.Equal("pass-through", rig.Mode);
+    }
+
+    [Fact]
+    public void A_key_switch_that_lacks_something_is_refused_and_the_page_is_sent_the_setback_with_the_mode_still_off()
+    {
+        using var rig = new AppRig(withCable: false);
+
+        rig.Tap(KeyboardKey.F9);
+
+        Assert.Equal("off", rig.Mode);
+        var setback = rig.View["outgoing"]!["setback"]!;
+        Assert.True((bool)setback["refused"]!);
+        Assert.Equal("translating", (string)setback["mode"]!);
+        Assert.Contains("virtual-microphone", setback["lacked"]!.AsArray().Select(lack => (string)lack!));
+    }
+
+    [Fact]
+    public void Shutdown_closes_every_stream_releases_the_keyboard_and_ends_directions()
+    {
+        var rig = new AppRig();
+        var microphone = rig.MakeEverythingPresent();
+        rig.Tap(KeyboardKey.F9);
+        rig.Tap(KeyboardKey.F9);
+        Assert.Equal("pass-through", rig.Mode);
+        Assert.True(microphone.Stream!.IsRunning);
+        Assert.True(rig.Cable!.Stream!.IsRunning);
+        var sentBefore = rig.Sent.Count;
+
+        rig.Parts.Shutdown();
+        rig.Keyboard.Down(KeyboardKey.F9);
+        rig.WindowThread.Drain();
+
+        Assert.True(microphone.Stream!.IsDisposed);
+        Assert.True(rig.Cable.Stream!.IsDisposed);
+        Assert.True(rig.Keyboard.Disposed);
+        Assert.Equal(sentBefore, rig.Sent.Count);
+        Assert.Throws<ObjectDisposedException>(() => rig.Directions.Drained().GetAwaiter().GetResult());
+        rig.Dispose();
+    }
+
+    [Fact]
+    public void A_part_failing_to_start_ends_every_part_already_started()
+    {
+        StandInEndpoint? microphone = null;
+        StandInEndpoint? cable = null;
+        var failure = Assert.Throws<InvalidOperationException>(() => new AppRig(
+            beforeStart: rig =>
+            {
+                microphone = rig.Edge.AddMicrophone(AppRig.MicrophoneId, AppRig.MicrophoneName);
+                Assert.True(rig.Settings.ChooseMicrophone(new DeviceChoice(AppRig.MicrophoneId, AppRig.MicrophoneName)).IsSaved);
+                cable = rig.Cable;
+            },
+            startHotkeys: (_, _, _) => throw new InvalidOperationException("The keyboard registration was refused.")));
+
+        Assert.Equal("The keyboard registration was refused.", failure.Message);
+        Assert.True(microphone!.Stream!.IsDisposed, "The microphone's capture was left open.");
+        Assert.True(cable!.Stream!.IsDisposed, "The virtual microphone's stream was left open.");
+    }
+
+    [Fact]
+    public void Only_the_start_makes_the_clock_every_part_reads()
+    {
+        var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
+        var makers = Directory.EnumerateFiles(product, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(path => File.ReadAllText(path).Contains("new SystemClock(", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(product, path))
+            .ToList();
+
+        Assert.Equal([Path.Combine("Start", "Program.cs")], makers);
+    }
+}

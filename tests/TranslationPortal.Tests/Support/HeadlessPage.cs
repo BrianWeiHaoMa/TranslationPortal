@@ -1,0 +1,135 @@
+using System.Diagnostics;
+using System.Net;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// The page's shipped files run in headless Microsoft Edge with the check in the host's place: each step delivers a
+/// message as the host's text (as <c>PostWebMessageAsJson</c> does) or clicks a mode button, and the run gives back the
+/// document as the page left it and every message the page posted, as JSON text (as <c>WebMessageAsJson</c> gives it).
+/// The page's own files are copied unchanged; the run adds only a script before the page's that stands in for
+/// <c>window.chrome.webview</c>, and one after it that takes the steps.
+/// </summary>
+public static class HeadlessPage
+{
+    private const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+    private const string PageScriptTag = "<script src=\"page.js\"></script>";
+
+    /// <summary>The page files the build copied into the app folder.</summary>
+    public static string PageFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Page");
+
+    public static PageStep Deliver(string hostMessage) => new("deliver", hostMessage);
+
+    public static PageStep ClickMode(string mode) => new("click", mode);
+
+    public static PageRun Run(params PageStep[] steps)
+    {
+        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
+        using var scratch = new ScratchFolder();
+        var page = Path.Combine(scratch.Path, "page");
+        Directory.CreateDirectory(page);
+        foreach (var file in Directory.EnumerateFiles(PageFolder))
+        {
+            File.Copy(file, Path.Combine(page, Path.GetFileName(file)));
+        }
+
+        var index = File.ReadAllText(Path.Combine(page, "index.html"));
+        Assert.Contains(PageScriptTag, index, StringComparison.Ordinal);
+        File.WriteAllText(
+            Path.Combine(page, "index.html"),
+            index.Replace(PageScriptTag, "<script src=\"host-stand-in.js\"></script>" + PageScriptTag + "<script src=\"steps.js\"></script>", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(page, "host-stand-in.js"), HostStandIn);
+        File.WriteAllText(Path.Combine(page, "steps.js"), $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\n{TakeSteps}");
+
+        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"));
+        var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
+        Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
+        var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
+        return new PageRun(dom, messages);
+    }
+
+    private static string DumpDom(string index, string profile)
+    {
+        var start = new ProcessStartInfo(EdgePath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var edge = Process.Start(start)!;
+        var output = edge.StandardOutput.ReadToEndAsync();
+        _ = edge.StandardError.ReadToEndAsync();
+        if (!edge.WaitForExit(TimeSpan.FromSeconds(30)))
+        {
+            edge.Kill(entireProcessTree: true);
+            Assert.Fail("Headless Edge did not finish within 30 seconds.");
+        }
+
+        edge.WaitForExit();
+        return output.GetAwaiter().GetResult();
+    }
+
+    // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text.
+    private const string HostStandIn = """
+        'use strict';
+        window.standInPosted = [];
+        (() => {
+          const webview = new EventTarget();
+          webview.postMessage = (message) => window.standInPosted.push(JSON.stringify(message));
+          window.chrome = window.chrome || {};
+          window.chrome.webview = webview;
+        })();
+        """;
+
+    private const string TakeSteps = """
+        for (const [kind, value] of steps) {
+          if (kind === 'deliver') {
+            window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: JSON.parse(value) }));
+          } else if (kind === 'click') {
+            document.querySelector('.mode [data-mode="' + value + '"]').click();
+          }
+        }
+        const posted = document.createElement('pre');
+        posted.id = 'stand-in-posted';
+        posted.textContent = JSON.stringify(window.standInPosted);
+        document.body.appendChild(posted);
+        """;
+}
+
+/// <summary>One step a <see cref="HeadlessPage"/> run takes.</summary>
+public sealed record PageStep(string Kind, string Value);
+
+/// <summary>The document a <see cref="HeadlessPage"/> run left, and what the page posted.</summary>
+public sealed record PageRun(string Dom, IReadOnlyList<string> Posted)
+{
+    /// <summary>The text of the element with <paramref name="id"/>, decoded.</summary>
+    public string TextOf(string id)
+    {
+        var element = Regex.Match(Dom, $"<(\\w+)[^>]*\\bid=\"{Regex.Escape(id)}\"[^>]*>(.*?)</\\1>", RegexOptions.Singleline);
+        Assert.True(element.Success, $"No element #{id} in:\n{Dom}");
+        return WebUtility.HtmlDecode(element.Groups[2].Value);
+    }
+
+    /// <summary>Whether the element with <paramref name="id"/> carries the <c>hidden</c> attribute.</summary>
+    public bool IsHidden(string id)
+    {
+        var tag = Regex.Match(Dom, $"<\\w+[^>]*\\bid=\"{Regex.Escape(id)}\"[^>]*>");
+        Assert.True(tag.Success, $"No element #{id}.");
+        return Regex.IsMatch(tag.Value, "\\shidden(=\"[^\"]*\")?[\\s>]");
+    }
+
+    /// <summary>The modes the mode buttons show pressed.</summary>
+    public List<string> ModesPressed() =>
+        Regex.Matches(Dom, "<button[^>]*>")
+            .Select(tag => tag.Value)
+            .Where(tag => tag.Contains("aria-pressed=\"true\"", StringComparison.Ordinal))
+            .Select(tag => Regex.Match(tag, "data-mode=\"([^\"]+)\"").Groups[1].Value)
+            .ToList();
+}

@@ -1,13 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- 64-bit Windows only (F2, Foundations: Runtime). -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <!-- Published with its runtime: the app folder is all a PC needs (Foundations: Runtime). -->
+    <PublishSelfContained>true</PublishSelfContained>
+    <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>TranslationPortal</RootNamespace>
+    <StartupObject>TranslationPortal.Start.Program</StartupObject>
     <Version>0.1.0</Version>
   </PropertyGroup>
 
   <ItemGroup>
     <!-- WASAPI in shared mode (Foundations: Audio); only Audio/Edge/ names it. -->
     <PackageReference Include="NAudio.Wasapi" />
+    <!-- The one WebView2 control (Foundations: Window); only Window/MainWindow.cs names it. -->
+    <PackageReference Include="Microsoft.Web.WebView2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The page's files, copied as they are into the app folder's Page folder: no build step (Foundations: Window). -->
+    <Content Include="Window\Page\**" Link="Page\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

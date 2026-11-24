@@ -1,0 +1,9 @@
+<Project>
+  <!-- The WebView2 control is shown in Windows Forms. Its package also references its WPF assembly, which a Windows
+       Forms project cannot resolve (MSB3277, a warning, so an error here): every project leaves it out. -->
+  <Target Name="LeaveOutWebView2Wpf" BeforeTargets="ResolveAssemblyReferences">
+    <ItemGroup>
+      <Reference Remove="@(Reference)" Condition="'%(Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+    </ItemGroup>
+  </Target>
+</Project>
