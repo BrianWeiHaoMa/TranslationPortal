@@ -170,7 +170,7 @@ public sealed class ConcurrencyTests
         Assert.True(cable[^1]);
         var lastChoosing = (Rounds - 1 - 25) / 50 * 50 + 25;
         var lastChosen = choices[lastChoosing / 50 % 2];
-        Assert.Equal(new PresenceReport(AudioDevice.Microphone, lastChosen, true), presence.Last(report => report.Device == AudioDevice.Microphone));
+        Assert.Equal(new PresenceReport(AudioDevice.Microphone, lastChosen, true, lastChosen.Id), presence.Last(report => report.Device == AudioDevice.Microphone));
     }
 
     /// <summary>Three periods of six take the microphone at gain 1, the other three at 0; before the first, 0.</summary>

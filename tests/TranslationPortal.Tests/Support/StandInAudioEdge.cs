@@ -164,7 +164,7 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 /// <summary>One endpoint of the stand-in edge, and the records of its latest stream.</summary>
 public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoint, AudioFormat format, TimeSpan renderAhead)
 {
-    public AudioEndpoint Endpoint { get; } = endpoint;
+    public AudioEndpoint Endpoint { get; private set; } = endpoint;
 
     public AudioFormat Format { get; } = format;
 
@@ -250,6 +250,20 @@ public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoin
         }
 
         edge.RaiseEndpointsChanged();
+    }
+
+    /// <summary>Changes Windows' listed name, with notification delayed when the check needs to drive its delivery.</summary>
+    public void Rename(string name, bool notify = true)
+    {
+        lock (edge.Gate)
+        {
+            Endpoint = Endpoint with { Name = name };
+        }
+
+        if (notify)
+        {
+            edge.RaiseEndpointsChanged();
+        }
     }
 
     /// <summary>Its stream fails while Windows still lists the endpoint active.</summary>

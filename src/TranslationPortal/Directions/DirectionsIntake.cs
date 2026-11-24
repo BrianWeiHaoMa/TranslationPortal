@@ -1,6 +1,6 @@
 namespace TranslationPortal.Directions;
 
-/// <summary>What the page asks of Directions: a name with arguments.</summary>
+/// <summary>What the page asks of the app: a name with arguments.</summary>
 public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arguments)
 {
     /// <summary>Switch the outgoing direction to the mode named by the <c>mode</c> argument: <c>off</c>, <c>pass-through</c>, or <c>translating</c>.</summary>
@@ -8,6 +8,9 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
 
     /// <summary>Cancel as the cancel hotkey does (G12): no arguments.</summary>
     public const string CancelName = "cancel";
+
+    /// <summary>Play the test sound on the chosen headphones (G33): no arguments.</summary>
+    public const string PlayHeadphoneTestName = "play-headphone-test";
 
     public static Intent SwitchOutgoing(OutgoingMode mode) =>
         new(OutgoingModeName, new Dictionary<string, string> { ["mode"] = OutgoingModeNames.Name(mode) });

@@ -15,6 +15,9 @@ public interface IAudioListener
     /// <summary>A device's presence: the virtual microphone's from the start, a chosen microphone's or headphones' from when they are chosen.</summary>
     void PresenceChanged(PresenceReport report);
 
+    /// <summary>The allowed microphone and headphone options, reported whenever the active list changes.</summary>
+    void DeviceOptionsChanged(AudioDeviceOptions options);
+
     /// <summary>What Windows lists of VB-CABLE, from the start and at every change; reported before the presence it explains.</summary>
     void VirtualCableListed(VirtualCableListing listing);
 
@@ -49,9 +52,10 @@ public enum AudioDevice
 
 /// <summary>
 /// A device present or missing. For the microphone and the headphones, <see cref="Choice"/> names the choice the report
-/// is about, so a report about a device no longer chosen can be told apart; for the virtual microphone it is null.
+/// is about and <see cref="EndpointId"/> identifies the running endpoint when present. For the virtual microphone
+/// both are null.
 /// </summary>
-public sealed record PresenceReport(AudioDevice Device, DeviceChoice? Choice, bool IsPresent);
+public sealed record PresenceReport(AudioDevice Device, DeviceChoice? Choice, bool IsPresent, string? EndpointId = null);
 
 /// <summary>How a clip ended.</summary>
 public enum ClipEnd

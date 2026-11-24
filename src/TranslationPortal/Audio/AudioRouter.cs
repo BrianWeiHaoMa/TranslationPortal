@@ -24,7 +24,7 @@ public sealed partial class AudioRouter
     private bool? cableReported;
     private DeviceChoice? chosen;
     private CaptureLink? microphone;
-    private bool? microphoneReported;
+    private PresenceReport? microphoneReported;
     private bool captureOpen;
 
     private AudioRouter(IAudioEdge edge, IAudioListener listener)
@@ -247,6 +247,7 @@ public sealed partial class AudioRouter
         }
 
         var active = edge.ActiveEndpoints();
+        var devices = AudioDeviceOptions.From(active);
         var playback = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Render && endpoint.CableSide == VirtualCableSide.Playback);
         var listing = VirtualCableListing.Of(active);
 
@@ -278,7 +279,7 @@ public sealed partial class AudioRouter
             choice = chosen;
         }
 
-        var meant = choice is null ? null : ChosenDevice.Find(active, choice, EndpointFlow.Capture);
+        var meant = devices.Resolve(AudioDevice.Microphone, choice);
         CaptureLink? oldMicrophone = null;
         lock (stateGate)
         {
@@ -303,7 +304,8 @@ public sealed partial class AudioRouter
             }
         }
 
-        ReconcileHeadphones(active, answerHeadphones);
+        ReconcileHeadphones(devices, answerHeadphones);
+        ReportDeviceOptions(devices);
     }
 
     private RenderLink? CurrentCable()
@@ -392,14 +394,8 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportMicrophone(bool present, bool answer)
-    {
-        if (chosen is { } choice && (answer || microphoneReported != present))
-        {
-            microphoneReported = present;
-            outbox.Post(listener => listener.PresenceChanged(new PresenceReport(AudioDevice.Microphone, choice, present)));
-        }
-    }
+    private void ReportMicrophone(bool present, bool answer) =>
+        ReportDevicePresence(AudioDevice.Microphone, chosen, present ? microphone!.EndpointId : null, answer, ref microphoneReported);
 
     private void Captured(CaptureLink link, ReadOnlySpan<float> frames, Instant firstFrame)
     {

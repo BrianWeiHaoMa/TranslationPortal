@@ -59,7 +59,7 @@ public sealed class PresenceTests
 
         rig.Router.ChooseMicrophone(choice);
 
-        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true, "mic-b"), rig.Presence.Last());
         Assert.Equal("mic-b", rig.Edge.Opened.Last());
     }
 
@@ -72,7 +72,7 @@ public sealed class PresenceTests
 
         rig.Router.ChooseMicrophone(choice);
 
-        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true, "mic-new-id"), rig.Presence.Last());
         Assert.Equal("mic-new-id", rig.Edge.Opened.Last());
     }
 
@@ -148,7 +148,7 @@ public sealed class PresenceTests
 
         rig.Edge.AddMicrophone("mic-elsewhere", "Desk Microphone");
 
-        Assert.Equal(new PresenceReport(AudioDevice.Microphone, other, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Microphone, other, true, other.Id), rig.Presence.Last());
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public sealed class PresenceTests
 
         rig.Router.ChooseMicrophone(choice);
 
-        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true, choice.Id), rig.Presence.Last());
         Assert.Equal(opened, rig.Edge.Opened.Count);
     }
 

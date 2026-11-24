@@ -84,6 +84,10 @@ public sealed class AudioRig : IAudioListener
 
     public void PresenceChanged(PresenceReport report) => Hear(report);
 
+    public AudioDeviceOptions? DeviceOptions { get; private set; }
+
+    public void DeviceOptionsChanged(AudioDeviceOptions options) => DeviceOptions = options;
+
     /// <summary>Each listing of VB-CABLE Audio reported, in order; kept apart from <see cref="Events"/>.</summary>
     public List<VirtualCableListing> Listings { get; } = [];
 

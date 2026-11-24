@@ -25,7 +25,7 @@ public sealed class HeadphonesTests
 
         Assert.True(headphones.Stream!.IsRunning);
         Assert.True(rig.Cable!.Stream!.IsRunning);
-        Assert.Equal(new PresenceReport(AudioDevice.Headphones, Chosen, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Headphones, Chosen, true, Chosen.Id), rig.Presence.Last());
     }
 
     [Theory]
@@ -192,7 +192,7 @@ public sealed class HeadphonesTests
         Assert.Equal(new ClipEvent(1, null, ClipEnd.LostWithEndpoint), rig.ClipEvents.Last());
 
         headphones.Return();
-        Assert.Equal(new PresenceReport(AudioDevice.Headphones, Chosen, true), rig.Presence.Last());
+        Assert.Equal(new PresenceReport(AudioDevice.Headphones, Chosen, true, Chosen.Id), rig.Presence.Last());
         rig.Router.PlayOnHeadphones(new Clip(2, Signals.Constant(0.5f, TimeSpan.FromMilliseconds(200), Rate), Rate, 1));
         rig.Edge.Advance(TimeSpan.FromSeconds(1));
 

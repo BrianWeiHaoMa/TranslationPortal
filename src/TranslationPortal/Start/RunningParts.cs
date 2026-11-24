@@ -24,13 +24,15 @@ public sealed class RunningParts
     private readonly HotkeysPart hotkeys;
     private readonly DirectionsPart directions;
     private readonly AudioRouter audio;
+    private readonly SettingsIntents saving;
     private bool shutDown;
 
-    private RunningParts(HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio)
+    private RunningParts(HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
         this.audio = audio;
+        this.saving = saving;
     }
 
     public DirectionsPart Directions => directions;
@@ -51,15 +53,20 @@ public sealed class RunningParts
         ArgumentNullException.ThrowIfNull(host);
         AudioRouter? audio = null;
         DirectionsPart? directions = null;
+        HotkeysPart? hotkeys = null;
+        SettingsIntents? saving = null;
         try
         {
             directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), engines, host);
-            host.Attach(directions);
-            var hotkeys = startHotkeys(clock, settings, directions.HandKey);
-            return new RunningParts(hotkeys, directions, audio!);
+            hotkeys = startHotkeys(clock, settings, directions.HandKey);
+            saving = new SettingsIntents(settings, audio!);
+            host.Attach(directions, saving);
+            return new RunningParts(hotkeys, directions, audio!, saving);
         }
         catch
         {
+            saving?.Dispose();
+            hotkeys?.Shutdown();
             directions?.Dispose();
             audio?.Shutdown();
             throw;
@@ -67,9 +74,8 @@ public sealed class RunningParts
     }
 
     /// <summary>
-    /// Ends every part, leaving the virtual microphone silent and no thread, stream, or registration behind: Hotkeys
-    /// first, so no key arrives (a held one is released to Directions), then Directions, so nothing more is asked of
-    /// Audio, then Audio, closing every stream. A second call does nothing.
+    /// Finishes queued saves, then ends Hotkeys, Directions and Audio, leaving the virtual microphone silent and no
+    /// thread, stream, or registration behind. A second call does nothing.
     /// </summary>
     public void Shutdown()
     {
@@ -79,6 +85,7 @@ public sealed class RunningParts
         }
 
         shutDown = true;
+        saving.Dispose();
         hotkeys.Shutdown();
         directions.Dispose();
         audio.Shutdown();

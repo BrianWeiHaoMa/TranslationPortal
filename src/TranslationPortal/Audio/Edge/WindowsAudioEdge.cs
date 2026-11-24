@@ -7,7 +7,7 @@ namespace TranslationPortal.Audio.Edge;
 /// <summary>
 /// Audio's edge on Windows: WASAPI in shared mode through NAudio (Foundations: Audio). It lists the endpoints Windows
 /// lists as active, raises <see cref="EndpointsChanged"/> on a thread of its own whenever Windows reports one added,
-/// removed, enabled, or disabled (S7), and also once a stream it opened has failed, since Windows may list its endpoint
+/// removed, enabled, disabled, or renamed (S7), and also once a stream it opened has failed, since Windows may list its endpoint
 /// active again before that failure shows. It opens streams on an endpoint's identifier, and never sets a volume, a
 /// mute, or a default device (R2). Disposing it ends its subscription; the streams it opened are their opener's to dispose.
 /// </summary>
@@ -33,6 +33,14 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
         notifications.DeviceAdded += (_, _) => notices.Notify();
         notifications.DeviceRemoved += (_, _) => notices.Notify();
         notifications.DeviceStateChanged += (_, _) => notices.Notify();
+        notifications.PropertyValueChanged += (_, change) =>
+        {
+            if (change.PropertyKey.Equals(PropertyKeys.PKEY_Device_FriendlyName)
+                || change.PropertyKey.Equals(PropertyKeys.PKEY_DeviceInterface_FriendlyName))
+            {
+                notices.Notify();
+            }
+        };
     }
 
     public event Action? EndpointsChanged;

@@ -79,7 +79,7 @@ public static class LackWords
 
     private static Words Missing(OutgoingLacks lack, DirectionsView view) => lack switch
     {
-        OutgoingLacks.Microphone when view.MicrophoneName is { } name => new Words(
+        OutgoingLacks.Microphone when view.Microphone.Name is { } name => new Words(
             $"Your microphone, {name}, is not connected or is turned off.",
             "Connect it or turn it on in Windows' sound settings, or choose another microphone."),
         OutgoingLacks.Microphone => new Words("No microphone is chosen.", "Choose your microphone."),

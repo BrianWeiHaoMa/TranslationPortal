@@ -1,7 +1,7 @@
 'use strict';
 
-// The page shows only what the host sends it and keeps nothing between runs. It tells the host once it listens, sends
-// each switch and cancel the user asks for as an intent, and shows the mode only as a view from the host says it is.
+// The page shows only what the host sends it and keeps nothing between runs. It tells the host once it listens and
+// sends user actions as intents. A view from the host supplies the mode and saved choices.
 // Every text the host sends is put on the page as text, never as markup, so a translation shows exactly as voiced (G18).
 (() => {
   const webview = window.chrome && window.chrome.webview;
@@ -21,6 +21,8 @@
   const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
   const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
   const microphoneName = document.getElementById('microphone-name');
+  const viewButtons = Array.from(document.querySelectorAll('.view-nav [data-view]'));
+  const viewPanels = Array.from(document.querySelectorAll('[data-panel]'));
 
   const nowWords = {
     'off': 'call hears nothing',
@@ -40,6 +42,26 @@
   // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
   const modeIntents = new Set();
   let nextIntent = 1;
+  const audioDevices = makeAudioDevicesView(postIntent);
+
+  function postIntent(name, args) {
+    const id = nextIntent++;
+    webview.postMessage({ type: 'intent', id, name, arguments: args });
+    return id;
+  }
+
+  function openView(view) {
+    for (const button of viewButtons) {
+      if (button.dataset.view === view) {
+        button.setAttribute('aria-current', 'page');
+      } else {
+        button.removeAttribute('aria-current');
+      }
+    }
+    for (const panel of viewPanels) {
+      panel.hidden = panel.dataset.panel !== view;
+    }
+  }
 
   function element(tag, className, text) {
     const made = document.createElement(tag);
@@ -110,10 +132,14 @@
     engineName.textContent = view.engine.label;
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
+    audioDevices.show(view);
     waiting.hidden = true;
   }
 
   function showAnswer(answer) {
+    if (audioDevices.answer(answer)) {
+      return;
+    }
     const covered = modeIntents.delete(answer.id);
     note.hidden = answer.accepted || covered;
     note.textContent = note.hidden ? '' : answer.reason;
@@ -214,16 +240,15 @@
 
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
-      const id = nextIntent++;
-      modeIntents.add(id);
-      webview.postMessage({ type: 'intent', id, name: 'outgoing-mode', arguments: { mode: button.dataset.mode } });
+      modeIntents.add(postIntent('outgoing-mode', { mode: button.dataset.mode }));
     });
   }
 
-  // Cancels as the cancel hotkey does (G12).
-  cancel.addEventListener('click', () => {
-    webview.postMessage({ type: 'intent', id: nextIntent++, name: 'cancel', arguments: {} });
-  });
+  for (const button of viewButtons) {
+    button.addEventListener('click', () => openView(button.dataset.view));
+  }
+
+  cancel.addEventListener('click', () => postIntent('cancel', {}));
 
   webview.postMessage({ type: 'loaded' });
 })();

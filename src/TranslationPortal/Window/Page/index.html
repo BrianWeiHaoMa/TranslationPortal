@@ -6,6 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>TranslationPortal</title>
 <link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="audio-devices.css">
 </head>
 <body>
 <div class="window">
@@ -26,12 +27,16 @@
     </div>
   </header>
   <main class="view">
+    <nav class="view-nav" aria-label="Views">
+      <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
+      <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
+    </nav>
     <p class="waiting" id="waiting">Starting…</p>
     <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
     <p class="own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
     <p class="note" id="note" hidden></p>
-    <div class="session">
-      <section class="transcript-pane" aria-label="Transcript">
+    <div class="view-content">
+      <section class="transcript-pane" id="session-view" data-panel="session-view" aria-label="Transcript">
         <div class="pane-head">
           <h1>Transcript</h1>
           <span class="muted">This run only · never saved</span>
@@ -40,13 +45,34 @@
         <p class="transcript-empty" id="transcript-empty">Nothing translated yet this run.</p>
         <ol class="transcript" id="transcript"></ol>
       </section>
+      <section class="audio-devices" id="audio-devices-view" data-panel="audio-devices-view" aria-labelledby="audio-devices-title" hidden>
+        <h1 id="audio-devices-title">Audio Devices</h1>
+        <div class="device-cards">
+          <section class="device-card" id="microphone-device">
+            <h2><label for="microphone-choice">Microphone</label></h2>
+            <select id="microphone-choice" aria-describedby="microphone-status" disabled>
+              <option value="" disabled selected>Waiting for devices…</option>
+            </select>
+            <p class="device-status" id="microphone-status"></p>
+          </section>
+          <section class="device-card">
+            <h2><label for="headphones-choice">Headphones</label></h2>
+            <select id="headphones-choice" aria-describedby="headphones-status" disabled>
+              <option value="" disabled selected>Waiting for devices…</option>
+            </select>
+            <p class="device-status" id="headphones-status"></p>
+            <button type="button" class="button" id="headphone-test" disabled>Play test sound</button>
+          </section>
+        </div>
+        <p class="device-feedback" id="device-feedback" role="status" hidden></p>
+      </section>
       <aside class="side">
         <section class="side-card" aria-label="Virtual microphone">
           <h2>Virtual microphone</h2>
           <p class="says" id="virtual-microphone-says"></p>
           <p class="remedy" id="virtual-microphone-remedy"></p>
         </section>
-        <section class="side-card" aria-label="Microphone">
+        <section class="side-card" data-panel="session-view" aria-label="Microphone">
           <h2>Microphone</h2>
           <p class="says" id="microphone-name"></p>
         </section>
@@ -54,6 +80,7 @@
     </div>
   </main>
 </div>
+<script src="audio-devices.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

@@ -1,0 +1,83 @@
+using System.Threading.Channels;
+using TranslationPortal.Audio;
+using TranslationPortal.Directions;
+using TranslationPortal.Settings;
+
+namespace TranslationPortal.Window;
+
+/// <summary>Runs the page's saved changes in request order, away from the window and Directions threads.</summary>
+internal sealed class SettingsIntents : IDisposable
+{
+    private readonly Dictionary<string, Func<Intent, IntentAnswer>> handlers;
+    private readonly Channel<RequestedSave> requests = Channel.CreateUnbounded<RequestedSave>(new() { SingleReader = true });
+    private readonly Task worker;
+
+    public SettingsIntents(SettingsStore settings, AudioRouter audio)
+    {
+        handlers = new(StringComparer.Ordinal)
+        {
+            ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
+            ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+        };
+        worker = Task.Run(SaveRequests);
+    }
+
+    /// <summary>Queues a saved change, or returns null for an intent handled by Directions.</summary>
+    public Task<IntentAnswer>? TryQueue(Intent intent)
+    {
+        if (!handlers.TryGetValue(intent.Name, out var handler))
+        {
+            return null;
+        }
+
+        var answer = new TaskCompletionSource<IntentAnswer>();
+        if (!requests.Writer.TryWrite(new RequestedSave(intent, handler, answer)))
+        {
+            answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));
+        }
+
+        return answer.Task;
+    }
+
+    public void Dispose()
+    {
+        // Finish requests already handed over before the parts following Settings are shut down.
+        requests.Writer.TryComplete();
+        worker.GetAwaiter().GetResult();
+    }
+
+    private async Task SaveRequests()
+    {
+        await foreach (var request in requests.Reader.ReadAllAsync().ConfigureAwait(false))
+        {
+            try
+            {
+                request.Answer.SetResult(request.Save(request.Intent));
+            }
+            catch (Exception failure)
+            {
+                request.Answer.SetException(failure);
+            }
+        }
+    }
+
+    private static IntentAnswer ChooseDevice(
+        Intent intent, AudioRouter audio, AudioDevice device, string label, Func<DeviceChoice, SettingsResult> save)
+    {
+        if (!intent.Arguments.TryGetValue("endpointId", out var id) || string.IsNullOrWhiteSpace(id))
+        {
+            return IntentAnswer.No($"Choose a {label} from the device list. The change was not saved.");
+        }
+
+        // Only the endpoint ID comes from the page. Validate it when this request reaches the front of the queue.
+        if (audio.FindListedDevice(device, id) is not { } choice)
+        {
+            return IntentAnswer.No($"Windows no longer lists that choice as an available {label}. The change was not saved.");
+        }
+
+        var result = save(choice);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private sealed record RequestedSave(Intent Intent, Func<Intent, IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);
+}

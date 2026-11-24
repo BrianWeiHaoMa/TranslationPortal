@@ -28,6 +28,10 @@ public static class HeadlessPage
     /// <summary>Clicks the element with <paramref name="id"/>.</summary>
     public static PageStep Click(string id) => new("click-id", id);
 
+    /// <summary>Selects an option in a device chooser and fires its change event.</summary>
+    public static PageStep ChooseOption(string id, string value) =>
+        new("choose-option", JsonSerializer.Serialize(new[] { id, value }));
+
     public static PageRun Run(params PageStep[] steps)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
@@ -53,8 +57,12 @@ public static class HeadlessPage
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
         var shown = Regex.Match(dom, "<pre id=\"stand-in-shown\">(.*?)</pre>", RegexOptions.Singleline);
         var shownWhenPosted = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(shown.Groups[1].Value))!;
-        return new PageRun(dom[..posted.Index], messages, shownWhenPosted);
+        var controls = Regex.Match(dom, "<pre id=\"stand-in-controls\">(.*?)</pre>", RegexOptions.Singleline);
+        var state = JsonSerializer.Deserialize<ControlState>(WebUtility.HtmlDecode(controls.Groups[1].Value))!;
+        return new PageRun(dom[..posted.Index], messages, shownWhenPosted, state.VisibleIds, state.SelectedValues);
     }
+
+    private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues);
 
     private static string DumpDom(string index, string profile)
     {
@@ -109,15 +117,34 @@ public static class HeadlessPage
             document.querySelector('.mode [data-mode="' + value + '"]').click();
           } else if (kind === 'click-id') {
             document.getElementById(value).click();
+          } else if (kind === 'choose-option') {
+            const [id, option] = JSON.parse(value);
+            const select = document.getElementById(id);
+            if (select.disabled || !Array.from(select.options).some((item) => item.value === option && !item.disabled)) {
+              throw new Error('Option ' + option + ' is unavailable in #' + id);
+            }
+            select.value = option;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
           }
         }
+        const controls = document.createElement('pre');
+        controls.id = 'stand-in-controls';
+        function isVisible(item) {
+          const box = item.getBoundingClientRect();
+          return box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0
+            && box.left < innerWidth && box.top < innerHeight && getComputedStyle(item).visibility === 'visible';
+        }
+        controls.textContent = JSON.stringify({
+          VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
+          SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
+        });
         const posted = document.createElement('pre');
         posted.id = 'stand-in-posted';
         posted.textContent = JSON.stringify(window.standInPosted);
         const shown = document.createElement('pre');
         shown.id = 'stand-in-shown';
         shown.textContent = JSON.stringify(window.standInShown);
-        document.body.append(posted, shown);
+        document.body.append(posted, shown, controls);
         """;
 }
 
@@ -128,10 +155,18 @@ public sealed record PageStep(string Kind, string Value);
 /// The document a <see cref="HeadlessPage"/> run left, up to what the run added; what the page posted; and, for each
 /// message posted, the document's text at that moment.
 /// </summary>
-public sealed record PageRun(string Dom, IReadOnlyList<string> Posted, IReadOnlyList<string> ShownWhenPosted)
+public sealed record PageRun(
+    string Dom,
+    IReadOnlyList<string> Posted,
+    IReadOnlyList<string> ShownWhenPosted,
+    IReadOnlyList<string> VisibleIds,
+    IReadOnlyDictionary<string, string> SelectedValues)
 {
     /// <summary>Whether the document has an element with <paramref name="id"/>.</summary>
     public bool Has(string id) => Dom.Contains($"id=\"{id}\"", StringComparison.Ordinal);
+
+    /// <summary>Whether Edge laid out the element and its ancestors let it be visible.</summary>
+    public bool IsShown(string id) => VisibleIds.Contains(id, StringComparer.Ordinal);
 
     /// <summary>The number of each transcript row, in the order the document shows them.</summary>
     public List<int> RowNumbers() =>

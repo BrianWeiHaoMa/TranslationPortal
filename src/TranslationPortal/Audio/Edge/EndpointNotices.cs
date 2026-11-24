@@ -21,7 +21,7 @@ public sealed class EndpointNotices : IDisposable
         thread.Start();
     }
 
-    /// <summary>Windows reported an endpoint added, removed, enabled, or disabled. Never waits for the notice.</summary>
+    /// <summary>Marks an endpoint notice pending and returns without waiting for delivery.</summary>
     public void Notify()
     {
         lock (gate)

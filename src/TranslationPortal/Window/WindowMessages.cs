@@ -80,7 +80,8 @@ public static class WindowMessages
                     : null,
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
             },
-            ["microphone"] = new JsonObject { ["name"] = view.MicrophoneName },
+            ["microphone"] = Device(view.Microphone),
+            ["headphones"] = Device(view.Headphones),
             ["virtualMicrophone"] = Said(
                 LackWords.VirtualMicrophone(view.VirtualMicrophone),
                 null,
@@ -99,6 +100,18 @@ public static class WindowMessages
         };
         return message.ToJsonString();
     }
+
+    private static JsonObject Device(AudioDeviceView device) => new()
+    {
+        ["name"] = device.Name,
+        ["endpointId"] = device.EndpointId,
+        ["present"] = device.Present,
+        ["options"] = new JsonArray([.. device.Options.Select(option => (JsonNode)new JsonObject
+        {
+            ["id"] = option.Id,
+            ["name"] = option.Name,
+        })]),
+    };
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its

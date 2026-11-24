@@ -39,7 +39,7 @@ public sealed partial class DirectionsPart : IDisposable
     private bool microphoneHanded;
     private DeviceChoice? microphone;
     private long microphoneChosenAt;
-    private bool microphonePresent;
+    private string? runningMicrophoneId;
     private bool virtualMicrophonePresent;
     private VirtualCableListing cableListing = new(false, null);
     private List<PresenceReport>? answersDuringChoice;
@@ -178,7 +178,7 @@ public sealed partial class DirectionsPart : IDisposable
     {
         microphoneHanded = true;
         microphone = choice;
-        microphonePresent = false;
+        runningMicrophoneId = null;
         microphoneChosenAt = thread.NextPlace;
         answersDuringChoice = [];
         try
@@ -218,7 +218,7 @@ public sealed partial class DirectionsPart : IDisposable
     {
         if (report.Choice == microphone)
         {
-            microphonePresent = report.IsPresent;
+            runningMicrophoneId = report.EndpointId;
         }
     }
 
@@ -326,6 +326,11 @@ public sealed partial class DirectionsPart : IDisposable
 
     private IntentAnswer OnIntent(Intent intent)
     {
+        if (intent.Name == Intent.PlayHeadphoneTestName)
+        {
+            return PlayHeadphoneTest();
+        }
+
         if (intent.Name == Intent.CancelName)
         {
             Cancel(clock.Now);
@@ -407,7 +412,7 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     private OutgoingFacts Facts() => new(
-        microphone is not null && microphonePresent,
+        microphone is not null && runningMicrophoneId is not null,
         virtualMicrophonePresent,
         document?.SelectedProfile,
         document is null ? null : engines.GetValueOrDefault(document.Engine));
@@ -428,7 +433,8 @@ public sealed partial class DirectionsPart : IDisposable
             document.Engine,
             document.Engine.IsLocal(),
             OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume),
-            microphone?.Name,
+            DeviceView(AudioDevice.Microphone, document.Microphone, runningMicrophoneId),
+            DeviceView(AudioDevice.Headphones, document.Headphones, headphones.RunningEndpointId),
             new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName));
         if (view != lastView)
         {
@@ -456,6 +462,12 @@ public sealed partial class DirectionsPart : IDisposable
         public void VirtualCableListed(VirtualCableListing listing) => part.thread.Post(() =>
         {
             part.cableListing = listing;
+            part.Publish();
+        });
+
+        public void DeviceOptionsChanged(AudioDeviceOptions options) => part.thread.Post(() =>
+        {
+            part.deviceOptions = options;
             part.Publish();
         });
 

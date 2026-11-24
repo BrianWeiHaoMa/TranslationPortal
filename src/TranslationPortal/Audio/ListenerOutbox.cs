@@ -88,6 +88,8 @@ internal sealed class ListenerOutbox(IAudioListener listener)
                 {
                     if (!queue.TryDequeue(out notice!))
                     {
+                        // A producer may post and try to drain as soon as this lock is released.
+                        ReleaseDrain();
                         return;
                     }
                 }
@@ -95,15 +97,22 @@ internal sealed class ListenerOutbox(IAudioListener listener)
                 notice(listener);
             }
         }
-        finally
+        catch
         {
             // Also when the listener throws, so a later drain or flush is never left waiting on this one.
             lock (gate)
             {
-                draining = false;
-                drainer = null;
-                Monitor.PulseAll(gate);
+                ReleaseDrain();
             }
+
+            throw;
         }
+    }
+
+    private void ReleaseDrain()
+    {
+        draining = false;
+        drainer = null;
+        Monitor.PulseAll(gate);
     }
 }

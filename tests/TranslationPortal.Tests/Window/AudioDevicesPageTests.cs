@@ -1,0 +1,246 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Engines;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+using static TranslationPortal.Tests.Support.HeadlessPage;
+
+namespace TranslationPortal.Tests.Window;
+
+public sealed class AudioDevicesPageTests
+{
+    private const string Devices = "audio-devices-view";
+    private const string Session = "session-view";
+    private const string OpenDevices = "nav-audio-devices";
+    private const string OpenSession = "nav-session";
+    private const string Microphone = "microphone-choice";
+    private const string Headphones = "headphones-choice";
+    private const string TestSound = "headphone-test";
+    private const string Feedback = "device-feedback";
+
+    [Fact]
+    public void Selecting_a_device_posts_its_identifier_and_changes_the_shown_choice_only_when_saved()
+    {
+        using var rig = new AppRig();
+        var old = rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        var next = rig.Edge.AddMicrophone("second-mic", old.Endpoint.Name);
+        rig.PageLoaded();
+        var initial = rig.Sent.Select(Deliver).ToArray();
+        PageStep[] select = [.. initial, Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
+
+        var pending = Run(select);
+        Assert.True(pending.IsShown(Devices));
+        Assert.False(pending.IsShown(Session));
+        Assert.Equal(old.Endpoint.Id, pending.SelectedValues[Microphone]);
+        var ask = Assert.Single(Posts(pending, "intent"));
+        Assert.Equal("choose-microphone", (string?)ask["name"]);
+        var args = ask["arguments"]!.AsObject();
+        Assert.Single(args);
+        Assert.Equal(next.Endpoint.Id, (string?)args["endpointId"]);
+
+        var start = rig.Sent.Count;
+        rig.PageSays(ask.ToJsonString());
+        rig.Settle();
+        var saved = Run([.. select, .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.Equal(next.Endpoint.Id, saved.SelectedValues[Microphone]);
+        Assert.True(next.Stream!.IsRunning);
+        Assert.False(old.Stream!.IsRunning);
+        Assert.Equal((string?)rig.View["headphones"]!["endpointId"], saved.SelectedValues[Headphones]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_failed_save_keeps_the_previous_selection_on_screen(bool blockReplace)
+    {
+        using var rig = new AppRig();
+        var old = rig.MakeEverythingPresent();
+        var next = rig.Edge.AddMicrophone("unsaved-mic", "New microphone");
+        rig.PageLoaded();
+        PageStep[] select = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
+        var ask = Assert.Single(Posts(Run(select), "intent"));
+        var start = rig.Sent.Count;
+        using (blockReplace
+            ? File.Open(Path.Combine(rig.Settings.Folder, SettingsStore.FileName), FileMode.Open, FileAccess.Read, FileShare.Read)
+            : rig.DenyCreatingSettingsFiles())
+        {
+            rig.PageSays(ask.ToJsonString());
+        }
+
+        var page = Run([.. select, .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.True(page.IsShown(Feedback));
+        Assert.Contains("could not be saved", page.TextOf(Feedback), StringComparison.Ordinal);
+        Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
+        Assert.True(old.Stream!.IsRunning);
+        Assert.Null(next.Stream);
+    }
+
+    [Fact]
+    public void A_live_option_appears_disappears_and_matches_a_stored_name_only_when_the_match_is_unique()
+    {
+        using var rig = new AppRig();
+        const string name = "Saved microphone <USB>";
+        Assert.True(rig.Settings.ChooseMicrophone(new DeviceChoice("gone", name)).IsSaved);
+        var path = Path.Combine(rig.Settings.Folder, SettingsStore.FileName);
+        var before = File.ReadAllBytes(path);
+        rig.PageLoaded();
+        var initial = rig.Sent.Select(Deliver).ToArray();
+        var start = rig.Sent.Count;
+        var missing = Run([.. initial, Click(OpenDevices)]);
+        Assert.Contains(name, missing.TextOf(Microphone), StringComparison.Ordinal);
+        Assert.Contains("Missing", missing.TextOf("microphone-status"), StringComparison.Ordinal);
+
+        var match = rig.Edge.AddMicrophone("match", name);
+        rig.Settle();
+        var connected = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.Equal("match", connected.SelectedValues[Microphone]);
+        Assert.True(match.Stream!.IsRunning);
+        Assert.True((bool)rig.View["microphone"]!["present"]!);
+
+        match.FailStream();
+        rig.Settle();
+        var failed = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.Equal("match", failed.SelectedValues[Microphone]);
+        Assert.Contains("Missing", failed.TextOf("microphone-status"), StringComparison.Ordinal);
+        Assert.False((bool)rig.View["microphone"]!["present"]!);
+
+        match.Remove();
+        rig.Settle();
+        var lost = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.DoesNotContain("value=\"match\"", lost.Dom, StringComparison.Ordinal);
+        Assert.Contains(name, lost.TextOf(Microphone), StringComparison.Ordinal);
+        Assert.Empty(Posts(lost, "intent"));
+        Assert.Equal(before, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void The_test_button_plays_only_on_the_chosen_headphones_and_shows_a_refusal_after_removal()
+    {
+        using var rig = new AppRig();
+        Assert.True(rig.Settings.SetModeSoundsSilenced(true).IsSaved);
+        var other = rig.MakeHeadphonesPresent();
+        var headphones = rig.Edge.AddHeadphones("other-id", "Test headphones", StandInAudioEdge.Mono48k);
+        rig.PageLoaded();
+        PageStep[] choose = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Headphones, headphones.Endpoint.Id)];
+        var selection = Assert.Single(Posts(Run(choose), "intent"));
+        var selectedAt = rig.Sent.Count;
+        Assert.Equal("choose-headphones", (string?)selection["name"]);
+        rig.PageSays(selection.ToJsonString());
+        rig.Settle();
+
+        PageStep[] click = [.. choose, .. rig.Sent.Skip(selectedAt).Select(Deliver), Click(TestSound)];
+        var page = Run(click);
+        Assert.Equal(headphones.Endpoint.Id, page.SelectedValues[Headphones]);
+        var ask = Posts(page, "intent").Last();
+        Assert.Equal("play-headphone-test", (string?)ask["name"]);
+        var start = rig.Sent.Count;
+        rig.PageSays(ask.ToJsonString());
+        rig.Advance(TimeSpan.FromSeconds(1));
+        Assert.Contains(headphones.HandedToEveryStream, sample => sample != 0);
+        Assert.Empty(Signals.NonSilent(other.HandedToEveryStream));
+        Assert.Empty(rig.ClipFrames());
+
+        headphones.Remove();
+        rig.Settle();
+        PageStep[] again = [.. click, .. rig.Sent.Skip(start).Select(Deliver), Click(TestSound)];
+        var second = Posts(Run(again), "intent").Last();
+        var removed = rig.Sent.Count;
+        rig.PageSays(second.ToJsonString());
+        var refused = Run([.. again, .. rig.Sent.Skip(removed).Select(Deliver)]);
+        Assert.True(refused.IsShown(Feedback));
+        Assert.Contains("headphones", refused.TextOf(Feedback), StringComparison.OrdinalIgnoreCase);
+        var samplesBeforeReturn = headphones.HandedToEveryStream.Length;
+        headphones.Return();
+        rig.Advance(TimeSpan.FromSeconds(1));
+        var afterReturn = headphones.HandedToEveryStream[samplesBeforeReturn..];
+        Assert.NotEmpty(afterReturn);
+        Assert.All(afterReturn, sample => Assert.Equal(0, sample));
+        Assert.Empty(rig.ClipFrames());
+    }
+
+    [Fact]
+    public void Audio_devices_keeps_the_engine_setback_and_outgoing_status_visible_as_hotkeys_act()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        var initial = rig.Sent.Select(Deliver).ToArray();
+        var start = rig.Sent.Count;
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        rig.Tap(KeyboardKey.F9);
+
+        var off = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.True(off.IsShown(Devices));
+        Assert.True(off.IsShown("virtual-microphone-says"));
+        Assert.True(off.IsShown("engine-name"));
+        Assert.True(off.IsShown("engine-kind"));
+        Assert.Equal("Gemini", off.TextOf("engine-name"));
+        Assert.Equal("Cloud", off.TextOf("engine-kind"));
+        Assert.Equal(["off"], off.ModesPressed());
+        Assert.True(off.IsShown("refusal"));
+        Assert.Contains("Enter an API key", off.TextOf("refusal-items"), StringComparison.Ordinal);
+
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
+        rig.MakeEverythingPresent();
+        Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        rig.Settle();
+        rig.Tap(KeyboardKey.F9);
+        var translating = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.True(translating.IsShown(Devices));
+        Assert.Equal(["translating"], translating.ModesPressed());
+        Assert.True(translating.IsShown("own-voice"));
+        Assert.False(translating.IsShown("refusal"));
+        Assert.Equal("Local", translating.TextOf("engine-kind"));
+    }
+
+    [Fact]
+    public void Both_utterances_enter_the_document_and_are_acknowledged_while_audio_devices_is_open()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.PageLoaded();
+        var initial = rig.Sent.Select(Deliver).ToArray();
+        var start = rig.Sent.Count;
+        rig.Tap(KeyboardKey.F9);
+        Translate(rig, "The first");
+        Translate(rig, "The second");
+        rig.Advance(TimeSpan.FromSeconds(1));
+        Assert.Empty(rig.ClipFrames());
+
+        var page = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        Assert.True(page.IsShown(Devices));
+        Assert.False(page.IsShown(Session));
+        Assert.Equal([1, 2], page.RowNumbers());
+        for (var number = 1; number <= 2; number++)
+        {
+            var latest = rig.Entry(number);
+            var acknowledged = Enumerable.Range(0, page.Posted.Count).Single(index =>
+                JsonNode.Parse(page.Posted[index]) is JsonObject message
+                && (string?)message["type"] == "acknowledged"
+                && (int)message["number"]! == number && (int)message["revision"]! == (int)latest["revision"]!);
+            Assert.Contains((string)latest["translated"]!, page.ShownWhenPosted[acknowledged], StringComparison.Ordinal);
+            rig.PageSays(page.Posted[acknowledged]);
+        }
+
+        rig.Advance(TimeSpan.FromSeconds(2));
+        Assert.NotEmpty(rig.ClipFrames());
+        var back = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver), Click(OpenSession)]);
+        Assert.True(back.IsShown(Session));
+        Assert.False(back.IsShown(Devices));
+        Assert.Equal([1, 2], back.RowNumbers());
+        Assert.Equal("The first", back.TextOf("entry-1-translated"));
+        Assert.Equal("The second", back.TextOf("entry-2-translated"));
+        Assert.Equal("Voiced", back.TextOf("entry-1-outcome"));
+        Assert.Equal("Voiced", back.TextOf("entry-2-outcome"));
+    }
+
+    private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>
+        page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()).Where(post => (string?)post["type"] == type);
+
+    private static void Translate(AppRig rig, string translated)
+    {
+        rig.Hold();
+        rig.Steps.EndRecognize("こんにちは");
+        rig.Steps.EndTranslate(translated);
+        rig.Steps.EndSynthesize();
+    }
+}

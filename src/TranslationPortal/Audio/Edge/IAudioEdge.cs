@@ -45,7 +45,7 @@ public interface IAudioEdge
     IReadOnlyList<AudioEndpoint> ActiveEndpoints();
 
     /// <summary>
-    /// Raised whenever an endpoint is added, removed, enabled, or disabled (S7), on a thread from which Audio may open
+    /// Raised whenever an endpoint is added, removed, enabled, disabled, or renamed (S7), on a thread from which Audio may open
     /// and close streams. Audio reads <see cref="ActiveEndpoints"/> again when it fires.
     /// </summary>
     event Action EndpointsChanged;

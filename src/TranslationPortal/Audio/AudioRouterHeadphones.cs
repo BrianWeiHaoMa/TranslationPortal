@@ -14,7 +14,7 @@ public sealed partial class AudioRouter
 {
     private HeadphonesLink? headphones;
     private DeviceChoice? headphonesChosen;
-    private bool? headphonesReported;
+    private PresenceReport? headphonesReported;
 
     /// <summary>
     /// The headphones the user chose, from each settings document; null when none are. Audio opens them, answers with
@@ -143,7 +143,7 @@ public sealed partial class AudioRouter
     /// Under deviceGate: brings the headphones' stream in line with what Windows lists, as <see cref="Reconcile"/> does
     /// for the other devices, and reports their presence.
     /// </summary>
-    private void ReconcileHeadphones(IReadOnlyList<AudioEndpoint> active, bool answer)
+    private void ReconcileHeadphones(AudioDeviceOptions devices, bool answer)
     {
         DeviceChoice? choice;
         lock (stateGate)
@@ -151,7 +151,7 @@ public sealed partial class AudioRouter
             choice = headphonesChosen;
         }
 
-        var meant = choice is null ? null : ChosenDevice.FindHeadphones(active, choice);
+        var meant = devices.Resolve(AudioDevice.Headphones, choice);
         HeadphonesLink? old = null;
         lock (stateGate)
         {
@@ -215,14 +215,8 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportHeadphones(bool present, bool answer)
-    {
-        if (headphonesChosen is { } choice && (answer || headphonesReported != present))
-        {
-            headphonesReported = present;
-            outbox.Post(listener => listener.PresenceChanged(new PresenceReport(AudioDevice.Headphones, choice, present)));
-        }
-    }
+    private void ReportHeadphones(bool present, bool answer) =>
+        ReportDevicePresence(AudioDevice.Headphones, headphonesChosen, present ? headphones!.EndpointId : null, answer, ref headphonesReported);
 
     /// <summary>Under stateGate, once the headphones' stream failed: what played there is lost, and they are missing.</summary>
     private void HeadphonesFailed()

@@ -15,7 +15,9 @@ internal sealed class Headphones(Func<long> nextPlace)
     private long chosenAt;
 
     /// <summary>Whether the chosen headphones are present: Windows lists them active and their stream runs.</summary>
-    public bool IsPresent { get; private set; }
+    public bool IsPresent => RunningEndpointId is not null;
+
+    public string? RunningEndpointId { get; private set; }
 
     /// <summary>Hands Audio the headphones <paramref name="document"/> names, when they differ from those handed before.</summary>
     public void Choose(SettingsDocument document, AudioRouter router)
@@ -27,7 +29,7 @@ internal sealed class Headphones(Func<long> nextPlace)
 
         handed = true;
         choice = document.Headphones;
-        IsPresent = false;
+        RunningEndpointId = null;
         chosenAt = nextPlace();
         router.ChooseHeadphones(choice);
     }
@@ -37,7 +39,7 @@ internal sealed class Headphones(Func<long> nextPlace)
     {
         if (place >= chosenAt && report.Choice == choice)
         {
-            IsPresent = report.IsPresent;
+            RunningEndpointId = report.EndpointId;
         }
     }
 }
