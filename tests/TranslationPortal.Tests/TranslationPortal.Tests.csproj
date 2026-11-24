@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\TranslationPortal\TranslationPortal.csproj" />
+    <ProjectReference Include="..\..\src\TranslationPortal.Probe\TranslationPortal.Probe.csproj" />
   </ItemGroup>
 
 </Project>

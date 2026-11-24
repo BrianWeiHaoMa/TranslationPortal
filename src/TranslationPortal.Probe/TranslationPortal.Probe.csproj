@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- A console program the user runs on a PC with devices; it is not part of the app's folder. -->
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <RootNamespace>TranslationPortal.Probe</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The microphone, the headphones, and the virtual microphone are opened only through the app's own Audio edge. -->
+    <ProjectReference Include="..\TranslationPortal\TranslationPortal.csproj" />
+    <!-- The probe's own instruments: process loopback and reading Windows' default devices. -->
+    <PackageReference Include="NAudio.Wasapi" />
+  </ItemGroup>
+
+</Project>
