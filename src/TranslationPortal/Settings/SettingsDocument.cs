@@ -1,0 +1,67 @@
+using System.Collections.Immutable;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Settings;
+
+/// <summary>One engine's voice slot: the voice chosen for one language.</summary>
+public readonly record struct VoiceSlot(EngineName Engine, Language Language);
+
+/// <summary>
+/// Everything saved in <c>settings.json</c>, as typed values. Immutable: Settings hands each saved document whole.
+/// The incoming direction's own profile is not here: it is held with that direction for the run only.
+/// </summary>
+public sealed record SettingsDocument
+{
+    /// <summary>The version of the build that wrote this document.</summary>
+    public required Version Version { get; init; }
+
+    public required ImmutableList<Profile> Profiles { get; init; }
+
+    /// <summary>The profile governing both directions, or the outgoing one alone; null when none is selected.</summary>
+    public required string? SelectedProfileId { get; init; }
+
+    /// <summary>The assigned hotkeys; an action absent here is unassigned.</summary>
+    public required ImmutableDictionary<HotkeyAction, Hotkey> Hotkeys { get; init; }
+
+    public required DeviceChoice? Microphone { get; init; }
+
+    public required EngineName Engine { get; init; }
+
+    /// <summary>The voice chosen per engine and language, by the name its engine gives it; absent means the engine's default.</summary>
+    public required ImmutableDictionary<VoiceSlot, string> Voices { get; init; }
+
+    /// <summary>From <see cref="SettingsRules.MinOutgoingVoiceVolume"/> to 1 (full); never silent (G7).</summary>
+    public required double OutgoingVoiceVolume { get; init; }
+
+    /// <summary>From 0 (silent) to 1 (full); silent until the user changes it (G26).</summary>
+    public required double OutgoingOriginalVolume { get; init; }
+
+    public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
+
+    public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);
+
+    public Hotkey? HotkeyFor(HotkeyAction action) => Hotkeys.TryGetValue(action, out var hotkey) ? hotkey : null;
+
+    public string? VoiceFor(EngineName engine, Language language) =>
+        Voices.TryGetValue(new VoiceSlot(engine, language), out var voice) ? voice : null;
+
+    /// <summary>F8 for push-to-talk and F9 for pass-through, until the user assigns others.</summary>
+    public static readonly Hotkey DefaultPushToTalk = Hotkey.FromScanCode(0x42, false, HotkeyModifiers.None);
+
+    public static readonly Hotkey DefaultPassThrough = Hotkey.FromScanCode(0x43, false, HotkeyModifiers.None);
+
+    public static SettingsDocument Defaults(Version buildVersion) => new()
+    {
+        Version = buildVersion,
+        Profiles = [],
+        SelectedProfileId = null,
+        Hotkeys = ImmutableDictionary<HotkeyAction, Hotkey>.Empty
+            .Add(HotkeyAction.PushToTalk, DefaultPushToTalk)
+            .Add(HotkeyAction.PassThrough, DefaultPassThrough),
+        Microphone = null,
+        Engine = EngineName.Local,
+        Voices = ImmutableDictionary<VoiceSlot, string>.Empty,
+        OutgoingVoiceVolume = 1.0,
+        OutgoingOriginalVolume = 0.0,
+    };
+}

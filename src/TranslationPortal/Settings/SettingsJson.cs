@@ -1,0 +1,281 @@
+using System.Collections.Immutable;
+using System.Text.Json;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Settings;
+
+/// <summary>
+/// The shape of <c>settings.json</c>. A field absent from a file reads as its default, so a document an older build
+/// wrote still reads; a field of the wrong kind makes the whole file unreadable.
+/// </summary>
+internal static class SettingsJson
+{
+    private static readonly (HotkeyAction Action, string Name)[] HotkeyNames =
+    [
+        (HotkeyAction.PushToTalk, "pushToTalk"),
+        (HotkeyAction.PassThrough, "passThrough"),
+        (HotkeyAction.Off, "off"),
+        (HotkeyAction.Cancel, "cancel"),
+    ];
+
+    private static readonly (HotkeyModifiers Modifier, string Name)[] ModifierNames =
+    [
+        (HotkeyModifiers.Ctrl, "ctrl"),
+        (HotkeyModifiers.Alt, "alt"),
+        (HotkeyModifiers.Shift, "shift"),
+        (HotkeyModifiers.Win, "win"),
+    ];
+
+    public static byte[] Write(SettingsDocument document)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true }))
+        {
+            json.WriteStartObject();
+            json.WriteString("version", document.Version.ToString());
+
+            json.WriteStartArray("profiles");
+            foreach (var profile in document.Profiles)
+            {
+                json.WriteStartObject();
+                json.WriteString("id", profile.Id);
+                json.WriteString("name", profile.Name);
+                json.WriteString("userLanguage", profile.UserLanguage.Name());
+                json.WriteString("callLanguage", profile.CallLanguage.Name());
+                json.WriteString("context", profile.Context);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteString("selectedProfile", document.SelectedProfileId);
+
+            json.WriteStartObject("hotkeys");
+            foreach (var (action, name) in HotkeyNames)
+            {
+                json.WritePropertyName(name);
+                WriteHotkey(json, document.HotkeyFor(action));
+            }
+
+            json.WriteEndObject();
+
+            json.WritePropertyName("microphone");
+            if (document.Microphone is { } microphone)
+            {
+                json.WriteStartObject();
+                json.WriteString("id", microphone.Id);
+                json.WriteString("name", microphone.Name);
+                json.WriteEndObject();
+            }
+            else
+            {
+                json.WriteNullValue();
+            }
+
+            json.WriteString("engine", document.Engine.Name());
+
+            json.WriteStartObject("voices");
+            foreach (var engine in Enum.GetValues<EngineName>())
+            {
+                json.WriteStartObject(engine.Name());
+                foreach (var language in Enum.GetValues<Language>())
+                {
+                    if (document.VoiceFor(engine, language) is { } voice)
+                    {
+                        json.WriteString(language.Name(), voice);
+                    }
+                }
+
+                json.WriteEndObject();
+            }
+
+            json.WriteEndObject();
+            json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
+            json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
+            json.WriteEndObject();
+        }
+
+        return buffer.ToArray();
+    }
+
+    /// <summary>Reads a whole document, or throws <see cref="SettingsUnreadableException"/>. Rules are not checked here.</summary>
+    public static SettingsDocument Read(byte[] bytes, SettingsDocument defaults)
+    {
+        try
+        {
+            using var parsed = JsonDocument.Parse(bytes);
+            var root = Expect(parsed.RootElement, JsonValueKind.Object);
+            return new SettingsDocument
+            {
+                Version = Version.Parse(RequiredString(root, "version")),
+                Profiles = Optional(root, "profiles") is { } profiles ? ReadProfiles(profiles) : defaults.Profiles,
+                SelectedProfileId = Optional(root, "selectedProfile") is { } selected ? NullableString(selected) : defaults.SelectedProfileId,
+                Hotkeys = Optional(root, "hotkeys") is { } hotkeys ? ReadHotkeys(hotkeys, defaults) : defaults.Hotkeys,
+                Microphone = Optional(root, "microphone") is { } microphone ? ReadDevice(microphone) : defaults.Microphone,
+                Engine = Optional(root, "engine") is { } engine ? ParseEngine(engine) : defaults.Engine,
+                Voices = Optional(root, "voices") is { } voices ? ReadVoices(voices) : defaults.Voices,
+                OutgoingVoiceVolume = Optional(root, "outgoingVoiceVolume") is { } voiceVolume
+                    ? Expect(voiceVolume, JsonValueKind.Number).GetDouble()
+                    : defaults.OutgoingVoiceVolume,
+                OutgoingOriginalVolume = Optional(root, "outgoingOriginalVolume") is { } originalVolume
+                    ? Expect(originalVolume, JsonValueKind.Number).GetDouble()
+                    : defaults.OutgoingOriginalVolume,
+            };
+        }
+        catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)
+        {
+            throw new SettingsUnreadableException("settings.json is not a document this build can read.", e);
+        }
+    }
+
+    private static void WriteHotkey(Utf8JsonWriter json, Hotkey? assigned)
+    {
+        if (assigned is not { } hotkey)
+        {
+            json.WriteNullValue();
+            return;
+        }
+
+        json.WriteStartObject();
+        if (hotkey.HasScanCode)
+        {
+            json.WriteNumber("scanCode", hotkey.ScanCode);
+            json.WriteBoolean("extended", hotkey.Extended);
+        }
+        else
+        {
+            json.WriteNumber("virtualKey", hotkey.VirtualKey);
+        }
+
+        json.WriteStartArray("modifiers");
+        foreach (var (modifier, name) in ModifierNames)
+        {
+            if (hotkey.Modifiers.HasFlag(modifier))
+            {
+                json.WriteStringValue(name);
+            }
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static ImmutableList<Profile> ReadProfiles(JsonElement element) =>
+        Expect(element, JsonValueKind.Array).EnumerateArray().Select(item =>
+        {
+            Expect(item, JsonValueKind.Object);
+            return new Profile(
+                RequiredString(item, "id"),
+                RequiredString(item, "name"),
+                ParseLanguage(Required(item, "userLanguage")),
+                ParseLanguage(Required(item, "callLanguage")),
+                RequiredString(item, "context"));
+        }).ToImmutableList();
+
+    private static ImmutableDictionary<HotkeyAction, Hotkey> ReadHotkeys(JsonElement element, SettingsDocument defaults)
+    {
+        Expect(element, JsonValueKind.Object);
+        var hotkeys = ImmutableDictionary.CreateBuilder<HotkeyAction, Hotkey>();
+        foreach (var (action, name) in HotkeyNames)
+        {
+            if (Optional(element, name) is not { } value)
+            {
+                if (defaults.HotkeyFor(action) is { } fallback)
+                {
+                    hotkeys.Add(action, fallback);
+                }
+            }
+            else if (value.ValueKind != JsonValueKind.Null)
+            {
+                hotkeys.Add(action, ReadHotkey(value));
+            }
+        }
+
+        return hotkeys.ToImmutable();
+    }
+
+    private static Hotkey ReadHotkey(JsonElement element)
+    {
+        Expect(element, JsonValueKind.Object);
+        var modifiers = HotkeyModifiers.None;
+        foreach (var item in Expect(Required(element, "modifiers"), JsonValueKind.Array).EnumerateArray())
+        {
+            var name = Expect(item, JsonValueKind.String).GetString();
+            var match = ModifierNames.FirstOrDefault(entry => entry.Name == name);
+            if (match.Name is null)
+            {
+                throw new FormatException("Not a modifier.");
+            }
+
+            modifiers |= match.Modifier;
+        }
+
+        if (Optional(element, "scanCode") is { } scanCode)
+        {
+            var extended = Required(element, "extended").GetBoolean();
+            return Hotkey.FromScanCode(Expect(scanCode, JsonValueKind.Number).GetInt32(), extended, modifiers);
+        }
+
+        return Hotkey.FromVirtualKey(Expect(Required(element, "virtualKey"), JsonValueKind.Number).GetInt32(), modifiers);
+    }
+
+    private static DeviceChoice? ReadDevice(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        Expect(element, JsonValueKind.Object);
+        return new DeviceChoice(RequiredString(element, "id"), RequiredString(element, "name"));
+    }
+
+    private static ImmutableDictionary<VoiceSlot, string> ReadVoices(JsonElement element)
+    {
+        Expect(element, JsonValueKind.Object);
+        var voices = ImmutableDictionary.CreateBuilder<VoiceSlot, string>();
+        foreach (var engineEntry in element.EnumerateObject())
+        {
+            if (!EngineNames.TryParse(engineEntry.Name, out var engine))
+            {
+                throw new FormatException("Not an engine.");
+            }
+
+            foreach (var languageEntry in Expect(engineEntry.Value, JsonValueKind.Object).EnumerateObject())
+            {
+                if (!LanguageNames.TryParse(languageEntry.Name, out var language))
+                {
+                    throw new FormatException("Not a language.");
+                }
+
+                voices.Add(new VoiceSlot(engine, language), Expect(languageEntry.Value, JsonValueKind.String).GetString()!);
+            }
+        }
+
+        return voices.ToImmutable();
+    }
+
+    private static Language ParseLanguage(JsonElement element) =>
+        LanguageNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var language)
+            ? language
+            : throw new FormatException("Not a language.");
+
+    private static EngineName ParseEngine(JsonElement element) =>
+        EngineNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var engine)
+            ? engine
+            : throw new FormatException("Not an engine.");
+
+    private static string? NullableString(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.String).GetString();
+
+    private static string RequiredString(JsonElement element, string name) =>
+        Expect(Required(element, name), JsonValueKind.String).GetString()!;
+
+    private static JsonElement Required(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) ? value : throw new FormatException($"Missing \"{name}\".");
+
+    private static JsonElement? Optional(JsonElement element, string name) =>
+        element.TryGetProperty(name, out var value) ? value : null;
+
+    private static JsonElement Expect(JsonElement element, JsonValueKind kind) =>
+        element.ValueKind == kind ? element : throw new FormatException($"Expected {kind}, found {element.ValueKind}.");
+}
