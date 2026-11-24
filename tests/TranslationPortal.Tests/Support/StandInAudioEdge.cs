@@ -58,6 +58,12 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
     public IEdgeStream OpenRender(string endpointId, IRenderSource source) =>
         Open(endpointId, EndpointFlow.Render, endpoint => new StandInStream(this, endpoint, null, source));
 
+    /// <summary>
+    /// Run with no lock held after each period's capture and before its render, as a caller that keeps up with the
+    /// capture thread acts on a packet before the next render period: Directions' checks wait for it here.
+    /// </summary>
+    public Action? AfterCapture { get; set; }
+
     /// <summary>Moves the clock by <paramref name="span"/>, a period at a time, running every started stream at each step.</summary>
     public void Advance(TimeSpan span)
     {
@@ -75,15 +81,32 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
                     stream.Step();
                 }
 
-                foreach (var stream in running.Where(stream => stream.Source is not null).ToList())
+                if (AfterCapture is null)
                 {
-                    stream.Step();
+                    StepRender();
+                }
+            }
+
+            if (AfterCapture is { } afterCapture)
+            {
+                afterCapture();
+                lock (Gate)
+                {
+                    StepRender();
                 }
             }
         }
     }
 
     internal void RaiseEndpointsChanged() => EndpointsChanged?.Invoke();
+
+    private void StepRender()
+    {
+        foreach (var stream in running.Where(stream => stream.Source is not null).ToList())
+        {
+            stream.Step();
+        }
+    }
 
     internal void Started(StandInStream stream) => running.Add(stream);
 

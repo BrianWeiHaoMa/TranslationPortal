@@ -28,6 +28,9 @@ public static class Signals
     public static float[] Ramp(int frames) =>
         Enumerable.Range(0, frames).Select(frame => (frame + 1) / 1_048_576f).ToArray();
 
+    /// <summary>Mono samples interleaved over two equal channels.</summary>
+    public static float[] Stereo(float[] mono) => mono.SelectMany(sample => new[] { sample, sample }).ToArray();
+
     /// <summary>One channel of interleaved samples.</summary>
     public static float[] Channel(float[] interleaved, int channels, int channel) =>
         Enumerable.Range(0, interleaved.Length / channels).Select(frame => interleaved[(frame * channels) + channel]).ToArray();

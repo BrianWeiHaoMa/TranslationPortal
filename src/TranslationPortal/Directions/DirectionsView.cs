@@ -1,0 +1,59 @@
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Directions;
+
+/// <summary>The outgoing direction's mode (G6). Each run starts in off.</summary>
+public enum OutgoingMode
+{
+    Off,
+    PassThrough,
+    Translating,
+}
+
+/// <summary>What the outgoing direction lacks (G21), each told apart so the window can say what to do about it.</summary>
+[Flags]
+public enum OutgoingLacks
+{
+    None = 0,
+
+    /// <summary>The chosen microphone is not reported present, or none is chosen.</summary>
+    Microphone = 1,
+
+    /// <summary>The virtual microphone is not reported present.</summary>
+    VirtualMicrophone = 2,
+
+    /// <summary>No profile governs the outgoing direction.</summary>
+    Profile = 4,
+
+    /// <summary>The selected engine is not ready, or not there at all.</summary>
+    EngineNotReady = 8,
+
+    /// <summary>The selected engine does not offer one of the profile's languages.</summary>
+    EngineLanguage = 16,
+}
+
+/// <summary>
+/// A switch the outgoing direction could not make, or a mode it was sent out of (G21): with <see cref="Refused"/>, a
+/// switch into <see cref="Mode"/> was refused; otherwise <see cref="Mode"/> went to off. Either way it lacked
+/// <see cref="Lacked"/>. It stays in the view until the user's next switch succeeds or another replaces it.
+/// </summary>
+public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLacks Lacked);
+
+/// <summary>
+/// Directions' whole view state as the window is sent it: the outgoing mode; what pass-through and translating each lack
+/// now; the latest setback; and which engine is selected and whether it is local or cloud (G1).
+/// </summary>
+public sealed record DirectionsView(
+    OutgoingMode Mode,
+    OutgoingLacks PassThroughLacks,
+    OutgoingLacks TranslatingLacks,
+    OutgoingSetback? Setback,
+    EngineName Engine,
+    bool EngineIsLocal);
+
+/// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
+public interface IDirectionsListener
+{
+    /// <summary>The view state changed; this is all of it.</summary>
+    void ViewChanged(DirectionsView view);
+}
