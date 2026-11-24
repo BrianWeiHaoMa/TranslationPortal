@@ -10,7 +10,7 @@ namespace TranslationPortal.Audio;
 /// presence of both devices (Composition Audio). Its caller (Directions) calls it from one thread; the edge calls it
 /// from its own. Whatever it reports reaches the listener in the order it happened, never while a lock is held.
 /// </summary>
-public sealed class AudioRouter
+public sealed partial class AudioRouter
 {
     private readonly IAudioEdge edge;
     private readonly ListenerOutbox outbox;
@@ -207,6 +207,11 @@ public sealed class AudioRouter
     /// </summary>
     private void Reconcile(bool answerMicrophone)
     {
+        if (IsShutDown())
+        {
+            return;
+        }
+
         var active = edge.ActiveEndpoints();
         var playback = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Render && endpoint.CableSide == VirtualCableSide.Playback);
         var recording = active.Any(endpoint => endpoint.Flow == EndpointFlow.Capture && endpoint.CableSide == VirtualCableSide.Recording);

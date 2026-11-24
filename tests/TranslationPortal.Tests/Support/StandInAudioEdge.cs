@@ -98,6 +98,16 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         }
     }
 
+    /// <summary>
+    /// The notice as raised now, to be delivered when the check chooses: a notice already on its way to a subscriber
+    /// when that subscriber leaves, as one Windows dispatched can be.
+    /// </summary>
+    public Action NoticeOnItsWay()
+    {
+        var subscribers = EndpointsChanged;
+        return () => subscribers?.Invoke();
+    }
+
     internal void RaiseEndpointsChanged() => EndpointsChanged?.Invoke();
 
     private void StepRender()

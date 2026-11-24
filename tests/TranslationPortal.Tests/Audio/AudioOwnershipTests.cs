@@ -25,6 +25,23 @@ public sealed class AudioOwnershipTests
     }
 
     [Fact]
+    public void Only_the_windows_edge_names_NAudio()
+    {
+        var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
+        var edgeFolder = Path.Combine(product, "Audio", "Edge") + Path.DirectorySeparatorChar;
+
+        var offenders = Directory.EnumerateFiles(product, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !path.StartsWith(edgeFolder, StringComparison.OrdinalIgnoreCase))
+            .Where(path => !path.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.OrdinalIgnoreCase))
+            .Where(path => File.ReadAllText(path).Contains("NAudio", StringComparison.Ordinal))
+            .Select(path => Path.GetRelativePath(RepositoryRoot.Path, path))
+            .ToList();
+
+        Assert.Contains(Directory.EnumerateFiles(edgeFolder, "*.cs"), path => File.ReadAllText(path).Contains("using NAudio", StringComparison.Ordinal));
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
     public void The_virtual_microphones_only_inputs_are_the_microphone_gain_and_the_clip()
     {
         var operations = typeof(AudioRouter)
@@ -34,7 +51,7 @@ public sealed class AudioOwnershipTests
             .ToList();
 
         Assert.Equal(
-            ["ChooseMicrophone", "ConfirmMicrophoneGainThrough", "OpenMicrophoneCapture", "Play", "SetMicrophoneGain", "Stop"],
+            ["ChooseMicrophone", "ConfirmMicrophoneGainThrough", "OpenMicrophoneCapture", "Play", "SetMicrophoneGain", "Shutdown", "Stop"],
             operations);
     }
 }

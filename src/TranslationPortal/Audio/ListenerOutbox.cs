@@ -9,12 +9,48 @@ internal sealed class ListenerOutbox(IAudioListener listener)
     private readonly object gate = new();
     private readonly Queue<Action<IAudioListener>> queue = new();
     private bool draining;
+    private Thread? drainer;
+    private bool closed;
 
+    /// <summary>Queues a notice; once <see cref="CloseAndFlush"/> has run, nothing more is queued.</summary>
     public void Post(Action<IAudioListener> notice)
     {
         lock (gate)
         {
-            queue.Enqueue(notice);
+            if (!closed)
+            {
+                queue.Enqueue(notice);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes no more notices, and returns once every notice already queued has been handed over, by this thread or by
+    /// one draining now. Called from inside the listener, it hands over nothing and leaves the rest to that drain.
+    /// </summary>
+    public void CloseAndFlush()
+    {
+        lock (gate)
+        {
+            closed = true;
+        }
+
+        while (true)
+        {
+            lock (gate)
+            {
+                while (draining && drainer != Thread.CurrentThread)
+                {
+                    Monitor.Wait(gate);
+                }
+
+                if (draining || queue.Count == 0)
+                {
+                    return;
+                }
+            }
+
+            Drain();
         }
     }
 
@@ -40,21 +76,34 @@ internal sealed class ListenerOutbox(IAudioListener listener)
             }
 
             draining = true;
+            drainer = Thread.CurrentThread;
         }
 
-        while (true)
+        try
         {
-            Action<IAudioListener> notice;
+            while (true)
+            {
+                Action<IAudioListener> notice;
+                lock (gate)
+                {
+                    if (!queue.TryDequeue(out notice!))
+                    {
+                        return;
+                    }
+                }
+
+                notice(listener);
+            }
+        }
+        finally
+        {
+            // Also when the listener throws, so a later drain or flush is never left waiting on this one.
             lock (gate)
             {
-                if (!queue.TryDequeue(out notice!))
-                {
-                    draining = false;
-                    return;
-                }
+                draining = false;
+                drainer = null;
+                Monitor.PulseAll(gate);
             }
-
-            notice(listener);
         }
     }
 }

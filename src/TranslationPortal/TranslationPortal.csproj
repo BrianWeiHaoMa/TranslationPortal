@@ -5,4 +5,9 @@
     <Version>0.1.0</Version>
   </PropertyGroup>
 
+  <ItemGroup>
+    <!-- WASAPI in shared mode (Foundations: Audio); only Audio/Edge/ names it. -->
+    <PackageReference Include="NAudio.Wasapi" />
+  </ItemGroup>
+
 </Project>
