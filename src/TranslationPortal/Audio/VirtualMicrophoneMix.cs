@@ -158,10 +158,11 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
             notices.Add(listener => listener.ClipStarted(id, startedAt));
         }
 
+        // A clip stopped once every sample was already handed plays whole all the same, and is reported so.
         var whole = playing.Handed == playing.Samples.Length;
         if ((whole || playing.Stopped) && frame >= first + playing.Handed)
         {
-            End(playing.Stopped ? ClipEnd.Stopped : ClipEnd.PlayedWhole, notices);
+            End(whole ? ClipEnd.PlayedWhole : ClipEnd.Stopped, notices);
         }
     }
 

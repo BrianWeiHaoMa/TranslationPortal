@@ -5,7 +5,13 @@ namespace TranslationPortal.Directions;
 /// <summary>An utterance's outcome once it has one (G18); one that only waits has none.</summary>
 public enum UtteranceOutcome
 {
-    /// <summary>Discarded before any of it was voiced (G12).</summary>
+    /// <summary>Its whole clip played on the virtual microphone (G7).</summary>
+    Voiced,
+
+    /// <summary>Its clip was stopped, or lost with its endpoint, after it began to play (G12, G21).</summary>
+    CutShort,
+
+    /// <summary>Discarded, stopped, or lost before any of it played (G12, G21).</summary>
     NotVoiced,
 
     /// <summary>A step failed: it is not voiced and not retried (G19).</summary>
@@ -15,7 +21,8 @@ public enum UtteranceOutcome
 /// <summary>
 /// One utterance's transcript entry, whole, as the window is sent it (G18, Composition Window): its number for the run,
 /// its revision (a later revision of the same number replaces the earlier), its direction, the recognized and translated
-/// text as far as the engine produced them, its outcome once it has one, and, when a step failed, the engine's failure.
+/// text as far as the engine produced them, its outcome once it has one, when a step failed the engine's failure, and,
+/// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants).
 /// </summary>
 public sealed record TranscriptEntry(
     int Number,
@@ -24,7 +31,8 @@ public sealed record TranscriptEntry(
     string? RecognizedText,
     string? TranslatedText,
     UtteranceOutcome? Outcome,
-    StepFailure? Failure);
+    StepFailure? Failure,
+    TimeSpan? Delay = null);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
@@ -53,4 +61,7 @@ internal sealed class Transcript(IDirectionsListener listener)
         listener.EntryChanged(revised);
         return revised;
     }
+
+    /// <summary>The latest revision published of entry <paramref name="number"/>, or null when there is no such entry.</summary>
+    public int? LatestRevision(int number) => number >= 1 && number <= entries.Count ? entries[number - 1].Revision : null;
 }

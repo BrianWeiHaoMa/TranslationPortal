@@ -68,6 +68,12 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public SynthesizedClip? Clip { get; set; }
 
+    /// <summary>The revision of its entry that first carried the translated text, once published (the G18 entry).</summary>
+    public int? TextRevision { get; set; }
+
+    /// <summary>Whether the page has acknowledged a revision of its entry carrying the translated text (the G18 entry).</summary>
+    public bool Acknowledged { get; set; }
+
     /// <summary>
     /// Ends the hold at <paramref name="end"/>. When the block covering it was already handled, through
     /// <paramref name="capturedThrough"/>, every sample is here.

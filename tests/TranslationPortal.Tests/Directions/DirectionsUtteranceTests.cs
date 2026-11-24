@@ -39,7 +39,7 @@ public sealed class DirectionsUtteranceTests
 
         Assert.Empty(rig.Given<RecognizeGiven>());
         Assert.Empty(rig.Entries);
-        var latest = CarriedCaptureInstants(rig, fedFrom, gain: 1.0).Max();
+        var latest = rig.CarriedCaptureInstants(fedFrom, gain: 1.0).Max();
         Assert.True(latest < translatingFrom, $"A sample captured {(latest - translatingFrom).TotalMilliseconds} ms into translating was carried.");
 
         rig.Press(HotkeyAction.PushToTalk);
@@ -113,7 +113,7 @@ public sealed class DirectionsUtteranceTests
         Assert.True(rig.View.TranslatingCarriesOwnVoice);
         rig.Advance(Second);
 
-        var carried = CarriedCaptureInstants(rig, fedFrom, gain: 0.5);
+        var carried = rig.CarriedCaptureInstants(fedFrom, gain: 0.5);
         Assert.All(carried, at => Assert.True(at >= pressedAt && at < releasedAt, $"A sample captured {(at - pressedAt).TotalMilliseconds} ms from the press was carried."));
         Assert.True(carried.Count >= (Second - DroppedTail).TotalSeconds * 48_000, $"Only {carried.Count} frames of the hold were carried.");
         Assert.All(rig.Views.Where(view => view.Mode == OutgoingMode.Translating), view => Assert.True(view.TranslatingCarriesOwnVoice));
@@ -321,7 +321,7 @@ public sealed class DirectionsUtteranceTests
         rig.Release(HotkeyAction.PushToTalk);
         rig.Advance(0.5 * Second);
 
-        var latest = CarriedCaptureInstants(rig, fedFrom, gain: 1.0).Max();
+        var latest = rig.CarriedCaptureInstants(fedFrom, gain: 1.0).Max();
         Assert.True(latest > releasedAt + (0.3 * Second), "Pass-through stopped carrying the microphone at the release.");
         Assert.Empty(rig.Given<RecognizeGiven>());
         Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
@@ -338,13 +338,6 @@ public sealed class DirectionsUtteranceTests
 
     private static int[] StepCounts(DirectionsRig rig) =>
         [rig.Given<RecognizeGiven>().Count, rig.Given<TranslateGiven>().Count, rig.Given<SynthesizeGiven>().Count];
-
-    /// <summary>The capture instant of each ramp frame (frame n is (n + 1) / 2^20) that reached the virtual microphone at <paramref name="gain"/>.</summary>
-    private static List<Instant> CarriedCaptureInstants(DirectionsRig rig, Instant fedFrom, double gain) =>
-        Signals.Channel(rig.Cable!.HandedToEveryStream, 2, 0)
-            .Where(sample => sample != 0)
-            .Select(sample => fedFrom.PlusFrames((long)Math.Round(sample / gain * 1_048_576d) - 1, 48_000))
-            .ToList();
 
     /// <summary>Compares what <c>translate</c> was given, the conversation by its turns.</summary>
     private sealed class TranslateGivenComparer : IEqualityComparer<TranslateGiven>

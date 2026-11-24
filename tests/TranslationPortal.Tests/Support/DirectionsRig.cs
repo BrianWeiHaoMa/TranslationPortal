@@ -1,5 +1,6 @@
 using TranslationPortal.Audio;
 using TranslationPortal.Audio.Edge;
+using TranslationPortal.Clock;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
@@ -96,6 +97,12 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <summary>The latest revision of entry <paramref name="number"/>.</summary>
     public TranscriptEntry Entry(int number) => Entries.Last(entry => entry.Number == number);
 
+    /// <summary>
+    /// While true, every entry revision is acknowledged as it is published, as the page does once it shows it; while
+    /// false, a check acknowledges with <see cref="Acknowledge"/>.
+    /// </summary>
+    public bool AcknowledgeEachEntry { get; set; }
+
     /// <summary>The thread each view state was sent on.</summary>
     public List<int> ViewThreads { get; } = [];
 
@@ -172,9 +179,42 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <summary>Ends the one open <c>translate</c> step with <paramref name="text"/>; returns what it was given.</summary>
     public TranslateGiven EndTranslate(string text) => (TranslateGiven)End<TranslateGiven, string>(text);
 
-    /// <summary>Ends the one open <c>synthesize</c> step with a short clip; returns what it was given.</summary>
-    public SynthesizeGiven EndSynthesize() =>
-        (SynthesizeGiven)End<SynthesizeGiven, SynthesizedClip>(new SynthesizedClip(Signals.Constant(0.25f, TimeSpan.FromMilliseconds(200), 24_000), 24_000));
+    /// <summary>The clip <see cref="EndSynthesize"/> gives by default: 200 ms at 0.25, 24 kHz mono.</summary>
+    public static SynthesizedClip ShortClip { get; } = new(Signals.Constant(0.25f, TimeSpan.FromMilliseconds(200), 24_000), 24_000);
+
+    /// <summary>Ends the one open <c>synthesize</c> step with <paramref name="clip"/>, by default <see cref="ShortClip"/>; returns what it was given.</summary>
+    public SynthesizeGiven EndSynthesize(SynthesizedClip? clip = null) =>
+        (SynthesizeGiven)End<SynthesizeGiven, SynthesizedClip>(clip ?? ShortClip);
+
+    /// <summary>A synthesized clip of one level, 24 kHz mono.</summary>
+    public static SynthesizedClip ClipAt(float level, TimeSpan length) => new(Signals.Constant(level, length, 24_000), 24_000);
+
+    /// <summary>A push-to-talk hold of 0.3 s while translating, then 50 ms more; returns its release's instant.</summary>
+    public Instant Hold()
+    {
+        Press(HotkeyAction.PushToTalk);
+        Advance(TimeSpan.FromMilliseconds(300));
+        var releasedAt = Clock.Now;
+        Release(HotkeyAction.PushToTalk);
+        Advance(TimeSpan.FromMilliseconds(50));
+        return releasedAt;
+    }
+
+    /// <summary>One channel of every frame handed to the virtual microphone that is not silent: with the microphone silent, the clips'.</summary>
+    public List<float> ClipFrames() => Signals.Channel(Cable!.HandedToEveryStream, 2, 0).Where(sample => sample != 0).ToList();
+
+    /// <summary>The page acknowledges revision <paramref name="revision"/> of entry <paramref name="number"/>.</summary>
+    public void Acknowledge(int number, int revision)
+    {
+        Directions.HandAcknowledgment(number, revision);
+        Settle();
+    }
+
+    /// <summary>The page acknowledges the latest revision of entry <paramref name="number"/>.</summary>
+    public void Acknowledge(int number) => Acknowledge(number, Entry(number).Revision);
+
+    /// <summary>The user cancels with the cancel hotkey.</summary>
+    public void Cancel() => Press(HotkeyAction.Cancel);
 
     /// <summary>Fails the one open step given a <typeparamref name="TGiven"/>.</summary>
     public void FailStep<TGiven>(FailureCause cause, string sentence)
@@ -195,6 +235,16 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     public List<TGiven> Given<TGiven>() =>
         Local.Steps.Concat(Gemini.Steps).Select(step => step.Given).OfType<TGiven>().ToList();
 
+    /// <summary>
+    /// The capture instant of each frame of a stereo 48 kHz ramp (frame n is (n + 1) / 2^20, <see cref="Signals.Ramp"/>),
+    /// fed from <paramref name="fedFrom"/>, that reached the virtual microphone at <paramref name="gain"/>.
+    /// </summary>
+    public List<Instant> CarriedCaptureInstants(Instant fedFrom, double gain) =>
+        Signals.Channel(Cable!.HandedToEveryStream, 2, 0)
+            .Where(sample => sample != 0)
+            .Select(sample => fedFrom.PlusFrames((long)Math.Round(sample / gain * 1_048_576d) - 1, 48_000))
+            .ToList();
+
     public IntentAnswer Switch(OutgoingMode mode) => Ask(Intent.SwitchOutgoing(mode));
 
     public IntentAnswer Ask(Intent intent) => Directions.HandIntent(intent).GetAwaiter().GetResult();
@@ -213,6 +263,11 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         lock (entries)
         {
             entries.Add(entry);
+        }
+
+        if (AcknowledgeEachEntry)
+        {
+            Directions.HandAcknowledgment(entry.Number, entry.Revision);
         }
     }
 

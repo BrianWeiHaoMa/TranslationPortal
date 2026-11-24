@@ -10,7 +10,9 @@ namespace TranslationPortal.Directions;
 /// events (a settings document, a presence report, captured sound, an engine's readiness, a key, an intent), and from
 /// its state it alone decides what the outgoing direction lacks (G21) and the microphone's gain at Audio (the G6 entry).
 /// While translating, each push-to-talk hold becomes one outgoing utterance (G8), taken through the engine's steps and
-/// shown in the transcript. Each run starts in off; nothing of the mode is saved (State, Everything else).
+/// shown in the transcript, and voiced on the virtual microphone once the page has acknowledged its text (G7, G18). A
+/// cancel, or leaving translating, stops the voice and discards what waits (G12). Each run starts in off; nothing of the
+/// mode is saved (State, Everything else).
 /// </summary>
 public sealed class DirectionsPart : IDisposable
 {
@@ -52,7 +54,7 @@ public sealed class DirectionsPart : IDisposable
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(Reconsider);
-        outgoing = new OutgoingUtterances(new Transcript(listener), thread.Post);
+        outgoing = new OutgoingUtterances(new Transcript(listener), thread.Post, new VirtualMicrophoneVoice(this));
     }
 
     /// <summary>
@@ -89,6 +91,9 @@ public sealed class DirectionsPart : IDisposable
 
         return answer.Task;
     }
+
+    /// <summary>The page acknowledged revision <paramref name="revision"/> of transcript entry <paramref name="number"/>, from any thread.</summary>
+    public void HandAcknowledgment(int number, int revision) => thread.Post(() => outgoing.Acknowledge(number, revision));
 
     /// <summary>Completes once every event handed before the call has been handled.</summary>
     public Task Drained() => thread.Drained();
@@ -224,6 +229,9 @@ public sealed class DirectionsPart : IDisposable
             case HotkeyAction.Off:
                 Switch(OutgoingMode.Off);
                 break;
+            case HotkeyAction.Cancel:
+                Cancel(at);
+                break;
         }
     }
 
@@ -252,19 +260,47 @@ public sealed class DirectionsPart : IDisposable
             return;
         }
 
-        var end = Latest(Instant.Max(at, held.Begun), capturedThrough);
+        var end = HoldEndsAt(at, held);
         outgoing.Release(end, capturedThrough);
         router!.SetMicrophoneGain(MicrophoneGain(), end);
     }
 
+    /// <summary>
+    /// A cancel (G12): while translating, does what leaving translating does and stays translating; a hold being
+    /// captured ends at <paramref name="at"/>, the microphone closing from there. Outside translating it does nothing.
+    /// </summary>
+    private void Cancel(Instant at)
+    {
+        if (mode != OutgoingMode.Translating)
+        {
+            return;
+        }
+
+        var held = outgoing.Held;
+        outgoing.DiscardUnvoiced();
+        if (held is not null)
+        {
+            router!.SetMicrophoneGain(MicrophoneGain(), HoldEndsAt(at, held));
+        }
+    }
+
     private double MicrophoneGain() =>
         OutgoingNeeds.MicrophoneGain(mode, outgoing.Held is not null, document?.OutgoingOriginalVolume ?? 0);
+
+    /// <summary>Where a key event at <paramref name="at"/> ends <paramref name="held"/>: never before it began, nor before what was confirmed.</summary>
+    private Instant HoldEndsAt(Instant at, OutgoingUtterance held) => Latest(Instant.Max(at, held.Begun), capturedThrough);
 
     private static Instant Latest(Instant at, Instant? capturedThrough) =>
         capturedThrough is { } through ? Instant.Max(at, through) : at;
 
     private IntentAnswer OnIntent(Intent intent)
     {
+        if (intent.Name == Intent.CancelName)
+        {
+            Cancel(clock.Now);
+            return IntentAnswer.Yes;
+        }
+
         if (intent.Name != Intent.OutgoingModeName)
         {
             return IntentAnswer.No($"No intent is named \"{intent.Name}\".");
@@ -377,13 +413,18 @@ public sealed class DirectionsPart : IDisposable
             part.thread.Post(place => part.OnPresence(report, place));
         }
 
-        // Directions plays no clip on the virtual microphone yet, so no clip's start or end can arrive.
-        public void ClipStarted(long clipId, Instant at)
-        {
-        }
+        public void ClipStarted(long clipId, Instant at) => part.thread.Post(() => part.outgoing.ClipStarted(clipId, at));
 
-        public void ClipEnded(long clipId, ClipEnd end)
-        {
-        }
+        public void ClipEnded(long clipId, ClipEnd end) => part.thread.Post(() => part.outgoing.ClipEnded(clipId, end));
+    }
+
+    /// <summary>The virtual microphone's clip input at Audio, at the outgoing voice volume of the document in effect (G7).</summary>
+    private sealed class VirtualMicrophoneVoice(DirectionsPart part) : IOutgoingVoice
+    {
+        public double Volume => part.document!.OutgoingVoiceVolume;
+
+        public void Play(Clip clip) => part.router!.Play(clip);
+
+        public void Stop(long clipId) => part.router!.Stop(clipId);
     }
 }

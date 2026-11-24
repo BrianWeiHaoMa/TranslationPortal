@@ -13,8 +13,13 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
     /// <summary>Switch the outgoing direction to the mode named by the <c>mode</c> argument: <c>off</c>, <c>pass-through</c>, or <c>translating</c>.</summary>
     public const string OutgoingModeName = "outgoing-mode";
 
+    /// <summary>Cancel as the cancel hotkey does (G12): no arguments.</summary>
+    public const string CancelName = "cancel";
+
     public static Intent SwitchOutgoing(OutgoingMode mode) =>
         new(OutgoingModeName, new Dictionary<string, string> { ["mode"] = OutgoingModeNames.Name(mode) });
+
+    public static Intent Cancel() => new(CancelName, new Dictionary<string, string>());
 }
 
 /// <summary>An intent accepted, or refused with a reason.</summary>

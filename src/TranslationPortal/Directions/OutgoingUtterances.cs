@@ -8,14 +8,24 @@ namespace TranslationPortal.Directions;
 /// The outgoing utterances, in the order they began (the "Whole, in order" entry): the one being held, those whose
 /// samples are still arriving or whose steps are to come, and those holding their whole clip. One utterance at a time
 /// is taken through its stamped engine's three steps, oldest first; a failure marks it failed, retries nothing, and the
-/// next proceeds (G19). Directions' thread only (R1): each step's end is handed back to it through
+/// next proceeds (G19). One clip at a time is voiced on the virtual microphone through <paramref name="voice"/>: the
+/// oldest utterance's, once it is whole and the page has acknowledged the entry carrying its text (the G18 entry).
+/// Directions' thread only (R1): each step's end, and Audio's reports, are handed back to it through
 /// <paramref name="handBack"/>.
 /// </summary>
-internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack)
+internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice)
 {
     private static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
 
+    // Only while translating does this hold anything: leaving translating discards every one (G12), and a hold begins
+    // only while translating, so a clip is handed to the virtual microphone only while translating (the G6 entry).
     private readonly List<OutgoingUtterance> inOrder = [];
+
+    private long lastClipId;
+
+    // The utterance whose clip Audio has, from the hand-over until Audio reports its end: no other clip is handed
+    // before then (G7: one at a time), even after a stop, since a stopped clip plays out what the endpoint already has.
+    private Voicing? voicing;
 
     /// <summary>The utterance whose hold is on, or null.</summary>
     public OutgoingUtterance? Held { get; private set; }
@@ -48,11 +58,18 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     }
 
     /// <summary>
-    /// Leaving translating (G12): the hold ends, and the utterance being captured and every one not yet voiced are
-    /// discarded, their steps abandoned and their entries marked not voiced.
+    /// Leaving translating, or a cancel (G12): the clip being voiced is stopped, its outcome waiting for Audio's report
+    /// of its end; the hold ends; and the utterance being captured and every one not yet voiced are discarded, their
+    /// steps abandoned and their entries marked not voiced.
     /// </summary>
     public void DiscardUnvoiced()
     {
+        if (voicing is { Stopping: false } current)
+        {
+            current.Stopping = true;
+            voice.Stop(current.ClipId);
+        }
+
         Held = null;
         foreach (var utterance in inOrder)
         {
@@ -70,6 +87,56 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
         {
             utterance.Abandon.Cancel();
         }
+    }
+
+    /// <summary>
+    /// The page acknowledged revision <paramref name="revision"/> of entry <paramref name="number"/>. Only a revision
+    /// published for that entry that carries its translated text counts, and it counts whether or not the clip is whole
+    /// yet; anything else changes nothing.
+    /// </summary>
+    public void Acknowledge(int number, int revision)
+    {
+        if (inOrder.FirstOrDefault(utterance => utterance.Number == number) is not { TextRevision: { } carrying } utterance
+            || revision < carrying
+            || revision > transcript.LatestRevision(number))
+        {
+            return;
+        }
+
+        utterance.Acknowledged = true;
+        VoiceNext();
+    }
+
+    /// <summary>Audio reports the clip's first sample began to play at <paramref name="at"/>: its entry gains the delay from the utterance's end.</summary>
+    public void ClipStarted(long clipId, Instant at)
+    {
+        if (voicing is not { Started: false } current || current.ClipId != clipId)
+        {
+            return;
+        }
+
+        current.Started = true;
+        var end = current.Utterance.End!.Value;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - end });
+    }
+
+    /// <summary>
+    /// Audio reports the clip ended: played whole, voiced; stopped or lost after its start, cut short; before it, not
+    /// voiced. The next clip may then be handed over.
+    /// </summary>
+    public void ClipEnded(long clipId, ClipEnd end)
+    {
+        if (voicing is not { } current || current.ClipId != clipId)
+        {
+            return;
+        }
+
+        var outcome = end == ClipEnd.PlayedWhole ? UtteranceOutcome.Voiced
+            : current.Started ? UtteranceOutcome.CutShort
+            : UtteranceOutcome.NotVoiced;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        voicing = null;
+        VoiceNext();
     }
 
     private void StartNextSteps()
@@ -99,7 +166,8 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
 
     private void Translated(OutgoingUtterance utterance, string text)
     {
-        transcript.Revise(utterance.Number, entry => entry with { TranslatedText = text });
+        // The entry shows the very string given to synthesize (the G18 entry).
+        utterance.TextRevision = transcript.Revise(utterance.Number, entry => entry with { TranslatedText = text }).Revision;
         Run(
             utterance,
             engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
@@ -108,7 +176,8 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
 
     private void Synthesized(OutgoingUtterance utterance, SynthesizedClip clip)
     {
-        if (clip.Samples is null || clip.SampleRate <= 0)
+        // A clip with no samples voices nothing: the engine could not voice it (G19), and it is never shown as voiced (G18).
+        if (clip.Samples is not { Length: > 0 } || clip.SampleRate <= 0)
         {
             Fail(utterance, EngineStopped);
             return;
@@ -116,6 +185,7 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
 
         utterance.Clip = clip;
         utterance.Phase = UtterancePhase.Whole;
+        VoiceNext();
         StartNextSteps();
     }
 
@@ -123,7 +193,26 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
     {
         transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.Failed, Failure = failure });
         inOrder.Remove(utterance);
+        VoiceNext();
         StartNextSteps();
+    }
+
+    /// <summary>
+    /// Hands Audio the oldest utterance's clip once no clip is being voiced, it is whole, and its text was acknowledged
+    /// (the "Whole, in order" and G18 entries), at the outgoing voice volume (G7).
+    /// </summary>
+    private void VoiceNext()
+    {
+        if (voicing is not null || inOrder.FirstOrDefault() is not { Phase: UtterancePhase.Whole, Acknowledged: true } next)
+        {
+            return;
+        }
+
+        inOrder.Remove(next);
+        var clip = next.Clip!;
+        next.Clip = null;
+        voicing = new Voicing(next, ++lastClipId);
+        voice.Play(new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume));
     }
 
     /// <summary>Asks the stamped engine for one step and hands its end back to Directions' thread.</summary>
@@ -169,4 +258,26 @@ internal sealed class OutgoingUtterances(Transcript transcript, Func<Action, boo
             then(utterance, result.Value!);
         }
     }
+
+    /// <summary>An utterance whose clip Audio has, and what Audio has reported of it.</summary>
+    private sealed class Voicing(OutgoingUtterance utterance, long clipId)
+    {
+        public OutgoingUtterance Utterance { get; } = utterance;
+
+        public long ClipId { get; } = clipId;
+
+        public bool Started { get; set; }
+
+        public bool Stopping { get; set; }
+    }
+}
+
+/// <summary>Where Directions voices outgoing clips: the virtual microphone at Audio, at the outgoing voice volume now saved (G7).</summary>
+internal interface IOutgoingVoice
+{
+    double Volume { get; }
+
+    void Play(Clip clip);
+
+    void Stop(long clipId);
 }
