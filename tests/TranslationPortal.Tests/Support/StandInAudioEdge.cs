@@ -8,7 +8,9 @@ namespace TranslationPortal.Tests.Support;
 /// <see cref="Advance"/>, in periods of <see cref="Period"/>. A microphone delivers each period's frames only once the
 /// whole period has been captured, so sound reaches Audio after it was captured. A playback endpoint is handed frames
 /// <see cref="RenderAhead"/> before it plays them and says when each began to play, so what was handed, what played,
-/// and when are three separate facts a check can read.
+/// and when are three separate facts a check can read. Safe to drive from two threads, as a real edge is: its callbacks
+/// run under its one lock, which opening, starting, and disposing a stream also take, so a stream disposed while a
+/// callback runs waits for it; <see cref="EndpointsChanged"/> is raised with no lock held.
 /// </summary>
 public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 {
@@ -19,6 +21,8 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 
     private readonly List<StandInEndpoint> endpoints = [];
     private readonly List<StandInStream> running = [];
+
+    internal object Gate { get; } = new();
 
     public event Action? EndpointsChanged;
 
@@ -40,8 +44,13 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
     /// <summary>VB-CABLE's recording endpoint, once <see cref="AddVirtualCable"/> has added it.</summary>
     public StandInEndpoint? CableRecording { get; private set; }
 
-    public IReadOnlyList<AudioEndpoint> ActiveEndpoints() =>
-        endpoints.Where(endpoint => endpoint.IsActive).Select(endpoint => endpoint.Endpoint).ToList();
+    public IReadOnlyList<AudioEndpoint> ActiveEndpoints()
+    {
+        lock (Gate)
+        {
+            return endpoints.Where(endpoint => endpoint.IsActive).Select(endpoint => endpoint.Endpoint).ToList();
+        }
+    }
 
     public IEdgeStream OpenCapture(string endpointId, ICaptureTarget target) =>
         Open(endpointId, EndpointFlow.Capture, endpoint => new StandInStream(this, endpoint, target, null));
@@ -55,18 +64,21 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         while (span > TimeSpan.Zero)
         {
             var step = span < Period ? span : Period;
-            Clock.Advance(step);
             span -= step;
-
-            // Capture before render, as a real capture packet precedes the render period that could carry it.
-            foreach (var stream in running.Where(stream => stream.Target is not null).ToList())
+            lock (Gate)
             {
-                stream.Step();
-            }
+                Clock.Advance(step);
 
-            foreach (var stream in running.Where(stream => stream.Source is not null).ToList())
-            {
-                stream.Step();
+                // Capture before render, as a real capture packet precedes the render period that could carry it.
+                foreach (var stream in running.Where(stream => stream.Target is not null).ToList())
+                {
+                    stream.Step();
+                }
+
+                foreach (var stream in running.Where(stream => stream.Source is not null).ToList())
+                {
+                    stream.Step();
+                }
             }
         }
     }
@@ -80,24 +92,32 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
     private StandInEndpoint Add(AudioEndpoint endpoint, AudioFormat format)
     {
         var added = new StandInEndpoint(this, endpoint, format);
-        endpoints.Add(added);
+        lock (Gate)
+        {
+            endpoints.Add(added);
+        }
+
         RaiseEndpointsChanged();
         return added;
     }
 
     private StandInStream Open(string endpointId, EndpointFlow flow, Func<StandInEndpoint, StandInStream> make)
     {
-        var endpoint = endpoints.SingleOrDefault(endpoint => endpoint.IsActive && endpoint.Endpoint.Id == endpointId && endpoint.Endpoint.Flow == flow)
-            ?? throw new AudioEdgeException($"No active {flow} endpoint {endpointId}.");
-        if (endpoint.RefusesToOpen)
+        lock (Gate)
         {
-            throw new AudioEdgeException($"Windows refused to open {endpointId}.");
-        }
+            var endpoint = endpoints.SingleOrDefault(endpoint => endpoint.IsActive && endpoint.Endpoint.Id == endpointId && endpoint.Endpoint.Flow == flow)
+                ?? throw new AudioEdgeException($"No active {flow} endpoint {endpointId}.");
+            if (endpoint.RefusesToOpen)
+            {
+                throw new AudioEdgeException($"Windows refused to open {endpointId}.");
+            }
 
-        Opened.Add(endpointId);
-        var stream = make(endpoint);
-        endpoint.Stream = stream;
-        return stream;
+            Opened.Add(endpointId);
+            var stream = make(endpoint);
+            endpoint.Stream = stream;
+            endpoint.Streams.Add(stream);
+            return stream;
+        }
     }
 }
 
@@ -113,11 +133,41 @@ public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoin
     /// <summary>While true, Windows refuses to open a stream on it.</summary>
     public bool RefusesToOpen { get; set; }
 
+    /// <summary>
+    /// While set, the sound reaching the microphone at each instant, on every channel, in place of what
+    /// <see cref="Feed"/> gave: the same for every stream opened on it, whichever thread opens it.
+    /// </summary>
+    public Func<Instant, float>? Sound { get; set; }
+
     /// <summary>The latest stream opened on it, or null.</summary>
     public StandInStream? Stream { get; internal set; }
 
+    /// <summary>Every stream opened on it, in order.</summary>
+    internal List<StandInStream> Streams { get; } = [];
+
     /// <summary>Every frame handed to the latest stream, interleaved, frame n at index n × channels.</summary>
-    public float[] Handed => Stream?.HandedSamples.ToArray() ?? [];
+    public float[] Handed
+    {
+        get
+        {
+            lock (edge.Gate)
+            {
+                return Stream?.HandedSamples.ToArray() ?? [];
+            }
+        }
+    }
+
+    /// <summary>Every frame handed to every stream opened on it, interleaved, stream after stream.</summary>
+    public float[] HandedToEveryStream
+    {
+        get
+        {
+            lock (edge.Gate)
+            {
+                return Streams.SelectMany(stream => stream.HandedSamples).ToArray();
+            }
+        }
+    }
 
     /// <summary>How many of the handed frames have begun to play.</summary>
     public long PlayedFrames => Stream?.PlayedFrames ?? 0;
@@ -130,27 +180,44 @@ public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoin
     /// <summary>Sound reaching the microphone from the next frame it has not yet begun to capture; returns that frame's instant.</summary>
     public Instant Feed(float[] interleaved)
     {
-        var stream = Stream is { IsRunning: true } running ? running : throw new InvalidOperationException("No running capture stream.");
-        return stream.Feed(interleaved);
+        lock (edge.Gate)
+        {
+            var stream = Stream is { IsRunning: true } running ? running : throw new InvalidOperationException("No running capture stream.");
+            return stream.Feed(interleaved);
+        }
     }
 
     /// <summary>The endpoint goes (unplugged, disabled): its stream fails and Windows reports the change (S7).</summary>
     public void Remove()
     {
-        IsActive = false;
-        Stream?.Fail();
+        lock (edge.Gate)
+        {
+            IsActive = false;
+            Stream?.Fail();
+        }
+
         edge.RaiseEndpointsChanged();
     }
 
     /// <summary>The endpoint comes back.</summary>
     public void Return()
     {
-        IsActive = true;
+        lock (edge.Gate)
+        {
+            IsActive = true;
+        }
+
         edge.RaiseEndpointsChanged();
     }
 
     /// <summary>Its stream fails while Windows still lists the endpoint active.</summary>
-    public void FailStream() => Stream?.Fail();
+    public void FailStream()
+    {
+        lock (edge.Gate)
+        {
+            Stream?.Fail();
+        }
+    }
 }
 
 /// <summary>One stream of the stand-in edge.</summary>
@@ -191,24 +258,36 @@ public sealed class StandInStream : IEdgeStream
 
     public void Start()
     {
-        if (started || ended)
+        lock (edge.Gate)
         {
-            throw new InvalidOperationException("Started twice, or after it ended.");
-        }
+            if (started || ended)
+            {
+                throw new InvalidOperationException("Started twice, or after it ended.");
+            }
 
-        started = true;
-        StartedAt = edge.Clock.Now;
-        edge.Started(this);
-        if (Source is not null)
-        {
-            FillAhead(0);
+            // As WASAPI fails a stream whose endpoint went after it was opened (S7).
+            if (!endpoint.IsActive)
+            {
+                throw new AudioEdgeException($"{endpoint.Endpoint.Id} went before its stream started.");
+            }
+
+            started = true;
+            StartedAt = edge.Clock.Now;
+            edge.Started(this);
+            if (Source is not null)
+            {
+                FillAhead(0);
+            }
         }
     }
 
     public void Dispose()
     {
-        IsDisposed = true;
-        End();
+        lock (edge.Gate)
+        {
+            IsDisposed = true;
+            End();
+        }
     }
 
     internal Instant Feed(float[] interleaved)
@@ -260,6 +339,14 @@ public sealed class StandInStream : IEdgeStream
                 var fromAir = Math.Min(count, air.Count);
                 air.CopyTo(0, block, 0, fromAir);
                 air.RemoveRange(0, fromAir);
+                if (endpoint.Sound is { } sound)
+                {
+                    for (var index = 0; index < count; index++)
+                    {
+                        block[index] = sound(StartedAt.PlusFrames(delivered + (index / Format.Channels), Format.SampleRate));
+                    }
+                }
+
                 var first = StartedAt.PlusFrames(delivered, Format.SampleRate);
                 delivered = due;
                 Target.Captured(block, first);

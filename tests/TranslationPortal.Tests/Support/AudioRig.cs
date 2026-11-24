@@ -11,6 +11,8 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 public sealed class AudioRig : IAudioListener
 {
+    private int hearing;
+
     public AudioRig(AudioFormat? cable = null, bool withCable = true)
     {
         Edge = new StandInAudioEdge(Clock);
@@ -54,24 +56,51 @@ public sealed class AudioRig : IAudioListener
         return microphone;
     }
 
-    public void MicrophoneCaptured(CapturedBlock block)
+    /// <summary>
+    /// The check's own answer to each thing Audio reported, run once it is recorded, on whichever thread reported it, as
+    /// a listener calling back into Audio from a report would.
+    /// </summary>
+    public Action<object>? Answer { get; set; }
+
+    /// <summary>Whether two calls to the listener were ever in progress at once.</summary>
+    public bool HeardTwoAtOnce { get; private set; }
+
+    public void MicrophoneCaptured(CapturedBlock block) => Hear(block, () =>
     {
         Blocks.Add(block);
-        Events.Add((block, Clock.Now));
         if (ConfirmEachBlock)
         {
             Router.ConfirmMicrophoneGainThrough(block.Last);
         }
-    }
+    });
 
-    public void PresenceChanged(PresenceReport report) => Events.Add((report, Clock.Now));
+    public void PresenceChanged(PresenceReport report) => Hear(report);
 
-    public void ClipStarted(long clipId, Instant at) => Events.Add((new ClipEvent(clipId, at, null), Clock.Now));
+    public void ClipStarted(long clipId, Instant at) => Hear(new ClipEvent(clipId, at, null));
 
-    public void ClipEnded(long clipId, ClipEnd end) => Events.Add((new ClipEvent(clipId, null, end), Clock.Now));
+    public void ClipEnded(long clipId, ClipEnd end) => Hear(new ClipEvent(clipId, null, end));
 
     /// <summary>The clock's instant when the listener heard of this clip event.</summary>
     public Instant ArrivalOf(ClipEvent clipEvent) => Events.Single(entry => Equals(entry.Event, clipEvent)).ArrivedAt;
+
+    private void Hear(object heard, Action? also = null)
+    {
+        try
+        {
+            if (Interlocked.Increment(ref hearing) > 1)
+            {
+                HeardTwoAtOnce = true;
+            }
+
+            Events.Add((heard, Clock.Now));
+            also?.Invoke();
+            Answer?.Invoke(heard);
+        }
+        finally
+        {
+            Interlocked.Decrement(ref hearing);
+        }
+    }
 }
 
 /// <summary>A clip's start (with its instant) or its end (with how it ended).</summary>
