@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="microphone-meter.css">
 <link rel="stylesheet" href="engines.css">
 <link rel="stylesheet" href="profiles.css">
+<link rel="stylesheet" href="outgoing.css">
 </head>
 <body>
 <div class="window">
@@ -36,6 +37,7 @@
   <main class="view">
     <nav class="view-nav" aria-label="Views">
       <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
+      <button type="button" class="button" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
@@ -67,6 +69,48 @@
         <p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p>
         <p class="transcript-empty" id="transcript-empty">Nothing translated yet this run.</p>
         <ol class="transcript" id="transcript"></ol>
+      </section>
+      <section class="outgoing-view" id="outgoing-view" data-panel="outgoing-view" aria-labelledby="outgoing-title" hidden>
+        <h1 id="outgoing-title">Outgoing</h1>
+        <p class="outgoing-edit-note">To save a number, press Enter or leave the field.</p>
+        <div class="outgoing-cards">
+          <section class="outgoing-card" aria-labelledby="capture-title">
+            <h2 id="capture-title">Capture</h2>
+            <div class="outgoing-setting">
+              <label for="outgoing-capture-style">Capture style</label>
+              <select id="outgoing-capture-style" disabled>
+                <option value="push-to-talk">Push-to-talk</option>
+                <option value="open-mic">Open mic</option>
+              </select>
+            </div>
+            <div class="outgoing-setting">
+              <label for="open-mic-pause">Pause length <span>(seconds)</span></label>
+              <input type="number" id="open-mic-pause" step="0.001" aria-describedby="open-mic-timing" disabled>
+            </div>
+            <div class="outgoing-setting">
+              <label for="open-mic-maximum">Maximum utterance length <span>(seconds)</span></label>
+              <input type="number" id="open-mic-maximum" step="0.001" aria-describedby="open-mic-timing" disabled>
+            </div>
+            <p class="outgoing-hint" id="open-mic-timing">Open mic ends an utterance at a pause or at the maximum length. These limits apply in Open mic.</p>
+          </section>
+          <section class="outgoing-card" aria-labelledby="outgoing-sound-title">
+            <h2 id="outgoing-sound-title">Sound while translating</h2>
+            <div class="outgoing-setting">
+              <label for="outgoing-voice-volume">Translated voice <span>(%)</span></label>
+              <input type="number" id="outgoing-voice-volume" max="100" step="any" disabled>
+            </div>
+            <div class="outgoing-setting">
+              <label for="outgoing-original-volume">Your own voice <span>(%)</span></label>
+              <input type="number" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint" disabled>
+            </div>
+            <p class="outgoing-hint" id="outgoing-original-hint">Above 0%, the call hears your microphone during a push-to-talk hold or continuously in Open mic.</p>
+            <div class="outgoing-setting">
+              <label for="monitor-volume">Hear it yourself <span>(%)</span></label>
+              <input type="number" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled>
+            </div>
+            <p class="outgoing-hint" id="outgoing-monitor-hint">Plays the translation in your headphones while the call hears it.</p>
+          </section>
+        </div>
       </section>
       <section class="audio-devices" id="audio-devices-view" data-panel="audio-devices-view" aria-labelledby="audio-devices-title" hidden>
         <h1 id="audio-devices-title">Audio Devices</h1>
@@ -163,6 +207,7 @@
         <section class="side-card" data-panel="session-view" aria-label="Microphone">
           <h2>Microphone</h2>
           <p class="says" id="microphone-name"></p>
+          <p class="capture-style-status" id="capture-style-status" role="status" hidden></p>
         </section>
       </aside>
     </div>
@@ -172,6 +217,7 @@
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>
 <script src="profiles.js"></script>
+<script src="outgoing.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

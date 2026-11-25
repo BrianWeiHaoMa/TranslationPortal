@@ -310,10 +310,26 @@ public sealed class OpenMicRouteTests
         rig.Advance(Ms(250));
         Assert.Contains(FirstClip + 0.0625f, rig.ClipFrames());
 
+        var cable = rig.Cable!;
+        float[]? renderedWhenMuted = null;
+        rig.Edge.AfterCapture = null;
+        rig.AfterView = view =>
+        {
+            if (view.Mode == OutgoingMode.Translating && !view.TranslatingCarriesOwnVoice && renderedWhenMuted is null)
+            {
+                var before = cable.Handed.Length;
+                rig.Edge.Advance(StandInAudioEdge.Period);
+                renderedWhenMuted = cable.Handed[before..];
+            }
+        };
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0).IsSaved);
         rig.Settle();
+        rig.AfterView = null;
+        rig.Edge.AfterCapture = rig.Settle;
+        Assert.NotNull(renderedWhenMuted);
+        Assert.NotEmpty(renderedWhenMuted);
+        Assert.Empty(Signals.NonSilent(renderedWhenMuted));
         Assert.False(rig.View.TranslatingCarriesOwnVoice);
-        var cable = rig.Cable!;
         var writer = cable.Handed.Length;
         rig.Advance(Ms(100));
         Assert.All(cable.Handed[writer..], sample => Assert.Equal(0, sample));

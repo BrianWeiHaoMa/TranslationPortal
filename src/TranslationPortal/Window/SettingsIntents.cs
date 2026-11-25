@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Globalization;
 using TranslationPortal.Audio;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
@@ -25,6 +26,7 @@ internal sealed class SettingsIntents : IDisposable
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
         };
+        RegisterOutgoingSettings(settings, directions);
         // File writes and their answers must make progress even when thread-pool work is backed up.
         worker = new Thread(SaveRequests) { IsBackground = true, Name = "Settings saves" };
         worker.Start();
@@ -107,6 +109,47 @@ internal sealed class SettingsIntents : IDisposable
         var result = settings.ChooseEngine(engine);
         return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
     }
+
+    private void RegisterOutgoingSettings(SettingsStore settings, DirectionsPart directions)
+    {
+        Register<OutgoingCaptureStyle>("set-outgoing-capture-style", "Capture style", OutgoingCaptureStyleNames.TryParse,
+            settings.SetOutgoingCaptureStyle);
+        Register<int>("set-open-mic-pause", "Open mic pause length", TryMilliseconds, settings.SetOpenMicPauseMilliseconds);
+        Register<int>("set-open-mic-maximum", "Open mic maximum utterance length", TryMilliseconds, settings.SetOpenMicMaximumMilliseconds);
+        Register<double>("set-outgoing-voice-volume", "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
+        Register<double>("set-outgoing-original-volume", "Own voice volume", TryVolume, settings.SetOutgoingOriginalVolume);
+        Register<double>("set-monitor-volume", "Monitor volume", TryVolume, settings.SetMonitorVolume);
+
+        void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
+            handlers.Add(name, intent => SaveOutgoingSetting(intent, label, parse, save, directions));
+    }
+
+    private static IntentAnswer SaveOutgoingSetting<T>(
+        Intent intent, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save, DirectionsPart directions)
+    {
+        if (intent.Arguments.Count != 1 || !intent.Arguments.TryGetValue("value", out var value) || !parse(value, out var parsed))
+        {
+            return IntentAnswer.No($"{label} needs a valid value. The change was not saved.");
+        }
+
+        var result = save(parsed);
+        if (!result.IsSaved)
+        {
+            return IntentAnswer.No(result.Reason!);
+        }
+
+        directions.Drained().GetAwaiter().GetResult();
+        // The view confirms the value. A success banner could move another control while the user clicks it.
+        return IntentAnswer.Yes;
+    }
+
+    private static bool TryMilliseconds(string value, out int parsed) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed);
+
+    private static bool TryVolume(string value, out double parsed) =>
+        double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed);
+
+    private delegate bool TrySettingValue<T>(string value, out T parsed);
 
     private sealed record RequestedSave(Intent Intent, Func<Intent, IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);
 }

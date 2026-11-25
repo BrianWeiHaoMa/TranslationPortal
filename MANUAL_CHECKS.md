@@ -153,11 +153,10 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 ## Monitoring the translated voice on real headphones
 
 - **Needs:** a signed-in desktop, removable headphones, microphone, VB-CABLE, ready engine and profile, and a recorder set to CABLE Output.
-- **Do:** In Translating, set monitor volume to half and the outgoing original volume to silent. Record CABLE Output and hold F8 long enough to produce a long translation. Repeat at a different outgoing voice volume with the same monitor volume. Cancel a translation during playback. During another, unplug and quickly reconnect the headphones.
-- **Pass:** the headphones carry the same words in step with the cable, at the monitor volume even as the cable voice volume changes. Cancel stops both after their buffers drain. The cable keeps playing through a headphone unplug. A quick reconnect resumes at the current position without replaying the start.
+- **Do:** In Outgoing, choose Push-to-talk, set **Your own voice** to 0%, **Translated voice** to 80%, and **Hear it yourself** to 50%. In Translating, record CABLE Output and hold F8 long enough to produce a long translation. Repeat at 30% translated voice with the same monitor volume. Set **Hear it yourself** to 0% and repeat, then restore it to 50%. Cancel a translation during playback. During another, unplug and quickly reconnect the headphones.
+- **Pass:** the headphones carry the same words in step with the cable, at the monitor volume even as the cable voice volume changes. At 0% monitor the cable still plays the translation. Cancel stops both after their buffers drain. The cable keeps playing through a headphone unplug. A quick reconnect resumes at the current position without replaying the start.
 - **Failure:** the outputs disagree in content, noticeably separate in time, stop independently on cancel, or restart the monitored translation from the beginning. Changes to outgoing voice volume change the headphone copy.
 - **Settles:** product Done when 11, G12, G28.
-- **Waiting:** the monitor volume and outgoing voice volume controls.
 
 ## A spoken test in headphones while outgoing is off
 
@@ -167,10 +166,11 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   2. Start another test and cancel it while holding F8. Start again and switch to Pass-through while the English voice is playing.
   3. Switch to Off and start another test. Before holding F8, end the WebView2 renderer as in the page recovery check. When Session returns, inspect the transcript and cancel the still-armed test from the window.
   4. Disable VB-CABLE and run a test in Off. Unplug the headphones and try once more.
-- **Pass:** the Session meter follows the test hold. The English sentence plays once, in Gemini's default English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test; switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose.
+  5. Reconnect the headphones and enable VB-CABLE. In Outgoing choose Open mic and set **Pause length** to 0.8 seconds and **Maximum utterance length** to 8 seconds. With outgoing Off, select **Test in headphones** again. Wait for the prompt to speak. Say two short Japanese sentences without touching F8, with more than a second between them. Keep the far-end listener or cable recording running.
+- **Pass:** the Session meter follows the test hold. The English sentence plays once, in Gemini's default English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test. Switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose. In step 5 the meter follows the first sentence, only its translation plays in the headphones, and the transcript gets one new Test entry. The cable remains silent.
 - **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result.
 - **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
-- **Waiting:** testing a user-chosen voice and hearing its sample need the voice chooser.
+- **Waiting:** testing a user-chosen voice and hearing its sample need the voice chooser and sample playback.
 
 ## Fresh setup, Gemini translation in a call, and provider failure
 
@@ -186,7 +186,43 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** the window names the call input and the device checks work. The online key is Checked, survives restart with a masked ending, and stays stored after the invalid candidate is rejected. The offline entry is Unchecked and retains that mark after restart. The header shows Gemini · Cloud. F9 switches to Translating with its headphone cue. The call hears a single English clip after F8 release, hears neither the original speech nor the unheld speech, and hears the same translated words the transcript shows. The first profile produces “Captain M”, the second does without it, and the first profile works again after restart. The spoken test appears as Test and plays only in the headphones. The other pairs recognize their chosen languages and voice the translated text in the call language, in a stock voice. The disconnected utterance appears as Failed with the cause, plays the failure cue in the headphones and stays silent on the cable. After reconnect, the next hold voices once and the failed one never voices. Key removal sends outgoing to Off with the warning and the next switch is refused with the key remedy. The key stays absent on restart.
 - **Failure:** report the step and the observed verdict, mode, transcript status or routing behavior. Keep the key, masked ending and any private speech out of the report. If the provider refuses the valid candidate, resolve its access or quota before continuing with speech checks.
 - **Settles:** G1, G3, G4, G6–G8, G11, G16–G19, G21, G23, G29, G30, G33, P4 and the profile/context and cloud-failure checks in product Done when 3 and 5.
-- **Waiting:** product check 1's short open-mic limits need the open-mic settings. The offline local-engine checks need the local models. Product check 9 needs the separate incoming profile control and incoming direction.
+- **Waiting:** the offline local-engine checks need the local models. Product check 9 needs the separate incoming profile control and incoming direction.
+
+## Push-to-talk ignores the Open mic limits
+
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, a full-screen game, and two different call apps with a far-end listener. Use the default F8 and F9 hotkeys, or note their current assignments.
+- **Do:**
+  1. Choose VB-CABLE as the call app's microphone and set the call app to transmit on voice activity. In Outgoing select Push-to-talk, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 8 seconds, and set **Your own voice** and **Hear it yourself** to 0%. Close and restart TranslationPortal. Check the values in Outgoing.
+  2. With the full-screen game focused and outgoing still Off, speak a Japanese sentence. Press F9 once to enter Translating. Hold F8 through a Japanese sentence with a ten-second pause between its two parts. Release F8, then say another sentence without holding it. Wait for the translation of the held sentence to finish.
+  3. Press F9 once and say a short English sentence without holding F8. Press F9 again and hold F8 through another Japanese sentence.
+  4. Set up the other call app to record from the same VB-CABLE endpoint and to transmit on voice activity. Restart TranslationPortal, then repeat steps 2 and 3 with no changes to its settings.
+- **Pass:** the saved settings are in effect after restart, with outgoing Off and an empty transcript. At each far end, Off is silent. Translating voices one English sentence covering both parts of the hold, beginning after release. The listener hears neither the microphone during the hold nor the unheld sentence. Pass-through carries the English microphone audio, and the next held Japanese sentence is translated again.
+- **Failure:** either app hears audio while Off, hears the original microphone or unheld speech while Translating, receives more than one translation for the long hold, or needs different TranslationPortal settings.
+- **Settles:** product Done when 1, G6, G7, G8, G11, G23.
+
+## Open mic pauses and maximum length in a call
+
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and a call app recording from VB-CABLE with a far-end listener.
+- **Do:**
+  1. In Outgoing select Open mic, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 4 seconds, and leave **Your own voice** at 0%. Enter Translating and return to Session.
+  2. Without touching the push-to-talk key, say two short Japanese sentences with a pause of about two seconds between them. In the first, hesitate for less than half a second between two phrases.
+  3. After both translations play, speak continuously for about seven seconds, making the beginning and end easy to tell apart. Inspect the new transcript entries and ask the listener for their order.
+- **Pass:** Session says Open mic is active and the meter appears during capture. The first hesitation stays within the first entry, and the longer pause separates the two sentences. Continuous speech yields two separate outgoing entries in order, with the second continuing from the first. The call hears only the corresponding translations, in order.
+- **Failure:** capture needs F8, a short hesitation splits the first sentence, the long pause fails to split the two sentences, continued speech goes missing at the maximum, or the far end hears original speech.
+- **Settles:** G6, G7, G8, G9, G10, G18, G33.
+
+## Original volume and Cancel in the two capture styles
+
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and another program recording CABLE Output. Use the default F8 hotkey or its current assignment.
+- **Do:**
+  1. In Pass-through, record a short phrase at a steady level for comparison. In Outgoing select Push-to-talk and set **Your own voice** to 50%. In Translating, hold F8 and repeat the phrase, then release and say more without holding F8. Wait for the translation to finish.
+  2. Hold F8 again and start speaking. Select **Cancel** in Session while still holding the key, continue speaking, then release. Keep recording through the end of the hold.
+  3. In Outgoing select Open mic and keep **Your own voice** at 50%. In Translating, tap near the microphone between sentences, then say one short sentence. Check the own-voice indication in Session and Outgoing even between utterances.
+  4. Set **Your own voice** to 0%. Speak a new sentence in Open mic, then switch back to Push-to-talk and hold F8 for another.
+- **Pass:** at 50%, the original in Push-to-talk is quieter than in Pass-through and reaches the cable only during the hold. Its translation plays after release. Nothing from the cancelled hold reaches the cable after already buffered audio, and the hold is marked Not voiced. Open mic carries the original between utterances and also voices the translation. The own-voice indication is visible throughout Translating at 50% and clears at 0%. At 0% the cable carries only the translations.
+- **Failure:** original speech reaches the cable at 0%, original audio remains on after cancelling a held utterance, the call misses original audio between utterances in Open mic, or the own-voice indication disagrees with the mode and volume.
+- **Settles:** the original-volume and Cancel steps of product Done when 8, G6, G8, G12, G26.
+- **Waiting:** the lag-expiry step of product check 8 needs the outgoing lag-limit control and latest-start enforcement at the virtual microphone.
 
 ## Gemini key storage under the signed-in Windows account
 

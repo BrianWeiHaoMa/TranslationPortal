@@ -37,9 +37,24 @@ public static class HeadlessPage
     public static PageStep TypeIn(string id, string value) =>
         new("type-in", JsonSerializer.Serialize(new[] { id, value }));
 
+    /// <summary>Enters and commits a value in a numeric control.</summary>
+    public static PageStep ChangeValue(string id, string value) =>
+        new("change-value", JsonSerializer.Serialize(new[] { id, value }));
+
+    public static PageStep SetValueWithoutFocus(string id, string value) =>
+        new("set-value-without-focus", JsonSerializer.Serialize(new[] { id, value }));
+
+    public static PageStep CommitValue(string id, bool enter = false) => new(enter ? "enter-value" : "commit-value", id);
+
+    public static PageStep StepValueUp(string id) => new("step-value-up", id);
+
     public static PageStep Reveal(string id) => new("reveal", id);
 
+    public static PageStep RevealNearest(string id) => new("reveal-nearest", id);
+
     public static PageStep WithinViewport(string id) => new("within-viewport", id);
+
+    public static PageStep TextInView(string id) => new("text-in-view", id);
 
     public static PageRun Run(params PageStep[] steps) => Run(null, steps);
 
@@ -120,8 +135,7 @@ public static class HeadlessPage
         window.standInPosted = [];
         window.standInShown = [];
         (() => {
-          function translationVisible(message) {
-            const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
+          function textVisible(line) {
             if (!line) {
               return false;
             }
@@ -136,10 +150,12 @@ public static class HeadlessPage
                   line.contains(document.elementFromPoint(x, y))));
             });
           }
+          window.standInTextVisible = textVisible;
           const webview = new EventTarget();
           webview.postMessage = (message) => {
             window.standInPosted.push(JSON.stringify(message));
-            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: translationVisible(message) });
+            const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
+            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: textVisible(line) });
           };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;
@@ -162,17 +178,40 @@ public static class HeadlessPage
             }
             select.value = option;
             select.dispatchEvent(new Event('change', { bubbles: true }));
-          } else if (kind === 'type-in') {
+          } else if (kind === 'type-in' || kind === 'change-value' || kind === 'set-value-without-focus') {
             const [id, text] = JSON.parse(value);
             const input = document.getElementById(id);
             if (input.disabled) {
               throw new Error('Input #' + id + ' is disabled');
             }
+            if (kind === 'change-value') {
+              input.focus();
+            }
             input.value = text;
             input.dispatchEvent(new Event('input', { bubbles: true }));
-          } else if (kind === 'reveal') {
+            if (kind !== 'type-in') {
+              input.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            if (kind === 'change-value') {
+              input.blur();
+            }
+          } else if (kind === 'commit-value' || kind === 'step-value-up') {
+            const input = document.getElementById(value);
+            input.focus();
+            if (kind === 'step-value-up') {
+              input.stepUp();
+              input.dispatchEvent(new Event('input', { bubbles: true }));
+            }
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+            if (kind === 'commit-value') {
+              input.blur();
+            }
+          } else if (kind === 'enter-value') {
+            const input = document.getElementById(value);
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+          } else if (kind === 'reveal' || kind === 'reveal-nearest') {
             const control = document.getElementById(value);
-            control.scrollIntoView({ block: 'center' });
+            control.scrollIntoView({ block: kind === 'reveal' ? 'center' : 'nearest' });
             const box = control.getBoundingClientRect();
             const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
             if (!control.contains(hit)) {
@@ -182,6 +221,10 @@ public static class HeadlessPage
             const box = document.getElementById(value).getBoundingClientRect();
             if (box.width <= 0 || box.height <= 0 || box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) {
               throw new Error('#' + value + ' does not fit in the viewport');
+            }
+          } else if (kind === 'text-in-view') {
+            if (!window.standInTextVisible(document.getElementById(value))) {
+              throw new Error('Text clipped in #' + value);
             }
           }
         }

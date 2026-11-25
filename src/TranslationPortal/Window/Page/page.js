@@ -14,6 +14,7 @@
   const testRefusal = document.getElementById('headphone-test-refusal');
   const detectionFailure = document.getElementById('speech-detection-failure');
   const ownVoice = document.getElementById('own-voice');
+  const captureStatus = document.getElementById('capture-style-status');
   const note = document.getElementById('note');
   const saveFeedback = document.getElementById('save-feedback');
   const keyFeedback = document.getElementById('key-feedback');
@@ -54,6 +55,7 @@
   const audioDevices = makeAudioDevicesView(postIntent);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
+  const outgoingSettings = makeOutgoingSettingsView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -136,15 +138,45 @@
     }
   }
 
-  function showHeadphoneTest(mode, test) {
+  function captureStyleName(style) {
+    return style === 'open-mic' ? 'Open mic' : 'Push-to-talk';
+  }
+
+  function showCaptureStyle(outgoing, settings) {
+    captureStatus.hidden = outgoing.mode !== 'translating' || !settings;
+    if (captureStatus.hidden) {
+      captureStatus.textContent = '';
+    } else if (settings.effectiveCaptureStyle !== settings.captureStyle) {
+      captureStatus.textContent = captureStyleName(settings.effectiveCaptureStyle) + ' is finishing. '
+        + captureStyleName(settings.captureStyle) + ' is next.';
+    } else if (settings.effectiveCaptureStyle === 'open-mic') {
+      captureStatus.textContent = outgoing.speechDetectionFailure ? 'Open mic' : 'Open mic is active. Speak to translate.';
+    } else {
+      captureStatus.textContent = 'Push-to-talk is active. Hold your push-to-talk key and speak.';
+    }
+  }
+
+  function showHeadphoneTest(mode, test, settings) {
+    const previousPrompt = testStatus.textContent;
     startTest.hidden = mode !== 'off' || test.active;
     startTest.disabled = startTest.hidden;
     cancel.disabled = mode !== 'translating' && !test.active;
     testStatus.hidden = !test.active;
-    testStatus.textContent = test.active
-      ? (test.awaitingHold ? 'Hold your push-to-talk key and speak. The test plays in your headphones.' : 'Headphone test in progress.')
-      : '';
+    if (!test.active) {
+      testStatus.textContent = '';
+    } else if ((test.awaitingHold || test.awaitingSpeech) && settings && settings.effectiveCaptureStyle !== settings.captureStyle) {
+      testStatus.textContent = 'Switching to ' + captureStyleName(settings.captureStyle) + '. Wait for the test prompt.';
+    } else if (test.awaitingSpeech) {
+      testStatus.textContent = 'Speak one utterance. The test plays in your headphones.';
+    } else if (test.awaitingHold) {
+      testStatus.textContent = 'Hold your push-to-talk key and speak. The test plays in your headphones.';
+    } else {
+      testStatus.textContent = 'Headphone test in progress.';
+    }
     showSetback(testRefusal, test.setback);
+    if ((test.awaitingHold || test.awaitingSpeech) && testStatus.textContent !== previousPrompt) {
+      testStatus.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function showView(view) {
@@ -159,7 +191,8 @@
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
     ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
     showSetback(refusal, outgoing.setback);
-    showHeadphoneTest(mode, view.headphoneTest);
+    showCaptureStyle(outgoing, view.outgoingSettings);
+    showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     detectionFailure.hidden = !outgoing.speechDetectionFailure;
     detectionFailure.textContent = outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
@@ -179,13 +212,14 @@
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     engines.show(view);
     profiles.show(view);
+    outgoingSettings.show(view);
     audioDevices.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
 
   function showAnswer(answer) {
-    if (profiles.answer(answer)) {
+    if (profiles.answer(answer) || outgoingSettings.answer(answer)) {
       if (!answer.accepted) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }

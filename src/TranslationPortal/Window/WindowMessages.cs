@@ -89,6 +89,7 @@ public static class WindowMessages
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
                 ["speechDetectionFailure"] = view.SpeechDetectionFailure,
             },
+            ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
             ["headphoneTest"] = new JsonObject
             {
                 ["active"] = view.HeadphoneTest.Active,
@@ -139,6 +140,22 @@ public static class WindowMessages
         ["revision"] = level.Revision,
         ["peak"] = level.Peak,
     }.ToJsonString();
+
+    private static JsonObject OutgoingSettings(OutgoingSettingsView settings) => new()
+    {
+        ["captureStyle"] = settings.CaptureStyle.Name(),
+        ["effectiveCaptureStyle"] = settings.EffectiveCaptureStyle.Name(),
+        ["pauseMilliseconds"] = settings.PauseMilliseconds,
+        ["maximumMilliseconds"] = settings.MaximumMilliseconds,
+        ["voiceVolume"] = settings.VoiceVolume,
+        ["originalVolume"] = settings.OriginalVolume,
+        ["monitorVolume"] = settings.MonitorVolume,
+        ["minPauseMilliseconds"] = SettingsRules.MinOpenMicPauseMilliseconds,
+        ["maxPauseMilliseconds"] = SettingsRules.MaxOpenMicPauseMilliseconds,
+        ["minMaximumMilliseconds"] = SettingsRules.MinOpenMicMaximumMilliseconds,
+        ["maxMaximumMilliseconds"] = SettingsRules.MaxOpenMicMaximumMilliseconds,
+        ["minVoiceVolume"] = SettingsRules.MinOutgoingVoiceVolume,
+    };
 
     private static JsonObject Device(AudioDeviceView device) => new()
     {

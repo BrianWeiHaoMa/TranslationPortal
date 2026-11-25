@@ -242,7 +242,7 @@ public sealed class AudioDevicesPageTests
     }
 
     [Fact]
-    public void Audio_devices_keeps_the_engine_setback_and_outgoing_status_visible_as_hotkeys_act()
+    public async Task Audio_devices_keeps_the_engine_setback_and_outgoing_status_visible_as_hotkeys_act()
     {
         using var rig = new AppRig();
         rig.PageLoaded();
@@ -262,10 +262,15 @@ public sealed class AudioDevicesPageTests
         Assert.True(off.IsShown("refusal"));
         Assert.Contains("Enter an API key", off.TextOf("refusal-items"), StringComparison.Ordinal);
 
-        Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
         rig.MakeEverythingPresent();
+        using var selectingLocal = rig.Local.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
+        await selectingLocal.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal("gemini", (string?)rig.View["engine"]!["name"]);
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         rig.Settle();
+        selectingLocal.Finish();
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "local");
         rig.Tap(KeyboardKey.F9);
         var translating = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
         Assert.True(translating.IsShown(Devices));

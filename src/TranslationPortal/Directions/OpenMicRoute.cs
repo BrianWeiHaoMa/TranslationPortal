@@ -19,6 +19,18 @@ public sealed partial class DirectionsPart
 
     private bool OpenMicEffective => openMicSince.HasValue;
 
+    private OutgoingSettingsView OutgoingSettingsForView(SettingsDocument saved)
+    {
+        var effectiveStyle = saved.OutgoingCaptureStyle;
+        if (mode == OutgoingMode.Translating || headphoneTestArmed)
+        {
+            effectiveStyle = OpenMicEffective ? OutgoingCaptureStyle.OpenMic : OutgoingCaptureStyle.PushToTalk;
+        }
+
+        return new(saved.OutgoingCaptureStyle, effectiveStyle, saved.OpenMicPauseMilliseconds,
+            saved.OpenMicMaximumMilliseconds, saved.OutgoingVoiceVolume, saved.OutgoingOriginalVolume, saved.MonitorVolume);
+    }
+
     private void TakeOutgoingCaptureChoices(SettingsDocument? before, Instant at)
     {
         if (before?.OutgoingCaptureStyle != document!.OutgoingCaptureStyle)

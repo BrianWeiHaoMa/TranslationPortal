@@ -172,7 +172,8 @@ a { color: var(--teal); }
 .outcome.failed { background: var(--red-soft); color: var(--red); }
 .delay { color: var(--text-3); }
 .side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-.side > .transcript-pane { flex: 1 1 18rem; min-height: 11rem; padding: 12px; }
+/* Leave room for wrapped translations below the controls when the sidebar itself scrolls. */
+.side > .transcript-pane { flex: 1 1 18rem; min-height: 18rem; padding: 12px; }
 .side .entry { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 .side .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 .side-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }

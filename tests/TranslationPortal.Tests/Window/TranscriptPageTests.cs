@@ -57,10 +57,17 @@ public sealed class TranscriptPageTests
     [InlineData("nav-engines", false)]
     [InlineData("nav-audio-devices", true)]
     [InlineData("nav-engines", true)]
+    [InlineData("nav-outgoing", false)]
+    [InlineData("nav-outgoing", true)]
     public void A_translation_above_newer_captures_is_in_view_when_acknowledged_on_settings(string openView, bool withNotices)
     {
-        var translated = withNotices ? "Gather at the door now."
+        var capturingOnOutgoing = withNotices && openView == "nav-outgoing";
+        var translated = withNotices && !capturingOnOutgoing ? "Gather at the door now."
             : "Gather at the north entrance when the doors open. Leave the equipment in the truck and tell the night crew we will be back after lunch.";
+        if (capturingOnOutgoing)
+        {
+            translated += " Ask them to keep the hallway clear and call us if the delivery arrives early.";
+        }
         using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
         rig.MakeEverythingPresent();
         rig.PageLoaded();
@@ -82,6 +89,11 @@ public sealed class TranscriptPageTests
         {
             rig.Hold();
         }
+        if (capturingOnOutgoing)
+        {
+            rig.Keyboard.Down(KeyboardKey.F8);
+            rig.Advance(TimeSpan.FromMilliseconds(100));
+        }
 
         rig.Steps.EndTranslate(translated);
         rig.Steps.EndSynthesize();
@@ -89,7 +101,7 @@ public sealed class TranscriptPageTests
         Assert.Empty(rig.ClipFrames());
 
         var page = RunAtSize(800, 560, [.. rig.Sent.Take(openedAt).Select(Deliver), Click(openView), .. rig.Sent.Skip(openedAt).Select(Deliver)]);
-        Assert.Equal([1, 2, 3, 4, 5], page.RowNumbers());
+        Assert.Equal(capturingOnOutgoing ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5], page.RowNumbers());
         if (withNotices)
         {
             Assert.True(page.IsShown("own-voice"));

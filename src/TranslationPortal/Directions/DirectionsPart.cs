@@ -170,13 +170,15 @@ public sealed partial class DirectionsPart : IDisposable
         headphones.Choose(handed, router!);
 
         TakeEngineChoice(engineBefore, handed.Engine);
-        Reconsider();
+        CheckPrerequisites();
 
         if (mode == OutgoingMode.Translating || headphoneTestArmed)
         {
             TakeOutgoingCaptureChoices(before, Latest(takenAt, capturedThrough));
-            Publish();
         }
+
+        // The saved mute must reach Audio before the window clears the own-voice indication.
+        Publish();
     }
 
     /// <summary>
@@ -425,8 +427,14 @@ public sealed partial class DirectionsPart : IDisposable
         return Switch(target);
     }
 
-    /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
     private void Reconsider(IEngine? preparedSelection = null)
+    {
+        CheckPrerequisites(preparedSelection);
+        Publish();
+    }
+
+    /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
+    private void CheckPrerequisites(IEngine? preparedSelection = null)
     {
         AdoptMissingPendingEngine();
         var facts = Facts();
@@ -441,7 +449,6 @@ public sealed partial class DirectionsPart : IDisposable
 
         ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None, preparedSelection);
         RememberOutgoingStamp(clock.Now);
-        Publish();
     }
 
     private bool Enter(OutgoingMode target)
@@ -503,6 +510,7 @@ public sealed partial class DirectionsPart : IDisposable
         {
             Profiles = new(document.Profiles, document.SelectedProfileId, facts.Engine?.Languages),
             SpeechDetectionFailure = speechDetectionFailure,
+            OutgoingSettings = OutgoingSettingsForView(document),
         };
         if (view != lastView)
         {

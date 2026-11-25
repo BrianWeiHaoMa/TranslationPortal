@@ -1,4 +1,5 @@
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
@@ -81,7 +82,17 @@ public sealed record DirectionsView(
 {
     internal ProfilesView Profiles { get; init; } = new([], null, null);
     internal string? SpeechDetectionFailure { get; init; }
+    internal OutgoingSettingsView? OutgoingSettings { get; init; }
 }
+
+internal sealed record OutgoingSettingsView(
+    OutgoingCaptureStyle CaptureStyle,
+    OutgoingCaptureStyle EffectiveCaptureStyle,
+    int PauseMilliseconds,
+    int MaximumMilliseconds,
+    double VoiceVolume,
+    double OriginalVolume,
+    double MonitorVolume);
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
 public interface IDirectionsListener
