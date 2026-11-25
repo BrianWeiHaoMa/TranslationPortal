@@ -69,6 +69,9 @@ public sealed class GeminiKeys
 
     public GeminiKeyStatus Status => Volatile.Read(ref current)?.Status ?? default;
 
+    // Publish inline so listeners can observe this transition before another key change begins.
+    internal event Action? PresenceChanged;
+
     /// <summary>Sends an authorized operation using the saved key, or returns null when none is stored.</summary>
     internal async Task<HttpResponseMessage?> SendAsync(
         HttpMethod method, string resource, Func<HttpContent> createContent, CancellationToken cancel)
@@ -115,7 +118,7 @@ public sealed class GeminiKeys
                 return new(check, GeminiKeyChange.SaveFailed);
             }
 
-            Volatile.Write(ref current, next);
+            Publish(next);
             return new(check, GeminiKeyChange.Saved);
         }
         finally
@@ -144,8 +147,18 @@ public sealed class GeminiKeys
             return false;
         }
 
-        Volatile.Write(ref current, null);
+        Publish(null);
         return true;
+    }
+
+    private void Publish(StoredKey? key)
+    {
+        var presenceChanged = (current is null) != (key is null);
+        Volatile.Write(ref current, key);
+        if (presenceChanged)
+        {
+            PresenceChanged?.Invoke();
+        }
     }
 
     private bool TryReplace(StoredKey next)

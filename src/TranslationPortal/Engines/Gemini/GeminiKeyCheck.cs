@@ -26,7 +26,7 @@ internal static class GeminiKeyCheck
             using var json = await JsonDocument.ParseAsync(body, cancellationToken: deadline.Token).ConfigureAwait(false);
             try
             {
-                return IsRejected(json.RootElement) ? GeminiKeyCheckResult.Rejected : GeminiKeyCheckResult.Unchecked;
+                return IsRejected(json.RootElement, response.StatusCode) ? GeminiKeyCheckResult.Rejected : GeminiKeyCheckResult.Unchecked;
             }
             catch (InvalidOperationException)
             {
@@ -41,15 +41,16 @@ internal static class GeminiKeyCheck
         }
     }
 
-    private static bool IsRejected(JsonElement root)
+    internal static bool IsRejected(JsonElement root, HttpStatusCode status)
     {
         if (!TryProperty(root, "error", out var error))
         {
             return false;
         }
 
-        // Google documents these credential-specific messages for an invalid or leaked key.
-        if (IsString(error, "message", "API key not valid. Please pass a valid API key.") ||
+        // Interactions uses a string error code. Models can return a legacy Google RPC error.
+        if ((status == HttpStatusCode.Unauthorized && IsString(error, "code", "authentication")) ||
+            IsString(error, "message", "API key not valid. Please pass a valid API key.") ||
             IsString(error, "message", "Your API key was reported as leaked. Please use another API key."))
         {
             return true;
