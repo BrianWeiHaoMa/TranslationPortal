@@ -172,3 +172,11 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result.
 - **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
 - **Waiting:** a real engine, profile controls and the voice chooser for testing the chosen voice.
+
+## Gemini key storage under the signed-in Windows account
+
+- **Needs:** a signed-in Windows desktop and the .NET 10 SDK, with the build above complete. The tests use synthetic keys and run offline on a PC with or without audio devices.
+- **Do:** from a terminal on that desktop, run `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines` from the repository root.
+- **Pass:** the command succeeds and the summary shows tests passed, zero failed, and zero skipped.
+- **Failure:** the command errors, runs zero tests, or reports a failed or skipped test. Report the command error or the affected test name and reason.
+- **Settles:** storing and reopening the key under the signed-in account (G3, S6), and replacing, removing, and cleaning up after a simulated interrupted write (*State*, *Cloud key*).
