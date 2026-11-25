@@ -81,6 +81,9 @@ internal static class SettingsJson
             }
 
             json.WriteEndObject();
+            json.WriteString("outgoingCaptureStyle", document.OutgoingCaptureStyle.Name());
+            json.WriteNumber("openMicPauseMilliseconds", document.OpenMicPauseMilliseconds);
+            json.WriteNumber("openMicMaximumMilliseconds", document.OpenMicMaximumMilliseconds);
             json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
             json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
             json.WriteBoolean("modeSoundsSilenced", document.ModeSoundsSilenced);
@@ -96,7 +99,7 @@ internal static class SettingsJson
     {
         try
         {
-            using var parsed = JsonDocument.Parse(bytes);
+            using var parsed = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
             var root = Expect(parsed.RootElement, JsonValueKind.Object);
             return new SettingsDocument
             {
@@ -108,6 +111,15 @@ internal static class SettingsJson
                 Headphones = Optional(root, "headphones") is { } headphones ? ReadDevice(headphones) : defaults.Headphones,
                 Engine = Optional(root, "engine") is { } engine ? ParseEngine(engine) : defaults.Engine,
                 Voices = Optional(root, "voices") is { } voices ? ReadVoices(voices) : defaults.Voices,
+                OutgoingCaptureStyle = Optional(root, "outgoingCaptureStyle") is { } captureStyle
+                    ? ParseOutgoingCaptureStyle(captureStyle)
+                    : defaults.OutgoingCaptureStyle,
+                OpenMicPauseMilliseconds = Optional(root, "openMicPauseMilliseconds") is { } pause
+                    ? Expect(pause, JsonValueKind.Number).GetInt32()
+                    : defaults.OpenMicPauseMilliseconds,
+                OpenMicMaximumMilliseconds = Optional(root, "openMicMaximumMilliseconds") is { } maximum
+                    ? Expect(maximum, JsonValueKind.Number).GetInt32()
+                    : defaults.OpenMicMaximumMilliseconds,
                 OutgoingVoiceVolume = Optional(root, "outgoingVoiceVolume") is { } voiceVolume
                     ? Expect(voiceVolume, JsonValueKind.Number).GetDouble()
                     : defaults.OutgoingVoiceVolume,
@@ -276,6 +288,11 @@ internal static class SettingsJson
         EngineNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var engine)
             ? engine
             : throw new FormatException("Not an engine.");
+
+    private static OutgoingCaptureStyle ParseOutgoingCaptureStyle(JsonElement element) =>
+        OutgoingCaptureStyleNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var style)
+            ? style
+            : throw new FormatException("Not an outgoing capture style.");
 
     private static string? NullableString(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.String).GetString();

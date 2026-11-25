@@ -148,6 +148,15 @@ public sealed class SettingsStore
     public SettingsResult ChooseVoice(EngineName engine, Language language, string voice) =>
         Change(document => document with { Voices = document.Voices.SetItem(new VoiceSlot(engine, language), voice) });
 
+    public SettingsResult SetOutgoingCaptureStyle(OutgoingCaptureStyle style) =>
+        Change(document => document with { OutgoingCaptureStyle = style });
+
+    public SettingsResult SetOpenMicPauseMilliseconds(int milliseconds) =>
+        Change(document => document with { OpenMicPauseMilliseconds = milliseconds });
+
+    public SettingsResult SetOpenMicMaximumMilliseconds(int milliseconds) =>
+        Change(document => document with { OpenMicMaximumMilliseconds = milliseconds });
+
     public SettingsResult SetOutgoingVoiceVolume(double volume) =>
         Change(document => document with { OutgoingVoiceVolume = volume });
 

@@ -14,6 +14,14 @@ public static class SettingsRules
     /// </summary>
     public const double MinOutgoingVoiceVolume = 0.01;
 
+    public const int MinOpenMicPauseMilliseconds = 100;
+    public const int DefaultOpenMicPauseMilliseconds = 800;
+    public const int MaxOpenMicPauseMilliseconds = 5000;
+
+    public const int MinOpenMicMaximumMilliseconds = 1000;
+    public const int DefaultOpenMicMaximumMilliseconds = 15000;
+    public const int MaxOpenMicMaximumMilliseconds = 60000;
+
     private const string HalfCharacter = "The text ends or breaks in half a character.";
 
     /// <summary>Returns why the document breaks a rule, or null when it keeps them all.</summary>
@@ -22,6 +30,7 @@ public static class SettingsRules
         return CheckProfiles(document)
             ?? CheckHotkeys(document)
             ?? CheckChoices(document)
+            ?? CheckCapture(document)
             ?? CheckVolumes(document);
     }
 
@@ -162,6 +171,26 @@ public static class SettingsRules
         }
 
         return true;
+    }
+
+    private static string? CheckCapture(SettingsDocument document)
+    {
+        if (!Enum.IsDefined(document.OutgoingCaptureStyle))
+        {
+            return "Choose push-to-talk or open mic.";
+        }
+
+        if (document.OpenMicPauseMilliseconds is < MinOpenMicPauseMilliseconds or > MaxOpenMicPauseMilliseconds)
+        {
+            return $"The open-mic pause length must be from {MinOpenMicPauseMilliseconds} to {MaxOpenMicPauseMilliseconds} milliseconds.";
+        }
+
+        if (document.OpenMicMaximumMilliseconds is < MinOpenMicMaximumMilliseconds or > MaxOpenMicMaximumMilliseconds)
+        {
+            return $"The open-mic maximum utterance length must be from {MinOpenMicMaximumMilliseconds} to {MaxOpenMicMaximumMilliseconds} milliseconds.";
+        }
+
+        return null;
     }
 
     private static string? CheckVolumes(SettingsDocument document)

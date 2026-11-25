@@ -33,6 +33,12 @@ public sealed record SettingsDocument
     /// <summary>The voice chosen per engine and language, by the name its engine gives it; absent means the engine's default.</summary>
     public required ImmutableDictionary<VoiceSlot, string> Voices { get; init; }
 
+    public OutgoingCaptureStyle OutgoingCaptureStyle { get; init; } = OutgoingCaptureStyle.PushToTalk;
+
+    public int OpenMicPauseMilliseconds { get; init; } = SettingsRules.DefaultOpenMicPauseMilliseconds;
+
+    public int OpenMicMaximumMilliseconds { get; init; } = SettingsRules.DefaultOpenMicMaximumMilliseconds;
+
     /// <summary>From <see cref="SettingsRules.MinOutgoingVoiceVolume"/> to 1 (full); never silent (G7).</summary>
     public required double OutgoingVoiceVolume { get; init; }
 
