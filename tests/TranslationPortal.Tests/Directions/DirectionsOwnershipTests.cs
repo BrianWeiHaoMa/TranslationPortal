@@ -35,6 +35,15 @@ public sealed class DirectionsOwnershipTests
     {
         var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
         var keyOwner = Path.Combine(product, "Engines", "Gemini", "GeminiKeyFile.cs");
+        var detector = Path.Combine(product, "Directions", "SpeechDetector");
+        // Foundations ships both assets. Only these read-only opens are exempt from the source guard.
+        var artifactReads = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            [Path.Combine(detector, "SileroVad.cs")] =
+                """File.OpenRead(Path.Combine(AppContext.BaseDirectory, "SpeechDetector", "silero_vad.onnx"))""",
+            [Path.Combine(detector, "OnnxCpuRuntime.cs")] =
+                """File.OpenRead(Path.Combine(AppContext.BaseDirectory, "onnxruntime.dll"))""",
+        };
         string[] fileAccess = ["System.IO", "File.", "FileStream", "StreamWriter"];
         string[] diagnostics = ["Console.", "Debug.", "Trace.", "ILogger", "EventLog"];
         var allMarkers = fileAccess.Concat(diagnostics).ToArray();
@@ -46,12 +55,22 @@ public sealed class DirectionsOwnershipTests
                 // R4 gives the key file owner an exception for the protected key and its replacement.
                 var markers = string.Equals(path, keyOwner, StringComparison.OrdinalIgnoreCase) ? diagnostics : allMarkers;
                 var source = File.ReadAllText(path);
+                if (artifactReads.TryGetValue(path, out var read))
+                {
+                    source = source.Replace(read, "", StringComparison.Ordinal);
+                }
+
                 return markers.Where(marker => source.Contains(marker, StringComparison.Ordinal))
                     .Select(marker => $"{Path.GetFileName(path)}: {marker}");
             })
             .ToList();
 
         Assert.Empty(offending);
+        var runtime = File.ReadAllText(Path.Combine(detector, "OnnxCpuRuntime.cs"));
+        Assert.Contains("DisablePlatformTelemetry(handle);", runtime, StringComparison.Ordinal);
+        Assert.Contains("SuppressTelemetry();", runtime, StringComparison.Ordinal);
+        Assert.Equal(2, File.ReadLines(Path.Combine(detector, "SileroVad.cs"))
+            .Count(line => line.Trim() == "OnnxCpuRuntime.SuppressTelemetry();"));
     }
 
     [Fact]

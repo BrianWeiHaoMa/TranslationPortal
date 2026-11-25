@@ -1,0 +1,15 @@
+ONNX Runtime CPU for Windows x64
+Microsoft.ML.OnnxRuntime 1.24.4
+
+This distribution carries Microsoft's unmodified CPU runtime. See
+onnxruntime.LICENSE.txt and onnxruntime.ThirdPartyNotices.txt for its licence
+and third-party notices, including the Mozilla Public License 2.0 for Eigen.
+
+Source form for the MPL-covered code is available without charge:
+
+- ONNX Runtime at the commit recorded by the NuGet package, including
+  Microsoft's modifications to the Eigen thread pool:
+  https://codeload.github.com/csukuangfj/onnxruntime/tar.gz/2d924974ef147392ced8409d36bd6d2e7fcc8a74
+  Original repository: https://github.com/microsoft/onnxruntime
+- Eigen at the revision recorded in that commit's cmake/deps.txt:
+  https://gitlab.com/libeigen/eigen/-/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33/eigen-1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip

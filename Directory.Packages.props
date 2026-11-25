@@ -1,6 +1,7 @@
 <Project>
   <!-- Every package version is pinned exactly here, and only here. -->
   <ItemGroup>
+    <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="[1.24.4]" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="[1.0.4314.35]" />
     <PackageVersion Include="NAudio.Wasapi" Version="[3.3.0]" />

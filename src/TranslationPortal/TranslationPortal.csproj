@@ -10,6 +10,7 @@
     <RootNamespace>TranslationPortal</RootNamespace>
     <StartupObject>TranslationPortal.Start.Program</StartupObject>
     <Version>0.1.0</Version>
+    <VisualCppRuntimeDirectory Condition="'$(VisualCppRuntimeDirectory)' == ''">$(MSBuildProgramFiles32)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VisualCppRuntimeDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,11 +18,53 @@
     <PackageReference Include="NAudio.Wasapi" />
     <!-- The one WebView2 control (Foundations: Window); only Window/MainWindow.cs names it. -->
     <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
     <!-- The page's files, copied as they are into the app folder's Page folder: no build step (Foundations: Window). -->
     <Content Include="Window\Page\**" Link="Page\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Directions\SpeechDetector\silero_vad.onnx;Directions\SpeechDetector\silero_vad.LICENSE.txt"
+             Link="SpeechDetector\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="$(PkgMicrosoft_ML_OnnxRuntime)\LICENSE;$(PkgMicrosoft_ML_OnnxRuntime)\ThirdPartyNotices.txt"
+             Condition="'$(PkgMicrosoft_ML_OnnxRuntime)' != ''"
+             Link="onnxruntime.%(Filename).txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="Directions\SpeechDetector\onnxruntime.SOURCES.txt" Link="onnxruntime.SOURCES.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- ONNX Runtime imports these DLLs. Publish deploys the official x64 CRT app-locally (Foundations: Runtime). -->
+    <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\msvcp140.dll" Sha256="0F885B509A685D2BBFA652FED26B5FB31D88FBDAB0A978C641D1C7B8AA460AA9" />
+    <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\msvcp140_1.dll" Sha256="BFAD5AEF4C63A669E3C140655CDFDF395B6C979B400A447BD5DCB65ED8826C3D" />
+    <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\vcruntime140.dll" Sha256="D5E4D9A3E835FA679450145D6A7D94E36573A509317111904D9B3712C30D9066" />
+    <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\vcruntime140_1.dll" Sha256="1F2D41C4AA5DB0BC33EBF7B66D72943A817D7CE6CBE880502A9403823633093F" />
+    <Content Include="@(VisualCppRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="Directions\SpeechDetector\msvc-runtime.NOTICE.txt" Link="msvc-runtime.NOTICE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+
+  <Target Name="RefreshOnnxRuntimeForPublish" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <!-- A reused publish directory can contain newer timestamps on a different runtime version. -->
+      <ResolvedFileToPublish Condition="'%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime.Managed'
+                                       Or '%(ResolvedFileToPublish.NuGetPackageId)' == 'Microsoft.ML.OnnxRuntime'
+                                       Or '%(ResolvedFileToPublish.RelativePath)' == 'onnxruntime.dll'
+                                       Or '%(ResolvedFileToPublish.RelativePath)' == 'onnxruntime_providers_shared.dll'">
+        <CopyToPublishDirectory>Always</CopyToPublishDirectory>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
+  <Target Name="VerifyVisualCppRuntimeForPublish" BeforeTargets="ComputeFilesToPublish">
+    <Error Condition="!Exists('%(VisualCppRuntimeFile.FullPath)')"
+           Text="Publish requires the Microsoft Visual C++ 14.44.35211 x64 app-local redistributable. Set VisualCppRuntimeDirectory to the Microsoft.VC143.CRT directory of a licensed Visual Studio 2022 installation." />
+    <GetFileHash Files="@(VisualCppRuntimeFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="VerifiedVisualCppRuntimeFile" />
+    </GetFileHash>
+    <Error Condition="'%(VerifiedVisualCppRuntimeFile.FileHash)' != '%(VerifiedVisualCppRuntimeFile.Sha256)'"
+           Text="Visual C++ runtime file %(VerifiedVisualCppRuntimeFile.Filename)%(VerifiedVisualCppRuntimeFile.Extension) differs from the pinned 14.44.35211 x64 redistributable." />
+  </Target>
 
 </Project>
