@@ -41,6 +41,10 @@
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
+    <div class="microphone-level" id="session-microphone-reading" hidden>
+      <span>Capturing</span>
+      <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
+    </div>
     <div class="setbacks" id="setbacks" role="region" aria-label="Missing requirements" tabindex="0" hidden>
       <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
       <section class="refusal" id="headphone-test-refusal" role="alert" hidden><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></section>
@@ -158,10 +162,6 @@
         <section class="side-card" data-panel="session-view" aria-label="Microphone">
           <h2>Microphone</h2>
           <p class="says" id="microphone-name"></p>
-          <div class="microphone-level" id="session-microphone-reading" hidden>
-            <span>Capturing</span>
-            <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
-          </div>
         </section>
       </aside>
     </div>

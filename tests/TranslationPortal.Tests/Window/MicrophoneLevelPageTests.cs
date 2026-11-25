@@ -239,6 +239,37 @@ public sealed class MicrophoneLevelPageTests
         Assert.Equal("0.5", MeterValue(session, SessionMeter));
     }
 
+    [Theory]
+    [InlineData("nav-profiles", "profiles-view")]
+    [InlineData("nav-engines", "engines-view")]
+    [InlineData("nav-audio-devices", "audio-devices-view")]
+    public void The_capture_level_stays_visible_in_other_views_until_the_hold_ends(string viewButton, string panel)
+    {
+        using var rig = new AppRig();
+        var microphone = rig.MakeEverythingPresent();
+        microphone.Sound = _ => 0.5f;
+        rig.PageLoaded();
+        Assert.True((bool)rig.PageAsks("translating")["accepted"]!);
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        rig.Advance(ReadingPeriod);
+        PageStep[] hold =
+        [
+            HeadlessPage.Deliver(rig.Sent.Last(IsView)),
+            HeadlessPage.Click(viewButton),
+            HeadlessPage.Deliver(Levels(rig)[^1]),
+        ];
+        var capturing = HeadlessPage.RunAtSize(800, 560, hold);
+        Assert.True(capturing.IsShown(panel));
+        Assert.True(capturing.IsShown(SessionMeter));
+        Assert.Equal("0.5", MeterValue(capturing, SessionMeter));
+
+        rig.Keyboard.Up(KeyboardKey.F8);
+        rig.Settle();
+        var released = HeadlessPage.RunAtSize(800, 560, [.. hold, HeadlessPage.Deliver(rig.Sent.Last(IsView))]);
+        Assert.False(released.IsShown(SessionMeter));
+    }
+
     private static List<string> Levels(AppRig rig) => rig.MicrophoneLevelsSent.Select(level => level.ToJsonString()).ToList();
 
     private static float Peak(string message) => (float)JsonNode.Parse(message)!["peak"]!;
