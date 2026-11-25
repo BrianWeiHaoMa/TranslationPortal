@@ -77,6 +77,7 @@ public sealed record DirectionsView(
     MicrophoneMeterView MicrophoneMeter)
 {
     internal ProfilesView Profiles { get; init; } = new([], null, null);
+    internal string? SpeechDetectionFailure { get; init; }
 }
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>

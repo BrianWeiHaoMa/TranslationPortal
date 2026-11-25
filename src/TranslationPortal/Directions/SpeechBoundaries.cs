@@ -9,28 +9,35 @@ internal sealed record SpeechStarted(Instant At) : SpeechBoundary(At);
 
 internal sealed record SpeechEnded(Instant At, float[] Samples) : SpeechBoundary(At);
 
+internal readonly record struct SpeechTiming(TimeSpan Pause, TimeSpan Maximum);
+
 /// <summary>
 /// Cuts contiguous, speech-classified microphone frames into utterances on the capture timeline.
 /// Directions owns this state and calls it on its thread (R1).
 /// </summary>
-internal sealed class SpeechBoundaries
+internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt)
 {
     private const int SampleRate = CapturedBlock.SampleRate;
-    private readonly TimeSpan pause;
-    private readonly TimeSpan maximum;
     private List<float> captured = [];
     private Instant? nextFrame;
-    private Instant? pauseAt;
-    private Instant? maximumAt;
+    private Instant? begun;
+    private Instant? quietSince;
+    private SpeechTiming timing;
+    private bool reportedStart;
 
-    public SpeechBoundaries(TimeSpan pause, TimeSpan maximum)
+    public SpeechBoundaries(TimeSpan pause, TimeSpan maximum) : this(FixedTiming(pause, maximum))
+    {
+    }
+
+    internal static Func<Instant, SpeechTiming> FixedTiming(TimeSpan pause, TimeSpan maximum)
     {
         var sample = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / SampleRate);
         ArgumentOutOfRangeException.ThrowIfLessThan(pause, sample);
         ArgumentOutOfRangeException.ThrowIfLessThan(maximum, sample);
-        this.pause = pause;
-        this.maximum = maximum;
+        return _ => new SpeechTiming(pause, maximum);
     }
+
+    public Instant? UnreportedStart => reportedStart ? null : begun;
 
     /// <summary>
     /// Reports boundaries synchronously in capture order. An end contains the samples from the start up to the end.
@@ -52,13 +59,17 @@ internal sealed class SpeechBoundaries
         }
 
         nextFrame = frame.End;
-        if (maximumAt is null && (!speech || !Begin(frame.First, observe)))
+        if (begun is null && (!speech || !Begin(frame.First, speech, observe)))
         {
             return null;
         }
 
-        pauseAt = speech ? null : pauseAt ?? frame.First + pause;
-        TakeSamples(frame, observe);
+        quietSince = speech ? null : quietSince ?? frame.First;
+        if (!speech || reportedStart || ReportStart(observe))
+        {
+            TakeSamples(frame, speech, observe);
+        }
+
         return null;
     }
 
@@ -66,18 +77,22 @@ internal sealed class SpeechBoundaries
     public void Reset()
     {
         nextFrame = null;
-        maximumAt = null;
-        pauseAt = null;
+        begun = null;
+        quietSince = null;
+        reportedStart = false;
         captured = [];
     }
 
-    private void TakeSamples(CapturedBlock frame, Func<SpeechBoundary, bool> observe)
+    private void TakeSamples(CapturedBlock frame, bool speech, Func<SpeechBoundary, bool> observe)
     {
         var offset = 0;
-        while (maximumAt is { } maximumEnd)
+        while (begun is { } start)
         {
+            var maximumEnd = start + timing.Maximum;
+            var pauseEnd = quietSince is { } quiet ? Instant.Max(start, quiet + timing.Pause) : (Instant?)null;
             // A pause that has already reached its limit has no speech to continue at a tied maximum.
-            var end = pauseAt is { } quietEnd && quietEnd <= maximumEnd ? quietEnd : maximumEnd;
+            var endsInPause = pauseEnd <= maximumEnd;
+            var end = endsInPause ? pauseEnd!.Value : maximumEnd;
             var to = frame.First.FrameAtOrAfter(end, SampleRate, frame.Samples.Length);
             captured.AddRange(frame.Samples.AsSpan(offset, to - offset));
             if (end > frame.End)
@@ -85,21 +100,22 @@ internal sealed class SpeechBoundaries
                 return;
             }
 
-            var samples = captured.ToArray();
+            if (reportedStart && !Report(new SpeechEnded(end, captured.ToArray()), observe))
+            {
+                return;
+            }
+
             captured.Clear();
-            maximumAt = null;
-            if (!Report(new SpeechEnded(end, samples), observe))
+            begun = null;
+
+            if (endsInPause)
             {
+                quietSince = null;
+                reportedStart = false;
                 return;
             }
 
-            if (end == pauseAt)
-            {
-                pauseAt = null;
-                return;
-            }
-
-            if (!Begin(end, observe))
+            if (!Begin(end, speech && to < frame.Samples.Length, observe))
             {
                 return;
             }
@@ -108,10 +124,19 @@ internal sealed class SpeechBoundaries
         }
     }
 
-    private bool Begin(Instant at, Func<SpeechBoundary, bool> observe)
+    private bool Begin(Instant at, bool speech, Func<SpeechBoundary, bool> observe)
     {
-        maximumAt = at + maximum;
-        return Report(new SpeechStarted(at), observe);
+        begun = at;
+        timing = timingAt(at);
+        reportedStart = false;
+        // A maximum during a pause reserves the next interval. Only resumed speech makes it an utterance.
+        return !speech || ReportStart(observe);
+    }
+
+    private bool ReportStart(Func<SpeechBoundary, bool> observe)
+    {
+        reportedStart = true;
+        return Report(new SpeechStarted(begun!.Value), observe);
     }
 
     private bool Report(SpeechBoundary boundary, Func<SpeechBoundary, bool> observe)

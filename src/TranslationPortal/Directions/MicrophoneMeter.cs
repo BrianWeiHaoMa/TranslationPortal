@@ -23,7 +23,7 @@ public sealed partial class DirectionsPart
     private Instant nextMeterUpdate;
     private float pendingPeak;
 
-    private bool CapturingOutgoing => outgoing.Held is not null;
+    private bool CapturingOutgoing => outgoing.Held is not null || detectedSpeech is not null;
 
     private bool WantsMicrophoneLevel => meterPageAvailable && meterStream is not null
         && (microphoneMeter.Capturing || chooserVisit is not null);

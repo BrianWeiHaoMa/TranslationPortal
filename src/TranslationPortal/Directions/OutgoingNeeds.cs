@@ -56,13 +56,13 @@ internal static class OutgoingNeeds
     }
 
     /// <summary>
-    /// 0 in off; 1 in pass-through; in translating, the outgoing original volume while a hold is being captured, and 0
-    /// otherwise (the G6 entry, G26).
+    /// 0 in off; 1 in pass-through; in translating, the outgoing original volume in open mic or during a hold,
+    /// and 0 otherwise (the G6 entry, G26).
     /// </summary>
-    public static double MicrophoneGain(OutgoingMode mode, bool holdCaptured, double originalVolume) => mode switch
+    public static double MicrophoneGain(OutgoingMode mode, bool carriesOriginal, double originalVolume) => mode switch
     {
         OutgoingMode.PassThrough => 1,
-        OutgoingMode.Translating when holdCaptured => originalVolume,
+        OutgoingMode.Translating when carriesOriginal => originalVolume,
         _ => 0,
     };
 

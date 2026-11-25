@@ -78,7 +78,7 @@ public sealed class SpeechBoundariesTests
     }
 
     [Fact]
-    public void MaximumDuringAPauseDoesNotRestartThePauseTimer()
+    public void MaximumDuringAPauseDoesNotStartASilenceOnlyUtterance()
     {
         var stream = new SpeechBoundaries(TimeSpan.FromMilliseconds(51), TimeSpan.FromMilliseconds(73));
         var spoken = SpeechSamples.Vowels(1024);
@@ -89,18 +89,11 @@ public sealed class SpeechBoundariesTests
 
         Assert.Collection(boundaries,
             boundary => Assert.Equal(new SpeechStarted(Origin), boundary),
-            boundary => Assert.Equal(At(1168), Assert.IsType<SpeechEnded>(boundary).At),
-            boundary => Assert.Equal(new SpeechStarted(At(1168)), boundary),
-            boundary =>
-            {
-                var end = Assert.IsType<SpeechEnded>(boundary);
-                Assert.Equal(At(1840), end.At);
-                Assert.Equal(silence[144..816], end.Samples);
-            });
+            boundary => Assert.Equal(At(1168), Assert.IsType<SpeechEnded>(boundary).At));
     }
 
     [Fact]
-    public void AMaximumThatConsumesTheLastSampleStillReportsAPauseDueInThatDelivery()
+    public void AMaximumThatConsumesTheLastSampleDoesNotCarryACompletedPauseIntoNewSpeech()
     {
         var maximum = TimeSpan.FromSeconds(1) + TimeSpan.FromTicks(1);
         var stream = new SpeechBoundaries(TimeSpan.FromMilliseconds(500), maximum);
@@ -112,9 +105,28 @@ public sealed class SpeechBoundariesTests
         Assert.Collection(boundaries,
             boundary => Assert.Equal(new SpeechStarted(Origin), boundary),
             boundary => Assert.Equal(Origin + maximum, Assert.IsType<SpeechEnded>(boundary).At),
-            boundary => Assert.Equal(new SpeechStarted(Origin + maximum), boundary),
-            boundary => Assert.Equal(At(16_001), Assert.IsType<SpeechEnded>(boundary).At),
             boundary => Assert.Equal(new SpeechStarted(At(16_001)), boundary));
+    }
+
+    [Theory]
+    [InlineData(51, 1600, 1168)]
+    [InlineData(28, 1600, 1600)]
+    public void SpeechResumingAfterAMaximumKeepsThePauseOriginAndUsesTheNewLimit(int nextPause, int resumes, int nextStart)
+    {
+        var maximum = TimeSpan.FromMilliseconds(73);
+        var cut = At(1168);
+        var stream = new SpeechBoundaries(at =>
+            new SpeechTiming(TimeSpan.FromMilliseconds(at < cut ? 51 : nextPause), maximum));
+        var spoken = SpeechSamples.Vowels(1024);
+        List<SpeechBoundary> boundaries = [];
+        Deliver(stream, spoken, 0, 512, true, boundaries);
+        Deliver(stream, new float[resumes - 1024], 1024, 512, false, boundaries);
+        Deliver(stream, spoken[..512], resumes, 512, true, boundaries);
+
+        Assert.Collection(boundaries,
+            boundary => Assert.Equal(new SpeechStarted(Origin), boundary),
+            boundary => Assert.Equal(cut, Assert.IsType<SpeechEnded>(boundary).At),
+            boundary => Assert.Equal(new SpeechStarted(At(nextStart)), boundary));
     }
 
     [Fact]
@@ -173,6 +185,7 @@ public sealed class SpeechBoundariesTests
         Assert.Same(exception, Assert.Throws<InvalidOperationException>(() =>
             stream.Take(new CapturedBlock(spoken[..320], Origin), true, _ => throw exception)));
         Deliver(stream, spoken, 320, 320, true, boundaries);
+        Deliver(stream, spoken[..320], 960, 320, true, boundaries);
 
         Assert.Collection(boundaries,
             boundary => Assert.Equal(new SpeechStarted(At(320)), boundary),

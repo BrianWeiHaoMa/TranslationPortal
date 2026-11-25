@@ -30,6 +30,53 @@ public sealed class DirectionsCancelTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_cancelled_hold_stays_silent_until_release_when_open_mic_is_saved(bool saveBeforeCancel)
+    {
+        using var rig = new DirectionsRig();
+        var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(1000).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Press(HotkeyAction.PushToTalk);
+        microphone.Feed(Signals.Constant(0.125f, 0.4 * Second, 16_000));
+        rig.Advance(0.4 * Second);
+        Assert.NotEmpty(rig.ClipFrames());
+        if (saveBeforeCancel)
+        {
+            SaveOpenMic();
+        }
+
+        var handedBefore = rig.Cable!.FramesHanded;
+        rig.Cancel();
+        if (!saveBeforeCancel)
+        {
+            SaveOpenMic();
+        }
+
+        microphone.Feed(SpeechSamples.Vowels(19_200));
+        rig.Advance(1.2 * Second);
+        Assert.DoesNotContain(After(rig, handedBefore), sample => sample != 0f);
+        Assert.Empty(rig.Given<RecognizeGiven>());
+        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        Assert.DoesNotContain(rig.Entries, entry => entry.Number > 1);
+
+        rig.Release(HotkeyAction.PushToTalk);
+        var fresh = SpeechSamples.Vowels(20_000);
+        microphone.Feed(fresh);
+        rig.Advance(1.2 * Second);
+        Assert.Equal(fresh[512..16_512], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+
+        void SaveOpenMic()
+        {
+            Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+            rig.Settle();
+        }
+    }
+
+    [Theory]
     [InlineData(CancelBy.Hotkey)]
     [InlineData(CancelBy.Intent)]
     public void A_cancel_while_one_clip_plays_and_another_waits_stops_the_voice_discards_the_waiting_one_and_stays_translating(CancelBy by)

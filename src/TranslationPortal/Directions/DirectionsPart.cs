@@ -9,7 +9,7 @@ namespace TranslationPortal.Directions;
 /// The Directions part (Composition Directions): owns the outgoing mode on its one thread (R1). Every other part hands it
 /// events (a settings document, a presence report, captured sound, an engine's readiness, a key, an intent), and from
 /// its state it alone decides what the outgoing direction lacks (G21) and the microphone's gain at Audio (the G6 entry).
-/// While translating, each push-to-talk hold becomes one outgoing utterance (G8), taken through the engine's steps and
+/// While translating, each hold or detected speech interval becomes an outgoing utterance, taken through the engine's steps and
 /// shown in the transcript, and voiced on the virtual microphone once the page has acknowledged its text (G7, G18). A
 /// cancel, or leaving translating, stops the voice and discards what waits (G12). Each run starts in off; nothing of the
 /// mode is saved (State, Everything else).
@@ -125,6 +125,7 @@ public sealed partial class DirectionsPart : IDisposable
             subscription?.Dispose();
             AbandonRoutePreparation();
             AbandonSelectionPreparation();
+            speechDetector?.Dispose();
             capture?.Dispose();
             outgoing.AbandonAll();
             foreach (var engine in engines.Values)
@@ -150,7 +151,7 @@ public sealed partial class DirectionsPart : IDisposable
 
     private void OnDocument(SettingsDocument handed)
     {
-        var volumeBefore = document?.OutgoingOriginalVolume;
+        var before = document;
         var monitorBefore = document?.MonitorVolume;
         var engineBefore = document?.Engine;
         var takenAt = clock.Now;
@@ -171,10 +172,10 @@ public sealed partial class DirectionsPart : IDisposable
         TakeEngineChoice(engineBefore, handed.Engine);
         Reconsider();
 
-        // A volume saved during a hold governs the rest of it, from the instant Directions takes it (G26).
-        if (mode == OutgoingMode.Translating && CapturingOutgoing && handed.OutgoingOriginalVolume != volumeBefore)
+        if (mode == OutgoingMode.Translating)
         {
-            router!.SetMicrophoneGain(MicrophoneGain(), Latest(clock.Now, capturedThrough));
+            TakeOutgoingCaptureChoices(before, Latest(takenAt, capturedThrough));
+            Publish();
         }
     }
 
@@ -184,6 +185,7 @@ public sealed partial class DirectionsPart : IDisposable
     /// </summary>
     private void ChooseMicrophone(DeviceChoice? choice)
     {
+        var previousStream = reportedMicrophoneStream;
         microphoneHanded = true;
         microphone = choice;
         runningMicrophoneId = null;
@@ -202,6 +204,8 @@ public sealed partial class DirectionsPart : IDisposable
             {
                 TakeMicrophoneReport(report, stream);
             }
+
+            OnMicrophoneStreamChanged(previousStream);
         }
     }
 
@@ -217,7 +221,9 @@ public sealed partial class DirectionsPart : IDisposable
         }
         else if (place >= microphoneChosenAt)
         {
+            var previousStream = reportedMicrophoneStream;
             TakeMicrophoneReport(report, stream);
+            OnMicrophoneStreamChanged(previousStream);
         }
 
         Reconsider();
@@ -237,7 +243,13 @@ public sealed partial class DirectionsPart : IDisposable
     private void OnBlock(CapturedBlock block)
     {
         router!.ConfirmMicrophoneGainThrough(block.Last);
-        capturedThrough = block.End;
+        capturedThrough = Latest(block.End, capturedThrough);
+        if (block.MicrophoneStream == reportedMicrophoneStream)
+        {
+            TakeOpenMic(block);
+        }
+
+        // A held interval also takes eligible samples already queued from the previous chosen microphone.
         outgoing.Take(block);
     }
 
@@ -283,18 +295,19 @@ public sealed partial class DirectionsPart : IDisposable
     private void BeginHold(Instant at)
     {
         var isTest = mode == OutgoingMode.Off;
-        if (CapturingOutgoing || (isTest ? !CanBeginHeadphoneTest(at) : mode != OutgoingMode.Translating))
+        if (outgoing.Held is not null || waitingForCancelledHoldRelease
+            || (isTest ? !CanBeginHeadphoneTest(at) : mode != OutgoingMode.Translating || holdAllowedFrom is not { } since || at < since))
         {
             return;
         }
 
-        if (stamps.AtPress(at) is not { } stamp)
+        if (stamps.At(at)?.Utterance is not { } stamp)
         {
             return;
         }
 
         var begun = Latest(at, capturedThrough);
-        outgoing.Begin(begun, stamp, isTest);
+        outgoing.BeginHold(begun, stamp, isTest);
         if (isTest)
         {
             headphoneTestArmedAt = null;
@@ -302,6 +315,7 @@ public sealed partial class DirectionsPart : IDisposable
         }
         else
         {
+            stamps.ForgetBefore(at);
             router!.SetMicrophoneGain(MicrophoneGain(), begun);
         }
 
@@ -313,6 +327,13 @@ public sealed partial class DirectionsPart : IDisposable
     {
         if (outgoing.Held is not { } held)
         {
+            if (waitingForCancelledHoldRelease)
+            {
+                waitingForCancelledHoldRelease = false;
+                ApplyCaptureStyleAfterRelease(Latest(at, capturedThrough));
+                Publish();
+            }
+
             return;
         }
 
@@ -320,7 +341,7 @@ public sealed partial class DirectionsPart : IDisposable
         outgoing.Release(end, capturedThrough);
         if (!held.IsTest)
         {
-            router!.SetMicrophoneGain(MicrophoneGain(), end);
+            ApplyCaptureStyleAfterRelease(end);
         }
 
         Publish();
@@ -345,16 +366,23 @@ public sealed partial class DirectionsPart : IDisposable
 
         failedPreparation?.TakeFailure();
         var held = outgoing.Held;
+        var gainBefore = MicrophoneGain();
+        // A saved style must not reopen the microphone during the remainder of a cancelled hold (G12).
+        waitingForCancelledHoldRelease |= held is not null;
         outgoing.DiscardUnvoiced();
-        if (held is not null)
+        var end = held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held);
+        ResetOutgoingCapture(end);
+        var gainAfter = MicrophoneGain();
+        if (held is not null || gainBefore != gainAfter)
         {
-            router!.SetMicrophoneGain(MicrophoneGain(), HoldEndsAt(at, held));
-            Publish();
+            router!.SetMicrophoneGain(gainAfter, end);
         }
+
+        Publish();
     }
 
     private double MicrophoneGain() =>
-        OutgoingNeeds.MicrophoneGain(mode, outgoing.Held is not null, document?.OutgoingOriginalVolume ?? 0);
+        OutgoingNeeds.MicrophoneGain(mode, OpenMicEffective || outgoing.Held is not null, document?.OutgoingOriginalVolume ?? 0);
 
     /// <summary>Where a key event at <paramref name="at"/> ends <paramref name="held"/>: never before it began, nor before what was confirmed.</summary>
     private Instant HoldEndsAt(Instant at, OutgoingUtterance held) => Latest(Instant.Max(at, held.Begun), capturedThrough);
@@ -436,6 +464,8 @@ public sealed partial class DirectionsPart : IDisposable
         var now = clock.Now;
         stamps.Reset();
         mode = target;
+        waitingForCancelledHoldRelease = false;
+        ResetOutgoingCapture(now);
         RememberOutgoingStamp(now);
         router!.SetMicrophoneGain(MicrophoneGain(), now);
         return true;
@@ -472,6 +502,7 @@ public sealed partial class DirectionsPart : IDisposable
             UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null))
         {
             Profiles = new(document.Profiles, document.SelectedProfileId, facts.Engine?.Languages),
+            SpeechDetectionFailure = speechDetectionFailure,
         };
         if (view != lastView)
         {

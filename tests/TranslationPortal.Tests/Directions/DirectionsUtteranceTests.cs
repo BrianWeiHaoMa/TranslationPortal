@@ -13,6 +13,51 @@ namespace TranslationPortal.Tests.Directions;
 /// </summary>
 public sealed class DirectionsUtteranceTests
 {
+    [Fact]
+    public void AQueuedPacketFromThePreviousMicrophoneStillBelongsToItsHold()
+    {
+        using var rig = new DirectionsRig();
+        var first = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        var second = rig.AddMicrophone("second-mic", "Second microphone", DirectionsRig.Mono16k);
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Press(HotkeyAction.PushToTalk);
+        var firstSound = Signals.Constant(0.125f, TimeSpan.FromMilliseconds(100), 16_000);
+        var secondSound = Signals.Constant(0.25f, TimeSpan.FromMilliseconds(100), 16_000);
+        first.Feed(firstSound);
+
+        using var viewInProgress = new ManualResetEventSlim();
+        using var releaseView = new ManualResetEventSlim();
+        rig.AfterView = view =>
+        {
+            if (view.TranslatingCarriesOwnVoice)
+            {
+                viewInProgress.Set();
+                releaseView.Wait();
+            }
+        };
+        try
+        {
+            Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+            Assert.True(viewInProgress.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(rig.Settings.ChooseMicrophone(new DeviceChoice(second.Endpoint.Id, second.Endpoint.Name)).IsSaved);
+            // The old device's blocks are handed in behind the committed choice, before Audio applies it.
+            rig.Edge.AfterCapture = null;
+            rig.Edge.Advance(TimeSpan.FromMilliseconds(100));
+        }
+        finally
+        {
+            releaseView.Set();
+        }
+
+        rig.Settle();
+        rig.AfterView = null;
+        rig.Edge.AfterCapture = rig.Settle;
+        second.Feed(secondSound);
+        rig.Advance(TimeSpan.FromMilliseconds(100));
+        rig.Release(HotkeyAction.PushToTalk);
+        Assert.Equal([.. firstSound, .. secondSound], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+    }
+
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     // Audio drops what it had not handed to the endpoint when the gain becomes 0 (the G6 entry): a few blocks at most.

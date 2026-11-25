@@ -15,7 +15,7 @@ public interface IAudioListener
     /// <summary>The raw peak from a packet of the microphone's sound, while the caller keeps capture open.</summary>
     void MicrophoneLevelMeasured(MicrophoneReading reading);
 
-    /// <summary>A device's presence. A running capture stream has a unique identifier for its level reports.</summary>
+    /// <summary>A device's presence. A running capture stream has a unique identifier for its blocks and level reports.</summary>
     void PresenceChanged(PresenceReport report, long? microphoneStream = null);
 
     /// <summary>The allowed microphone and headphone options, reported whenever the active list changes.</summary>
@@ -39,11 +39,23 @@ public sealed record CapturedBlock(float[] Samples, Instant First)
 {
     public const int SampleRate = 16_000;
 
+    internal long MicrophoneStream { get; init; }
+
     /// <summary>The instant the last sample was captured.</summary>
     public Instant Last => First.PlusFrames(Samples.Length - 1, SampleRate);
 
     /// <summary>The instant just after the last sample: the next block's <see cref="First"/>.</summary>
     public Instant End => First.PlusFrames(Samples.Length, SampleRate);
+
+    /// <summary>Returns the samples captured in the given half-open interval.</summary>
+    internal CapturedBlock Slice(Instant start, Instant? end)
+    {
+        var from = First.FrameAtOrAfter(start, SampleRate, Samples.Length);
+        var to = end is { } limit ? First.FrameAtOrAfter(limit, SampleRate, Samples.Length) : Samples.Length;
+        return from == 0 && to == Samples.Length
+            ? this
+            : new CapturedBlock(Samples[from..to], First.PlusFrames(from, SampleRate)) { MicrophoneStream = MicrophoneStream };
+    }
 }
 
 public enum AudioDevice

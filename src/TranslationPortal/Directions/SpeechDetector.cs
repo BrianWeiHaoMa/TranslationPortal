@@ -4,9 +4,9 @@ using TranslationPortal.Clock;
 namespace TranslationPortal.Directions;
 
 /// <summary>Classifies one microphone stream and cuts it into utterances on the Directions thread.</summary>
-internal sealed class SpeechDetector(TimeSpan pause, TimeSpan maximum) : IDisposable
+internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt) : IDisposable
 {
-    private readonly SpeechBoundaries boundaries = new(pause, maximum);
+    private readonly SpeechBoundaries boundaries = new(timingAt);
     private readonly float[] frame = new float[SileroVad.FrameLength];
     private SileroVad? vad;
     private int buffered;
@@ -14,6 +14,13 @@ internal sealed class SpeechDetector(TimeSpan pause, TimeSpan maximum) : IDispos
     private Instant? nextBlock;
     private bool taking;
     private bool disposed;
+
+    public SpeechDetector(TimeSpan pause, TimeSpan maximum) : this(SpeechBoundaries.FixedTiming(pause, maximum))
+    {
+    }
+
+    /// <summary>The oldest instant that can still produce a start. Its choices must remain available.</summary>
+    public Instant? UnreportedStart => boundaries.UnreportedStart ?? (buffered > 0 ? frameFirst : nextBlock);
 
     /// <summary>
     /// Reports boundaries synchronously, retaining a partial frame for the next delivery. Returning false or calling
@@ -69,27 +76,45 @@ internal sealed class SpeechDetector(TimeSpan pause, TimeSpan maximum) : IDispos
             remaining = remaining[count..];
             first = first.PlusFrames(count, CapturedBlock.SampleRate);
 
-            if (buffered == frame.Length && TakeFrame(Report) is { } failure)
+            if (buffered == frame.Length && TakeFrame(frame.Length, observe) is { } failure)
             {
                 return failure;
             }
         }
 
         return null;
+    }
 
-        bool Report(SpeechBoundary boundary)
+    /// <summary>
+    /// Classifies the last partial frame before a style cut. Padding completes the model input,
+    /// but only the real samples and their captured instants reach the boundary calculation.
+    /// </summary>
+    public string? Flush(Func<SpeechBoundary, bool> observe)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+        if (taking)
         {
-            if (observe(boundary))
-            {
-                return true;
-            }
+            throw new InvalidOperationException("A speech delivery is already being processed.");
+        }
 
-            Reset();
-            return false;
+        if (buffered == 0)
+        {
+            return null;
+        }
+
+        taking = true;
+        try
+        {
+            frame.AsSpan(buffered).Clear();
+            return TakeFrame(buffered, observe);
+        }
+        finally
+        {
+            taking = false;
         }
     }
 
-    /// <summary>Starts a fresh capture period with the same limits and any successfully opened session.</summary>
+    /// <summary>Starts a fresh capture period, keeping any successfully opened model session.</summary>
     public void Reset()
     {
         nextBlock = null;
@@ -107,7 +132,7 @@ internal sealed class SpeechDetector(TimeSpan pause, TimeSpan maximum) : IDispos
         disposed = true;
     }
 
-    private string? TakeFrame(Func<SpeechBoundary, bool> observe)
+    private string? TakeFrame(int length, Func<SpeechBoundary, bool> observe)
     {
         buffered = 0;
         bool speech;
@@ -126,7 +151,17 @@ internal sealed class SpeechDetector(TimeSpan pause, TimeSpan maximum) : IDispos
 
         try
         {
-            return boundaries.Take(new CapturedBlock(frame, frameFirst), speech, observe);
+            var samples = length == frame.Length ? frame : frame[..length];
+            return boundaries.Take(new CapturedBlock(samples, frameFirst), speech, boundary =>
+            {
+                if (observe(boundary))
+                {
+                    return true;
+                }
+
+                Reset();
+                return false;
+            });
         }
         catch
         {

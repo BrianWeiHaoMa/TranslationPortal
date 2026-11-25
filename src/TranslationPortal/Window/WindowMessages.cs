@@ -87,6 +87,7 @@ public static class WindowMessages
                     }
                     : null,
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
+                ["speechDetectionFailure"] = view.SpeechDetectionFailure,
             },
             ["headphoneTest"] = new JsonObject
             {

@@ -12,6 +12,7 @@
   const setbacks = document.getElementById('setbacks');
   const refusal = document.getElementById('refusal');
   const testRefusal = document.getElementById('headphone-test-refusal');
+  const detectionFailure = document.getElementById('speech-detection-failure');
   const ownVoice = document.getElementById('own-voice');
   const note = document.getElementById('note');
   const saveFeedback = document.getElementById('save-feedback');
@@ -159,7 +160,11 @@
     ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
     showSetback(refusal, outgoing.setback);
     showHeadphoneTest(mode, view.headphoneTest);
-    setbacks.hidden = refusal.hidden && testRefusal.hidden;
+    detectionFailure.hidden = !outgoing.speechDetectionFailure;
+    detectionFailure.textContent = outgoing.speechDetectionFailure
+      ? outgoing.speechDetectionFailure + ' Use Cancel to retry capture.'
+      : '';
+    setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden;
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');

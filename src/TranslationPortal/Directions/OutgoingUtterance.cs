@@ -26,13 +26,13 @@ internal sealed record UtteranceStamp(IEngine Engine, Profile Profile, string Vo
     }
 }
 
-/// <summary>Where an outgoing utterance is on its way from the hold to its whole clip.</summary>
+/// <summary>Where an outgoing utterance is on its way from capture to its whole clip.</summary>
 internal enum UtterancePhase
 {
-    /// <summary>Its hold is on, or released with samples up to the release still to arrive.</summary>
+    /// <summary>It is still being captured, or a released hold is waiting for its last samples.</summary>
     Capturing,
 
-    /// <summary>Every sample of its hold is here; its steps have not begun.</summary>
+    /// <summary>Every sample is here; its steps have not begun.</summary>
     Captured,
 
     /// <summary>Recognized, translated, and synthesized one step after the other.</summary>
@@ -43,25 +43,27 @@ internal enum UtterancePhase
 }
 
 /// <summary>
-/// One outgoing push-to-talk utterance (G8, the G8 entry): the microphone samples whose capture instants fall from
-/// <see cref="Begun"/> up to, not including, <see cref="End"/>, kept in memory with no limit on length, then its steps'
-/// results. Directions' thread only (R1).
+/// One outgoing utterance: the microphone samples from <see cref="Begun"/> up to, not including, <see cref="End"/>,
+/// kept in memory, then its steps' results. Directions' thread only (R1).
 /// </summary>
-internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStamp stamp, bool isTest)
+internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
 {
-    private List<float>? samples = [];
+    private List<float>? heldSamples = detected ? null : [];
+    private float[]? detectedSamples;
 
     /// <summary>Its transcript entry's number, which the transcript keeps for the run.</summary>
     public int Number { get; } = number;
 
     public Instant Begun { get; } = begun;
 
-    /// <summary>The release's instant, once released; the delay and a lag limit measure from it (the G15/G27 entry).</summary>
+    /// <summary>The release or detected end's instant. The delay and lag limit measure from it (the G15/G27 entry).</summary>
     public Instant? End { get; private set; }
 
     public UtteranceStamp Stamp { get; } = stamp;
 
     public bool IsTest { get; } = isTest;
+
+    public bool Detected { get; } = detected;
 
     public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
 
@@ -89,6 +91,13 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
         }
     }
 
+    public void CompleteDetection(SpeechEnded end)
+    {
+        End = end.At;
+        detectedSamples = end.Samples;
+        Phase = UtterancePhase.Captured;
+    }
+
     /// <summary>
     /// Takes the samples of <paramref name="block"/> whose instants fall in the hold, a block straddling either end
     /// giving only its part inside; once the block reaches the release, every sample is here.
@@ -99,7 +108,7 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
         var to = End is { } end ? block.First.FrameAtOrAfter(end, CapturedBlock.SampleRate, block.Samples.Length) : block.Samples.Length;
         if (to > from)
         {
-            samples!.AddRange(block.Samples.AsSpan(from, to - from));
+            heldSamples!.AddRange(block.Samples.AsSpan(from, to - from));
         }
 
         if (End is { } released && block.End >= released)
@@ -111,8 +120,9 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     /// <summary>Hands over every sample for recognition; the utterance keeps none afterwards.</summary>
     public float[] TakeSamples()
     {
-        var all = samples!.ToArray();
-        samples = null;
+        var all = detectedSamples ?? heldSamples!.ToArray();
+        detectedSamples = null;
+        heldSamples = null;
         return all;
     }
 }

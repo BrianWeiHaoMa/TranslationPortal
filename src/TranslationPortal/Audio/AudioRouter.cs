@@ -25,6 +25,7 @@ public sealed partial class AudioRouter
     private DeviceChoice? chosen;
     private CaptureLink? microphone;
     private PresenceReport? microphoneReported;
+    private long? microphoneStreamReported;
     private bool captureOpen;
 
     private AudioRouter(IAudioEdge edge, IAudioListener listener)
@@ -394,9 +395,13 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportMicrophone(bool present, bool answer) =>
+    private void ReportMicrophone(bool present, bool answer)
+    {
+        var stream = present ? microphone!.StreamNumber : (long?)null;
         ReportDevicePresence(AudioDevice.Microphone, chosen, present ? microphone!.EndpointId : null, answer,
-            ref microphoneReported, present ? microphone!.StreamNumber : null);
+            ref microphoneReported, stream);
+        microphoneStreamReported = stream;
+    }
 
     private void Captured(CaptureLink link, ReadOnlySpan<float> frames, Instant firstFrame)
     {
@@ -405,6 +410,12 @@ public sealed partial class AudioRouter
             if (link != microphone || link.Failed)
             {
                 return;
+            }
+
+            // A stream can deliver its first packet during Start, before reconciliation reports its presence.
+            if (microphoneStreamReported != link.StreamNumber)
+            {
+                ReportMicrophone(present: true, answer: true);
             }
 
             var format = link.Stream!.Format;
@@ -416,7 +427,8 @@ public sealed partial class AudioRouter
             {
                 if (captureOpen)
                 {
-                    outbox.Post(listener => listener.MicrophoneCaptured(block));
+                    var captured = block with { MicrophoneStream = link.StreamNumber };
+                    outbox.Post(listener => listener.MicrophoneCaptured(captured));
                 }
             }
 

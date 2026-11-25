@@ -195,6 +195,36 @@ public sealed class SessionViewTests
         Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsHidden("own-voice"));
     }
 
+    [Fact]
+    public void A_detector_failure_while_idle_is_visible_and_cancel_allows_quiet_again()
+    {
+        using var rig = new AppRig();
+        var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        rig.PageLoaded();
+        rig.Tap(KeyboardKey.F9);
+        rig.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.False(Run([.. rig.Sent.Select(Deliver)]).IsShown("speech-detection-failure"));
+
+        microphone.Feed(Enumerable.Repeat(float.NaN, 1024).ToArray());
+        rig.Advance(TimeSpan.FromMilliseconds(100));
+        var failure = Run([.. rig.Sent.Select(Deliver), Click("cancel")]);
+        Assert.True(failure.IsShown("speech-detection-failure"));
+        Assert.Contains("The speech detector could not process microphone audio.", failure.TextOf("speech-detection-failure"),
+            StringComparison.Ordinal);
+        Assert.Empty(rig.EntriesSent);
+        Assert.Empty(rig.Local.Steps);
+        Assert.Empty(rig.ClipFrames());
+
+        var cancel = Assert.Single(failure.Posted, message => (string?)JsonNode.Parse(message)?["type"] == "intent");
+        Assert.Equal("cancel", (string?)JsonNode.Parse(cancel)?["name"]);
+        rig.PageSays(cancel);
+        rig.Advance(TimeSpan.FromMilliseconds(100));
+        Assert.Equal("translating", rig.Mode);
+        Assert.False(Run([.. rig.Sent.Select(Deliver)]).IsShown("speech-detection-failure"));
+        Assert.Empty(rig.EntriesSent);
+    }
+
     // Everything translating needs but what the check leaves out; the cable is the rig's.
     private static void Prepare(AppRig rig, bool microphone = true, bool profile = true, bool engineReady = true)
     {

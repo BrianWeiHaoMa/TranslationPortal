@@ -5,7 +5,7 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Directions;
 
 /// <summary>
-/// The outgoing utterances, in the order they began (the "Whole, in order" entry): the one being held, those whose
+/// The outgoing utterances, in the order they began (the "Whole, in order" entry): those being captured, those whose
 /// samples are still arriving or whose steps are to come, and those holding their whole clip. One utterance at a time
 /// is taken through its stamped engine's three steps, oldest first; a failure marks it failed and the next proceeds
 /// (G19). One clip at a time is voiced through <paramref name="voice"/>, a test only in the headphones (G29): the
@@ -34,12 +34,27 @@ internal sealed class OutgoingUtterances(
         || voicing is { Utterance.IsTest: true, Stopping: false };
 
     /// <summary>Begins a hold from <paramref name="begun"/>, stamped with <paramref name="stamp"/>; its entry is published at once.</summary>
-    public void Begin(Instant begun, UtteranceStamp stamp, bool isTest)
+    public void BeginHold(Instant begun, UtteranceStamp stamp, bool isTest) =>
+        Held = Open(begun, stamp, isTest, detected: false);
+
+    public OutgoingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool isTest) =>
+        Open(begun, stamp, isTest, detected: true);
+
+    private OutgoingUtterance Open(Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
     {
-        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest).Number, begun, stamp, isTest);
+        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest).Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
-        Held = utterance;
+        return utterance;
     }
+
+    public void CompleteDetection(OutgoingUtterance utterance, SpeechEnded end)
+    {
+        utterance.CompleteDetection(end);
+        StartNextSteps();
+    }
+
+    public void FailDetection(OutgoingUtterance utterance, string cause) =>
+        Fail(utterance, new StepFailure(FailureCause.EngineError, cause));
 
     /// <summary>Ends the hold at <paramref name="end"/>; its steps begin once every sample up to it has arrived.</summary>
     public void Release(Instant end, Instant? capturedThrough)
@@ -52,7 +67,7 @@ internal sealed class OutgoingUtterances(
     /// <summary>A captured block: each utterance still capturing takes its part of it.</summary>
     public void Take(CapturedBlock block)
     {
-        foreach (var utterance in inOrder.Where(utterance => utterance.Phase == UtterancePhase.Capturing))
+        foreach (var utterance in inOrder.Where(utterance => utterance is { Phase: UtterancePhase.Capturing, Detected: false }))
         {
             utterance.Take(block);
         }
@@ -164,8 +179,7 @@ internal sealed class OutgoingUtterances(
 
     private void StartNextSteps()
     {
-        if (inOrder.Any(utterance => utterance.Phase == UtterancePhase.InSteps)
-            || inOrder.FirstOrDefault(utterance => utterance.Phase == UtterancePhase.Captured) is not { } next)
+        if (inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is not { Phase: UtterancePhase.Captured } next)
         {
             return;
         }

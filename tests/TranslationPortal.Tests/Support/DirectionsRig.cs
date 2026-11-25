@@ -107,6 +107,8 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <summary>The thread each view state was sent on.</summary>
     public List<int> ViewThreads { get; } = [];
 
+    public Action<DirectionsView>? AfterView { get; set; }
+
     /// <summary>
     /// Adds the user's microphone to Windows' list, by default in the virtual microphone's own format so its samples can
     /// be found there whole; in <see cref="Mono16k"/>, its samples reach Directions whole.
@@ -278,6 +280,8 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             ViewThreads.Add(Environment.CurrentManagedThreadId);
             Monitor.PulseAll(views);
         }
+
+        AfterView?.Invoke(view);
     }
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level) => MicrophoneLevels.Add(level);
