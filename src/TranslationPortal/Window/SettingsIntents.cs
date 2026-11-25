@@ -1,4 +1,4 @@
-using System.Threading.Channels;
+using System.Collections.Concurrent;
 using TranslationPortal.Audio;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
@@ -9,23 +9,25 @@ namespace TranslationPortal.Window;
 /// <summary>Runs the page's saved changes in request order, away from the window and Directions threads.</summary>
 internal sealed class SettingsIntents : IDisposable
 {
-    private readonly Dictionary<string, Func<Intent, ValueTask<IntentAnswer>>> handlers;
-    private readonly Channel<RequestedSave> requests = Channel.CreateUnbounded<RequestedSave>(new() { SingleReader = true });
-    private readonly Task worker;
+    private readonly Dictionary<string, Func<Intent, IntentAnswer>> handlers;
+    private readonly BlockingCollection<RequestedSave> requests = new();
+    private readonly Thread worker;
 
     public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions)
     {
         handlers = new(StringComparer.Ordinal)
         {
-            ["choose-microphone"] = intent => new(ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone)),
-            ["choose-headphones"] = intent => new(ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones)),
-            ["choose-engine"] = intent => new(ChooseEngine(intent, settings)),
+            ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
+            ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+            ["choose-engine"] = intent => ChooseEngine(intent, settings),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
         };
-        worker = Task.Run(SaveRequests);
+        // File writes and their answers must make progress even when thread-pool work is backed up.
+        worker = new Thread(SaveRequests) { IsBackground = true, Name = "Settings saves" };
+        worker.Start();
     }
 
     /// <summary>Queues a saved change, or returns null for an intent handled by Directions.</summary>
@@ -37,9 +39,16 @@ internal sealed class SettingsIntents : IDisposable
         }
 
         var answer = new TaskCompletionSource<IntentAnswer>();
-        if (!requests.Writer.TryWrite(new RequestedSave(intent, handler, answer)))
+        lock (requests)
         {
-            answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));
+            if (requests.IsAddingCompleted)
+            {
+                answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));
+            }
+            else
+            {
+                requests.Add(new RequestedSave(intent, handler, answer));
+            }
         }
 
         return answer.Task;
@@ -48,17 +57,20 @@ internal sealed class SettingsIntents : IDisposable
     public void Dispose()
     {
         // Finish requests already handed over. Audio can refuse a device lookup once it closes.
-        requests.Writer.TryComplete();
-        worker.GetAwaiter().GetResult();
+        lock (requests)
+        {
+            requests.CompleteAdding();
+        }
+        worker.Join();
     }
 
-    private async Task SaveRequests()
+    private void SaveRequests()
     {
-        await foreach (var request in requests.Reader.ReadAllAsync().ConfigureAwait(false))
+        foreach (var request in requests.GetConsumingEnumerable())
         {
             try
             {
-                request.Answer.SetResult(await request.Save(request.Intent).ConfigureAwait(false));
+                request.Answer.SetResult(request.Save(request.Intent));
             }
             catch (Exception failure)
             {
@@ -96,5 +108,5 @@ internal sealed class SettingsIntents : IDisposable
         return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
     }
 
-    private sealed record RequestedSave(Intent Intent, Func<Intent, ValueTask<IntentAnswer>> Save, TaskCompletionSource<IntentAnswer> Answer);
+    private sealed record RequestedSave(Intent Intent, Func<Intent, IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);
 }

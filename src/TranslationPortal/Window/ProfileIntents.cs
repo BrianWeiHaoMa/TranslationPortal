@@ -6,7 +6,7 @@ namespace TranslationPortal.Window;
 
 internal static class ProfileIntents
 {
-    public static async ValueTask<IntentAnswer> Save(Intent intent, SettingsStore settings, DirectionsPart directions, bool editing)
+    public static IntentAnswer Save(Intent intent, SettingsStore settings, DirectionsPart directions, bool editing)
     {
         var args = intent.Arguments;
         var id = args.GetValueOrDefault("id");
@@ -18,7 +18,7 @@ internal static class ProfileIntents
             return IntentAnswer.No("Use the profile editor to name the profile and choose both languages. The profile was not saved.");
         }
 
-        var languages = await directions.ReadProfileLanguages().ConfigureAwait(false);
+        var languages = directions.ReadProfileLanguages();
         if (languages is null || languages.Count == 0)
         {
             return IntentAnswer.No("Choose an available engine before saving a profile. The profile was not saved.");
@@ -32,21 +32,21 @@ internal static class ProfileIntents
         var result = editing
             ? settings.EditProfile(id!, name, userLanguage, callLanguage, context)
             : settings.CreateProfile(name, userLanguage, callLanguage, context);
-        return await Confirm(result, directions, editing ? "Profile changes saved." : "Profile created.").ConfigureAwait(false);
+        return Confirm(result, directions, editing ? "Profile changes saved." : "Profile created.");
     }
 
-    public static ValueTask<IntentAnswer> ApplyToProfile(
+    public static IntentAnswer ApplyToProfile(
         Intent intent, Func<string, SettingsResult> change, DirectionsPart directions, string confirmation)
     {
         if (intent.Arguments.Count != 1 || string.IsNullOrEmpty(intent.Arguments.GetValueOrDefault("id")))
         {
-            return new(IntentAnswer.No("Choose a profile from the list. The change was not saved."));
+            return IntentAnswer.No("Choose a profile from the list. The change was not saved.");
         }
 
         return Confirm(change(intent.Arguments["id"]), directions, confirmation);
     }
 
-    private static async ValueTask<IntentAnswer> Confirm(SettingsResult result, DirectionsPart directions, string confirmation)
+    private static IntentAnswer Confirm(SettingsResult result, DirectionsPart directions, string confirmation)
     {
         if (!result.IsSaved)
         {
@@ -54,7 +54,7 @@ internal static class ProfileIntents
         }
 
         // A hold begun after confirmation must find the new governing profile even if Directions was busy during the write.
-        await directions.Drained().ConfigureAwait(false);
+        directions.Drained().GetAwaiter().GetResult();
         return new IntentAnswer(true, confirmation);
     }
 }
