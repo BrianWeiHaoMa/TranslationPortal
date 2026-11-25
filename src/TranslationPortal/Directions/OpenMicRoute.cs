@@ -26,7 +26,8 @@ public sealed partial class DirectionsPart
             ChangeCaptureStyle(at);
         }
 
-        if ((OpenMicEffective || outgoing.Held is not null) && document.OutgoingOriginalVolume != before?.OutgoingOriginalVolume)
+        if (mode == OutgoingMode.Translating && (OpenMicEffective || outgoing.Held is not null)
+            && document.OutgoingOriginalVolume != before?.OutgoingOriginalVolume)
         {
             router!.SetMicrophoneGain(MicrophoneGain(), at);
         }
@@ -63,7 +64,8 @@ public sealed partial class DirectionsPart
     {
         ResetSpeechDetection();
         holdAllowedFrom = at;
-        if (mode == OutgoingMode.Translating && OpenMicSelected && outgoing.Held is null && !waitingForCancelledHoldRelease)
+        if ((mode == OutgoingMode.Translating || headphoneTestArmed)
+            && OpenMicSelected && outgoing.Held is null && !waitingForCancelledHoldRelease)
         {
             StartOpenMic(at);
         }
@@ -131,7 +133,7 @@ public sealed partial class DirectionsPart
             stamps.ForgetBefore(speechDetector?.UnreportedStart ?? block.End);
         }
 
-        if (CapturingOutgoing != wasCapturing || speechDetectionFailure is not null)
+        if (!OpenMicEffective || CapturingOutgoing != wasCapturing || speechDetectionFailure is not null)
         {
             Publish();
         }
@@ -174,11 +176,23 @@ public sealed partial class DirectionsPart
                 return false;
             }
 
-            detectedSpeech = outgoing.BeginDetected(started.At, stamp, isTest: false);
+            detectedSpeech = outgoing.BeginDetected(started.At, stamp, isTest: headphoneTestArmed);
+            if (detectedSpeech.IsTest)
+            {
+                ConsumeHeadphoneTest();
+            }
         }
         else if (boundary is SpeechEnded ended && detectedSpeech is { } active)
         {
             detectedSpeech = null;
+            if (active.IsTest)
+            {
+                // Stop at the first end, including a maximum with continuation in this delivery.
+                ResetSpeechDetection();
+                outgoing.CompleteDetection(active, ended);
+                return false;
+            }
+
             outgoing.CompleteDetection(active, ended);
             if (ended.At >= switchToHoldAfter)
             {
@@ -192,27 +206,32 @@ public sealed partial class DirectionsPart
 
     private void FailOpenMic(string reason)
     {
-        if (detectedSpeech is { } active)
+        var active = detectedSpeech;
+        detectedSpeech = null;
+        if (mode == OutgoingMode.Off)
         {
-            detectedSpeech = null;
+            ConsumeHeadphoneTest();
+            ResetSpeechDetection();
+        }
+        else if (switchToHoldAfter is not null)
+        {
+            SwitchToHold(Latest(clock.Now, capturedThrough));
+        }
+
+        speechDetectionFailure = reason;
+        if (active is not null)
+        {
             outgoing.FailDetection(active, reason);
         }
         else
         {
             PlayFailureSound();
         }
-
-        if (switchToHoldAfter is not null)
-        {
-            SwitchToHold(Latest(clock.Now, capturedThrough));
-        }
-
-        speechDetectionFailure = reason;
     }
 
     private void OnMicrophoneStreamChanged(long? before)
     {
-        if (before is null || before == reportedMicrophoneStream || mode != OutgoingMode.Translating)
+        if (before is null || before == reportedMicrophoneStream || (mode != OutgoingMode.Translating && !OpenMicEffective))
         {
             return;
         }
@@ -220,6 +239,12 @@ public sealed partial class DirectionsPart
         // After a loss, Reconsider turns the route off and marks its open entry not voiced.
         if (reportedMicrophoneStream is not null)
         {
+            if (detectedSpeech is { IsTest: true })
+            {
+                FailOpenMic("The microphone changed during capture.");
+                return;
+            }
+
             if (detectedSpeech is { } active)
             {
                 outgoing.FailDetection(active, "The microphone changed during capture.");

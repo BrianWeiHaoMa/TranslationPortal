@@ -137,7 +137,7 @@ public sealed class HeadphoneTestPageTests
     }
 
     [Fact]
-    public async Task A_translating_request_replaces_the_pending_spoken_test_on_the_page_immediately()
+    public async Task A_translating_request_ends_the_pending_spoken_test_when_the_mode_changes()
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
@@ -145,17 +145,22 @@ public sealed class HeadphoneTestPageTests
         rig.PageLoaded();
         using var test = rig.Local.HoldPreparation();
         rig.PageSays("""{"type":"intent","id":1,"name":"start-headphone-test","arguments":{}}""");
-        var abandoned = await test.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        var preparing = await test.Entered.WaitAsync(TimeSpan.FromSeconds(5));
         using var translating = rig.Local.HoldPreparation();
         Assert.True((bool)rig.PageAsks("translating", id: 2)["accepted"]!);
-        await translating.Entered.WaitAsync(TimeSpan.FromSeconds(5));
 
-        Assert.True(abandoned.IsCancellationRequested);
+        Assert.False(preparing.IsCancellationRequested);
         Assert.Equal("off", rig.Mode);
         var page = HeadlessPage.Run(ShowView(rig));
+        Assert.True(page.IsShown("headphone-test-status"));
+        Assert.False(page.IsShown("start-headphone-test"));
+        Assert.False(page.IsDisabled("cancel"));
+
+        test.Finish();
+        rig.WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
+        page = HeadlessPage.Run(ShowView(rig));
         Assert.False(page.IsShown("headphone-test-status"));
-        Assert.True(page.IsShown("start-headphone-test"));
-        Assert.True(page.IsDisabled("cancel"));
+        Assert.False(page.IsShown("start-headphone-test"));
     }
 
     [Fact]

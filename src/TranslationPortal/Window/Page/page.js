@@ -162,7 +162,7 @@
     showHeadphoneTest(mode, view.headphoneTest);
     detectionFailure.hidden = !outgoing.speechDetectionFailure;
     detectionFailure.textContent = outgoing.speechDetectionFailure
-      ? outgoing.speechDetectionFailure + ' Use Cancel to retry capture.'
+      ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
       : '';
     setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden;
 

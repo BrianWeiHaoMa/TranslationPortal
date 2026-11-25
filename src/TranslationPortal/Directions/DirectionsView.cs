@@ -46,7 +46,10 @@ public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLa
 public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked);
 
 /// <summary>The spoken test's current activity, prerequisites, and latest setback.</summary>
-public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingLacks Lacks, HeadphoneTestSetback? Setback);
+public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingLacks Lacks, HeadphoneTestSetback? Setback)
+{
+    internal bool AwaitingSpeech { get; init; }
+}
 
 /// <summary>
 /// The virtual microphone as the window shows it (G20, P1): whether it is present; whether Windows lists VB-CABLE at

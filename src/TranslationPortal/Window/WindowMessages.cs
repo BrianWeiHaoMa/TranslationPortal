@@ -93,6 +93,7 @@ public static class WindowMessages
             {
                 ["active"] = view.HeadphoneTest.Active,
                 ["awaitingHold"] = view.HeadphoneTest.AwaitingHold,
+                ["awaitingSpeech"] = view.HeadphoneTest.AwaitingSpeech,
                 ["lacks"] = Lacks(view.HeadphoneTest.Lacks),
                 ["setback"] = view.HeadphoneTest.Setback is { } testSetback
                     ? new JsonObject

@@ -1,19 +1,18 @@
-using TranslationPortal.Clock;
-
 namespace TranslationPortal.Directions;
 
 public sealed partial class DirectionsPart
 {
-    private Instant? headphoneTestArmedAt;
+    private bool headphoneTestArmed;
     private HeadphoneTestSetback? headphoneTestSetback;
 
-    private bool HeadphoneTestActive => mode == OutgoingMode.Off && (headphoneTestArmedAt is not null || outgoing.HasActiveTest);
-
-    private bool CanBeginHeadphoneTest(Instant at) => headphoneTestArmedAt is { } armedAt && at >= armedAt;
+    private bool HeadphoneTestActive => mode == OutgoingMode.Off && (headphoneTestArmed || outgoing.HasActiveTest);
 
     private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts) =>
-        new(HeadphoneTestActive || preparingRoute is { IsTest: true },
-            headphoneTestArmedAt is not null, HeadphoneTestLacks(facts), headphoneTestSetback);
+        new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
+            headphoneTestArmed && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
+        {
+            AwaitingSpeech = headphoneTestArmed && OpenMicEffective,
+        };
 
     private OutgoingLacks HeadphoneTestLacks(OutgoingFacts facts) => OutgoingNeeds.HeadphoneTestLacks(facts, headphones.IsPresent);
 
@@ -24,7 +23,7 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No("Switch outgoing to Off to run a headphone test.");
         }
 
-        if (HeadphoneTestActive || preparingRoute is { IsTest: true })
+        if (HeadphoneTestActive || preparingRoute is { TestRequested: true })
         {
             return IntentAnswer.No("A headphone test is already in progress.");
         }
@@ -38,6 +37,7 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No(OutgoingNeeds.Describe("The headphone test", lacks));
         }
 
+        speechDetectionFailure = null;
         PrepareRoute(isTest: true, facts.Engine!);
         return IntentAnswer.Yes;
     }
@@ -46,28 +46,36 @@ public sealed partial class DirectionsPart
     {
         headphoneTestSetback = null;
         var at = clock.Now;
-        headphoneTestArmedAt = at;
+        headphoneTestArmed = true;
+        ResetOutgoingCapture(at);
         RememberOutgoingStamp(at);
         Publish();
     }
 
     private bool EndHeadphoneTest()
     {
-        var wasPreparing = preparingRoute is { IsTest: true };
-        if (wasPreparing)
+        var pendingTest = preparingRoute is { TestRequested: true } pending ? pending : null;
+        if (pendingTest is not null)
         {
-            AbandonRoutePreparation();
+            pendingTest.TestRequested = false;
+            AbandonEmptyRoutePreparation(pendingTest);
         }
 
         if (!HeadphoneTestActive)
         {
-            return wasPreparing;
+            return pendingTest is not null;
         }
 
-        headphoneTestArmedAt = null;
-        stamps.Reset();
+        ConsumeHeadphoneTest();
+        ResetSpeechDetection();
         outgoing.DiscardUnvoiced();
         return true;
+    }
+
+    private void ConsumeHeadphoneTest()
+    {
+        headphoneTestArmed = false;
+        stamps.Reset();
     }
 
     private void ReconsiderHeadphoneTest(OutgoingFacts facts)

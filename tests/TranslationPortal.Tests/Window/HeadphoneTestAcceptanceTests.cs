@@ -110,23 +110,164 @@ public sealed class HeadphoneTestAcceptanceTests
         Assert.Equal(inPassThrough ? "pass-through" : "off", rig.Mode);
     }
 
-    [Theory]
-    [InlineData("cancel", false)]
-    [InlineData("cancel", true)]
-    [InlineData("cancel-key", false)]
-    [InlineData("cancel-key", true)]
-    [InlineData("pass-through", false)]
-    [InlineData("pass-through", true)]
-    [InlineData("unplug", false)]
-    [InlineData("unplug", true)]
-    public void Ending_a_test_discards_unplayed_speech_and_preserves_what_already_played(string end, bool alreadyPlaying)
+    [Fact]
+    public void Open_mic_test_survives_a_hesitation_and_ends_at_the_pause_without_a_virtual_microphone()
+    {
+        using var rig = NewRig(withCable: false, monitorGain: 0);
+        const int pause = 201;
+        var (microphone, headphones) = StartOpenMicTest(rig, pause, maximum: 3000);
+        var vowels = SpeechSamples.Vowels(12_288);
+        float[] signal = [.. new float[5120], .. vowels, .. new float[2048], .. vowels, .. new float[6144]];
+        microphone.Feed(signal);
+
+        rig.Advance(TimeSpan.FromMilliseconds(700));
+        AssertCaptureLevel(rig);
+        rig.Advance(TimeSpan.FromMilliseconds(1400));
+        Assert.Empty(rig.Steps.Given<RecognizeGiven>());
+
+        rig.Advance(TimeSpan.FromMilliseconds(160));
+        // With this fixture the detector starts speech at sample 5120 and starts the final pause at 31744.
+        const int pauseEnd = 31_744 + pause * CaptureRate / 1000;
+        Assert.Equal(signal[5120..pauseEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
+        AssertOpenMicTestPlayback(rig, headphones);
+
+        microphone.Feed([.. vowels, .. new float[CaptureRate]]);
+        rig.Advance(2 * Second);
+        AssertOneOpenMicTest(rig, headphones);
+    }
+
+    [Fact]
+    public void Open_mic_test_cuts_continuous_speech_at_the_maximum_and_plays_only_in_the_headphones()
     {
         using var rig = NewRig();
-        rig.MakeEverythingPresent();
+        const int maximum = 1000;
+        var (microphone, headphones) = StartOpenMicTest(rig, pause: 201, maximum);
+        var cable = Assert.IsType<StandInEndpoint>(rig.Cable);
+        Assert.True(cable.Stream?.IsRunning);
+        var signal = SpeechSamples.Vowels(4 * CaptureRate);
+        microphone.Feed(signal);
+
+        rig.Advance(TimeSpan.FromMilliseconds(950));
+        Assert.Empty(rig.Steps.Given<RecognizeGiven>());
+        rig.Advance(TimeSpan.FromMilliseconds(250));
+
+        const int onset = 512;
+        const int maximumEnd = onset + maximum * CaptureRate / 1000;
+        Assert.Equal(signal[onset..maximumEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
+        AssertOpenMicTestPlayback(rig, headphones);
+
+        rig.Advance(3 * Second);
+        AssertOneOpenMicTest(rig, headphones);
+
+        Assert.True((bool)StartTest(rig, id: 2)["accepted"]!);
+        var next = SpeechSamples.Vowels(2 * CaptureRate).Select(sample => -sample).ToArray();
+        microphone.Feed(next);
+        rig.Advance(TimeSpan.FromMilliseconds(1200));
+        Assert.Equal(next[onset..maximumEnd], rig.Steps.Given<RecognizeGiven>()[1].Samples);
+        Assert.True((bool)rig.Entry(2)["isTest"]!);
+        AssertCableSilent(rig);
+    }
+
+    private static (StandInEndpoint Microphone, StandInEndpoint Headphones) StartOpenMicTest(AppRig rig, int pause, int maximum)
+    {
+        Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicPauseMilliseconds(pause).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(maximum).IsSaved);
+        var microphone = rig.MakeEverythingPresent(new(CaptureRate, 1));
         var headphones = rig.MakeHeadphonesPresent();
         rig.PageLoaded();
-        Assert.True((bool)StartTest(rig)["accepted"]!);
-        rig.Hold();
+        Assert.Equal("off", rig.Mode);
+        var answer = StartTest(rig);
+        Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
+        Assert.True((bool)rig.View["headphoneTest"]!["awaitingSpeech"]!);
+        Assert.False((bool)rig.View["headphoneTest"]!["awaitingHold"]!);
+        return (microphone, headphones);
+    }
+
+    private static void AssertCaptureLevel(AppRig rig)
+    {
+        var meter = rig.View["microphoneMeter"]!;
+        Assert.True((bool)meter["capturing"]!, $"The page meter during the speech fixture was {meter.ToJsonString()}.");
+        Assert.Contains(rig.MicrophoneLevelsSent, level =>
+            (long)level["revision"]! == (long)meter["revision"]! && (float)level["peak"]! > 0);
+        Assert.Equal("off", rig.Mode);
+    }
+
+    private static void AssertOpenMicTestPlayback(AppRig rig, StandInEndpoint headphones)
+    {
+        Assert.False((bool)rig.View["microphoneMeter"]!["capturing"]!);
+        Assert.Equal(Language.Japanese, rig.Steps.EndRecognize(Recognized).Language);
+        var recognizedRevision = (int)rig.Entry(1)["revision"]!;
+        var translation = rig.Steps.EndTranslate(Translated);
+        Assert.Equal((Recognized, Language.Japanese, Language.English), (translation.Text, translation.From, translation.To));
+        Assert.Equal(rig.Settings.Current.SelectedProfile!.Context, translation.Context);
+        Assert.Empty(translation.Conversation);
+        var synthesis = rig.Steps.EndSynthesize(VoiceClip(ShortClip));
+        Assert.Equal((Translated, Language.English, rig.Local.Voices(Language.English)[1]),
+            (synthesis.Text, synthesis.Language, synthesis.Voice));
+
+        var entry = rig.Entry(1);
+        Assert.True((bool)entry["isTest"]!);
+        Assert.Equal("outgoing", (string?)entry["direction"]);
+        Assert.Equal(Recognized, (string?)entry["recognized"]);
+        Assert.Equal(Translated, (string?)entry["translated"]);
+
+        rig.Advance(ShortClip);
+        Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
+        rig.Acknowledge(1, recognizedRevision);
+        rig.Advance(ShortClip);
+        Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
+        AssertCableSilent(rig);
+
+        rig.Acknowledge(1, (int)entry["revision"]!);
+        rig.Advance(Second);
+        AssertWholeVoice(PlayedNonSilent(headphones), ShortClip);
+        AssertTestOutcome(rig, "voiced");
+    }
+
+    private static void AssertOneOpenMicTest(AppRig rig, StandInEndpoint headphones)
+    {
+        Assert.Equal("off", rig.Mode);
+        Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
+        Assert.Single(rig.Steps.Given<RecognizeGiven>());
+        Assert.All(rig.EntriesSent, entry => Assert.Equal(1, (int)entry["number"]!));
+        AssertWholeVoice(PlayedNonSilent(headphones), ShortClip);
+        AssertCableSilent(rig);
+    }
+
+    [Theory]
+    [InlineData("cancel", false, false)]
+    [InlineData("cancel", true, false)]
+    [InlineData("cancel-key", false, false)]
+    [InlineData("cancel-key", true, false)]
+    [InlineData("pass-through", false, false)]
+    [InlineData("pass-through", true, false)]
+    [InlineData("unplug", false, false)]
+    [InlineData("unplug", true, false)]
+    [InlineData("cancel", false, true)]
+    [InlineData("cancel-key", true, true)]
+    [InlineData("pass-through", true, true)]
+    [InlineData("unplug", true, true)]
+    public void Ending_a_test_discards_unplayed_speech_and_preserves_what_already_played(string end, bool alreadyPlaying, bool openMic)
+    {
+        using var rig = NewRig();
+        StandInEndpoint headphones;
+        if (openMic)
+        {
+            var (microphone, output) = StartOpenMicTest(rig, pause: 201, maximum: 1000);
+            headphones = output;
+            microphone.Feed(SpeechSamples.Vowels(20_000));
+            rig.Advance(TimeSpan.FromMilliseconds(1400));
+        }
+        else
+        {
+            rig.MakeEverythingPresent();
+            headphones = rig.MakeHeadphonesPresent();
+            rig.PageLoaded();
+            Assert.True((bool)StartTest(rig)["accepted"]!);
+            rig.Hold();
+        }
+
         var clipLength = 2 * Second;
         var textRevision = CompleteSpeech(rig, clipLength);
 

@@ -172,7 +172,7 @@ public sealed partial class DirectionsPart : IDisposable
         TakeEngineChoice(engineBefore, handed.Engine);
         Reconsider();
 
-        if (mode == OutgoingMode.Translating)
+        if (mode == OutgoingMode.Translating || headphoneTestArmed)
         {
             TakeOutgoingCaptureChoices(before, Latest(takenAt, capturedThrough));
             Publish();
@@ -296,7 +296,8 @@ public sealed partial class DirectionsPart : IDisposable
     {
         var isTest = mode == OutgoingMode.Off;
         if (outgoing.Held is not null || waitingForCancelledHoldRelease
-            || (isTest ? !CanBeginHeadphoneTest(at) : mode != OutgoingMode.Translating || holdAllowedFrom is not { } since || at < since))
+            || holdAllowedFrom is not { } since || at < since
+            || (isTest ? !headphoneTestArmed : mode != OutgoingMode.Translating))
         {
             return;
         }
@@ -310,8 +311,7 @@ public sealed partial class DirectionsPart : IDisposable
         outgoing.BeginHold(begun, stamp, isTest);
         if (isTest)
         {
-            headphoneTestArmedAt = null;
-            stamps.Reset();
+            ConsumeHeadphoneTest();
         }
         else
         {

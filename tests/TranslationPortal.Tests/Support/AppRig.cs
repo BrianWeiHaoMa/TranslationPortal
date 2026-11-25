@@ -215,7 +215,7 @@ public sealed class AppRig : IDisposable
             }
             else if (intent.Intent is { Name: Intent.StartHeadphoneTestName })
             {
-                WaitForView(view => (bool)view["headphoneTest"]!["awaitingHold"]!);
+                WaitForView(view => (bool)view["headphoneTest"]!["awaitingHold"]! || (bool)view["headphoneTest"]!["awaitingSpeech"]!);
             }
         }
     }

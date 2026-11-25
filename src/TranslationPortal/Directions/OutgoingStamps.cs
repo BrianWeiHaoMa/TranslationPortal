@@ -39,7 +39,7 @@ public sealed partial class DirectionsPart
 {
     private void RememberOutgoingStamp(Instant at)
     {
-        if (mode != OutgoingMode.Translating && headphoneTestArmedAt is null)
+        if (mode != OutgoingMode.Translating && !headphoneTestArmed)
         {
             return;
         }

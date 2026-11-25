@@ -254,7 +254,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             }
             else if (intent.Name == Intent.StartHeadphoneTestName)
             {
-                WaitForView(view => view.HeadphoneTest.AwaitingHold);
+                WaitForView(view => view.HeadphoneTest.AwaitingHold || view.HeadphoneTest.AwaitingSpeech);
             }
         }
 
