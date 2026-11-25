@@ -23,7 +23,6 @@ public sealed partial class DirectionsPart
             return;
         }
 
-        AbandonRoutePreparation();
         AbandonSelectionPreparation();
         if (saved == effectiveEngine)
         {
@@ -36,6 +35,13 @@ public sealed partial class DirectionsPart
             return;
         }
 
+        // An accepted request follows the new selection's preparation, including its result.
+        if (preparingRoute is { } route)
+        {
+            AbandonRoutePreparation();
+            preparingRoute = new PreparedRoute(route.IsTest, engine, Attempt: null);
+        }
+
         var attempt = new EnginePreparation();
         preparingSelection = attempt;
         attempt.Start(engine, thread.Post, failure =>
@@ -46,8 +52,9 @@ public sealed partial class DirectionsPart
             }
 
             preparingSelection = null;
-            ApplyEngineChoice(saved, engine.IsReady ? failure : null);
-            Reconsider();
+            var ready = engine.IsReady;
+            ApplyEngineChoice(saved, ready ? failure : null);
+            Reconsider(preparedSelection: ready ? engine : null);
         });
     }
 
@@ -105,15 +112,17 @@ public sealed partial class DirectionsPart
 
     private void PrepareRoute(bool isTest, IEngine engine)
     {
-        if (preparingRoute is { } existing && existing.IsTest == isTest && existing.Engine == engine)
+        if (preparingRoute is { } existing && existing.IsTest == isTest
+            && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
         {
             return;
         }
 
         AbandonRoutePreparation();
-        var route = new PreparedRoute(isTest, engine, new EnginePreparation());
+        var attempt = new EnginePreparation();
+        var route = new PreparedRoute(isTest, engine, attempt);
         preparingRoute = route;
-        route.Attempt.Start(engine, thread.Post, failure =>
+        attempt.Start(engine, thread.Post, failure =>
         {
             Reconsider();
             if (preparingRoute != route)
@@ -121,33 +130,31 @@ public sealed partial class DirectionsPart
                 return;
             }
 
-            preparingRoute = null;
             RememberPreparation(failure);
-            if (route.IsTest)
-            {
-                ArmHeadphoneTest();
-            }
-            else
-            {
-                CommitSwitch(OutgoingMode.Translating);
-            }
+            ActivateRoute(route);
         });
 
         Publish();
     }
 
-    private void ReconsiderRoutePreparation(OutgoingFacts facts, bool wentOff)
+    private void ReconsiderRoutePreparation(OutgoingFacts facts, bool wentOff, IEngine? preparedSelection)
     {
         if (preparingRoute is not { } route)
         {
             return;
         }
 
-        var lacks = route.IsTest ? HeadphoneTestLacks(facts) : OutgoingNeeds.Lacks(OutgoingMode.Translating, facts);
+        var routeFacts = route.Attempt is null && preparingSelection is not null
+            ? facts with { Engine = route.Engine }
+            : facts;
+        var lacks = route.IsTest ? HeadphoneTestLacks(routeFacts) : OutgoingNeeds.Lacks(OutgoingMode.Translating, routeFacts);
         if (lacks == OutgoingLacks.None)
         {
-            // This route was requested after the saved engine choice. Honor it using the newly effective engine.
-            if (route.Engine != facts.Engine)
+            if (route.Attempt is null && route.Engine == preparedSelection)
+            {
+                ActivateRoute(route);
+            }
+            else if (preparingSelection is null && (route.Attempt is null || route.Engine != facts.Engine))
             {
                 PrepareRoute(route.IsTest, facts.Engine!);
             }
@@ -166,9 +173,22 @@ public sealed partial class DirectionsPart
         }
     }
 
+    private void ActivateRoute(PreparedRoute route)
+    {
+        preparingRoute = null;
+        if (route.IsTest)
+        {
+            ArmHeadphoneTest();
+        }
+        else
+        {
+            CommitSwitch(OutgoingMode.Translating);
+        }
+    }
+
     private void AbandonRoutePreparation()
     {
-        preparingRoute?.Attempt.Abandon();
+        preparingRoute?.Attempt?.Abandon();
         preparingRoute = null;
     }
 
@@ -192,5 +212,5 @@ public sealed partial class DirectionsPart
     private void RememberPreparation(StepFailure? failure) =>
         failedPreparation = failure is null ? null : new FailedPreparation(failure);
 
-    private sealed record PreparedRoute(bool IsTest, IEngine Engine, EnginePreparation Attempt);
+    private sealed record PreparedRoute(bool IsTest, IEngine Engine, EnginePreparation? Attempt);
 }

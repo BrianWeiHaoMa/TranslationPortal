@@ -162,28 +162,176 @@ public sealed class PreparedTransitionsTests
     }
 
     [Theory]
-    [InlineData("outgoing-mode")]
-    [InlineData("start-headphone-test")]
-    public async Task An_engine_choice_supersedes_an_earlier_mode_or_test_request(string routeIntent)
+    [InlineData("off", false, false)]
+    [InlineData("pass-through", false, false)]
+    [InlineData("off", true, false)]
+    [InlineData("off", false, true)]
+    [InlineData("off", true, true)]
+    public async Task A_ready_engine_choice_preserves_an_accepted_speech_route(
+        string priorMode, bool headphoneTest, bool oldEngineLosesReadiness)
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
         rig.MakeHeadphonesPresent();
         rig.PageLoaded();
-        using var route = rig.Local.HoldPreparation();
-        var arguments = routeIntent == "start-headphone-test" ? "{}" : """{"mode":"translating"}""";
-        rig.PageSays($$"""{"type":"intent","id":31,"name":"{{routeIntent}}","arguments":{{arguments}}}""");
-        var abandoned = await route.Entered.WaitAsync(WaitLimit);
+        Assert.True((bool)rig.PageAsks(priorMode)["accepted"]!);
+        using var oldRoute = rig.Local.HoldPreparation();
+        RequestSpeechRoute(rig, headphoneTest);
+        var obsolete = await oldRoute.Entered.WaitAsync(WaitLimit);
 
         rig.Gemini.SetReady(true);
         using var selection = rig.Gemini.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         await selection.Entered.WaitAsync(WaitLimit);
+        if (oldEngineLosesReadiness)
+        {
+            rig.Local.SetReady(false);
+        }
+
+        oldRoute.Finish(new StepFailure(FailureCause.EngineError, "Superseded preparation failed."));
+        rig.Hold();
+        Assert.True(obsolete.IsCancellationRequested);
+        Assert.Equal("local", Engine(rig.View));
+        Assert.Equal(priorMode, rig.Mode);
+        Assert.Equal(headphoneTest, (bool)rig.View["headphoneTest"]!["active"]!);
+        Assert.False((bool)rig.View["headphoneTest"]!["awaitingHold"]!);
+        Assert.Empty(rig.EntriesSent);
+
+        selection.Finish();
+        WaitForSpeechRoute(rig, headphoneTest);
+        Assert.Equal("gemini", Engine(rig.View));
+        rig.Hold();
+        Assert.IsType<RecognizeGiven>(Assert.Single(rig.Gemini.Steps).Given);
+        Assert.Empty(rig.Local.Steps);
+        Assert.Equal(headphoneTest, (bool)rig.Entry(1)["isTest"]!);
+        Assert.Null(rig.Entry(1)["failure"]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_failed_engine_preparation_for_an_accepted_speech_route_fails_the_first_utterance(bool headphoneTest)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        using var oldRoute = rig.Local.HoldPreparation();
+        RequestSpeechRoute(rig, headphoneTest);
+        await oldRoute.Entered.WaitAsync(WaitLimit);
+
+        rig.Gemini.SetReady(true);
+        using var selection = rig.Gemini.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        await selection.Entered.WaitAsync(WaitLimit);
+        var failure = new StepFailure(FailureCause.ProviderUnreachable, "The provider did not answer.");
+        selection.Finish(failure);
+        WaitForSpeechRoute(rig, headphoneTest);
+        rig.Hold();
+
+        var first = rig.Entry(1);
+        Assert.Equal("failed", (string?)first["outcome"]);
+        Assert.Equal("provider unreachable", (string?)first["failure"]?["cause"]);
+        Assert.Equal(failure.Sentence, (string?)first["failure"]?["sentence"]);
+        Assert.Equal(headphoneTest, (bool)first["isTest"]!);
+        Assert.Empty(rig.Gemini.Steps);
+        Assert.Empty(rig.ClipFrames());
+        Assert.Equal(1, rig.Gemini.PreparationCount);
+
+        if (headphoneTest)
+        {
+            rig.PageSays("""{"type":"intent","id":33,"name":"start-headphone-test","arguments":{}}""");
+        }
+
+        rig.Hold();
+        rig.Gemini.WaitForStep<RecognizeGiven>();
+        Assert.Equal(2, rig.Gemini.PreparationCount);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Returning_to_the_effective_engine_resumes_the_accepted_speech_route(bool headphoneTest)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        using var oldRoute = rig.Local.HoldPreparation();
+        RequestSpeechRoute(rig, headphoneTest);
+        var obsolete = await oldRoute.Entered.WaitAsync(WaitLimit);
+
+        rig.Gemini.SetReady(true);
+        using var selection = rig.Gemini.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        var withdrawn = await selection.Entered.WaitAsync(WaitLimit);
+        using var resumed = rig.Local.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
+        await resumed.Entered.WaitAsync(WaitLimit);
+        Assert.True(obsolete.IsCancellationRequested);
+        Assert.True(withdrawn.IsCancellationRequested);
+        selection.Finish();
+        oldRoute.Finish();
+        rig.Hold();
+        Assert.Equal("local", Engine(rig.View));
+        Assert.Equal("off", rig.Mode);
+        Assert.Empty(rig.EntriesSent);
+
+        resumed.Finish();
+        WaitForSpeechRoute(rig, headphoneTest);
+        rig.Hold();
+        Assert.IsType<RecognizeGiven>(Assert.Single(rig.Local.Steps).Given);
+        Assert.Empty(rig.Gemini.Steps);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Stopping_or_refusing_a_pending_speech_route_leaves_only_the_engine_choice(bool headphoneTest, bool refuses)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        using var oldRoute = rig.Local.HoldPreparation();
+        RequestSpeechRoute(rig, headphoneTest);
+        await oldRoute.Entered.WaitAsync(WaitLimit);
+
+        rig.Gemini.SetReady(true);
+        using var selection = rig.Gemini.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        var pending = await selection.Entered.WaitAsync(WaitLimit);
+        if (refuses)
+        {
+            rig.Gemini.SetReady(false);
+        }
+        else if (headphoneTest)
+        {
+            rig.PageSays("""{"type":"intent","id":32,"name":"cancel","arguments":{}}""");
+        }
+        else
+        {
+            Assert.True((bool)rig.PageAsks("off", id: 32)["accepted"]!);
+        }
+
         rig.Settle();
-        Assert.True(abandoned.IsCancellationRequested);
-        route.Finish(new StepFailure(FailureCause.EngineError, "Superseded preparation failed."));
+        if (refuses)
+        {
+            Assert.True(pending.IsCancellationRequested);
+            var view = headphoneTest ? rig.View["headphoneTest"]! : rig.View["outgoing"]!;
+            Assert.Contains("Enter an API key", view["setback"]?.ToJsonString() ?? "", StringComparison.Ordinal);
+            rig.Gemini.SetReady(true);
+        }
+        else
+        {
+            Assert.False(pending.IsCancellationRequested);
+        }
+
         selection.Finish();
         rig.WaitForView(view => Engine(view) == "gemini");
+        oldRoute.Finish();
         rig.Hold();
         Assert.Empty(rig.EntriesSent);
         Assert.Equal("off", rig.Mode);
@@ -242,4 +390,22 @@ public sealed class PreparedTransitionsTests
     }
 
     private static string? Engine(JsonObject view) => (string?)view["engine"]!["name"];
+
+    private static void RequestSpeechRoute(AppRig rig, bool headphoneTest)
+    {
+        if (headphoneTest)
+        {
+            rig.PageSays("""{"type":"intent","id":31,"name":"start-headphone-test","arguments":{}}""");
+            Assert.True((bool)rig.View["headphoneTest"]!["active"]!);
+        }
+        else
+        {
+            rig.Tap(KeyboardKey.F9);
+        }
+    }
+
+    private static void WaitForSpeechRoute(AppRig rig, bool headphoneTest) =>
+        rig.WaitForView(view => headphoneTest
+            ? (bool)view["headphoneTest"]!["awaitingHold"]!
+            : (string?)view["outgoing"]!["mode"] == "translating");
 }

@@ -57,7 +57,7 @@ public sealed partial class DirectionsPart : IDisposable
         this.startAudio = startAudio;
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
-        engineChanged = () => thread.Post(Reconsider);
+        engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(transcript, thread.Post, new OutgoingVoice(this), clips, PlayFailureSound, HeadphoneTestFinished);
         headphones = new Headphones(() => thread.NextPlace);
@@ -398,7 +398,7 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
-    private void Reconsider()
+    private void Reconsider(IEngine? preparedSelection = null)
     {
         AdoptMissingPendingEngine();
         var facts = Facts();
@@ -411,7 +411,7 @@ public sealed partial class DirectionsPart : IDisposable
             PlayWarningSound();
         }
 
-        ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None);
+        ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None, preparedSelection);
         RememberOutgoingStamp(clock.Now);
         Publish();
     }
