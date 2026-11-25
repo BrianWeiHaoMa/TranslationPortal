@@ -21,6 +21,7 @@ public sealed class ProgramTests
     [InlineData("tone", NoSuchEndpoint)]
     [InlineData("tone", NoSuchEndpoint, "--record", NoSuchEndpoint)]
     [InlineData("loopback", NoSuchProgram)]
+    [InlineData("calibrate", NoSuchProgram)]
     [InlineData("ducking", NoSuchEndpoint, NoSuchEndpoint, NoSuchProgram)]
     public void Each_mode_says_what_it_found_none_of_and_ends_with_success(params string[] words)
     {
@@ -40,6 +41,17 @@ public sealed class ProgramTests
         Assert.True(
             run.Output.Contains("Found no audio endpoint", StringComparison.Ordinal) || run.Output.Contains("VB-CABLE:", StringComparison.Ordinal),
             run.Output);
+        Assert.Empty(run.Errors);
+    }
+
+    [Fact]
+    public void Calibration_needs_time_to_measure_a_drop_and_return()
+    {
+        var run = RunProbe("calibrate", NoSuchProgram, "--seconds", "7");
+
+        Assert.Equal(ProbeExit.WrongUse, run.ExitCode);
+        Assert.Contains("at least 8 seconds", run.Output, StringComparison.Ordinal);
+        Assert.Contains("Usage: calibrate PROGRAM", run.Output, StringComparison.Ordinal);
         Assert.Empty(run.Errors);
     }
 

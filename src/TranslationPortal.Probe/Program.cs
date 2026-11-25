@@ -17,6 +17,7 @@ public static class Program
         ("microphone", MicrophoneMode.Usage, MicrophoneMode.Run),
         ("tone", ToneMode.Usage, ToneMode.Run),
         ("loopback", LoopbackMode.Usage, LoopbackMode.Run),
+        ("calibrate", LoopbackMode.CalibrationUsage, LoopbackMode.RunCalibration),
         ("ducking", DuckingMode.Usage, DuckingMode.Run),
     ];
 

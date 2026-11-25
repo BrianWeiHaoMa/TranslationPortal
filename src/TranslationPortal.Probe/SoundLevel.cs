@@ -6,6 +6,9 @@ namespace TranslationPortal.Probe;
 /// </summary>
 public sealed class SoundLevel
 {
+    /// <summary>An RMS below this, about -60 dBFS, is a silent program for the probe's comparisons.</summary>
+    public const double SilentRms = 0.001;
+
     public float Peak { get; private set; }
 
     public long Samples { get; private set; }
@@ -65,6 +68,10 @@ public sealed class SoundLevel
     /// <summary>An amplitude in decibels below full scale, as text: "-23.5 dBFS", or "silent".</summary>
     public static string Decibels(double amplitude) =>
         amplitude <= 0 ? "silent" : $"{20 * Math.Log10(amplitude),6:0.0} dBFS";
+
+    /// <summary>The change in decibels between a mean square and a positive reference mean square.</summary>
+    public static double DecibelChange(double meanSquare, double reference) =>
+        meanSquare <= 0 ? double.NegativeInfinity : 10 * Math.Log10(meanSquare / reference);
 
     /// <summary>A bar 30 characters wide for -60 to 0 dBFS, so a level can be watched as it moves.</summary>
     public static string Bar(double amplitude)

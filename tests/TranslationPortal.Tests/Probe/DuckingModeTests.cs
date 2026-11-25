@@ -49,6 +49,87 @@ public sealed class DuckingModeTests
         Assert.StartsWith("LOWERED", verdict, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_drop_inside_the_before_phase_cannot_be_attributed_to_opening_the_devices()
+    {
+        var before = Phase(0.01f, 0.01f, 0.01f, 0.01f, 0.01f, 0.0032f, 0.0032f, 0.0032f, 0.0032f, 0.0032f);
+        var during = Phase(Enumerable.Repeat(0.0032f, 10).ToArray());
+        var after = Phase(Enumerable.Repeat(0.01f, 10).ToArray());
+
+        var verdict = DuckingMode.Verdict(before, during, after);
+
+        Assert.StartsWith("No verdict", verdict, StringComparison.Ordinal);
+        Assert.Contains("before", verdict, StringComparison.Ordinal);
+        Assert.Contains("steadier sound", verdict, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0.02f)]
+    [InlineData(0f)]
+    public void A_drop_that_lingers_after_closing_is_lowered_when_the_sound_recovers(float lowered)
+    {
+        // Six seconds of restoration delay would make the whole after phase more than 3 dB quieter.
+        var before = Phase(Enumerable.Repeat(0.1f, 10).ToArray());
+        var during = Phase(Enumerable.Repeat(lowered, 10).ToArray());
+        var after = Phase(lowered, lowered, lowered, lowered, lowered, lowered, 0.1f, 0.1f, 0.1f, 0.1f);
+
+        var verdict = DuckingMode.Verdict(before, during, after);
+
+        Assert.StartsWith("LOWERED", verdict, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_dip_after_closing_is_not_delayed_recovery_if_sound_returned_before_closing()
+    {
+        var before = Phase(Enumerable.Repeat(0.1f, 10).ToArray());
+        var during = Phase(0.02f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f);
+        var after = Phase(0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.02f, 0.1f);
+
+        var verdict = DuckingMode.Verdict(before, during, after);
+
+        Assert.StartsWith("No verdict", verdict, StringComparison.Ordinal);
+        Assert.Contains("after phase", verdict, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(0.06f)]
+    [InlineData(0.07f)]
+    public void A_partly_recovered_second_can_precede_a_steady_return(float restoring)
+    {
+        var before = Phase(0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.08f);
+        var during = Phase(Enumerable.Repeat(0.02f, 10).ToArray());
+        var after = Phase(0.02f, 0.02f, 0.02f, restoring, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f);
+
+        Assert.StartsWith("LOWERED", DuckingMode.Verdict(before, during, after), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_drop_at_closing_can_be_hidden_by_the_final_whole_second()
+    {
+        var before = Phase(Enumerable.Repeat(0.1f, 10).ToArray());
+        var during = new DuckingPhase(10);
+        for (var second = 1; second < 10; second++)
+        {
+            during.Add(Second(0.02f));
+        }
+
+        // Both halves make a second at about 0.07849 RMS, but the final half is still lowered.
+        during.Add(Second(0.1f), Second(0.04817f));
+        var after = Phase(0.02f, 0.02f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f, 0.1f);
+
+        Assert.StartsWith("LOWERED", DuckingMode.Verdict(before, during, after), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Small_changes_between_seconds_still_allow_a_verdict()
+    {
+        var before = Phase(0.1f, 0.096f, 0.105f, 0.099f);
+        var during = Phase(0.096f, 0.1f, 0.102f, 0.098f);
+        var after = Phase(0.103f, 0.098f, 0.1f, 0.1f);
+
+        Assert.StartsWith("Not lowered", DuckingMode.Verdict(before, during, after), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData(0f, 0f, 0f)]
     [InlineData(0.1f, 0f, 0f)]
@@ -68,9 +149,12 @@ public sealed class DuckingModeTests
         gap.Add(Second(0.1f));
         var short_ = new DuckingPhase(3);
         short_.Add(Second(0.1f));
+        var missingClosingHalf = new DuckingPhase(1);
+        missingClosingHalf.Add(Second(0.1f), new SoundLevel());
 
         Assert.StartsWith("No verdict", DuckingMode.Verdict(Phase(0.1f, 0.1f, 0.1f), gap, Phase(0.1f, 0.1f, 0.1f)), StringComparison.Ordinal);
         Assert.StartsWith("No verdict", DuckingMode.Verdict(Phase(0.1f, 0.1f, 0.1f), short_, Phase(0.1f, 0.1f, 0.1f)), StringComparison.Ordinal);
+        Assert.StartsWith("No verdict", DuckingMode.Verdict(Phase(0.1f), missingClosingHalf, Phase(0.1f)), StringComparison.Ordinal);
     }
 
     /// <summary>A phase whose seconds each hold a steady sound of these amplitudes.</summary>

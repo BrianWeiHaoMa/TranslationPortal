@@ -13,9 +13,6 @@ public static class DuckingMode
 {
     public const string Usage = "ducking MICROPHONE HEADPHONES PROGRAM [--seconds 10]  does opening the devices lower PROGRAM's sound";
 
-    /// <summary>An RMS below this, about -60 dBFS, is a silent program.</summary>
-    public const double Silent = 0.001;
-
     /// <summary>Decibels a level must fall by to count as lowered. Windows' default lowers by 80%, about 14 dB.</summary>
     public const double Threshold = 3;
 
@@ -84,7 +81,7 @@ public static class DuckingMode
             }
 
             run.Out.WriteLine($"Opened and started through the app's edge: \"{microphone.Name}\", \"{headphones.Name}\", \"{cable.Name}\".");
-            during = Watch(run, capture, "while open", length);
+            during = Watch(run, capture, "while open", length, measureClosingLevel: true);
         }
         finally
         {
@@ -117,10 +114,8 @@ public static class DuckingMode
     }
 
     /// <summary>
-    /// The verdict from the program's level before, while, and after the devices were open. Lowered when the middle
-    /// phase as a whole, or its quietest second, is more than 3 dB below the phases around it. No verdict when a phase
-    /// was not measured every second, when the program was silent around the middle phase, or when its own level moved
-    /// by more than 3 dB between before and after, since then the middle phase cannot be compared.
+    /// Compares the whole open phase and its quietest second against steady sound before opening and after recovery.
+    /// A change of more than 3 dB within or between those baselines makes the reading inconclusive.
     /// </summary>
     public static string Verdict(DuckingPhase before, DuckingPhase during, DuckingPhase after)
     {
@@ -129,31 +124,40 @@ public static class DuckingMode
             return "No verdict: a phase had a second with nothing measured. Run again.";
         }
 
-        if (before.Level.Rms < Silent || after.Level.Rms < Silent)
+        if (before.Level.Rms < SoundLevel.SilentRms)
         {
-            return "No verdict: the program was silent before or after. Play a steady sound in it and run again.";
+            return "No verdict: the program was silent before opening. Play a steady sound and run again.";
         }
 
-        var unsteady = Math.Abs(Decibels(before.Level.MeanSquare, after.Level.MeanSquare));
-        if (unsteady > Threshold)
+        if (before.Spread > Threshold)
         {
-            return $"No verdict: the program's own level moved {unsteady:0.0} dB between before and after. Play a steadier sound and run again.";
+            return $"No verdict: the program's own level varied by {before.Spread:0.0} dB in the before phase. Play a steadier sound and run again.";
         }
 
-        var change = Decibels(during.Level.MeanSquare, (before.Level.MeanSquare + after.Level.MeanSquare) / 2);
-        var quietest = Decibels(during.Quietest, Math.Min(before.Quietest, after.Quietest));
+        // Windows can take a moment to restore the program's sound if it was still lowered at closing.
+        if (SoundLevel.DecibelChange(during.FinalMeanSquare, before.Quietest) < -Threshold)
+        {
+            var recoveredLevel = Math.Max(before.Level.MeanSquare, after.FinalMeanSquare);
+            after = after.AfterRecovery(recoveredLevel, Threshold);
+        }
+
+        var baselineChange = Math.Abs(SoundLevel.DecibelChange(after.Level.MeanSquare, before.Level.MeanSquare));
+        if (after.Level.Rms < SoundLevel.SilentRms || after.Spread > Threshold || baselineChange > Threshold)
+        {
+            return "No verdict: the after phase did not show steady sound at the starting level. Play a steadier sound and run again.";
+        }
+
+        var change = SoundLevel.DecibelChange(during.Level.MeanSquare, (before.Level.MeanSquare + after.Level.MeanSquare) / 2);
+        var quietest = SoundLevel.DecibelChange(during.Quietest, Math.Min(before.Quietest, after.Quietest));
         if (change < -Threshold)
         {
             return $"LOWERED: the program's sound fell {Amount(change)} while the devices were open.";
         }
 
         return quietest < -Threshold
-            ? $"LOWERED: the program's quietest second while the devices were open was {Amount(quietest)} below its quietest second around them."
+            ? $"LOWERED: the program's sound fell {Amount(quietest)} in its quietest second while the devices were open."
             : $"Not lowered: the program's sound changed {change:+0.0;-0.0;0.0} dB while the devices were open, its quietest second {quietest:+0.0;-0.0;0.0} dB (more than {Threshold:0} dB down would be lowered).";
     }
-
-    private static double Decibels(double meanSquare, double reference) =>
-        meanSquare <= 0 ? double.NegativeInfinity : 10 * Math.Log10(meanSquare / reference);
 
     private static string Amount(double change) => double.IsNegativeInfinity(change) ? "to silence" : $"by {-change:0.0} dB";
 
@@ -174,14 +178,35 @@ public static class DuckingMode
         return false;
     }
 
-    private static DuckingPhase Watch(ProbeRun run, ProgramCapture capture, string name, TimeSpan length)
+    private static DuckingPhase Watch(ProbeRun run, ProgramCapture capture, string name, TimeSpan length, bool measureClosingLevel = false)
     {
-        var phase = new DuckingPhase((int)length.TotalSeconds);
+        var seconds = (int)length.TotalSeconds;
+        var phase = new DuckingPhase(seconds);
+        var interval = TimeSpan.FromSeconds(1);
         _ = capture.TakeLevel();
-        for (var second = 1; second <= length.TotalSeconds && run.Wait(TimeSpan.FromSeconds(1)); second++)
+        for (var second = 1; second <= seconds; second++)
         {
+            // The final half-second preserves a dip at closing while the full second still counts for the verdict.
+            var split = measureClosingLevel && second == seconds;
+            var wait = split ? interval / 2 : interval;
+            if (!run.Wait(wait))
+            {
+                break;
+            }
+
             var level = capture.TakeLevel();
-            phase.Add(level);
+            SoundLevel? closingHalf = null;
+            if (split)
+            {
+                if (!run.Wait(wait))
+                {
+                    break;
+                }
+
+                closingHalf = capture.TakeLevel();
+            }
+
+            phase.Add(level, closingHalf);
             run.Out.WriteLine($"  {name,-10} {second,3} s  rms {SoundLevel.Decibels(level.Rms)} {SoundLevel.Bar(level.Rms)}");
         }
 
@@ -212,25 +237,55 @@ public static class DuckingMode
     }
 }
 
-/// <summary>One phase of the ducking check: the program's level over the whole phase and in its quietest second.</summary>
+/// <summary>Whole-phase and per-second levels for one phase of the ducking check.</summary>
 public sealed class DuckingPhase(int seconds)
 {
-    private int measured;
+    private readonly List<SoundLevel> measured = [];
     private bool empty;
+    private double loudest;
 
     public SoundLevel Level { get; } = new();
 
     /// <summary>The least mean square of any one second.</summary>
     public double Quietest { get; private set; } = double.MaxValue;
 
-    /// <summary>Every second of the phase was measured, and each had samples.</summary>
-    public bool Whole => measured == seconds && !empty;
+    public double Spread => -SoundLevel.DecibelChange(Quietest, loudest);
 
-    public void Add(SoundLevel second)
+    /// <summary>The final measured interval, which may be a half-second at closing.</summary>
+    public double FinalMeanSquare { get; private set; }
+
+    /// <summary>Every second of the phase was measured, and each had samples.</summary>
+    public bool Whole => measured.Count == seconds && !empty;
+
+    public void Add(SoundLevel level, SoundLevel? closingHalf = null)
     {
-        measured++;
-        empty |= second.Samples == 0;
-        Level.Combine(second);
-        Quietest = Math.Min(Quietest, second.MeanSquare);
+        empty |= level.Samples == 0 || closingHalf is { Samples: 0 };
+        FinalMeanSquare = (closingHalf ?? level).MeanSquare;
+        if (closingHalf is not null)
+        {
+            level.Combine(closingHalf);
+        }
+
+        measured.Add(level);
+        Level.Combine(level);
+        Quietest = Math.Min(Quietest, level.MeanSquare);
+        loudest = Math.Max(loudest, level.MeanSquare);
+    }
+
+    public DuckingPhase AfterRecovery(double reference, double threshold)
+    {
+        var recovery = measured.FindIndex(second => SoundLevel.DecibelChange(second.MeanSquare, reference) >= -threshold);
+        if (recovery <= 0)
+        {
+            return this;
+        }
+
+        var recovered = new DuckingPhase(seconds - recovery);
+        foreach (var second in measured.Skip(recovery))
+        {
+            recovered.Add(second);
+        }
+
+        return recovered;
     }
 }
