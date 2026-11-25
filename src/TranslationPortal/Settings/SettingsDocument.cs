@@ -51,6 +51,8 @@ public sealed record SettingsDocument
     /// <summary>From 0 (silent) to 1 (full), independent of the outgoing voice volume (G28).</summary>
     public double MonitorVolume { get; init; }
 
+    public int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);

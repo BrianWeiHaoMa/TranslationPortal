@@ -169,6 +169,9 @@ public sealed class SettingsStore
     public SettingsResult SetMonitorVolume(double volume) =>
         Change(document => document with { MonitorVolume = volume });
 
+    public SettingsResult SetRecentConversationLength(int length) =>
+        Change(document => document with { RecentConversationLength = length });
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);

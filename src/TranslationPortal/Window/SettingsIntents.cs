@@ -26,7 +26,7 @@ internal sealed class SettingsIntents : IDisposable
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
         };
-        RegisterOutgoingSettings(settings, directions);
+        RegisterSettingsAppliedByDirections(settings, directions);
         // File writes and their answers must make progress even when thread-pool work is backed up.
         worker = new Thread(SaveRequests) { IsBackground = true, Name = "Settings saves" };
         worker.Start();
@@ -110,21 +110,22 @@ internal sealed class SettingsIntents : IDisposable
         return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
     }
 
-    private void RegisterOutgoingSettings(SettingsStore settings, DirectionsPart directions)
+    private void RegisterSettingsAppliedByDirections(SettingsStore settings, DirectionsPart directions)
     {
         Register<OutgoingCaptureStyle>("set-outgoing-capture-style", "Capture style", OutgoingCaptureStyleNames.TryParse,
             settings.SetOutgoingCaptureStyle);
-        Register<int>("set-open-mic-pause", "Open mic pause length", TryMilliseconds, settings.SetOpenMicPauseMilliseconds);
-        Register<int>("set-open-mic-maximum", "Open mic maximum utterance length", TryMilliseconds, settings.SetOpenMicMaximumMilliseconds);
+        Register<int>("set-open-mic-pause", "Open mic pause length", TryNonNegativeInteger, settings.SetOpenMicPauseMilliseconds);
+        Register<int>("set-open-mic-maximum", "Open mic maximum utterance length", TryNonNegativeInteger, settings.SetOpenMicMaximumMilliseconds);
         Register<double>("set-outgoing-voice-volume", "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
         Register<double>("set-outgoing-original-volume", "Own voice volume", TryVolume, settings.SetOutgoingOriginalVolume);
         Register<double>("set-monitor-volume", "Monitor volume", TryVolume, settings.SetMonitorVolume);
+        Register<int>("set-recent-conversation-length", "Recent conversation length", TryNonNegativeInteger, settings.SetRecentConversationLength);
 
         void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
-            handlers.Add(name, intent => SaveOutgoingSetting(intent, label, parse, save, directions));
+            handlers.Add(name, intent => SaveAndApplySetting(intent, label, parse, save, directions));
     }
 
-    private static IntentAnswer SaveOutgoingSetting<T>(
+    private static IntentAnswer SaveAndApplySetting<T>(
         Intent intent, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save, DirectionsPart directions)
     {
         if (intent.Arguments.Count != 1 || !intent.Arguments.TryGetValue("value", out var value) || !parse(value, out var parsed))
@@ -143,8 +144,9 @@ internal sealed class SettingsIntents : IDisposable
         return IntentAnswer.Yes;
     }
 
-    private static bool TryMilliseconds(string value, out int parsed) =>
-        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed);
+    // NumberStyles.None still allows trailing nulls. The intent takes a string of digits.
+    private static bool TryNonNegativeInteger(string value, out int parsed) =>
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) && !value.Contains('\0');
 
     private static bool TryVolume(string value, out double parsed) =>
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed);

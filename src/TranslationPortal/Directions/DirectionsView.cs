@@ -83,6 +83,7 @@ public sealed record DirectionsView(
     internal ProfilesView Profiles { get; init; } = new([], null, null);
     internal string? SpeechDetectionFailure { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
+    internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
 }
 
 internal sealed record OutgoingSettingsView(

@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="engines.css">
 <link rel="stylesheet" href="profiles.css">
 <link rel="stylesheet" href="outgoing.css">
+<link rel="stylesheet" href="general.css">
 </head>
 <body>
 <div class="window">
@@ -41,6 +42,7 @@
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
+      <button type="button" class="button" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="microphone-level" id="session-microphone-reading" hidden>
@@ -198,6 +200,17 @@
           </div>
         </section>
       </section>
+      <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
+        <h1 id="general-title">General</h1>
+        <section class="general-card" aria-labelledby="recent-conversation-title">
+          <h2 id="recent-conversation-title">Recent conversation</h2>
+          <div class="general-setting">
+            <label for="recent-conversation-length">Length (utterances)</label>
+            <select id="recent-conversation-length" aria-describedby="recent-conversation-hint" disabled></select>
+          </div>
+          <p class="general-hint" id="recent-conversation-hint">Recent turns give later translations context. Choose 0 to keep the conversation empty.</p>
+        </section>
+      </section>
       <aside class="side">
         <section class="side-card" aria-label="Virtual microphone">
           <h2>Virtual microphone</h2>
@@ -209,6 +222,10 @@
           <p class="says" id="microphone-name"></p>
           <p class="capture-style-status" id="capture-style-status" role="status" hidden></p>
         </section>
+        <section class="side-card" data-panel="session-view" aria-label="Recent conversation">
+          <button type="button" class="button" id="empty-conversation" disabled>Empty recent conversation</button>
+          <p class="note" id="conversation-feedback" role="status" hidden></p>
+        </section>
       </aside>
     </div>
   </main>
@@ -218,6 +235,7 @@
 <script src="engines.js"></script>
 <script src="profiles.js"></script>
 <script src="outgoing.js"></script>
+<script src="general.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

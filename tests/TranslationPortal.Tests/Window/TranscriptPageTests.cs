@@ -59,6 +59,8 @@ public sealed class TranscriptPageTests
     [InlineData("nav-engines", true)]
     [InlineData("nav-outgoing", false)]
     [InlineData("nav-outgoing", true)]
+    [InlineData("nav-general", false)]
+    [InlineData("nav-general", true)]
     public void A_translation_above_newer_captures_is_in_view_when_acknowledged_on_settings(string openView, bool withNotices)
     {
         var capturingOnOutgoing = withNotices && openView == "nav-outgoing";

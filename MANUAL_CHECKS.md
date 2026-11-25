@@ -242,3 +242,15 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** both commands succeed and each summary shows tests passed, zero failed, and zero skipped.
 - **Failure:** the command errors, runs zero tests, or reports a failed or skipped test. Report the command error or the affected test name and reason.
 - **Settles:** storing and reopening the key under the signed-in account (G3, S6), and replacing, removing, and cleaning up after a simulated interrupted write (*State*, *Cloud key*).
+
+## Recent conversation controls during an outgoing call
+
+- **Needs:** a signed-in desktop, the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and a call app using CABLE Output with a far-end listener. Use invented speech.
+- **Do:**
+  1. In General set **Length (utterances)** to 8. Return to Session and enter Translating. Say 「友達のアヤが新しい青い傘を買った」 and wait until the call hears the whole translation. In a new hold say 「明日持ってくるそうだ」. Compare the listener's words with both transcript entries and note whether the second translation identifies Aya or the umbrella using the first turn.
+  2. Select **Empty recent conversation** and repeat just the second utterance. Check the earlier entries and the new translation. Switch to Off and select **Empty recent conversation** again.
+  3. In General set the length to 0. Enter Translating and say 「弟のレンが赤い自転車を買った」. Wait until it is voiced, then set the length to 3. Return to Session and say 「明日持ってくるそうだ」 again. Verify the earlier entries are still present. Close and restart TranslationPortal, then check Session and General.
+- **Pass:** Session confirms each empty action and retains all current-run entries, including both texts and playback results. The far end hears the words shown for each voiced entry. The context comparison succeeds when the second utterance draws on the earlier turn before emptying and no longer does so after emptying. Repeating it at length 3 does not bring Ren or the bicycle into the translation. General shows the saved lengths, and restart shows length 3 with an empty transcript and outgoing Off.
+- **Failure:** emptying drops transcript entries, the far end hears a different translation from the one shown, an empty action or length 0 carries the earlier topic into the repeated sentence, or restart loses the chosen length or shows old entries. If Gemini gives equally context-free wording to both versions, record the context comparison as inconclusive.
+- **Settles:** G17, G18, G23, G24 and L7/P7 for the outgoing controls.
+- **Waiting:** Product Done when 7 also needs the T3 volume-lowering check on the reference PC, working call-app capture and Listening, and a second ready engine with its models or key. Run the friend's question and the first-switch-after-restart steps when those are available.

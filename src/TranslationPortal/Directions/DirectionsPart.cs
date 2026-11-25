@@ -156,7 +156,7 @@ public sealed partial class DirectionsPart : IDisposable
         var engineBefore = document?.Engine;
         var takenAt = clock.Now;
         document = handed;
-        TakeConversationProfileChoice(before, handed);
+        TakeConversationSettings(before, handed);
         RememberOutgoingStamp(takenAt);
         if (handed.MonitorVolume != monitorBefore)
         {
@@ -517,6 +517,7 @@ public sealed partial class DirectionsPart : IDisposable
             Profiles = new(document.Profiles, document.SelectedProfileId, facts.Engine?.Languages),
             SpeechDetectionFailure = speechDetectionFailure,
             OutgoingSettings = OutgoingSettingsForView(document),
+            RecentConversationLength = document.RecentConversationLength,
         };
         if (view != lastView)
         {

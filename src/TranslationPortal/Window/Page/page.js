@@ -20,6 +20,8 @@
   const keyFeedback = document.getElementById('key-feedback');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
+  const emptyConversation = document.getElementById('empty-conversation');
+  const conversationFeedback = document.getElementById('conversation-feedback');
   const startTest = document.getElementById('start-headphone-test');
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
@@ -51,11 +53,13 @@
   // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
   const modeIntents = new Set();
   const testIntents = new Set();
+  const emptyConversationIntents = new Set();
   let nextIntent = 1;
   const audioDevices = makeAudioDevicesView(postIntent);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
   const outgoingSettings = makeOutgoingSettingsView(postIntent);
+  const general = makeGeneralView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -88,7 +92,12 @@
     for (const panel of viewPanels) {
       panel.hidden = panel.dataset.panel !== view;
     }
-    transcript.scrollTop = transcript.scrollHeight;
+    const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .translated');
+    if (pendingTranslation) {
+      revealTranslation(pendingTranslation);
+    } else {
+      transcript.scrollTop = transcript.scrollHeight;
+    }
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
 
@@ -193,6 +202,7 @@
     showSetback(refusal, outgoing.setback);
     showCaptureStyle(outgoing, view.outgoingSettings);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
+    emptyConversation.disabled = false;
     detectionFailure.hidden = !outgoing.speechDetectionFailure;
     detectionFailure.textContent = outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
@@ -213,19 +223,24 @@
     engines.show(view);
     profiles.show(view);
     outgoingSettings.show(view);
+    general.show(view);
     audioDevices.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
 
   function showAnswer(answer) {
-    if (profiles.answer(answer) || outgoingSettings.answer(answer)) {
+    if (profiles.answer(answer) || outgoingSettings.answer(answer) || general.answer(answer)) {
       if (!answer.accepted) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }
       return;
     }
     if (audioDevices.answer(answer) || engines.answer(answer)) {
+      return;
+    }
+    if (emptyConversationIntents.delete(answer.id)) {
+      showFeedback(conversationFeedback, { accepted: answer.accepted, text: answer.reason });
       return;
     }
     const covered = modeIntents.delete(answer.id) || (testIntents.delete(answer.id) && !testRefusal.hidden);
@@ -296,6 +311,11 @@
     return row;
   }
 
+  function revealTranslation(line) {
+    line.scrollIntoView({ block: 'start', container: 'nearest' });
+    line.scrollIntoView({ block: 'nearest' });
+  }
+
   // Shows the entry unless a later revision of it is already shown, then acknowledges the revision the page shows: the
   // acknowledgment follows the document showing it, so nothing is voiced that the page does not show (G18).
   function showEntry(entry) {
@@ -316,8 +336,7 @@
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
       const translation = row.querySelector('.translated');
       if (translation && !current?.row.querySelector('.translated')) {
-        translation.scrollIntoView({ block: 'start', container: 'nearest' });
-        translation.scrollIntoView({ block: 'nearest' });
+        revealTranslation(translation);
       } else if (row === transcript.lastElementChild) {
         transcript.scrollTop = transcript.scrollHeight;
       }
@@ -359,6 +378,7 @@
   }
 
   cancel.addEventListener('click', () => postIntent('cancel', {}));
+  emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', () => testIntents.add(postIntent('start-headphone-test', {})));
 
   webview.postMessage({ type: 'loaded' });

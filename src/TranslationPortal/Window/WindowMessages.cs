@@ -90,6 +90,12 @@ public static class WindowMessages
                 ["speechDetectionFailure"] = view.SpeechDetectionFailure,
             },
             ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
+            ["recentConversation"] = new JsonObject
+            {
+                ["length"] = view.RecentConversationLength,
+                ["minLength"] = SettingsRules.MinRecentConversationLength,
+                ["maxLength"] = SettingsRules.MaxRecentConversationLength,
+            },
             ["headphoneTest"] = new JsonObject
             {
                 ["active"] = view.HeadphoneTest.Active,

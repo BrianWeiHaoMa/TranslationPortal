@@ -28,6 +28,9 @@ public static class SettingsRules
 
     private const string HalfCharacter = "The text ends or breaks in half a character.";
 
+    internal static bool IsRecentConversationLengthValid(int length) =>
+        length is >= MinRecentConversationLength and <= MaxRecentConversationLength;
+
     /// <summary>Returns why the document breaks a rule, or null when it keeps them all.</summary>
     public static string? Check(SettingsDocument document)
     {
@@ -35,7 +38,10 @@ public static class SettingsRules
             ?? CheckHotkeys(document)
             ?? CheckChoices(document)
             ?? CheckCapture(document)
-            ?? CheckVolumes(document);
+            ?? CheckVolumes(document)
+            ?? (IsRecentConversationLengthValid(document.RecentConversationLength)
+                ? null
+                : $"The recent conversation length must be from {MinRecentConversationLength} to {MaxRecentConversationLength} utterances.");
     }
 
     private static string? CheckProfiles(SettingsDocument document)

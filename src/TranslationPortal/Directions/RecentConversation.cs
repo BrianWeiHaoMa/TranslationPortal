@@ -27,7 +27,7 @@ internal sealed class RecentConversation
 
     public void SetLength(int newLength)
     {
-        if (newLength is < SettingsRules.MinRecentConversationLength or > SettingsRules.MaxRecentConversationLength)
+        if (!SettingsRules.IsRecentConversationLengthValid(newLength))
         {
             throw new ArgumentOutOfRangeException(nameof(newLength));
         }
@@ -69,12 +69,17 @@ public sealed partial class DirectionsPart
 {
     private readonly RecentConversation conversation = new();
 
-    private void TakeConversationProfileChoice(SettingsDocument? before, SettingsDocument handed)
+    private void TakeConversationSettings(SettingsDocument? before, SettingsDocument handed)
     {
         // A save of the same profile changes its stamp and preserves the current conversation.
         if (before?.SelectedProfileId != handed.SelectedProfileId)
         {
             conversation.StartGeneration();
+        }
+
+        if (before?.RecentConversationLength != handed.RecentConversationLength)
+        {
+            conversation.SetLength(handed.RecentConversationLength);
         }
     }
 
@@ -86,6 +91,6 @@ public sealed partial class DirectionsPart
         }
 
         conversation.Empty();
-        return IntentAnswer.Yes;
+        return new(true, "Recent conversation emptied.");
     }
 }
