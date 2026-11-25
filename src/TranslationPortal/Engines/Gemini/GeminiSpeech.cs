@@ -158,7 +158,7 @@ internal sealed class GeminiSpeech(
 
         using var stream = await response.Content.ReadAsStreamAsync(abandon).ConfigureAwait(false);
         using var reply = await JsonDocument.ParseAsync(stream, StrictJson, abandon).ConfigureAwait(false);
-        return OutputParts(reply.RootElement) is { Count: > 0 } parts ? readResult(parts) : StepResult<T>.Failed(stepError);
+        return OutputParts(reply.RootElement) is { } parts ? readResult(parts) : StepResult<T>.Failed(stepError);
     }
 
     private static ByteArrayContent JsonContent(byte[] body)
@@ -196,15 +196,25 @@ internal sealed class GeminiSpeech(
             return null;
         }
 
-        var output = new List<JsonElement>();
+        // Keep a missing final model output distinct from an empty one.
+        List<JsonElement>? output = null;
+        var hasNullContent = false;
         foreach (var step in reply.GetProperty("steps").EnumerateArray())
         {
             switch (step.GetProperty("type").GetString())
             {
                 case "model_output":
-                    if (HasValue(step, "content"))
+                    if (!step.TryGetProperty("content", out var content))
                     {
-                        output.AddRange(step.GetProperty("content").EnumerateArray());
+                        output ??= [];
+                    }
+                    else if (content.ValueKind == JsonValueKind.Null)
+                    {
+                        hasNullContent = true;
+                    }
+                    else
+                    {
+                        (output ??= []).AddRange(content.EnumerateArray());
                     }
 
                     break;
@@ -215,14 +225,16 @@ internal sealed class GeminiSpeech(
                 case "processing_call":
                 case "processing_result":
                     // Interactions can report draft output before an intervening step.
-                    output.Clear();
+                    output = null;
+                    hasNullContent = false;
                     break;
                 default:
                     return null;
             }
         }
 
-        return output;
+        // Explicit null content makes an empty final output unusable for recognition.
+        return hasNullContent && output is { Count: 0 } ? null : output;
     }
 
     private static bool HasValue(JsonElement element, string property) =>
@@ -259,6 +271,11 @@ internal sealed class GeminiSpeech(
 
     private static StepResult<SynthesizedClip> ReadSynthesis(IReadOnlyList<JsonElement> parts, CancellationToken abandon)
     {
+        if (parts.Count == 0)
+        {
+            return StepResult<SynthesizedClip>.Failed(SynthesisError);
+        }
+
         for (var i = 0; i < parts.Count - 1; i++)
         {
             abandon.ThrowIfCancellationRequested();

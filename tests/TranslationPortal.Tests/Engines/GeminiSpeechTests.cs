@@ -39,6 +39,21 @@ public sealed class GeminiSpeechTests
         Assert.Null(result.Value);
     }
 
+    [Theory]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[]}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output"}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Draft."}]},{"type":"processing_result","call_id":"p"},{"type":"model_output","content":[]}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":null},{"type":"processing_result","call_id":"p"},{"type":"model_output","content":[]}]}""")]
+    public async Task ACompleteRecognitionWithEmptyModelOutputIsNoSpeech(string reply)
+    {
+        var sends = 0;
+        var result = await SpeechWith(reply, _ => sends++).Recognize([0.2f], Language.English, default);
+
+        Assert.Equal(1, sends);
+        Assert.Equal(FailureCause.NoSpeech, result.Failure?.Cause);
+        Assert.Null(result.Value);
+    }
+
     [Fact]
     public async Task SilenceAndAudioThatWillNotFitNeverSendAnUtterance()
     {
@@ -216,6 +231,16 @@ public sealed class GeminiSpeechTests
 
     [Theory]
     [InlineData("""{"status":"completed","steps":[]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"thought"}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[]},{"type":"processing_result","call_id":"p"}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":null}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[]},{"type":"model_output","content":null}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":null},{"type":"model_output","content":[]}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":{}}]}""")]
+    [InlineData("""{"status":"failed","steps":[{"type":"model_output","content":[]}]}""")]
+    [InlineData("""{"status":"incomplete","steps":[{"type":"model_output","content":[]}]}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[]}],"error":{"code":"blocked"}}""")]
+    [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[]}],"continuation_token":"more"}""")]
     [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"First"},{"type":"text"}]}]}""")]
     [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"\uD800"}]}]}""")]
     [InlineData("""{"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"Good"}]}],"continuation_token":"more"}""")]
@@ -226,6 +251,26 @@ public sealed class GeminiSpeechTests
         var result = await SpeechWith(reply).Recognize([0.2f], Language.English, default);
         Assert.Equal(FailureCause.EngineError, result.Failure?.Cause);
         Assert.Null(result.Value);
+    }
+
+    [Fact]
+    public async Task EmptyModelOutputCannotTranslateOrVoiceAnUtterance()
+    {
+        const string words = "Two doors.";
+        var sends = 0;
+        var speech = SpeechWith("""{"status":"completed","steps":[{"type":"model_output","content":[]}]}""", _ => sends++);
+
+        var translation = await speech.Translate(words, Language.English, Language.Japanese, "", [], default);
+        Assert.Equal(1, sends);
+        var synthesis = await speech.Synthesize(words, Language.English, "Kore", default);
+        Assert.Equal(2, sends);
+
+        Assert.Equal(FailureCause.EngineError, translation.Failure?.Cause);
+        Assert.Equal(FailureCause.EngineError, synthesis.Failure?.Cause);
+        Assert.DoesNotContain(words, translation.Failure!.Sentence, StringComparison.Ordinal);
+        Assert.DoesNotContain(words, synthesis.Failure!.Sentence, StringComparison.Ordinal);
+        Assert.Null(translation.Value);
+        Assert.Null(synthesis.Value);
     }
 
     [Fact]
