@@ -31,16 +31,24 @@ public sealed class DirectionsOwnershipTests
     }
 
     [Fact]
-    public void Directions_and_engines_write_no_file_and_log_nothing()
+    public void Directions_and_engines_limit_file_access_and_log_nothing()
     {
         var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
-        string[] writers = ["System.IO", "File.", "FileStream", "StreamWriter", "Console.", "Debug.", "Trace.", "ILogger", "EventLog"];
+        var keyOwner = Path.Combine(product, "Engines", "Gemini", "GeminiKeyFile.cs");
+        string[] fileAccess = ["System.IO", "File.", "FileStream", "StreamWriter"];
+        string[] diagnostics = ["Console.", "Debug.", "Trace.", "ILogger", "EventLog"];
+        var allMarkers = fileAccess.Concat(diagnostics).ToArray();
 
         var offending = new[] { "Directions", "Engines" }
             .SelectMany(part => Directory.EnumerateFiles(Path.Combine(product, part), "*.cs", SearchOption.AllDirectories))
-            .SelectMany(path => writers
-                .Where(writer => File.ReadAllText(path).Contains(writer, StringComparison.Ordinal))
-                .Select(writer => $"{Path.GetFileName(path)}: {writer}"))
+            .SelectMany(path =>
+            {
+                // R4 gives the key file owner an exception for the protected key and its replacement.
+                var markers = string.Equals(path, keyOwner, StringComparison.OrdinalIgnoreCase) ? diagnostics : allMarkers;
+                var source = File.ReadAllText(path);
+                return markers.Where(marker => source.Contains(marker, StringComparison.Ordinal))
+                    .Select(marker => $"{Path.GetFileName(path)}: {marker}");
+            })
             .ToList();
 
         Assert.Empty(offending);
