@@ -38,6 +38,8 @@ public static class HeadlessPage
 
     public static PageStep Reveal(string id) => new("reveal", id);
 
+    public static PageStep WithinViewport(string id) => new("within-viewport", id);
+
     public static PageRun Run(params PageStep[] steps) => Run(null, steps);
 
     public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), steps);
@@ -155,6 +157,11 @@ public static class HeadlessPage
             const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
             if (!control.contains(hit)) {
               throw new Error('Cannot scroll to #' + value);
+            }
+          } else if (kind === 'within-viewport') {
+            const box = document.getElementById(value).getBoundingClientRect();
+            if (box.width <= 0 || box.height <= 0 || box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) {
+              throw new Error('#' + value + ' does not fit in the viewport');
             }
           }
         }

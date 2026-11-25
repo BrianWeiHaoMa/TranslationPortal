@@ -469,7 +469,10 @@ public sealed partial class DirectionsPart : IDisposable
             microphoneView,
             DeviceView(AudioDevice.Headphones, document.Headphones, headphones.RunningEndpointId),
             new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName),
-            UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null));
+            UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null))
+        {
+            Profiles = new(document.Profiles, document.SelectedProfileId, facts.Engine?.Languages),
+        };
         if (view != lastView)
         {
             lastView = view;

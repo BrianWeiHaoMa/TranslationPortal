@@ -74,7 +74,10 @@ public sealed record DirectionsView(
     AudioDeviceView Microphone,
     AudioDeviceView Headphones,
     VirtualMicrophoneView VirtualMicrophone,
-    MicrophoneMeterView MicrophoneMeter);
+    MicrophoneMeterView MicrophoneMeter)
+{
+    internal ProfilesView Profiles { get; init; } = new([], null, null);
+}
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
 public interface IDirectionsListener

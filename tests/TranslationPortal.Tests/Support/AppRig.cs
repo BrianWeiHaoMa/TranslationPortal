@@ -33,9 +33,11 @@ public sealed class AppRig : IDisposable
     /// <param name="gemini">The Gemini stand-in, optionally with controllable key changes.</param>
     /// <param name="storage">A scratch folder owned by the test, for restarting over the same files.</param>
     /// <param name="openProductionKeys">Starts the executable's real Gemini registration with this key owner.</param>
+    /// <param name="withLocal">Registers a scripted local engine for checks that use it.</param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
-        ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null)
+        ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
+        bool withLocal = true)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
@@ -61,7 +63,7 @@ public sealed class AppRig : IDisposable
             AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
             Parts = openProductionKeys is null
-                ? RunningParts.Start(Clock, Settings, audio, hotkeys, [Local, Gemini], Host)
+                ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host)
                 : RunningParts.StartWithGemini(Clock, Settings, audio, hotkeys, openProductionKeys(folder.Path), Host);
         }
         catch

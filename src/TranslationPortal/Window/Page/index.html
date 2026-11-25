@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
 <link rel="stylesheet" href="engines.css">
+<link rel="stylesheet" href="profiles.css">
 </head>
 <body>
 <div class="window">
@@ -23,6 +24,10 @@
       </div>
     </div>
     <div class="spacer"></div>
+    <div class="status-group profile-summary">
+      <span class="status-label">Profile</span>
+      <span class="chip" id="active-profile"></span>
+    </div>
     <div class="status-group">
       <span class="status-label">Engine</span>
       <span class="chip engine"><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span></span>
@@ -33,6 +38,7 @@
       <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
+      <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="setbacks" id="setbacks" role="region" aria-label="Missing requirements" tabindex="0" hidden>
@@ -106,6 +112,43 @@
           </section>
         </div>
       </section>
+      <section class="profiles-view" id="profiles-view" data-panel="profiles-view" aria-labelledby="profiles-title" hidden>
+        <div class="profiles-heading">
+          <h1 id="profiles-title">Profiles</h1>
+          <button type="button" class="button" id="new-profile" disabled>New profile</button>
+        </div>
+        <p class="profile-note" id="profile-catalogue-note" hidden></p>
+        <p class="profile-note" id="profiles-empty" hidden>No profiles saved.</p>
+        <ul class="profile-list" id="profile-list"></ul>
+        <form class="profile-card profile-editor" id="profile-editor" autocomplete="off" hidden>
+          <h2 id="profile-editor-title">New profile</h2>
+          <label for="profile-name">Profile name</label>
+          <input type="text" id="profile-name" required>
+          <div class="profile-languages">
+            <label for="profile-user-language">Your language
+              <select id="profile-user-language" required></select>
+            </label>
+            <label for="profile-call-language">Call's language
+              <select id="profile-call-language" required></select>
+            </label>
+          </div>
+          <label for="profile-context">Context</label>
+          <textarea id="profile-context" rows="5" aria-describedby="profile-context-limit"></textarea>
+          <p class="profile-note" id="profile-context-limit"></p>
+          <div class="profile-actions">
+            <button type="submit" class="button profile-primary" id="save-profile">Save profile</button>
+            <button type="button" class="button" id="cancel-profile-edit">Cancel</button>
+          </div>
+        </form>
+        <section class="profile-card profile-delete" id="profile-delete" aria-labelledby="profile-delete-title" hidden>
+          <h2 id="profile-delete-title">Delete profile?</h2>
+          <p id="delete-profile-name"></p>
+          <div class="profile-actions">
+            <button type="button" class="button profile-danger" id="confirm-profile-deletion">Delete profile</button>
+            <button type="button" class="button" id="cancel-profile-deletion">Cancel</button>
+          </div>
+        </section>
+      </section>
       <aside class="side">
         <section class="side-card" aria-label="Virtual microphone">
           <h2>Virtual microphone</h2>
@@ -127,6 +170,7 @@
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>
+<script src="profiles.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

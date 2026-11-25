@@ -25,6 +25,8 @@ public sealed class ManualChecksTests
     [InlineData("Translating cue, failure sound, and the Session microphone level")]
     [InlineData("Monitoring the translated voice on real headphones")]
     [InlineData("A spoken test in headphones while outgoing is off")]
+    [InlineData("Fresh setup, Gemini translation in a call, and provider failure")]
+    [InlineData("Gemini key storage under the signed-in Windows account")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);

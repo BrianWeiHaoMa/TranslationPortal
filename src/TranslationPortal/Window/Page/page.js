@@ -22,6 +22,9 @@
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
+  const transcriptPane = document.getElementById('session-view');
+  const viewContent = transcriptPane.parentElement;
+  const side = viewContent.querySelector('.side');
   const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
   const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
   const microphoneName = document.getElementById('microphone-name');
@@ -49,6 +52,7 @@
   let nextIntent = 1;
   const audioDevices = makeAudioDevicesView(postIntent);
   const engines = makeEnginesView(postIntent);
+  const profiles = makeProfilesView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -68,8 +72,18 @@
         button.removeAttribute('aria-current');
       }
     }
+    // Show the same live transcript beside Profiles so changing settings cannot hide the words about to be voiced.
+    const profileView = view === 'profiles-view';
+    const destination = profileView ? side : viewContent;
+    if (transcriptPane.parentElement !== destination) {
+      destination.prepend(transcriptPane);
+    }
+    transcriptPane.classList.toggle('profile-transcript', profileView);
     for (const panel of viewPanels) {
-      panel.hidden = panel.dataset.panel !== view;
+      panel.hidden = panel.dataset.panel !== view && !(profileView && panel === transcriptPane);
+    }
+    if (!transcriptPane.hidden) {
+      transcript.scrollTop = transcript.scrollHeight;
     }
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
@@ -158,12 +172,19 @@
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     engines.show(view);
+    profiles.show(view);
     audioDevices.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
 
   function showAnswer(answer) {
+    if (profiles.answer(answer)) {
+      if (!answer.accepted) {
+        saveFeedback.scrollIntoView({ block: 'nearest' });
+      }
+      return;
+    }
     if (audioDevices.answer(answer) || engines.answer(answer)) {
       return;
     }
@@ -252,9 +273,9 @@
       }
       shown.set(entry.number, { revision: entry.revision, row });
       transcriptEmpty.hidden = true;
-      // The newest entry is kept in view, as the transcript scrolls.
+      // Scroll only the transcript, so incoming revisions leave the profile editor where the user put it.
       if (row === transcript.lastElementChild) {
-        row.scrollIntoView({ block: 'nearest' });
+        transcript.scrollTop = transcript.scrollHeight;
       }
     }
     webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });

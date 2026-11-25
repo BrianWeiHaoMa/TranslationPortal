@@ -67,7 +67,7 @@ public sealed class RunningParts
             var registered = engines.ToArray();
             directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), registered, host);
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
-            saving = new SettingsIntents(settings, audio!);
+            saving = new SettingsIntents(settings, audio!, directions);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
             host.Attach(directions, saving, keyChanges);
@@ -98,8 +98,9 @@ public sealed class RunningParts
         // Unsubscribing from Settings can wait for a write already in progress.
         audio.Shutdown();
         hotkeys.Shutdown();
-        directions.Dispose();
+        // The queued saves still need the Directions catalogue and must hand over their committed documents.
         saving.Dispose();
+        directions.Dispose();
         keyChanges?.WaitForCompletion();
     }
 }

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 
 namespace TranslationPortal.Window;
 
@@ -125,6 +126,7 @@ public static class WindowMessages
                 ["isLocal"] = view.EngineIsLocal,
                 ["savedName"] = view.SavedEngine.Name(),
             },
+            ["profiles"] = Profiles(view.Profiles),
         };
         return message.ToJsonString();
     }
@@ -147,6 +149,30 @@ public static class WindowMessages
             ["name"] = option.Name,
         })]),
     };
+
+    private static JsonObject Profiles(ProfilesView profiles) => new()
+    {
+        ["selectedId"] = profiles.SelectedId,
+        ["contextLimit"] = SettingsRules.MaxContextLength,
+        ["languages"] = new JsonArray([.. (profiles.Languages?.AsEnumerable() ?? []).Order().Select(language => (JsonNode)new JsonObject
+        {
+            ["id"] = language.Name(),
+            ["label"] = LanguageLabel(language),
+        })]),
+        ["items"] = new JsonArray([.. profiles.Items.Select(profile => (JsonNode)new JsonObject
+        {
+            ["id"] = profile.Id,
+            ["name"] = profile.Name,
+            ["userLanguage"] = profile.UserLanguage.Name(),
+            ["callLanguage"] = profile.CallLanguage.Name(),
+            ["languagePair"] = $"{LanguageLabel(profile.UserLanguage)} → {LanguageLabel(profile.CallLanguage)}",
+            ["context"] = profile.Context,
+        })]),
+    };
+
+    private static string LanguageLabel(Language language) => language == Language.MandarinChinese
+        ? "Mandarin Chinese"
+        : language.ToString();
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
@@ -230,9 +256,9 @@ public static class WindowMessages
         {
             return ReadMessage(JsonNode.Parse(json));
         }
-        catch (Exception e) when (e is JsonException or ArgumentException)
+        catch (Exception e) when (e is JsonException or ArgumentException or InvalidOperationException)
         {
-            // Not JSON, or an object naming a property twice, which the node only finds when it is first read.
+            // JSON nodes can discover duplicate or malformed property names only when first read.
             return null;
         }
     }
@@ -312,10 +338,17 @@ public static class WindowMessages
 
     private static bool TryString(JsonNode? node, out string value)
     {
-        if (node is JsonValue scalar && scalar.TryGetValue<string>(out var text))
+        try
         {
-            value = text;
-            return true;
+            if (node is JsonValue scalar && scalar.TryGetValue<string>(out var text))
+            {
+                value = text;
+                return true;
+            }
+        }
+        catch (InvalidOperationException)
+        {
+            // An escaped half of a supplementary character is rejected when the JSON string is first read.
         }
 
         value = "";
@@ -348,9 +381,9 @@ public static class WindowMessages
                 read[key] = text;
             }
         }
-        catch (ArgumentException)
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
         {
-            // An argument named twice.
+            // A duplicate or malformed argument name. The intent ID is still available for refusal.
             return false;
         }
 

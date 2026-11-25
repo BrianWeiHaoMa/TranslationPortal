@@ -10,7 +10,7 @@ Every entry has the same parts, and an entry added later keeps them:
 - **Failure:** what a failure shows, and what follows from it.
 - **Settles:** the specification lines the result decides (labels from `PRODUCT_SPECIFICATION.md` and `TECHNICAL_SPECIFICATION.md`).
 
-An entry marked **Waiting** cannot be made yet; it says what it waits for.
+A **Waiting** line names the steps that still need another control or part. The other steps can be run.
 
 ## Before any check
 
@@ -85,20 +85,19 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## A hotkey acting while a full-screen game has focus
 
-- **Needs:** a signed-in desktop; the app built; a game, or any full-screen program, that shows when it receives F9 (a key binding set to F9, or a chat box). The app's default hotkeys are F9 (pass-through) and F8 (push-to-talk).
+- **Needs:** a signed-in desktop; the app built; no selected profile; a game, or any full-screen program, that shows when it receives F9 (a key binding set to F9, or a chat box). The app's default hotkeys are F9 (pass-through) and F8 (push-to-talk).
 - **Do:**
   1. Start the app, then the game full screen, and press F9 in the game.
   2. Alt+Tab to the app's window.
   3. With the app's window focused, press F9 again.
   4. From a terminal on that desktop, at the repository root: `dotnet test --filter FullyQualifiedName~WindowsKeyboardEdgeTests --logger "console;verbosity=detailed"`.
-- **Pass:** the game reacted to F9 as usual; the app's window shows the switch to translating refused, every missing thing named with what to do about it, and the mode still Off (no engine exists yet, so translating always lacks one). Step 3 shows the same. In step 4 every test passes and the output has no line beginning "Not run".
+- **Pass:** the game reacted to F9 as usual; the app's window shows the switch to translating refused, every missing thing named with what to do about it, and the mode still Off. Step 3 shows the same. In step 4 every test passes and the output has no line beginning "Not run". The Gemini call check below exercises a successful switch and F8 while the game has focus.
 - **Failure:** the window shows no refusal (the key did not reach the app while another program had focus); the game did not get F9 (the app took the key away from it); a test fails, or a line beginning "Not run" on a desktop (the key could not be injected there).
 - **Settles:** G11 ("each acts whichever program has keyboard focus"), S3, the G8, G11 entry.
-- **Waiting:** holding F8 in the game, released when the key comes up, and the held speech translated, wait for an engine.
 
 ## The app's window, a second start, and closing
 
-- **Needs:** a signed-in desktop; the app built; for step 5, VB-CABLE and a program recording "CABLE Output".
+- **Needs:** a signed-in desktop with fresh TranslationPortal settings, the app built, and, for step 5, VB-CABLE and a program recording "CABLE Output".
 - **Do:**
   1. Start `TranslationPortal.exe`.
   2. Click Translating.
@@ -112,15 +111,15 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## The page's process ended, and the transcript coming back
 
-- **Needs:** a signed-in desktop; the app running.
+- **Needs:** a signed-in desktop and the devices, key and selected profile from steps 1–3 of the Gemini call check below. Restore the key if you have run the removal step.
 - **Do:**
-  1. In Task Manager's Processes tab, expand TranslationPortal, and end the WebView2 process that is the page (its renderer).
+  1. With Gemini ready, select Translating, voice two short utterances and note their order and playback status in Session. In Task Manager's Processes tab, expand TranslationPortal, and end the WebView2 process that is the page (its renderer).
   2. End the WebView2 manager (browser) process the same way.
   3. After each, search `%LOCALAPPDATA%\TranslationPortal\WebView2\` for `.dmp` files.
-- **Pass:** after step 1 the page comes back by itself showing the same state; after step 2 the window comes back and the app keeps running; step 3 finds no dump file left behind.
-- **Failure:** the window left blank, the app ending, or a dump file left behind (it would hold what the page showed, against N3). The app deletes such dumps itself, so a pass shows none is kept, not that none was ever written.
-- **Settles:** G18 ("if the main window fails, it shows the whole transcript again once it recovers"); for N3, that no failure dump is left.
-- **Waiting:** the transcript itself coming back whole, and a translation that was waiting when the page ended voiced only after it is shown again, wait for an engine: with none, nothing fills a transcript. The same for Cancel stopping a translation being voiced (G12).
+  4. End the renderer during another utterance while Session shows Recognizing or Translating, before the translated words appear. Check when the voice starts relative to the transcript coming back. If the translated words had already appeared, repeat with another utterance. In a separate trial, say a long sentence and use Cancel while its translation is audible.
+- **Pass:** after step 1 the page comes back by itself showing the same state and both transcript entries in order; after step 2 the window comes back with the transcript and the app keeps running; step 3 finds no dump file left behind. In step 4 the previously unseen words appear before their voice starts. If a configured lag limit expires during recovery, expect Not voiced and silence for that utterance. Use the default lag limit of none for the playback trial. Previously displayed words may be voiced during recovery. Cancel stops the long translation after already buffered sound and marks it Cut short.
+- **Failure:** the window left blank, the app ending, a translation played before its words first appeared, or a dump file left behind (it would hold what the page showed, against N3). The app deletes such dumps itself, so a pass shows none is kept, not that none was ever written.
+- **Settles:** G18 ("if the main window fails, it shows the whole transcript again once it recovers"), G12 for Cancel, and whether any failure dump is left (N3).
 
 ## Device choices, microphone level, and headphone test sound
 
@@ -145,11 +144,11 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 ## Translating cue, failure sound, and the Session microphone level
 
 - **Needs:** a signed-in desktop, ready engine, Japanese-to-English profile in push-to-talk, chosen microphone and headphones, VB-CABLE, and a call app using CABLE Output. Have someone at the far end listen, or record CABLE Output.
-- **Do:** With mode sounds on, focus a full-screen game and press F9 repeatedly. Return to Session in Translating and hold F8. Speak softly, then louder, then release. Switch to a configured cloud engine and interrupt the network before another held utterance. Repeat with mode sounds silenced, and try a switch to Translating from Off with the cloud key removed.
-- **Pass:** F9 brings the cue for the mode entered, and the translating cue differs from the pass-through and off cues. The Session meter moves during the hold and disappears at release. With mode sounds silenced, those three cues are quiet while the failed utterance and refused switch still have their separate headphone sounds. The failure is shown with its cause. None of the cues reaches CABLE Output.
+- **Do:** With mode sounds on, focus a full-screen game and press F9 repeatedly. Return to Session in Translating and hold F8. Speak softly, then louder, then release. With Gemini selected, interrupt the network before another held utterance. With the key removed and outgoing Off, try another switch to Translating.
+- **Pass:** F9 brings the cue for the mode entered, and the translating cue differs from the pass-through and off cues. The Session meter moves during the hold and disappears at release. The failed utterance and refused switch have separate headphone sounds. The failure is shown with its cause. None of the cues reaches CABLE Output.
 - **Failure:** an audible cue is missing or routed to the cable, the meter is stale or absent during capture, or the failed utterance plays or has no cause.
 - **Settles:** product Done when 10, G11, G19, G21, G30, G33.
-- **Waiting:** a real engine, profile controls and the mode-sounds setting control.
+- **Waiting:** repeat with mode sounds silenced once the mode-sounds setting has a control. The three mode cues should be quiet and the failure and warning should still play. Product check 10 also needs the cancel and incoming hotkey assignment controls and the incoming direction.
 
 ## Monitoring the translated voice on real headphones
 
@@ -158,7 +157,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** the headphones carry the same words in step with the cable, at the monitor volume even as the cable voice volume changes. Cancel stops both after their buffers drain. The cable keeps playing through a headphone unplug. A quick reconnect resumes at the current position without replaying the start.
 - **Failure:** the outputs disagree in content, noticeably separate in time, stop independently on cancel, or restart the monitored translation from the beginning. Changes to outgoing voice volume change the headphone copy.
 - **Settles:** product Done when 11, G12, G28.
-- **Waiting:** a real engine, profile controls and the monitor volume control.
+- **Waiting:** the monitor volume and outgoing voice volume controls.
 
 ## A spoken test in headphones while outgoing is off
 
@@ -168,15 +167,31 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   2. Start another test and cancel it while holding F8. Start again and switch to Pass-through while the English voice is playing.
   3. Switch to Off and start another test. Before holding F8, end the WebView2 renderer as in the page recovery check. When Session returns, inspect the transcript and cancel the still-armed test from the window.
   4. Disable VB-CABLE and run a test in Off. Unplug the headphones and try once more.
-- **Pass:** the Session meter follows the test hold. The English sentence plays once, in the selected English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test; switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose.
+- **Pass:** the Session meter follows the test hold. The English sentence plays once, in Gemini's default English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test; switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose.
 - **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result.
 - **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
-- **Waiting:** a real engine, profile controls and the voice chooser for testing the chosen voice.
+- **Waiting:** testing a user-chosen voice and hearing its sample need the voice chooser.
+
+## Fresh setup, Gemini translation in a call, and provider failure
+
+- **Needs:** a signed-in Windows 11 account with fresh TranslationPortal settings and no stored key, the app built, a microphone, headphones, VB-CABLE, and a call app such as Discord with a listener. Have an authorized Google AI Studio API key for the live checks and a candidate known to be invalid for the rejection check. Use invented sentences and contexts, and speakers or listeners who can judge English, Japanese and Mandarin Chinese. Live requests use the owner's provider account.
+- **Do:**
+  1. Open Audio Devices. Choose the microphone and headphones, watch the level as you speak and play the headphone test sound. In the call app choose the virtual microphone named by TranslationPortal and set the call app to transmit on voice activity. With outgoing Off, speak and have your listener check for silence.
+  2. In Engines enter the valid key and choose **Check and save key**. Check the verdict and masked ending. Select Gemini and restart. Submit the invalid candidate online and check the rejection. Disconnect the PC, submit the valid key again, and restart while offline. Check the stored mark, then reconnect.
+  3. In Profiles create a profile with Japanese as your language, English as the call language, and the context `My friend ミカ is always called Captain M in English.` Select it and check the name in the header. Create a second Japanese-to-English profile with empty context.
+  4. With a full-screen game focused, press F9 once. Hold F8 through a Japanese sentence naming ミカ with a pause in the middle, release, then speak again without holding F8. Check the listener's report against the transcript. Select the second profile and repeat. Select the first again, kill the app from Task Manager and restart. Verify both profiles, their languages and contexts, and the first selection. Press F9 and repeat the first hold.
+  5. Choose Off and run the spoken headphone test above. Re-enable both VB-CABLE devices and reconnect the headphones. Once TranslationPortal shows them again, create and select an English-to-Mandarin profile, enter Translating, and translate an English sentence. Check the Mandarin text and voice. Repeat with a Mandarin-to-Japanese profile to check Mandarin recognition and Japanese text and voice. For each pair, speak in the profile's user language and listen for a stock voice in the call language.
+  6. With outgoing Translating and Gemini ready, start a local recording of the virtual microphone to check the disconnected case. Disconnect this PC from the network, then hold F8, speak an invented sentence, and release. Wait for the failure, reconnect, and say a fresh sentence in a new hold.
+  7. With outgoing still Translating, open Engines and remove the key. Try to switch to Translating again. Restart and check that Gemini stays selected with no key, the devices and profiles stay selected, and the mode starts Off.
+- **Pass:** the window names the call input and the device checks work. The online key is Checked, survives restart with a masked ending, and stays stored after the invalid candidate is rejected. The offline entry is Unchecked and retains that mark after restart. The header shows Gemini · Cloud. F9 switches to Translating with its headphone cue. The call hears a single English clip after F8 release, hears neither the original speech nor the unheld speech, and hears the same translated words the transcript shows. The first profile produces “Captain M”, the second does without it, and the first profile works again after restart. The spoken test appears as Test and plays only in the headphones. The other pairs recognize their chosen languages and voice the translated text in the call language, in a stock voice. The disconnected utterance appears as Failed with the cause, plays the failure cue in the headphones and stays silent on the cable. After reconnect, the next hold voices once and the failed one never voices. Key removal sends outgoing to Off with the warning and the next switch is refused with the key remedy. The key stays absent on restart.
+- **Failure:** report the step and the observed verdict, mode, transcript status or routing behavior. Keep the key, masked ending and any private speech out of the report. If the provider refuses the valid candidate, resolve its access or quota before continuing with speech checks.
+- **Settles:** G1, G3, G4, G6–G8, G11, G16–G19, G21, G23, G29, G30, G33, P4 and the profile/context and cloud-failure checks in product Done when 3 and 5.
+- **Waiting:** product check 1's short open-mic limits need the open-mic settings. The offline local-engine checks need the local models. Product check 9 needs the separate incoming profile control and incoming direction.
 
 ## Gemini key storage under the signed-in Windows account
 
 - **Needs:** a signed-in Windows desktop and the .NET 10 SDK, with the build above complete. The tests use synthetic keys and run offline on a PC with or without audio devices.
-- **Do:** from a terminal on that desktop, run `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines` from the repository root.
-- **Pass:** the command succeeds and the summary shows tests passed, zero failed, and zero skipped.
+- **Do:** from a terminal on that desktop, run `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines` and `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Start.GeminiRegistrationTests` from the repository root.
+- **Pass:** both commands succeed and each summary shows tests passed, zero failed, and zero skipped.
 - **Failure:** the command errors, runs zero tests, or reports a failed or skipped test. Report the command error or the affected test name and reason.
 - **Settles:** storing and reopening the key under the signed-in account (G3, S6), and replacing, removing, and cleaning up after a simulated interrupted write (*State*, *Cloud key*).

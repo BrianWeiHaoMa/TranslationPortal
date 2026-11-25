@@ -1,0 +1,63 @@
+.profile-summary { flex: 0 1 10rem; }
+.profile-summary .chip {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 30px;
+}
+.profiles-view { min-height: 0; overflow-y: auto; padding: 2px 2px 12px; }
+.profiles-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+.profiles-heading h1 { margin: 0; font-size: 20px; }
+.profile-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.profile-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.profile-card.is-selected { border-color: var(--teal); }
+.profile-card h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+.profile-card h2 + .profile-note { margin: 4px 0 0; }
+.profile-note { color: var(--text-2); font-size: 13px; }
+.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.profile-editor, .profile-delete { margin-top: 12px; }
+.profile-editor { display: grid; gap: 8px; }
+.profile-languages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.profile-languages label { display: grid; gap: 6px; }
+.profile-editor :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.profile-editor textarea { resize: vertical; }
+.profile-editor :is(input, select, textarea):focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.profile-primary { background: var(--teal-fill); color: var(--teal-ink); }
+.profile-danger { border-color: var(--red); color: var(--red); }
+.profile-delete p { margin-top: 8px; overflow-wrap: anywhere; }
+.side > .profile-transcript { flex: 1 1 18rem; min-height: 11rem; padding: 12px; }
+.profile-transcript .entry { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.profile-transcript .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
+@media (max-width: 1000px) {
+  .status .engine { min-width: 0; }
+  .status-label .now { white-space: normal; }
+}
+@media (max-width: 740px) {
+  .window { grid-template-rows: auto minmax(0, 1fr); }
+  .status {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) max-content;
+    gap: 8px 12px;
+    padding: 8px 14px;
+  }
+  .status .brand { grid-column: 1 / -1; }
+  .status .spacer { display: none; }
+}

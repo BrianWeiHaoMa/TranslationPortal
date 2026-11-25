@@ -1,0 +1,274 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Engines;
+using TranslationPortal.Hotkeys;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Window;
+
+public sealed class ProfileIntentTests
+{
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+
+    [Fact]
+    public void Page_creates_and_selects_separately_and_reopens_the_saved_profiles()
+    {
+        using var storage = new ScratchFolder();
+        using (var app = new AppRig(storage: storage))
+        {
+            app.PageLoaded();
+            Assert.True(Ask(app, 1, "create-profile", Fields("First", "ja", "en", "One")));
+            var first = Assert.Single(app.Settings.Current.Profiles);
+            Assert.Null(app.Settings.Current.SelectedProfileId);
+            Assert.True(Ask(app, 2, "create-profile", Fields("Second", "en", "zh", "Two")));
+            var second = app.Settings.Current.Profiles[1];
+            Assert.True(Ask(app, 3, "select-profile", Target(second.Id)));
+            Assert.True(Ask(app, 4, "edit-profile", Fields("Second revised", "en", "ja", "Changed", second.Id)));
+            Assert.Equal(first, app.Settings.Current.Profiles[0]);
+            Assert.Equal(second.Id, app.Settings.Current.SelectedProfileId);
+        }
+
+        using var reopened = new AppRig(storage: storage);
+        reopened.PageLoaded();
+        var profiles = reopened.View["profiles"]!;
+        Assert.Equal("First", (string?)profiles["items"]![0]!["name"]);
+        var selected = profiles["items"]![1]!;
+        Assert.Equal((string?)selected["id"], (string?)profiles["selectedId"]);
+        Assert.Equal("Second revised", (string?)selected["name"]);
+        Assert.Equal("Changed", (string?)selected["context"]);
+        Assert.Equal("en", (string?)selected["userLanguage"]);
+        Assert.Equal("ja", (string?)selected["callLanguage"]);
+    }
+
+    [Fact]
+    public void Deleting_the_selected_profile_turns_translating_off_with_the_warning_and_remedy()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        var headphones = app.MakeHeadphonesPresent();
+        app.PageLoaded();
+        var selected = app.Settings.Current.SelectedProfile!;
+        Assert.True(Ask(app, 1, "create-profile", Fields("Other", "en", "ja", "")));
+        Assert.True(Ask(app, 5, "create-profile", Fields("Keep", "zh", "en", "")));
+        app.Tap(KeyboardKey.F9);
+        app.Advance(TimeSpan.FromSeconds(1));
+        var from = headphones.HandedToEveryStream.Length;
+        Assert.True(Ask(app, 2, "delete-profile", Target(app.Settings.Current.Profiles[1].Id)));
+        Assert.Equal("translating", app.Mode);
+        Assert.Equal(selected.Id, (string?)app.View["profiles"]!["selectedId"]);
+        Assert.True(app.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        app.Settle();
+        var page = HeadlessPage.Run(HeadlessPage.Deliver(app.View.ToJsonString()), HeadlessPage.Click("nav-profiles"));
+        Assert.True(page.IsShown("own-voice"));
+        Assert.Equal(selected.Name, page.TextOf("active-profile"));
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.All(headphones.HandedToEveryStream[from..], sample => Assert.Equal(0f, sample));
+
+        Assert.True(Ask(app, 3, "delete-profile", Target(selected.Id)));
+        Assert.Equal("off", app.Mode);
+        Assert.Equal("Keep", Assert.Single(app.Settings.Current.Profiles).Name);
+        Assert.Null(app.View["profiles"]!["selectedId"]);
+        var setback = app.View["outgoing"]!["setback"]!;
+        Assert.False((bool)setback["refused"]!);
+        var item = Assert.Single(setback["items"]!.AsArray())!;
+        Assert.Equal("profile", (string?)item["lack"]);
+        Assert.Contains("select one", (string)item["remedy"]!, StringComparison.Ordinal);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.Contains(headphones.HandedToEveryStream[from..], sample => sample != 0f);
+        Assert.Empty(app.ClipFrames());
+        Assert.False((bool)app.PageAsks("translating", 4)["accepted"]!);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Failed_profile_saves_keep_the_list_selection_and_running_mode(bool blockReplace)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Tap(KeyboardKey.F9);
+        var prior = app.Settings.Current;
+        using (blockReplace
+            ? File.Open(Path.Combine(app.Settings.Folder, SettingsStore.FileName), FileMode.Open, FileAccess.Read, FileShare.Read)
+            : app.DenyCreatingSettingsFiles())
+        {
+            Assert.False(Ask(app, 1, "create-profile", Fields("Unsaved", "en", "ja", "")));
+            Assert.False(Ask(app, 2, "delete-profile", Target(prior.SelectedProfileId!)));
+        }
+
+        app.PageFails();
+        var since = app.Sent.Count;
+        app.PageLoaded();
+        var recovered = HeadlessPage.Run([.. app.Sent.Skip(since).Select(HeadlessPage.Deliver), HeadlessPage.Click("nav-profiles")]);
+        Assert.True(recovered.IsShown("save-feedback"));
+        Assert.Contains("could not be saved", recovered.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.Equal("translating", app.Mode);
+        Assert.Same(prior, app.Settings.Current);
+        Assert.Equal(prior.SelectedProfileId, (string?)app.View["profiles"]!["selectedId"]);
+        Assert.Single(app.View["profiles"]!["items"]!.AsArray());
+    }
+
+    [Fact]
+    public void The_host_counts_utf16_and_refuses_bad_pairs_and_malformed_arguments()
+    {
+        using var app = new AppRig();
+        app.Local.SetLanguages(Language.English, Language.Japanese);
+        app.PageLoaded();
+        var context = new string('x', 1998) + "🎧";
+        Assert.True(Ask(app, 1, "create-profile", Fields("At limit", "ja", "en", context)));
+        Assert.False(Ask(app, 2, "create-profile", Fields("Over limit", "ja", "en", context + "x")));
+        Assert.False(Ask(app, 3, "create-profile", Fields("Unsupported user language", "zh", "en", "")));
+        Assert.False(Ask(app, 4, "create-profile", Fields("Unsupported call language", "en", "zh", "")));
+        Assert.False(Ask(app, 5, "create-profile", Fields("Unknown language", "JA", "en", "")));
+        Assert.False(Ask(app, 6, "edit-profile", Fields("Missing target", "ja", "en", "", "missing")));
+        Assert.False(Ask(app, 7, "create-profile", new JsonObject { ["name"] = "Missing fields" }));
+        Assert.False(Ask(app, 8, "select-profile", new JsonObject { ["id"] = 42 }));
+        Assert.Equal(context, Assert.Single(app.Settings.Current.Profiles).Context);
+        Assert.Null(app.Settings.Current.SelectedProfileId);
+    }
+
+    [Theory]
+    [InlineData("\"context\":\"\\ud83d\"")]
+    [InlineData("\"\\ud83d\":\"context\"")]
+    public void A_half_character_in_a_page_submission_is_refused(string brokenMember)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        app.PageSays($$$"""
+            {"type":"intent","id":1,"name":"create-profile","arguments":{"name":"Broken","userLanguage":"ja","callLanguage":"en",{{{brokenMember}}}}}
+            """);
+        Assert.False((bool)Answer(app, 1)!["accepted"]!);
+        Assert.Empty(app.Settings.Current.Profiles);
+    }
+
+    [Fact]
+    public void The_window_confirms_a_profile_edit_after_the_saved_profile_governs_the_next_hold()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Tap(KeyboardKey.F9);
+        var selected = app.Settings.Current.SelectedProfile!;
+        var changed = Fields(selected.Name, "ja", "en", "New context", selected.Id);
+        using var takingDocument = new ManualResetEventSlim();
+        using var allowDocument = new ManualResetEventSlim();
+        var reads = 0;
+        app.Local.ReadingLanguages = () =>
+        {
+            // The save first reads the catalogue, then Directions reads it at the new stamp for the committed document.
+            if (++reads == 2)
+            {
+                takingDocument.Set();
+                allowDocument.Wait();
+            }
+        };
+        try
+        {
+            app.WindowThread.Run(() => app.Host.Receive(Message(1, "edit-profile", changed)));
+            Assert.True(takingDocument.Wait(WaitLimit), "Directions did not take the saved document.");
+            Assert.Equal("New context", app.Settings.Current.SelectedProfile?.Context);
+            app.WindowThread.Drain();
+            Assert.Null(Answer(app, 1));
+        }
+        finally
+        {
+            allowDocument.Set();
+        }
+
+        Assert.True(SpinWait.SpinUntil(() => Answer(app, 1) is not null, WaitLimit), "No answer to the edit.");
+        var delivered = app.Sent.Select(text => JsonNode.Parse(text)!.AsObject()).ToList();
+        var newView = delivered.FindIndex(message => (string?)message["type"] == "view"
+            && message["profiles"]!["items"] is JsonArray { Count: > 0 } profiles
+            && (string?)profiles[0]!["context"] == "New context");
+        var answer = delivered.FindIndex(message => (string?)message["type"] == "answer" && (long?)message["id"] == 1);
+        Assert.InRange(newView, 0, answer - 1);
+        app.Hold();
+        app.Steps.EndRecognize("Synthetic speech");
+        Assert.Equal("New context", Assert.Single(app.Steps.Given<TranslateGiven>()).Context);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_queued_edit_validates_against_the_engine_effective_when_it_reaches_the_save(bool stillOffered)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        var selected = app.Settings.Current.SelectedProfile!;
+        app.Gemini.SetLanguages(stillOffered ? [Language.English, Language.Japanese] : [Language.English, Language.MandarinChinese]);
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        using var preparation = app.Gemini.HoldPreparation();
+        app.PageChoosesEngine(EngineName.Gemini, 1);
+        await preparation.Entered.WaitAsync(WaitLimit);
+        Assert.Equal("local", (string?)app.View["engine"]!["name"]);
+        Assert.True(Ask(app, 2, "edit-profile", Fields(selected.Name, "ja", "en", "While Local is effective", selected.Id)));
+
+        using var entered = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var headphones = app.Edge.AddHeadphones();
+        using var subscription = app.Settings.Subscribe(document =>
+        {
+            if (document.Headphones?.Id == headphones.Endpoint.Id)
+            {
+                entered.Set();
+                release.Wait();
+            }
+        });
+        try
+        {
+            app.WindowThread.Run(() => app.Host.Receive(Message(3, "choose-headphones", new JsonObject { ["endpointId"] = headphones.Endpoint.Id })));
+            Assert.True(entered.Wait(WaitLimit), "The earlier save never reached Settings.");
+            app.WindowThread.Run(() => app.Host.Receive(Message(4, "edit-profile", Fields(selected.Name, "ja", "en", "Queued edit", selected.Id))));
+            preparation.Finish();
+            app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        }
+        finally
+        {
+            release.Set();
+        }
+
+        Assert.True(SpinWait.SpinUntil(() => Answer(app, 4) is not null, WaitLimit), "No answer to the queued edit.");
+        Assert.Equal(stillOffered, (bool)Answer(app, 4)!["accepted"]!);
+        Assert.Equal(stillOffered ? "Queued edit" : "While Local is effective", app.Settings.Current.SelectedProfile?.Context);
+        if (!stillOffered)
+        {
+            Assert.False((bool)app.PageAsks("translating", 5)["accepted"]!);
+            Assert.Contains("engine-language", app.View["outgoing"]!["setback"]!["items"]!.AsArray().Select(item => (string?)item!["lack"]));
+        }
+    }
+
+    private static bool Ask(AppRig app, long id, string name, JsonObject arguments)
+    {
+        app.PageSays(Message(id, name, arguments));
+        app.Settle();
+        return (bool)Answer(app, id)!["accepted"]!;
+    }
+
+    private static JsonObject? Answer(AppRig app, long id) =>
+        app.Sent.Select(text => JsonNode.Parse(text)!.AsObject()).SingleOrDefault(message =>
+            (string?)message["type"] == "answer" && (long?)message["id"] == id);
+
+    private static string Message(long id, string name, JsonObject arguments) =>
+        new JsonObject { ["type"] = "intent", ["id"] = id, ["name"] = name, ["arguments"] = arguments }.ToJsonString();
+
+    private static JsonObject Target(string id) => new() { ["id"] = id };
+
+    private static JsonObject Fields(string name, string userLanguage, string callLanguage, string context, string? id = null)
+    {
+        var fields = new JsonObject
+        {
+            ["name"] = name,
+            ["userLanguage"] = userLanguage,
+            ["callLanguage"] = callLanguage,
+            ["context"] = context,
+        };
+        if (id is not null)
+        {
+            fields["id"] = id;
+        }
+
+        return fields;
+    }
+}
