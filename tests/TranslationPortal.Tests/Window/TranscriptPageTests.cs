@@ -52,6 +52,61 @@ public sealed class TranscriptPageTests
         Assert.Equal("Two enemies on the right", page.TextOf("entry-1-translated"));
     }
 
+    [Theory]
+    [InlineData("nav-audio-devices", false)]
+    [InlineData("nav-engines", false)]
+    [InlineData("nav-audio-devices", true)]
+    [InlineData("nav-engines", true)]
+    public void A_translation_above_newer_captures_is_in_view_when_acknowledged_on_settings(string openView, bool withNotices)
+    {
+        var translated = withNotices ? "Gather at the door now."
+            : "Gather at the north entrance when the doors open. Leave the equipment in the truck and tell the night crew we will be back after lunch.";
+        using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
+        rig.MakeEverythingPresent();
+        rig.PageLoaded();
+        if (withNotices)
+        {
+            Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+            rig.PageSays(AppRig.EnterGeminiKey(40, "synthetic-key-only-for-tests"));
+            rig.PageSays("""
+                {"type":"intent","id":41,"name":"create-profile","arguments":{
+                    "name":"Second profile","userLanguage":"ja","callLanguage":"en","context":""}}
+                """);
+        }
+
+        rig.Tap(KeyboardKey.F9);
+        var openedAt = rig.Sent.Count;
+        rig.Hold();
+        rig.Steps.EndRecognize("ドアに集まって");
+        for (var capture = 0; capture < 4; capture++)
+        {
+            rig.Hold();
+        }
+
+        rig.Steps.EndTranslate(translated);
+        rig.Steps.EndSynthesize();
+        rig.Advance(Second);
+        Assert.Empty(rig.ClipFrames());
+
+        var page = RunAtSize(800, 560, [.. rig.Sent.Take(openedAt).Select(Deliver), Click(openView), .. rig.Sent.Skip(openedAt).Select(Deliver)]);
+        Assert.Equal([1, 2, 3, 4, 5], page.RowNumbers());
+        if (withNotices)
+        {
+            Assert.True(page.IsShown("own-voice"));
+            Assert.True(page.IsShown("key-feedback"));
+            Assert.True(page.IsShown("save-feedback"));
+        }
+
+        Assert.Equal(translated, page.TextOf("entry-1-translated"));
+        var acknowledged = page.AcknowledgmentIndex(1, (int)rig.Entry(1)["revision"]!);
+        Assert.True(page.TranslationVisibleWhenPosted[acknowledged], "The acknowledged translation is clipped.");
+
+        rig.PageSays(page.Posted[acknowledged]);
+        rig.Advance(Second);
+        Assert.NotEmpty(rig.ClipFrames());
+        Assert.Equal("voiced", (string?)rig.Entry(1)["outcome"]);
+    }
+
     [Fact]
     public void Revisions_and_entries_sent_again_leave_one_row_per_number_in_order_showing_the_latest()
     {

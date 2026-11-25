@@ -43,9 +43,6 @@
 .profile-primary { background: var(--teal-fill); color: var(--teal-ink); }
 .profile-danger { border-color: var(--red); color: var(--red); }
 .profile-delete p { margin-top: 8px; overflow-wrap: anywhere; }
-.side > .profile-transcript { flex: 1 1 18rem; min-height: 11rem; padding: 12px; }
-.profile-transcript .entry { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.profile-transcript .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 @media (max-width: 1000px) {
   .status .engine { min-width: 0; }
   .status-label .now { white-space: normal; }

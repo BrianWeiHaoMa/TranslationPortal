@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
 namespace TranslationPortal.Tests.Support;
@@ -9,7 +10,7 @@ namespace TranslationPortal.Tests.Support;
 /// The page's shipped files run in headless Microsoft Edge with the check in the host's place: each step delivers a
 /// message as the host's text (as <c>PostWebMessageAsJson</c> does) or clicks a button, and the run gives back the
 /// document as the page left it and every message the page posted, as JSON text (as <c>WebMessageAsJson</c> gives it),
-/// each with the document's text at the moment the page posted it.
+/// each with the document's rendered text at the moment the page posted it.
 /// The page's own files are copied unchanged; the run adds only a script before the page's that stands in for
 /// <c>window.chrome.webview</c>, and one after it that takes the steps.
 /// </summary>
@@ -68,11 +69,14 @@ public static class HeadlessPage
         Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
         var shown = Regex.Match(dom, "<pre id=\"stand-in-shown\">(.*?)</pre>", RegexOptions.Singleline);
-        var shownWhenPosted = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(shown.Groups[1].Value))!;
+        var displayWhenPosted = JsonSerializer.Deserialize<PostDisplay[]>(WebUtility.HtmlDecode(shown.Groups[1].Value))!;
         var controls = Regex.Match(dom, "<pre id=\"stand-in-controls\">(.*?)</pre>", RegexOptions.Singleline);
         var state = JsonSerializer.Deserialize<ControlState>(WebUtility.HtmlDecode(controls.Groups[1].Value))!;
-        return new PageRun(dom[..posted.Index], messages, shownWhenPosted, state.VisibleIds, state.SelectedValues, state.FieldValues);
+        return new PageRun(dom[..posted.Index], messages, displayWhenPosted.Select(post => post.Text).ToArray(),
+            displayWhenPosted.Select(post => post.TranslationVisible).ToArray(), state.VisibleIds, state.SelectedValues, state.FieldValues);
     }
+
+    private sealed record PostDisplay(string Text, bool TranslationVisible);
 
     private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues, Dictionary<string, string> FieldValues);
 
@@ -110,16 +114,32 @@ public static class HeadlessPage
     }
 
     // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the
-    // document's text as it was when the page posted it.
+    // document's rendered text as it was when the page posted it.
     private const string HostStandIn = """
         'use strict';
         window.standInPosted = [];
         window.standInShown = [];
         (() => {
+          function translationVisible(message) {
+            const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
+            if (!line) {
+              return false;
+            }
+            const text = document.createRange();
+            text.selectNodeContents(line);
+            // A visible fragment can leave the rest of a wrapped translation clipped.
+            const boxes = Array.from(text.getClientRects()).filter((box) => box.width > 0 && box.height > 0);
+            return boxes.length > 0 && boxes.every((box) => {
+              const inset = 0.5;
+              return [box.left + inset, box.right - inset].every((x) =>
+                [box.top + inset, box.bottom - inset].every((y) =>
+                  line.contains(document.elementFromPoint(x, y))));
+            });
+          }
           const webview = new EventTarget();
           webview.postMessage = (message) => {
             window.standInPosted.push(JSON.stringify(message));
-            window.standInShown.push(document.body.textContent);
+            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: translationVisible(message) });
           };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;
@@ -192,20 +212,26 @@ public sealed record PageStep(string Kind, string Value);
 
 /// <summary>
 /// The document a <see cref="HeadlessPage"/> run left, up to what the run added; what the page posted; and, for each
-/// message posted, the document's text at that moment.
+/// message posted, the document's rendered text at that moment.
 /// </summary>
 public sealed record PageRun(
     string Dom,
     IReadOnlyList<string> Posted,
     IReadOnlyList<string> ShownWhenPosted,
+    IReadOnlyList<bool> TranslationVisibleWhenPosted,
     IReadOnlyList<string> VisibleIds,
     IReadOnlyDictionary<string, string> SelectedValues,
     IReadOnlyDictionary<string, string> FieldValues)
 {
+    public int AcknowledgmentIndex(int number, int revision) => Enumerable.Range(0, Posted.Count).Single(index =>
+        JsonNode.Parse(Posted[index]) is JsonObject message
+        && (string?)message["type"] == "acknowledged"
+        && (int)message["number"]! == number && (int)message["revision"]! == revision);
+
     /// <summary>Whether the document has an element with <paramref name="id"/>.</summary>
     public bool Has(string id) => Dom.Contains($"id=\"{id}\"", StringComparison.Ordinal);
 
-    /// <summary>Whether Edge laid out the element and its ancestors let it be visible.</summary>
+    /// <summary>Whether the element has a visible layout box intersecting the viewport.</summary>
     public bool IsShown(string id) => VisibleIds.Contains(id, StringComparer.Ordinal);
 
     /// <summary>The number of each transcript row, in the order the document shows them.</summary>

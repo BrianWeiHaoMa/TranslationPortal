@@ -15,8 +15,11 @@ public sealed class PageRecoveryTests
 {
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
-    [Fact]
-    public void After_the_page_fails_it_is_loaded_again_and_sent_everything_and_only_its_acknowledgment_releases_a_waiting_clip()
+    [Theory]
+    [InlineData("nav-session")]
+    [InlineData("nav-audio-devices")]
+    [InlineData("nav-engines")]
+    public void After_the_page_fails_it_is_loaded_again_and_only_a_visible_replay_releases_a_waiting_clip(string openView)
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
@@ -60,14 +63,17 @@ public sealed class PageRecoveryTests
         Assert.Equal(firstClipFrames, rig.ClipFrames().Count);
 
         // The page loaded again shows both and acknowledges each; its acknowledgment of the second releases that clip.
-        var page = Run([.. rig.Sent.Skip(sentBeforeLoad).Select(Deliver)]);
+        var page = Run([Click(openView), .. rig.Sent.Skip(sentBeforeLoad).Select(Deliver)]);
         Assert.Equal([1, 2], page.RowNumbers());
         Assert.Equal("Voiced", page.TextOf("entry-1-outcome"));
         Assert.Equal("The second", page.TextOf("entry-2-translated"));
-        foreach (var acknowledgment in page.Posted.Where(message => message.Contains("\"acknowledged\"", StringComparison.Ordinal)))
-        {
-            rig.PageSays(acknowledgment);
-        }
+        var acknowledgments = page.Posted.Select((text, index) => (Text: text, Index: index))
+            .Where(post => post.Text.Contains("\"acknowledged\"", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(2, acknowledgments.Length);
+        Assert.Contains("The first", page.ShownWhenPosted[acknowledgments[0].Index], StringComparison.Ordinal);
+        Assert.Contains("The second", page.ShownWhenPosted[acknowledgments[1].Index], StringComparison.Ordinal);
+        rig.PageSays(acknowledgments[0].Text);
+        rig.PageSays(acknowledgments[1].Text);
 
         rig.Advance(Second);
         Assert.True(rig.ClipFrames().Count > firstClipFrames, "The second clip did not reach the call once the page acknowledged it.");

@@ -72,19 +72,20 @@
         button.removeAttribute('aria-current');
       }
     }
-    // Show the same live transcript beside Profiles so changing settings cannot hide the words about to be voiced.
-    const profileView = view === 'profiles-view';
-    const destination = profileView ? side : viewContent;
+    // Every view shows the same live transcript so navigating keeps the words about to be voiced on screen.
+    const destination = view === 'session-view' ? viewContent : side;
     if (transcriptPane.parentElement !== destination) {
-      destination.prepend(transcriptPane);
+      if (destination === side) {
+        // Keep the virtual microphone status at the top even when the settings view scrolls.
+        side.append(transcriptPane);
+      } else {
+        viewContent.prepend(transcriptPane);
+      }
     }
-    transcriptPane.classList.toggle('profile-transcript', profileView);
     for (const panel of viewPanels) {
-      panel.hidden = panel.dataset.panel !== view && !(profileView && panel === transcriptPane);
+      panel.hidden = panel.dataset.panel !== view;
     }
-    if (!transcriptPane.hidden) {
-      transcript.scrollTop = transcript.scrollHeight;
-    }
+    transcript.scrollTop = transcript.scrollHeight;
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
 
@@ -273,8 +274,12 @@
       }
       shown.set(entry.number, { revision: entry.revision, row });
       transcriptEmpty.hidden = true;
-      // Scroll only the transcript, so incoming revisions leave the profile editor where the user put it.
-      if (row === transcript.lastElementChild) {
+      // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
+      const translation = row.querySelector('.translated');
+      if (translation && !current?.row.querySelector('.translated')) {
+        translation.scrollIntoView({ block: 'start', container: 'nearest' });
+        translation.scrollIntoView({ block: 'nearest' });
+      } else if (row === transcript.lastElementChild) {
         transcript.scrollTop = transcript.scrollHeight;
       }
     }

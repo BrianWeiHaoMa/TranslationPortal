@@ -9,7 +9,7 @@ namespace TranslationPortal.Tests.Window;
 public sealed class AudioDevicesPageTests
 {
     private const string Devices = "audio-devices-view";
-    private const string Session = "session-view";
+    private const string TranscriptPane = "session-view";
     private const string OpenDevices = "nav-audio-devices";
     private const string OpenSession = "nav-session";
     private const string Microphone = "microphone-choice";
@@ -30,7 +30,7 @@ public sealed class AudioDevicesPageTests
 
         var pending = Run(select);
         Assert.True(pending.IsShown(Devices));
-        Assert.False(pending.IsShown(Session));
+        Assert.True(pending.IsShown(TranscriptPane));
         Assert.Equal(old.Endpoint.Id, pending.SelectedValues[Microphone]);
         var ask = Assert.Single(Posts(pending, "intent"));
         Assert.Equal("choose-microphone", (string?)ask["name"]);
@@ -91,7 +91,9 @@ public sealed class AudioDevicesPageTests
         }
 
         var page = Run([.. select, Click(OpenSession), .. rig.Sent.Skip(before).Select(Deliver)]);
-        Assert.True(page.IsShown(Session));
+        Assert.True(page.IsShown(TranscriptPane));
+        Assert.True(page.IsShown("microphone-name"));
+        Assert.False(page.IsShown(Devices));
         Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
         Assert.True(page.IsShown("save-feedback"));
         Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
@@ -274,7 +276,7 @@ public sealed class AudioDevicesPageTests
     }
 
     [Fact]
-    public void Both_utterances_enter_the_document_and_are_acknowledged_while_audio_devices_is_open()
+    public void Audio_devices_shows_the_words_before_acknowledging_each_translation_even_after_navigation()
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
@@ -282,30 +284,40 @@ public sealed class AudioDevicesPageTests
         var initial = rig.Sent.Select(Deliver).ToArray();
         var start = rig.Sent.Count;
         rig.Tap(KeyboardKey.F9);
-        Translate(rig, "The first");
-        Translate(rig, "The second");
+        rig.Hold();
+        rig.Steps.EndRecognize("一つ目");
+        rig.Steps.EndTranslate("The first");
+        rig.Steps.EndSynthesize();
+        var startSecond = rig.Sent.Count;
+        rig.Hold();
+        rig.Steps.EndRecognize("二つ目");
+        var translationPending = rig.Sent.Count;
+        rig.Steps.EndTranslate("The second");
+        rig.Steps.EndSynthesize();
         rig.Advance(TimeSpan.FromSeconds(1));
         Assert.Empty(rig.ClipFrames());
 
-        var page = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
+        PageStep[] throughPending = [
+            .. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Take(startSecond - start).Select(Deliver),
+            Click(OpenSession), .. rig.Sent.Skip(startSecond).Take(translationPending - startSecond).Select(Deliver),
+            Click(OpenDevices),
+        ];
+        var page = RunAtSize(800, 560, [.. throughPending, .. rig.Sent.Skip(translationPending).Select(Deliver)]);
         Assert.True(page.IsShown(Devices));
-        Assert.False(page.IsShown(Session));
         Assert.Equal([1, 2], page.RowNumbers());
         for (var number = 1; number <= 2; number++)
         {
             var latest = rig.Entry(number);
-            var acknowledged = Enumerable.Range(0, page.Posted.Count).Single(index =>
-                JsonNode.Parse(page.Posted[index]) is JsonObject message
-                && (string?)message["type"] == "acknowledged"
-                && (int)message["number"]! == number && (int)message["revision"]! == (int)latest["revision"]!);
+            var acknowledged = page.AcknowledgmentIndex(number, (int)latest["revision"]!);
             Assert.Contains((string)latest["translated"]!, page.ShownWhenPosted[acknowledged], StringComparison.Ordinal);
             rig.PageSays(page.Posted[acknowledged]);
         }
+        Assert.True(page.IsShown("entry-2-translated"));
 
         rig.Advance(TimeSpan.FromSeconds(2));
         Assert.NotEmpty(rig.ClipFrames());
-        var back = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver), Click(OpenSession)]);
-        Assert.True(back.IsShown(Session));
+        var back = Run([.. throughPending, .. rig.Sent.Skip(translationPending).Select(Deliver), Click(OpenSession)]);
+        Assert.True(back.IsShown(TranscriptPane));
         Assert.False(back.IsShown(Devices));
         Assert.Equal([1, 2], back.RowNumbers());
         Assert.Equal("The first", back.TextOf("entry-1-translated"));
@@ -316,12 +328,4 @@ public sealed class AudioDevicesPageTests
 
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>
         page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()).Where(post => (string?)post["type"] == type);
-
-    private static void Translate(AppRig rig, string translated)
-    {
-        rig.Hold();
-        rig.Steps.EndRecognize("こんにちは");
-        rig.Steps.EndTranslate(translated);
-        rig.Steps.EndSynthesize();
-    }
 }

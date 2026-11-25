@@ -172,6 +172,9 @@ a { color: var(--teal); }
 .outcome.failed { background: var(--red-soft); color: var(--red); }
 .delay { color: var(--text-3); }
 .side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+.side > .transcript-pane { flex: 1 1 18rem; min-height: 11rem; padding: 12px; }
+.side .entry { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.side .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: baseline; }
 .side-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; }
 .side-card h2 { margin: 0 0 4px; font-size: 13px; color: var(--text-2); }
 .side-card .remedy { color: var(--text-3); font-size: 13px; }
