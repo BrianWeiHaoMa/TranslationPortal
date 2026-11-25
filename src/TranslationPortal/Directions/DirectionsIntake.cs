@@ -15,6 +15,8 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
     /// <summary>Start a one-utterance test in the headphones (G29), with no arguments.</summary>
     public const string StartHeadphoneTestName = "start-headphone-test";
 
+    internal const string EmptyConversationName = "empty-conversation";
+
     public static Intent SwitchOutgoing(OutgoingMode mode) =>
         new(OutgoingModeName, new Dictionary<string, string> { ["mode"] = OutgoingModeNames.Name(mode) });
 

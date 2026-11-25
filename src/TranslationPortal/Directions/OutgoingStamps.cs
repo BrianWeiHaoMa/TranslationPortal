@@ -46,7 +46,7 @@ public sealed partial class DirectionsPart
 
         var facts = Facts();
         var stamp = facts is { Engine: { } engine, Profile: { } profile } && engine.Languages.Contains(profile.CallLanguage)
-            ? UtteranceStamp.Take(document!, engine, profile, failedPreparation)
+            ? UtteranceStamp.Take(document!, engine, profile, failedPreparation, conversation.Generation)
             : null;
         // Readiness controls the live route. Even missing choices end the preceding stamp's interval.
         stamps.Remember(at, new OutgoingStamp(stamp, new SpeechTiming(

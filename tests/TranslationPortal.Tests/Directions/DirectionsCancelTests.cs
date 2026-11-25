@@ -1,4 +1,5 @@
 using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 
@@ -163,6 +164,11 @@ public sealed class DirectionsCancelTests
         rig.Advance(Second);
 
         Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        rig.Hold();
+        rig.EndRecognize("次の発言");
+        Assert.Equal(
+            [new ConversationTurn(Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right")],
+            rig.EndTranslate("The next turn").Conversation);
     }
 
     [Fact]

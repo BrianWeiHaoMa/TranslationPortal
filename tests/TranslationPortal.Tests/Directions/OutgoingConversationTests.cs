@@ -1,0 +1,278 @@
+using TranslationPortal.Audio;
+using TranslationPortal.Audio.Edge;
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Directions;
+
+public sealed class OutgoingConversationTests
+{
+    [Fact]
+    public void Emptying_preserves_the_transcript_issued_requests_and_the_generation_of_speech_in_progress()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var first = Turn("first source", "first translation");
+        VoiceHold(rig, first, 1);
+        Assert.False(rig.Ask(new Intent(Intent.EmptyConversationName, new Dictionary<string, string> { ["unexpected"] = "value" })).Accepted);
+
+        rig.Hold();
+        var second = Turn("second source", "second translation");
+        rig.EndRecognize(second.RecognizedText);
+        var issued = Assert.IsType<TranslateGiven>(rig.OpenStep<TranslateGiven>().Given);
+        Assert.Equal([first], issued.Conversation);
+
+        var transcript = rig.Entries.ToArray();
+        Assert.True(rig.Ask(new Intent(Intent.EmptyConversationName, new Dictionary<string, string>())).Accepted);
+        Assert.Equal(transcript, rig.Entries);
+        Assert.Equal([first], issued.Conversation);
+
+        rig.EndTranslate(second.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
+        rig.Hold();
+        var afterEmpty = ConversationGiven(rig, "third source");
+        Assert.Equal([second], afterEmpty.Conversation);
+        Assert.Equal([first], issued.Conversation);
+
+        rig.SelectNewProfile(Language.MandarinChinese);
+        Assert.Equal([second], afterEmpty.Conversation);
+        rig.Cancel();
+        rig.EndTranslate("Discarded.");
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "under a new profile").Conversation);
+    }
+
+    [Fact]
+    public void Returning_to_the_same_profile_does_not_restore_prior_history_or_admit_an_old_hold()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var original = rig.Settings.Current.SelectedProfile!;
+        VoiceHold(rig, Turn("earlier under A", "translated under A"), 1);
+        rig.Press(HotkeyAction.PushToTalk);
+        rig.Advance(Ms(100));
+        rig.SelectNewProfile(Language.MandarinChinese);
+        Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
+        rig.Advance(Ms(40));
+        Assert.True(rig.Settings.SelectProfile(original.Id).IsSaved);
+        rig.Settle();
+        Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
+        rig.Release(HotkeyAction.PushToTalk);
+        rig.Advance(Ms(50));
+
+        Assert.Equal(original.UserLanguage, rig.EndRecognize("held across two selections").Language);
+        var old = rig.EndTranslate("old held translation");
+        Assert.Equal(original.Context, old.Context);
+        Assert.Empty(old.Conversation);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
+
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "fresh under A").Conversation);
+    }
+
+    [Fact]
+    public async Task Pending_engine_preparation_preserves_history_and_effective_switch_keeps_local_text_out_of_gemini()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var first = Turn("local source", "local translation");
+        VoiceHold(rig, first, 1);
+        rig.Gemini.SetReady(true);
+        using var pending = rig.Gemini.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        rig.Settle();
+        Assert.Equal(EngineName.Local, rig.View.Engine);
+        await pending.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        rig.Hold();
+        rig.EndRecognize("local while preparation is pending");
+        Assert.Equal([first], rig.EndTranslate("still local").Conversation);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
+
+        rig.Press(HotkeyAction.PushToTalk);
+        rig.Advance(Ms(100));
+        pending.Finish();
+        rig.WaitForView(view => view.Engine == EngineName.Gemini);
+        Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
+        rig.Release(HotkeyAction.PushToTalk);
+        rig.Advance(Ms(50));
+
+        Assert.Empty(rig.Gemini.Steps);
+        rig.EndRecognize("local source in flight");
+        Assert.Empty(rig.EndTranslate("local translation in flight").Conversation);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Empty(rig.Gemini.Steps);
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(3).Outcome);
+
+        var cloud = Turn("cloud source", "cloud translation");
+        rig.Hold();
+        Assert.IsType<RecognizeGiven>(Assert.Single(rig.Gemini.Steps).Given);
+        rig.EndRecognize(cloud.RecognizedText);
+        Assert.Empty(rig.EndTranslate(cloud.TranslatedText!).Conversation);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        rig.Hold();
+        Assert.Equal([cloud], ConversationGiven(rig, "next cloud source").Conversation);
+    }
+
+    [Fact]
+    public void Editing_the_governing_profile_unrelated_saves_and_mode_changes_preserve_eligible_turns()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var first = Turn("first source", "first translation");
+        VoiceHold(rig, first, 1);
+
+        var profile = rig.Settings.Current.SelectedProfile!;
+        Assert.True(rig.Settings.EditProfile(profile.Id, profile.Name, Language.MandarinChinese, profile.CallLanguage, "edited context").IsSaved);
+        Assert.True(rig.Settings.SetOutgoingVoiceVolume(0.5).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+
+        rig.Hold();
+        Assert.Equal(Language.MandarinChinese, rig.EndRecognize("next source").Language);
+        var next = rig.EndTranslate("next translation");
+        Assert.Equal("edited context", next.Context);
+        Assert.Equal([first], next.Conversation);
+    }
+
+    [Fact]
+    public void Deleting_the_governing_profile_discards_recognition_and_clears_the_eligible_history()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        VoiceHold(rig, Turn("prior source", "prior translation"), 1);
+        rig.Hold();
+        Assert.True(rig.Settings.DeleteProfile(rig.Settings.Current.SelectedProfileId!).IsSaved);
+        rig.Settle();
+        Assert.Equal(OutgoingMode.Off, rig.View.Mode);
+        Assert.True(rig.View.TranslatingLacks.HasFlag(OutgoingLacks.Profile));
+        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
+        rig.EndRecognize("abandoned source");
+        Assert.Single(rig.Given<TranslateGiven>());
+
+        rig.SelectNewProfile();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "new source").Conversation);
+    }
+
+    [Fact]
+    public void Delayed_detection_and_maximum_continuations_use_the_generation_at_their_sample_instants()
+    {
+        const int rate = CapturedBlock.SampleRate;
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        var oldProfile = rig.Settings.Current.SelectedProfile!;
+        Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicPauseMilliseconds(201).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(1000).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+
+        var signal = SpeechSamples.Vowels(40_000);
+        microphone.Feed(signal);
+        rig.Clock.Advance(Ms(1500));
+        Assert.Empty(rig.Entries);
+        rig.SelectNewProfile(Language.MandarinChinese);
+        rig.Advance(Ms(1600));
+
+        for (var index = 0; index < 3; index++)
+        {
+            var seen = rig.EndRecognize($"source {index}");
+            Assert.Equal(index < 2 ? oldProfile.UserLanguage : Language.MandarinChinese, seen.Language);
+            var from = 512 + index * rate;
+            Assert.Equal(signal[from..Math.Min(from + rate, signal.Length)], seen.Samples.Take(Math.Min(from + rate, signal.Length) - from));
+            Assert.Empty(rig.EndTranslate($"translation {index}").Conversation);
+            rig.EndSynthesize();
+            rig.Advance(Ms(500));
+            Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(index + 1).Outcome);
+        }
+
+        microphone.Feed(SpeechSamples.Vowels(rate));
+        rig.Advance(Ms(1400));
+        Assert.Equal([Turn("source 2", "translation 2")], ConversationGiven(rig, "next detected source").Conversation);
+    }
+
+    [Fact]
+    public void Default_retention_keeps_exactly_the_last_eight_whole_turns_in_spoken_order()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var turns = Enumerable.Range(1, 10).Select(number => Turn($"source {number}", $"translation {number}")).ToArray();
+        for (var index = 0; index < turns.Length; index++)
+        {
+            VoiceHold(rig, turns[index], index + 1);
+        }
+
+        rig.Hold();
+        Assert.Equal(turns[2..], ConversationGiven(rig, "eleventh source").Conversation);
+    }
+
+    [Fact]
+    public void The_text_budget_counts_both_texts_in_utf16_and_evicts_whole_oldest_turns()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var first = Turn("old", new string('a', 1997));
+        var second = Turn(new string('b', 1998), "\U0001F600");
+        VoiceHold(rig, first, 1);
+        VoiceHold(rig, second, 2);
+
+        var overflow = Turn("\U0001F642", "x");
+        rig.Hold();
+        Assert.Equal([first, second], ConversationGiven(rig, overflow.RecognizedText).Conversation);
+        rig.EndTranslate(overflow.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+
+        var oversized = Turn(new string('c', 3999), "\U0001F680");
+        rig.Hold();
+        Assert.Equal([second, overflow], ConversationGiven(rig, oversized.RecognizedText).Conversation);
+        rig.EndTranslate(oversized.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(4).Outcome);
+        Assert.Equal(oversized.RecognizedText, rig.Entry(4).RecognizedText);
+        Assert.Equal(oversized.TranslatedText, rig.Entry(4).TranslatedText);
+
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "after the oversized turn").Conversation);
+    }
+
+    private static void StartTranslating(DirectionsRig rig)
+    {
+        rig.MakeEverythingPresent(DirectionsRig.Mono16k).Sound = _ => 0.125f;
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+    }
+
+    private static void VoiceHold(DirectionsRig rig, ConversationTurn turn, int number)
+    {
+        rig.Hold();
+        rig.EndRecognize(turn.RecognizedText);
+        rig.EndTranslate(turn.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(number).Outcome);
+    }
+
+    private static TranslateGiven ConversationGiven(DirectionsRig rig, string recognized)
+    {
+        rig.EndRecognize(recognized);
+        return Assert.IsType<TranslateGiven>(rig.OpenStep<TranslateGiven>().Given);
+    }
+
+    private static ConversationTurn Turn(string recognized, string translated) => new(Direction.Outgoing, recognized, translated);
+
+    private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
+}

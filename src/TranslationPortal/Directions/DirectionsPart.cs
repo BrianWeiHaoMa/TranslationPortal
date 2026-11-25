@@ -59,7 +59,7 @@ public sealed partial class DirectionsPart : IDisposable
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
-        outgoing = new OutgoingUtterances(transcript, thread.Post, new OutgoingVoice(this), clips, PlayFailureSound, HeadphoneTestFinished);
+        outgoing = new OutgoingUtterances(transcript, conversation, thread.Post, new OutgoingVoice(this), clips, PlayFailureSound, HeadphoneTestFinished);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -156,6 +156,7 @@ public sealed partial class DirectionsPart : IDisposable
         var engineBefore = document?.Engine;
         var takenAt = clock.Now;
         document = handed;
+        TakeConversationProfileChoice(before, handed);
         RememberOutgoingStamp(takenAt);
         if (handed.MonitorVolume != monitorBefore)
         {
@@ -410,6 +411,11 @@ public sealed partial class DirectionsPart : IDisposable
         {
             Cancel(clock.Now);
             return IntentAnswer.Yes;
+        }
+
+        if (intent.Name == Intent.EmptyConversationName)
+        {
+            return EmptyConversation(intent);
         }
 
         if (intent.Name != Intent.OutgoingModeName)

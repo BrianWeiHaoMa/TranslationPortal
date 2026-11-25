@@ -7,22 +7,24 @@ namespace TranslationPortal.Directions;
 
 /// <summary>
 /// What an utterance is stamped with when it begins (the stamp entry, G1, G16): the selected engine, the profile
-/// governing its direction as it then stands, the voice for the call's language, and any applicable preparation failure.
+/// governing its direction as it then stands, the voice for the call's language, the conversation generation, and any
+/// applicable preparation failure.
 /// Every step uses the stamp, never the current selection.
 /// </summary>
-internal sealed record UtteranceStamp(IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation)
+internal sealed record UtteranceStamp(IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation, long ConversationGeneration)
 {
     /// <summary>
     /// The stamp of an utterance beginning now: the voice chosen for the call's language when the engine offers it,
     /// and otherwise the engine's default (G7: from those the engine offers).
     /// </summary>
-    public static UtteranceStamp Take(SettingsDocument document, IEngine engine, Profile profile, FailedPreparation? preparation)
+    public static UtteranceStamp Take(
+        SettingsDocument document, IEngine engine, Profile profile, FailedPreparation? preparation, long conversationGeneration)
     {
         var language = profile.CallLanguage;
         var voice = document.VoiceFor(engine.Name, language) is { } chosen && engine.Voices(language).Contains(chosen)
             ? chosen
             : engine.DefaultVoice(language);
-        return new UtteranceStamp(engine, profile, voice, preparation);
+        return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration);
     }
 }
 

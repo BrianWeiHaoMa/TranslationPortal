@@ -14,7 +14,7 @@ namespace TranslationPortal.Directions;
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// </summary>
 internal sealed class OutgoingUtterances(
-    Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
+    Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
     Action playFailureSound, Action<bool> testFinished) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
@@ -167,7 +167,12 @@ internal sealed class OutgoingUtterances(
         var outcome = end == ClipEnd.PlayedWhole ? UtteranceOutcome.Voiced
             : current.Started ? UtteranceOutcome.CutShort
             : UtteranceOutcome.NotVoiced;
-        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        if (completed is { Outcome: UtteranceOutcome.Voiced, IsTest: false, RecognizedText: { } recognized })
+        {
+            conversation.Add(current.Utterance.Stamp.ConversationGeneration, new(completed.Direction, recognized, completed.TranslatedText));
+        }
+
         voicing = null;
         if (current.Utterance.IsTest)
         {
@@ -221,10 +226,11 @@ internal sealed class OutgoingUtterances(
         transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
         var profile = utterance.Stamp.Profile;
 
-        // The recent conversation does not exist yet: every translation is given an empty one (G17, G24).
+        // The engine may read its request after later clip reports, clears, or selections have changed the conversation.
+        var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
         Run(
             utterance,
-            engine => engine.Translate(text, profile.UserLanguage, profile.CallLanguage, profile.Context, [], utterance.Abandon.Token),
+            engine => engine.Translate(text, profile.UserLanguage, profile.CallLanguage, profile.Context, turns, utterance.Abandon.Token),
             Translated);
     }
 

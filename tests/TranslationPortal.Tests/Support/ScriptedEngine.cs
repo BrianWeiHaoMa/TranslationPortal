@@ -120,7 +120,7 @@ public class ScriptedEngine(EngineName name) : IEngine
 
     public Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
-        Open<string>(new TranslateGiven(text, from, to, context, [.. conversation]), abandon);
+        Open<string>(new TranslateGiven(text, from, to, context, conversation), abandon);
 
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
         Open<SynthesizedClip>(new SynthesizeGiven(text, language, voice), abandon);
@@ -187,7 +187,7 @@ public sealed class ScriptedStep<T> : ScriptedStep
 
 public sealed record RecognizeGiven(float[] Samples, Language Language);
 
-public sealed record TranslateGiven(string Text, Language From, Language To, string Context, ConversationTurn[] Conversation);
+public sealed record TranslateGiven(string Text, Language From, Language To, string Context, IReadOnlyList<ConversationTurn> Conversation);
 
 public sealed record SynthesizeGiven(string Text, Language Language, string Voice);
 

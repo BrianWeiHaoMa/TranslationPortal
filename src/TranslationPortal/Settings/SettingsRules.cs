@@ -22,6 +22,10 @@ public static class SettingsRules
     public const int DefaultOpenMicMaximumMilliseconds = 15000;
     public const int MaxOpenMicMaximumMilliseconds = 60000;
 
+    public const int MinRecentConversationLength = 0;
+    public const int DefaultRecentConversationLength = 8;
+    public const int MaxRecentConversationLength = 20;
+
     private const string HalfCharacter = "The text ends or breaks in half a character.";
 
     /// <summary>Returns why the document breaks a rule, or null when it keeps them all.</summary>
