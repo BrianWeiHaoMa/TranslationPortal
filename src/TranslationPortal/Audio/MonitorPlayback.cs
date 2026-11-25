@@ -47,7 +47,7 @@ internal sealed class MonitorPlayback(long id, Clip original, ClipPlayback sourc
     public void Stop() => stopped = true;
 
     public bool HasMoreToHand(float volume) =>
-        resampler is not null && volume > 0 && !stopped && source.End != ClipEnd.LostWithEndpoint
+        resampler is not null && volume > 0 && !stopped && source.End is not (ClipEnd.LostWithEndpoint or ClipEnd.Expired)
         && next < (source.End == ClipEnd.Stopped ? ConfirmedThrough() : length);
 
     public int Fill(Span<float> frames, int channels, long firstFrame, float volume)
@@ -90,9 +90,9 @@ internal sealed class MonitorPlayback(long id, Clip original, ClipPlayback sourc
             return null;
         }
 
-        if (source.End == ClipEnd.LostWithEndpoint)
+        if (source.End is ClipEnd.LostWithEndpoint or ClipEnd.Expired)
         {
-            return ClipEnd.LostWithEndpoint;
+            return source.End;
         }
 
         if (resampler is null && lostBufferedFrames && (stopped || source.End is not null))

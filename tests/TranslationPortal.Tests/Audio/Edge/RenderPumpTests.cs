@@ -1,3 +1,4 @@
+using TranslationPortal.Audio;
 using TranslationPortal.Audio.Edge;
 using TranslationPortal.Tests.Support;
 
@@ -20,7 +21,7 @@ public sealed class RenderPumpTests
     public void The_first_pump_fills_the_whole_buffer_and_reports_nothing_played_while_the_device_sits_at_its_start()
     {
         var buffer = new ScriptedRenderBuffer(960, Rate) { Stamp = clock.Now };
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
 
         Assert.True(pump.Pump());
 
@@ -33,7 +34,7 @@ public sealed class RenderPumpTests
     public void What_played_is_the_device_positions_frame_at_its_stamp_though_far_more_was_handed()
     {
         var buffer = new ScriptedRenderBuffer(960, Rate);
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
 
         buffer.PlayingFrame = 480;
@@ -49,7 +50,7 @@ public sealed class RenderPumpTests
     {
         // Some endpoints count their position in 100-nanosecond units, others in bytes.
         var buffer = new ScriptedRenderBuffer(960, Rate) { Frequency = 10_000_000 };
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
 
         buffer.PlayingFrame = 720;
@@ -63,7 +64,7 @@ public sealed class RenderPumpTests
     public void Reports_never_go_backwards_and_a_reading_that_adds_nothing_reports_nothing()
     {
         var buffer = new ScriptedRenderBuffer(960, Rate);
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
         buffer.PlayingFrame = 600;
         buffer.Stamp = clock.Now;
@@ -87,7 +88,7 @@ public sealed class RenderPumpTests
     public void After_the_buffer_ran_dry_the_frames_filled_later_count_from_where_the_device_had_moved_on()
     {
         var buffer = new ScriptedRenderBuffer(960, Rate);
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
 
         // The device played all 960 frames, then 1,040 frames of silence, before this reading.
@@ -108,7 +109,7 @@ public sealed class RenderPumpTests
     public void The_first_frame_is_reported_once_the_device_has_moved_past_it()
     {
         var buffer = new ScriptedRenderBuffer(1, Rate);
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
 
         buffer.PlayingFrame = 1;
@@ -122,7 +123,7 @@ public sealed class RenderPumpTests
     public void A_stream_whose_endpoint_goes_reports_failed_once_and_nothing_after()
     {
         var buffer = new ScriptedRenderBuffer(960, Rate);
-        var pump = new RenderPump(StereoFloat, buffer, source);
+        var pump = new RenderPump(StereoFloat, buffer, source, clock);
         pump.Pump();
 
         buffer.Gone = true;
@@ -141,11 +142,50 @@ public sealed class RenderPumpTests
     {
         var format = new EdgeSampleFormat(Rate, 1, SampleEncoding.Int16);
         var buffer = new ScriptedRenderBuffer(4, Rate);
-        var pump = new RenderPump(format, buffer, source);
+        var pump = new RenderPump(format, buffer, source, clock);
 
         pump.Pump();
 
         // The source filled 0, 1, 2, 3, which clip at full scale past 1.
         Assert.Equal([0, 0, 0xFF, 0x7F, 0xFF, 0x7F, 0xFF, 0x7F], buffer.Writes.Single());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_timed_cable_clip_waits_without_a_guaranteed_slot_and_expires_on_the_fresh_clock(bool missingPosition)
+    {
+        var rig = new AudioRig(StandInAudioEdge.Mono48k, cableRenderAhead: TimeSpan.Zero);
+        var buffer = new ScriptedRenderBuffer(960, Rate) { Stamp = rig.Clock.Now };
+        var pump = new RenderPump(
+            new EdgeSampleFormat(Rate, 1, SampleEncoding.Float32), buffer, rig.Cable!.Stream!.Source!, rig.Clock);
+        Assert.True(pump.Pump());
+        var deadline = rig.Clock.Now + TimeSpan.FromMilliseconds(35);
+        rig.Router.Play(new Clip(1, [0.5f, 0.5f], Rate, 1) { LatestStart = deadline });
+
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        buffer.PlayingFrame = 480;
+        buffer.Stamp = rig.Clock.Now;
+        buffer.GivesNoReading = missingPosition;
+        Assert.True(pump.Pump());
+        Assert.Equal(1_440, buffer.Written);
+        Assert.DoesNotContain(buffer.Writes[^1], sample => sample != 0);
+        Assert.Empty(rig.ClipEvents);
+
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        buffer.PlayingFrame = 960;
+        buffer.Stamp = rig.Clock.Now;
+        buffer.BeforeFreeFrames = () =>
+        {
+            // The preceding position could imply an on-time first frame. The device drains before the next packet.
+            rig.Clock.Advance(TimeSpan.FromMilliseconds(25));
+            buffer.PlayingFrame = 2_160;
+            buffer.Stamp = rig.Clock.Now;
+        };
+
+        Assert.True(pump.Pump());
+        Assert.Equal(2_400, buffer.Written);
+        Assert.DoesNotContain(buffer.Writes[^1], sample => sample != 0);
+        Assert.Equal([new ClipEvent(1, null, ClipEnd.Expired)], rig.ClipEvents);
     }
 }

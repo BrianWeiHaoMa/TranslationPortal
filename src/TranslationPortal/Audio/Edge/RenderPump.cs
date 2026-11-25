@@ -24,7 +24,7 @@ public interface IRenderBuffer
 /// never from what was handed. When Windows fails the stream, the source hears <see cref="IRenderSource.Failed"/> once
 /// and nothing after.
 /// </summary>
-public sealed class RenderPump(EdgeSampleFormat format, IRenderBuffer buffer, IRenderSource source)
+public sealed class RenderPump(EdgeSampleFormat format, IRenderBuffer buffer, IRenderSource source, IClock clock)
 {
     private readonly PlayedPosition played = new(format.SampleRate);
     private long filled;
@@ -42,7 +42,7 @@ public sealed class RenderPump(EdgeSampleFormat format, IRenderBuffer buffer, IR
             return false;
         }
 
-        if (reading is { } clock && played.Take(clock.Position, clock.Frequency, clock.Stamp, filled) is { } report)
+        if (reading is { } position && played.Take(position.Position, position.Frequency, position.Stamp, filled) is { } report)
         {
             source.Played(report.Frame, report.At);
         }
@@ -55,7 +55,8 @@ public sealed class RenderPump(EdgeSampleFormat format, IRenderBuffer buffer, IR
         if (free > 0)
         {
             var samples = new float[free * format.Channels];
-            source.Fill(samples);
+            // WASAPI reports what played, and ReleaseBuffer cannot reserve a presentation slot.
+            source.Fill(samples, new RenderTiming(clock.Now, FirstFrameAt: null));
             var bytes = new byte[free * format.BytesPerFrame];
             SampleCodec.Encode(format, samples, bytes);
             if (!Attempt(() => buffer.Write(bytes, free)))

@@ -7,7 +7,7 @@ namespace TranslationPortal.Audio;
 /// whether it ended (Composition Audio, a clip). The one home of a clip's start and end, for every stream that plays
 /// clips. Not thread-safe: the mix holding it is guarded by <see cref="AudioRouter"/>.
 /// </summary>
-internal sealed class ClipPlayback(long id, float[] samples)
+internal sealed class ClipPlayback(long id, float[] samples, Instant? latestStart = null)
 {
     private readonly ClipOutput output = new(id);
 
@@ -15,7 +15,7 @@ internal sealed class ClipPlayback(long id, float[] samples)
     /// The clip to hand from the next fill, or null for one that converted to no frames: that has nothing to play and
     /// ends at once, played whole with no start, so it never holds the place of the clips after it.
     /// </summary>
-    public static ClipPlayback? Take(long id, float[] samples, List<Action<IAudioListener>> notices)
+    public static ClipPlayback? Take(long id, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart = null)
     {
         if (samples.Length == 0)
         {
@@ -23,7 +23,7 @@ internal sealed class ClipPlayback(long id, float[] samples)
             return null;
         }
 
-        return new ClipPlayback(id, samples);
+        return new ClipPlayback(id, samples, latestStart);
     }
 
     public long Id { get; } = id;
@@ -32,6 +32,8 @@ internal sealed class ClipPlayback(long id, float[] samples)
     public float[] Samples { get; } = samples;
 
     public int Handed { get; private set; }
+
+    public Instant? PendingLatestStart => Handed == 0 ? latestStart : null;
 
     /// <summary>How much of this clip the endpoint's clock has confirmed played, including the current frame.</summary>
     public int PlayedFrames { get; private set; }

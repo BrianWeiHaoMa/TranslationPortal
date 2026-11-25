@@ -77,6 +77,8 @@ public sealed class ScriptedRenderBuffer(int capacity, int sampleRate) : IRender
 
     public bool GivesNoReading { get; set; }
 
+    public Action? BeforeFreeFrames { get; set; }
+
     public long Written { get; private set; }
 
     public List<byte[]> Writes { get; } = [];
@@ -89,6 +91,7 @@ public sealed class ScriptedRenderBuffer(int capacity, int sampleRate) : IRender
     public int FreeFrames()
     {
         Call();
+        BeforeFreeFrames?.Invoke();
         return (int)(Capacity - Math.Max(0, Written - PlayingFrame));
     }
 
@@ -129,7 +132,7 @@ public sealed class RecordingRenderSource : IRenderSource
 
     public int CallsAfterFailure { get; private set; }
 
-    public void Fill(Span<float> frames)
+    public void Fill(Span<float> frames, RenderTiming timing)
     {
         Heard();
         for (var index = 0; index < frames.Length; index++)

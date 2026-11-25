@@ -430,14 +430,17 @@ public sealed class StandInStream : IEdgeStream
     private void FillAhead(long playing)
     {
         var aheadFrames = Format.SampleRate * endpoint.RenderAhead.Ticks / TimeSpan.TicksPerSecond;
-        var wanted = playing + aheadFrames - (HandedSamples.Count / Format.Channels);
+        var firstFrame = HandedSamples.Count / Format.Channels;
+        var wanted = playing + aheadFrames - firstFrame;
         if (wanted <= 0)
         {
             return;
         }
 
         var buffer = new float[wanted * Format.Channels];
-        Source!.Fill(buffer);
+        var now = edge.Clock.Now;
+        var firstFrameAt = StartedAt.PlusFrames(firstFrame, Format.SampleRate);
+        Source!.Fill(buffer, new RenderTiming(now, firstFrameAt >= now ? firstFrameAt : null));
         HandedSamples.AddRange(buffer);
     }
 

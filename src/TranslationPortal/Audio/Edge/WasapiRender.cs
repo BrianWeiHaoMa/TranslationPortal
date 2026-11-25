@@ -25,7 +25,7 @@ internal sealed class WasapiRender(IRenderSource source, IClock clock) : IWasapi
         audioClock = opened.AudioClockClient;
         bufferFrames = opened.BufferSize;
         WasapiDucking.OptOut(opened);
-        pump = new RenderPump(sample, this, source);
+        pump = new RenderPump(sample, this, source, clock);
     }
 
     public void BeforeStart()

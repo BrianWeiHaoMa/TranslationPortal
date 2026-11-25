@@ -84,6 +84,11 @@ public interface ICaptureTarget
     void Failed();
 }
 
+/// <summary>
+/// The shared clock at fill and the scheduled presentation of the first frame, if the edge can guarantee it.
+/// </summary>
+public readonly record struct RenderTiming(Instant Now, Instant? FirstFrameAt);
+
 /// <summary>What a render stream plays from.</summary>
 public interface IRenderSource
 {
@@ -91,7 +96,7 @@ public interface IRenderSource
     /// Fill <paramref name="frames"/>, in the stream's format, with the next frames to play. What is written here is
     /// handed to Windows and plays out within the device's own delay; nothing recalls it.
     /// </summary>
-    void Fill(Span<float> frames);
+    void Fill(Span<float> frames, RenderTiming timing);
 
     /// <summary>
     /// Frame <paramref name="frame"/> of the stream (counting every frame ever filled, from 0) began to play at

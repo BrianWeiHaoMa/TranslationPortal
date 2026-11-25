@@ -78,10 +78,15 @@ public enum ClipEnd
     PlayedWhole,
     Stopped,
     LostWithEndpoint,
+    Expired,
 }
 
 /// <summary>
 /// One clip for the virtual microphone or the headphones: mono 32-bit float samples at their own rate, a gain from 0 to
 /// 1, and the identifier its start, end, and stop name, one clip's for the run. Audio converts it to the endpoint's format.
 /// </summary>
-public sealed record Clip(long Id, float[] Samples, int SampleRate, double Gain);
+public sealed record Clip(long Id, float[] Samples, int SampleRate, double Gain)
+{
+    /// <summary>The latest instant at which the first frame may play on the cable. Null allows any start.</summary>
+    public Instant? LatestStart { get; init; }
+}

@@ -88,8 +88,8 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
     }
 
     /// <summary>Takes the clip, converted, to hand from the next fill (<see cref="ClipPlayback.Take"/>).</summary>
-    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices) =>
-        clip = ClipPlayback.Take(clipId, samples, notices);
+    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart) =>
+        clip = ClipPlayback.Take(clipId, samples, notices, latestStart);
 
     /// <summary>Hands nothing more of the clip; it ends once what was handed has played, at once if none was.</summary>
     public void Stop(long clipId, List<Action<IAudioListener>> notices)
@@ -111,13 +111,32 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         DropWaitingMicrophone();
     }
 
-    public void Fill(Span<float> frames)
+    public void Fill(Span<float> frames, RenderTiming timing, List<Action<IAudioListener>> notices)
     {
         frames.Clear();
         var count = frames.Length / Format.Channels;
         FillMicrophone(frames, count);
-        clip?.AddTo(frames, Format.Channels, filled);
+        FillClip(frames, timing, notices);
         filled += count;
+    }
+
+    private void FillClip(Span<float> frames, RenderTiming timing, List<Action<IAudioListener>> notices)
+    {
+        if (clip?.PendingLatestStart is { } deadline)
+        {
+            if (timing.Now > deadline || (timing.FirstFrameAt is { } first && first > deadline))
+            {
+                End(ClipEnd.Expired, notices);
+                return;
+            }
+
+            if (timing.FirstFrameAt is null)
+            {
+                return;
+            }
+        }
+
+        clip?.AddTo(frames, Format.Channels, filled);
     }
 
     /// <summary>Frame <paramref name="frame"/> of the stream began to play at <paramref name="at"/>.</summary>

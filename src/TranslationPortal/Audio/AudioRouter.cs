@@ -117,6 +117,7 @@ public sealed partial class AudioRouter
     /// <summary>
     /// Plays one clip on the virtual microphone beside the microphone. Refused while another has not ended. With no
     /// virtual microphone running it ends lost at once. A monitor identifier pairs a headphone copy with this clip.
+    /// A clip with a latest start waits for a render slot at or before that instant, or ends expired.
     /// </summary>
     public void Play(Clip clip, long? monitorId = null)
     {
@@ -150,7 +151,7 @@ public sealed partial class AudioRouter
             {
                 var notices = new List<Action<IAudioListener>>();
                 var mix = link.Mix!;
-                mix.Play(clip.Id, converted!, notices);
+                mix.Play(clip.Id, converted!, notices, clip.LatestStart);
                 if (monitorId is { } id)
                 {
                     if (mix.PlayingClip is { } source)
@@ -446,18 +447,28 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
-    private void Fill(RenderLink link, Span<float> frames)
+    private void Fill(RenderLink link, Span<float> frames, RenderTiming timing)
     {
         lock (stateGate)
         {
-            if (link == cable && !link.Failed && link.Mix is { } mix)
+            if (link != cable || link.Failed || link.Mix is not { } mix)
             {
-                mix.Fill(frames);
+                frames.Clear();
                 return;
             }
+
+            var notices = new List<Action<IAudioListener>>();
+            mix.Fill(frames, timing, notices);
+            if (notices.Count == 0)
+            {
+                return;
+            }
+
+            EndMonitorCopies(notices);
+            outbox.PostAll(notices);
         }
 
-        frames.Clear();
+        outbox.Drain();
     }
 
     private void Played(RenderLink link, long frame, Instant at)
@@ -527,7 +538,7 @@ public sealed partial class AudioRouter
     {
         public VirtualMicrophoneMix? Mix { get; set; }
 
-        public void Fill(Span<float> frames) => Router.Fill(this, frames);
+        public void Fill(Span<float> frames, RenderTiming timing) => Router.Fill(this, frames, timing);
 
         public void Played(long frame, Instant at) => Router.Played(this, frame, at);
 

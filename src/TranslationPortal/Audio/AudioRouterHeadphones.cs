@@ -273,7 +273,7 @@ public sealed partial class AudioRouter
         /// <summary>Its stream started; set once, under stateGate.</summary>
         public bool Running { get; set; }
 
-        public void Fill(Span<float> frames) => Router.FillHeadphones(this, frames);
+        public void Fill(Span<float> frames, RenderTiming timing) => Router.FillHeadphones(this, frames);
 
         public void Played(long frame, Instant at) => Router.HeadphonesPlayed(this, frame, at);
 

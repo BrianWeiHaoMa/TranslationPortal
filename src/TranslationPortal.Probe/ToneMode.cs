@@ -139,7 +139,7 @@ public static class ToneMode
             }
         }
 
-        public void Fill(Span<float> frames)
+        public void Fill(Span<float> frames, RenderTiming timing)
         {
             var channels = Format.Channels;
             for (var i = 0; i < frames.Length / channels; i++, filled++)

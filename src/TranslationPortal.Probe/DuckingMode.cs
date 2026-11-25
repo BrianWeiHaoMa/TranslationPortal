@@ -221,7 +221,7 @@ public static class DuckingMode
 
         public bool Failed => failed;
 
-        public void Fill(Span<float> frames) => frames.Clear();
+        public void Fill(Span<float> frames, RenderTiming timing) => frames.Clear();
 
         public void Played(long frame, Instant at)
         {
