@@ -1,0 +1,208 @@
+using System.Collections.Concurrent;
+using System.Net;
+using System.Text.Json.Nodes;
+using TranslationPortal.Engines;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Start;
+
+public sealed class GeminiRegistrationTests
+{
+    private const string Candidate = "synthetic-registered-key-A1B2";
+    private const string Replacement = "synthetic-registered-key-C3D4";
+    private const string RemoveKey = """{"type":"intent","id":75,"name":"remove-gemini-key","arguments":{}}""";
+    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+
+    [Fact]
+    public void The_production_registration_checks_an_explicit_entry_and_reopens_a_saved_unready_choice()
+    {
+        using var folder = new ScratchFolder();
+        var checks = 0;
+        GeminiKeys Open(string path) => GeminiKeys.Open(path, async (request, cancel) =>
+        {
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models", request.RequestUri!.AbsoluteUri);
+            Assert.Equal(Candidate, Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            Assert.Empty(await request.Content!.ReadAsByteArrayAsync(cancel));
+            Interlocked.Increment(ref checks);
+            return new HttpResponseMessage(HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("""{"error":{"message":"API key not valid. Please pass a valid API key."}}"""),
+            };
+        });
+
+        using (var first = new AppRig(storage: folder, openProductionKeys: Open))
+        {
+            first.MakeEverythingPresent();
+            first.PageLoaded();
+            first.PageChoosesEngine(EngineName.Gemini, 71);
+            first.WaitForView(IsGemini);
+            first.PageLoaded();
+            Assert.Equal(0, checks);
+
+            first.PageSays(AppRig.EnterGeminiKey(72, Candidate));
+            Assert.Contains("Gemini rejected", LastKeyState(first)["feedback"]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
+            Assert.False(LastKeyState(first)["stored"]!.GetValue<bool>());
+            Assert.Equal(1, checks);
+        }
+
+        using var reopened = new AppRig(storage: folder, openProductionKeys: Open);
+        reopened.PageLoaded();
+        Assert.True(IsGemini(reopened.View));
+        Assert.Equal("off", reopened.Mode);
+        Assert.False((bool)reopened.PageAsks("translating", 73)["accepted"]!);
+        Assert.Contains("Enter an API key", reopened.View["outgoing"]!["setback"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(Candidate, File.ReadAllText(folder.File(SettingsStore.FileName)), StringComparison.Ordinal);
+        Assert.DoesNotContain(reopened.Sent, message => message.Contains(Candidate, StringComparison.Ordinal));
+        Assert.Equal(1, checks);
+    }
+
+    [Fact]
+    public async Task Closing_stops_pass_through_while_a_key_check_is_outstanding()
+    {
+        var engine = new ScriptedGeminiEngine();
+        var checking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reply = new TaskCompletionSource<GeminiKeyEntryResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        engine.Check = _ =>
+        {
+            checking.SetResult();
+            return reply.Task;
+        };
+
+        using var rig = new AppRig(gemini: engine);
+        var mic = rig.MakeEverythingPresent();
+        mic.Sound = _ => 0.25f;
+        rig.PageLoaded();
+        Assert.True((bool)rig.PageAsks("pass-through", 71)["accepted"]!);
+        rig.Advance(TimeSpan.FromMilliseconds(200));
+        var output = rig.Cable!.Stream!;
+        Assert.True(output.IsRunning);
+        Assert.NotEmpty(rig.ClipFrames());
+
+        Task? shutdown = null;
+        try
+        {
+            rig.WindowThread.Run(() => rig.Host.Receive(AppRig.EnterGeminiKey(72, Candidate)));
+            await checking.Task.WaitAsync(WaitLimit);
+            rig.WindowThread.Run(rig.Host.DisconnectPage);
+            shutdown = Task.Run(rig.Parts.Shutdown);
+            Assert.True(SpinWait.SpinUntil(() => !output.IsRunning, WaitLimit), "Pass-through still ran while the app waited for the key check.");
+        }
+        finally
+        {
+            reply.TrySetResult(new(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged));
+            if (shutdown is not null)
+            {
+                await shutdown.WaitAsync(WaitLimit);
+            }
+        }
+    }
+
+    [CurrentUserDpapiFact]
+    public void The_production_engine_uses_the_same_protected_key_for_readiness_and_stamped_speech()
+    {
+        using var folder = new ScratchFolder();
+        var provider = new UnsentGemini();
+        using (var first = new AppRig(storage: folder, openProductionKeys: provider.Open))
+        {
+            first.MakeEverythingPresent();
+            first.PageLoaded();
+            first.PageSays(AppRig.EnterGeminiKey(70, Candidate));
+            Assert.True(LastKeyState(first)["checked"]!.GetValue<bool>());
+            first.PageChoosesEngine(EngineName.Gemini, 71);
+            first.WaitForView(IsGemini);
+            Assert.DoesNotContain("engine-not-ready", first.View["outgoing"]!["translatingLacks"]!.ToJsonString(), StringComparison.Ordinal);
+
+            using (first.DenyCreatingSettingsFiles())
+            {
+                first.PageSays(AppRig.EnterGeminiKey(72, Replacement));
+            }
+            Assert.Equal("A1B2", (string?)LastKeyState(first)["lastFour"]);
+            Assert.Contains("could not be saved", (string?)LastKeyState(first)["feedback"]!["text"], StringComparison.Ordinal);
+            Assert.Equal(2, provider.Checks);
+        }
+
+        using (var reopened = new AppRig(storage: folder, openProductionKeys: provider.Open))
+        {
+            var mic = reopened.Edge.AddMicrophone(AppRig.MicrophoneId, AppRig.MicrophoneName);
+            mic.Sound = _ => 0.25f;
+            reopened.PageLoaded();
+            Assert.True(IsGemini(reopened.View));
+            Assert.Equal("off", reopened.Mode);
+            Assert.Equal("A1B2", (string?)LastKeyState(reopened)["lastFour"]);
+            Assert.True(LastKeyState(reopened)["checked"]!.GetValue<bool>());
+            Assert.True((bool)reopened.PageAsks("translating", 74)["accepted"]!);
+            reopened.Hold();
+            Assert.True(SpinWait.SpinUntil(
+                () => reopened.EntriesSent.LastOrDefault()?["outcome"]?.GetValue<string>() == "failed", WaitLimit));
+            Assert.Equal("provider unreachable", (string?)reopened.Entry(1)["failure"]!["cause"]);
+            Assert.Equal(["recognize ja-JP", "translate ja to en", "synthesize Kore en-US"], provider.Speech);
+            Assert.Empty(reopened.ClipFrames());
+
+            reopened.PageSays(RemoveKey);
+            Assert.Equal("off", reopened.Mode);
+            Assert.True(IsGemini(reopened.View));
+            Assert.False(LastKeyState(reopened)["stored"]!.GetValue<bool>());
+        }
+
+        using var withoutKey = new AppRig(storage: folder, openProductionKeys: provider.Open);
+        withoutKey.PageLoaded();
+        Assert.True(IsGemini(withoutKey.View));
+        Assert.False(LastKeyState(withoutKey)["stored"]!.GetValue<bool>());
+        Assert.False((bool)withoutKey.PageAsks("translating", 76)["accepted"]!);
+        Assert.Contains("Enter an API key", withoutKey.View["outgoing"]!["setback"]!.ToJsonString(), StringComparison.Ordinal);
+        Assert.Equal(2, provider.Checks);
+    }
+
+    private static bool IsGemini(JsonObject view) =>
+        (string?)view["engine"]!["name"] == "gemini" && (bool?)view["engine"]!["isLocal"] == false;
+
+    private static JsonObject LastKeyState(AppRig rig) => rig.Sent.Select(message => JsonNode.Parse(message)!.AsObject())
+        .Last(message => (string?)message["type"] == "gemini-key");
+
+    private sealed class UnsentGemini
+    {
+        private readonly ConcurrentQueue<string> speech = new();
+        private int checks;
+
+        public int Checks => Volatile.Read(ref checks);
+        public string[] Speech => speech.ToArray();
+
+        public GeminiKeys Open(string folder) => GeminiKeys.Open(folder, Reply);
+
+        private async Task<HttpResponseMessage> Reply(HttpRequestMessage request, CancellationToken cancel)
+        {
+            if (request.Method == HttpMethod.Get)
+            {
+                Interlocked.Increment(ref checks);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+
+            Assert.Equal(Candidate, Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancel))!;
+            if ((string?)body["model"] == "gemini-3.5-transcribe")
+            {
+                speech.Enqueue($"recognize {body["generation_config"]!["transcription_config"]!["language_codes"]![0]}");
+                return TextReply("ドア");
+            }
+            if ((string?)body["model"] == "gemini-3.8-flash")
+            {
+                var prompt = JsonNode.Parse(body["input"]!.GetValue<string>())!;
+                speech.Enqueue($"translate {prompt["source_language"]} to {prompt["target_language"]}");
+                return TextReply("The door.");
+            }
+
+            var voice = body["generation_config"]!["speech_config"]![0]!;
+            speech.Enqueue($"synthesize {voice["voice"]} {voice["language"]}");
+            throw new HttpRequestException("Synthetic connection failure.");
+        }
+
+        private static HttpResponseMessage TextReply(string text) => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent($$"""
+                {"status":"completed","steps":[{"type":"model_output","content":[{"type":"text","text":"{{text}}"}]}]}
+                """),
+        };
+    }
+}

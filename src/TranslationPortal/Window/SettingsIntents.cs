@@ -1,6 +1,7 @@
 using System.Threading.Channels;
 using TranslationPortal.Audio;
 using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 
 namespace TranslationPortal.Window;
@@ -18,6 +19,7 @@ internal sealed class SettingsIntents : IDisposable
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
             ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+            ["choose-engine"] = intent => ChooseEngine(intent, settings),
         };
         worker = Task.Run(SaveRequests);
     }
@@ -41,7 +43,7 @@ internal sealed class SettingsIntents : IDisposable
 
     public void Dispose()
     {
-        // Finish requests already handed over before the parts following Settings are shut down.
+        // Finish requests already handed over. Audio can refuse a device lookup once it closes.
         requests.Writer.TryComplete();
         worker.GetAwaiter().GetResult();
     }
@@ -77,6 +79,17 @@ internal sealed class SettingsIntents : IDisposable
 
         var result = save(choice);
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private static IntentAnswer ChooseEngine(Intent intent, SettingsStore settings)
+    {
+        if (intent.Arguments.Count != 1 || !EngineNames.TryParse(intent.Arguments.GetValueOrDefault("engine"), out var engine))
+        {
+            return IntentAnswer.No("Choose an engine from the Engines view. The change was not saved.");
+        }
+
+        var result = settings.ChooseEngine(engine);
+        return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
     }
 
     private sealed record RequestedSave(Intent Intent, Func<Intent, IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);

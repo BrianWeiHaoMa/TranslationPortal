@@ -58,18 +58,24 @@ public sealed class ExecutableTests
     [NoDesktopFact]
     public void Where_no_control_can_be_made_it_ends_with_words_for_the_user_having_started_and_ended_every_part()
     {
-        var localAppData = new ScratchFolder();
+        using var localAppData = new ScratchFolder();
+        var appData = Directory.CreateDirectory(localAppData.File("TranslationPortal")).FullName;
+        var interruptedKey = Path.Combine(appData, "gemini.key.new");
+        File.WriteAllBytes(interruptedKey, [1, 2, 3]);
 
         var run = RunExecutable(localAppData.Path);
-
-        Assert.Equal(Program.CouldNotStart, run.ExitCode);
-        Assert.Contains("could not show its window", run.Words, StringComparison.Ordinal);
-        Assert.False(File.Exists(Path.Combine(localAppData.Path, "TranslationPortal", "settings.json")), "The start wrote settings.json.");
+        var wroteSettings = File.Exists(Path.Combine(appData, "settings.json"));
+        var leftInterruptedKey = File.Exists(interruptedKey);
 
         // WebView2's own processes end on their own once the executable has gone, releasing its data folder.
         Assert.True(
             SpinWait.SpinUntil(() => TryDelete(localAppData), TimeSpan.FromSeconds(15)),
             "WebView2's processes still held the data folder 15 seconds after the executable exited.");
+
+        Assert.Equal(Program.CouldNotStart, run.ExitCode);
+        Assert.Contains("could not show its window", run.Words, StringComparison.Ordinal);
+        Assert.False(wroteSettings, "The start wrote settings.json.");
+        Assert.False(leftInterruptedKey, "The executable did not open the Gemini key owner.");
     }
 
     private static bool TryDelete(ScratchFolder folder)

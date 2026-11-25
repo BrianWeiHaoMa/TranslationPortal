@@ -68,11 +68,92 @@ public sealed class AudioDevicesPageTests
         }
 
         var page = Run([.. select, .. rig.Sent.Skip(start).Select(Deliver)]);
-        Assert.True(page.IsShown(Feedback));
-        Assert.Contains("could not be saved", page.TextOf(Feedback), StringComparison.Ordinal);
+        Assert.True(page.IsShown("save-feedback"));
+        Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
         Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
         Assert.True(old.Stream!.IsRunning);
         Assert.Null(next.Stream);
+    }
+
+    [Fact]
+    public void A_denied_microphone_save_is_visible_on_session_when_the_user_leaves_devices_before_the_answer()
+    {
+        using var rig = new AppRig();
+        var old = rig.MakeEverythingPresent();
+        var next = rig.Edge.AddMicrophone("denied-mic", "Another microphone");
+        rig.PageLoaded();
+        PageStep[] select = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
+        var ask = Assert.Single(Posts(Run(select), "intent"));
+        var before = rig.Sent.Count;
+        using (rig.DenyCreatingSettingsFiles())
+        {
+            rig.PageSays(ask.ToJsonString());
+        }
+
+        var page = Run([.. select, Click(OpenSession), .. rig.Sent.Skip(before).Select(Deliver)]);
+        Assert.True(page.IsShown(Session));
+        Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.True(page.IsShown("save-feedback"));
+        Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
+        Assert.Equal(old.Endpoint.Id, rig.Settings.Current.Microphone?.Id);
+    }
+
+    [Fact]
+    public void Recovering_before_receipt_shows_the_denied_save_without_answering_or_replaying_the_old_intent()
+    {
+        using var rig = new AppRig();
+        var old = rig.MakeEverythingPresent();
+        var next = rig.Edge.AddMicrophone("denied-mic", "Another microphone");
+        rig.PageLoaded();
+        PageStep[] select = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
+        var ask = Assert.Single(Posts(Run(select), "intent"));
+        var before = rig.Sent.Count;
+        using var deny = rig.DenyCreatingSettingsFiles();
+        rig.WindowThread.Run(() =>
+        {
+            rig.Host.Receive(ask.ToJsonString());
+            rig.Host.PageFailed(() => { });
+            rig.Host.Receive("""{"type":"loaded"}""");
+        });
+        rig.Settle();
+
+        Assert.True(SpinWait.SpinUntil(
+            () => rig.Sent.Skip(before).Any(text => text.Contains("could not be saved", StringComparison.Ordinal)),
+            TimeSpan.FromSeconds(2)), "The recovered page received no save refusal.");
+        var page = Run([.. rig.Sent.Skip(before).Select(Deliver)]);
+        Assert.True(page.IsShown("save-feedback"));
+        Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.Empty(Posts(page, "intent"));
+        Assert.DoesNotContain(rig.Sent.Skip(before), text => (string?)JsonNode.Parse(text)?["type"] == "answer");
+        Assert.Equal(old.Endpoint.Id, rig.Settings.Current.Microphone?.Id);
+        Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
+    }
+
+    [Fact]
+    public void Saving_an_engine_does_not_hide_a_denied_device_save_from_the_recovered_page()
+    {
+        using var rig = new AppRig();
+        var old = rig.MakeEverythingPresent();
+        var next = rig.Edge.AddMicrophone("denied-mic", "Another microphone");
+        rig.PageLoaded();
+        PageStep[] select = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
+        var ask = Assert.Single(Posts(Run(select), "intent"));
+        using (rig.DenyCreatingSettingsFiles())
+        {
+            rig.PageSays(ask.ToJsonString());
+        }
+
+        rig.PageChoosesEngine(EngineName.Gemini, 72);
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        rig.PageFails();
+        var before = rig.Sent.Count;
+        rig.PageLoaded();
+
+        var page = Run([.. rig.Sent.Skip(before).Select(Deliver)]);
+        Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.Contains("Engine choice saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.Equal("Gemini", page.TextOf("engine-name"));
+        Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);
     }
 
     [Fact]

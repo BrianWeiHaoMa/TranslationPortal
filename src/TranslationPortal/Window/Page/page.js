@@ -14,6 +14,8 @@
   const testRefusal = document.getElementById('headphone-test-refusal');
   const ownVoice = document.getElementById('own-voice');
   const note = document.getElementById('note');
+  const saveFeedback = document.getElementById('save-feedback');
+  const keyFeedback = document.getElementById('key-feedback');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
   const startTest = document.getElementById('start-headphone-test');
@@ -46,6 +48,7 @@
   const testIntents = new Set();
   let nextIntent = 1;
   const audioDevices = makeAudioDevicesView(postIntent);
+  const engines = makeEnginesView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -55,6 +58,9 @@
   }
 
   function openView(view) {
+    if (view !== 'engines-view') {
+      engines.clearEntry();
+    }
     for (const button of viewButtons) {
       if (button.dataset.view === view) {
         button.setAttribute('aria-current', 'page');
@@ -151,18 +157,25 @@
     engineName.textContent = view.engine.label;
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
+    engines.show(view);
     audioDevices.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
 
   function showAnswer(answer) {
-    if (audioDevices.answer(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer)) {
       return;
     }
     const covered = modeIntents.delete(answer.id) || (testIntents.delete(answer.id) && !testRefusal.hidden);
     note.hidden = answer.accepted || covered;
     note.textContent = note.hidden ? '' : answer.reason;
+  }
+
+  function showFeedback(target, feedback) {
+    target.hidden = !feedback?.text;
+    target.textContent = feedback?.text ?? '';
+    target.classList.toggle('is-error', feedback?.accepted === false);
   }
 
   function progressWords(entry) {
@@ -258,6 +271,11 @@
       showView(message);
     } else if (message.type === 'answer') {
       showAnswer(message);
+    } else if (message.type === 'save-feedback') {
+      showFeedback(saveFeedback, message);
+    } else if (message.type === 'gemini-key') {
+      engines.showKey(message);
+      showFeedback(keyFeedback, message.feedback);
     } else if (message.type === 'entry') {
       showEntry(message);
     } else if (message.type === 'microphone-level') {

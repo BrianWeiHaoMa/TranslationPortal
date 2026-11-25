@@ -21,7 +21,8 @@ public sealed class AppRig : IDisposable
     public const string MicrophoneId = "mic-1";
     public const string MicrophoneName = "Headset Microphone";
 
-    private readonly ScratchFolder folder = new();
+    private readonly ScratchFolder folder;
+    private readonly bool ownsFolder;
     private readonly List<string> sent = [];
     private bool connected;
 
@@ -29,13 +30,20 @@ public sealed class AppRig : IDisposable
     /// <param name="pageConnected">Whether a page listens from the start; otherwise the host's messages are lost until <see cref="ConnectPage"/>.</param>
     /// <param name="beforeStart">Run on the window's thread after the page is connected and before the parts start.</param>
     /// <param name="startHotkeys">Hotkeys' start; by default on <see cref="Keyboard"/>.</param>
-    public AppRig(bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null)
+    /// <param name="gemini">The Gemini stand-in, optionally with controllable key changes.</param>
+    /// <param name="storage">A scratch folder owned by the test, for restarting over the same files.</param>
+    /// <param name="openProductionKeys">Starts the executable's real Gemini registration with this key owner.</param>
+    public AppRig(
+        bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
+        ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null)
     {
+        folder = storage ?? new ScratchFolder();
+        ownsFolder = storage is null;
         Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
         Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
         Settings = SettingsStore.Open(folder.Path);
         Local = new ScriptedEngine(EngineName.Local);
-        Gemini = new ScriptedEngine(EngineName.Gemini);
+        Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
         Host = new WindowHost(WindowThread.Post);
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
@@ -50,18 +58,19 @@ public sealed class AppRig : IDisposable
 
         try
         {
-            Parts = RunningParts.Start(
-                Clock,
-                Settings,
-                (clock, listener) => AudioRouter.Start(Edge, listener),
-                startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver)),
-                [Local, Gemini],
-                Host);
+            AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
+            HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
+            Parts = openProductionKeys is null
+                ? RunningParts.Start(Clock, Settings, audio, hotkeys, [Local, Gemini], Host)
+                : RunningParts.StartWithGemini(Clock, Settings, audio, hotkeys, openProductionKeys(folder.Path), Host);
         }
         catch
         {
             WindowThread.Dispose();
-            folder.Dispose();
+            if (ownsFolder)
+            {
+                folder.Dispose();
+            }
             throw;
         }
 
@@ -211,6 +220,17 @@ public sealed class AppRig : IDisposable
 
     public void PageLoaded() => PageSays("""{"type":"loaded"}""");
 
+    public void PageChoosesEngine(EngineName engine, long id) =>
+        PageSays($$$"""{"type":"intent","id":{{{id}}},"name":"choose-engine","arguments":{"engine":"{{{engine.Name()}}}"}}""");
+
+    public static string EnterGeminiKey(long id, string candidate) => new JsonObject
+    {
+        ["type"] = WindowMessages.IntentType,
+        ["id"] = id,
+        ["name"] = "enter-gemini-key",
+        ["arguments"] = new JsonObject { ["key"] = candidate },
+    }.ToJsonString();
+
     public void PageShowsMicrophoneChooser(int? visit) => PageSays(new JsonObject
     {
         ["type"] = WindowMessages.MicrophoneChooserType,
@@ -287,7 +307,10 @@ public sealed class AppRig : IDisposable
     {
         Parts.Shutdown();
         WindowThread.Dispose();
-        folder.Dispose();
+        if (ownsFolder)
+        {
+            folder.Dispose();
+        }
     }
 
     private void SettleDirections() => Parts?.Directions.Drained().GetAwaiter().GetResult();

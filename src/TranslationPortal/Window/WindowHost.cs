@@ -3,11 +3,9 @@ using TranslationPortal.Directions;
 namespace TranslationPortal.Window;
 
 /// <summary>
-/// The Window part's host, between Directions and the page (Composition Window). It keeps no copy of the state or the
-/// transcript: each view and entry Directions hands it is turned into its message and queued to the window's thread,
-/// which sends it to the page if one listens; a message sent while no page listens is lost, and made good when the page
-/// says it has loaded, which the host hands to Directions, which sends everything again. The host directs saved
-/// changes to SettingsIntents and other intents and acknowledgments to Directions. Pending meter readings coalesce.
+/// The Window part's host, between Directions and the page (Composition Window). Directions replays the view and
+/// transcript after a page loads. The host replays safe feedback for settings and key changes independently of their
+/// original intent answers. Pending meter readings coalesce.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -15,6 +13,7 @@ public sealed class WindowHost : IDirectionsListener
     private readonly Action<Action> toWindowThread;
     private DirectionsPart? directions;
     private SettingsIntents? saving;
+    private GeminiKeyIntents? keyChanges;
     private long? loadedBeforeDirections;
 
     // Directions owns the slot reference. The window only takes the reading inside a queued slot.
@@ -26,6 +25,9 @@ public sealed class WindowHost : IDirectionsListener
     private Action<string>? send;
     private bool awaitingLoad;
     private long pageGeneration;
+    private readonly Dictionary<string, string> saveRefusals = new(StringComparer.Ordinal);
+    private string? saveConfirmation;
+    private IntentAnswer? keyFeedback;
 
     /// <param name="toWindowThread">
     /// Queues an action to the window's thread and returns at once, whatever that thread is doing: Directions calls the
@@ -38,17 +40,19 @@ public sealed class WindowHost : IDirectionsListener
     }
 
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
-    internal void Attach(DirectionsPart started, SettingsIntents settingsIntents)
+    internal void Attach(DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
         lock (gate)
         {
             directions = started;
             saving = settingsIntents;
+            keyChanges = geminiKeyIntents;
             if (loadedBeforeDirections is { } generation)
             {
                 started.HandPageLoaded(generation);
                 loadedBeforeDirections = null;
+                toWindowThread(SendKeyState);
             }
         }
     }
@@ -97,10 +101,10 @@ public sealed class WindowHost : IDirectionsListener
             case PageAcknowledged acknowledged:
                 Attached()?.HandAcknowledgment(acknowledged.Number, acknowledged.Revision);
                 break;
-            case PageIntent { Intent: null } malformed:
-                Answer(malformed.Id, IntentAnswer.No("The page sent an intent this version cannot read."), pageGeneration);
+            case PageIntent { Intent: null } malformed when !awaitingLoad && send is not null:
+                SendAnswer(malformed.Id, IntentAnswer.No("The page sent an intent this version cannot read."), pageGeneration);
                 break;
-            case PageIntent intent:
+            case PageIntent intent when !awaitingLoad && send is not null:
                 Ask(intent.Id, intent.Intent!);
                 break;
         }
@@ -143,6 +147,11 @@ public sealed class WindowHost : IDirectionsListener
 
     private void PageHasLoaded()
     {
+        if (saveRefusals.Count > 0 || saveConfirmation is not null)
+        {
+            SendSaveFeedback();
+        }
+        SendKeyState();
         lock (gate)
         {
             if (directions is null)
@@ -170,26 +179,85 @@ public sealed class WindowHost : IDirectionsListener
     {
         DirectionsPart? attached;
         SettingsIntents? settingsIntents;
+        GeminiKeyIntents? gemini;
         var generation = pageGeneration;
         lock (gate)
         {
             attached = directions;
             settingsIntents = saving;
+            gemini = keyChanges;
         }
 
         if (attached is null)
         {
-            Answer(id, IntentAnswer.No("TranslationPortal is still starting."), generation);
+            SendAnswer(id, IntentAnswer.No("TranslationPortal is still starting."), generation);
             return;
         }
 
-        var pending = settingsIntents?.TryQueue(intent) ?? attached.HandIntent(intent);
-        pending.ContinueWith(
-            answered => Answer(id, ReadAnswer(answered), generation),
+        if (GeminiKeyIntents.Handles(intent.Name))
+        {
+            AskForKeyChange(id, intent, generation, gemini);
+            return;
+        }
+
+        if (settingsIntents?.TryQueue(intent) is { } save)
+        {
+            WhenAnswered(save, answer =>
+            {
+                RememberSave(intent.Name, answer);
+                SendAnswer(id, answer, generation);
+            });
+            return;
+        }
+
+        WhenAnswered(attached.HandIntent(intent), answer => SendAnswer(id, answer, generation));
+    }
+
+    private void RememberSave(string name, IntentAnswer answer)
+    {
+        // An unrelated save can finish while the page is gone. Keep the refusal until its own operation succeeds.
+        saveConfirmation = answer.Accepted ? answer.Reason : null;
+        if (answer.Accepted)
+        {
+            saveRefusals.Remove(name);
+        }
+        else
+        {
+            saveRefusals[name] = answer.Reason!;
+        }
+
+        SendSaveFeedback();
+    }
+
+    private void SendSaveFeedback() => SendIfLoaded(WindowMessages.SaveFeedback(saveRefusals.Values, saveConfirmation));
+
+    private void AskForKeyChange(long id, Intent intent, long generation, GeminiKeyIntents? gemini)
+    {
+        if (gemini is null || gemini.IsBusy)
+        {
+            SendAnswer(id, IntentAnswer.No(gemini is null
+                ? "Gemini is unavailable."
+                : "Wait for the current Gemini key change to finish."), generation);
+            return;
+        }
+
+        keyFeedback = null;
+        var change = gemini.Start(intent);
+        SendKeyState();
+        WhenAnswered(change, answer =>
+        {
+            gemini.Complete();
+            keyFeedback = answer;
+            SendKeyState();
+            SendAnswer(id, answer, generation);
+        });
+    }
+
+    private void WhenAnswered(Task<IntentAnswer> pending, Action<IntentAnswer> onWindow) => pending.ContinueWith(
+            answered => toWindowThread(() => onWindow(ReadAnswer(answered))),
             CancellationToken.None,
             TaskContinuationOptions.ExecuteSynchronously,
             TaskScheduler.Default);
-    }
 
     private static IntentAnswer ReadAnswer(Task<IntentAnswer> answered)
     {
@@ -202,22 +270,38 @@ public sealed class WindowHost : IDirectionsListener
         return IntentAnswer.No("TranslationPortal could not complete the request.");
     }
 
-    private void Answer(long id, IntentAnswer answer, long generation) => toWindowThread(() =>
+    private void SendAnswer(long id, IntentAnswer answer, long generation)
     {
         // Intent IDs start over when the document reloads.
         if (!awaitingLoad && generation == pageGeneration)
         {
             send?.Invoke(WindowMessages.Answer(id, answer));
         }
-    });
+    }
 
-    private void ToPage(string text) => toWindowThread(() =>
+    private void SendKeyState()
     {
-        if (!awaitingLoad)
+        GeminiKeyIntents? gemini;
+        lock (gate)
+        {
+            gemini = keyChanges;
+        }
+
+        if (gemini is not null)
+        {
+            SendIfLoaded(WindowMessages.GeminiKey(gemini.Status, gemini.IsBusy, keyFeedback));
+        }
+    }
+
+    private void SendIfLoaded(string? text)
+    {
+        if (!awaitingLoad && text is not null)
         {
             send?.Invoke(text);
         }
-    });
+    }
+
+    private void ToPage(string text) => toWindowThread(() => SendIfLoaded(text));
 
     private DirectionsPart? Attached()
     {

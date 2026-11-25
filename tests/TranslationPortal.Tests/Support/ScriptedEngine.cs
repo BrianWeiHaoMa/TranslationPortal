@@ -6,7 +6,7 @@ namespace TranslationPortal.Tests.Support;
 /// The stand-in at the Engines boundary (R8). Speech steps record what they were given and stay open until the check
 /// ends them. Preparation succeeds immediately unless the check holds the next call.
 /// </summary>
-public sealed class ScriptedEngine(EngineName name) : IEngine
+public class ScriptedEngine(EngineName name) : IEngine
 {
     private readonly object gate = new();
     private readonly List<ScriptedStep> steps = [];

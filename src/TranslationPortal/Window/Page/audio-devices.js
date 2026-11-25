@@ -93,7 +93,11 @@ function makeAudioDevicesView(postIntent) {
       if (pending?.id !== answer.id) {
         return false;
       }
-      showFeedback(answer.accepted ? (pending.playingTest ? 'Test sound started.' : '') : answer.reason, !answer.accepted);
+      if (pending.playingTest) {
+        showFeedback(answer.accepted ? 'Test sound started.' : answer.reason, !answer.accepted);
+      } else {
+        showFeedback('');
+      }
       pending = null;
       disableWhilePending();
       return true;

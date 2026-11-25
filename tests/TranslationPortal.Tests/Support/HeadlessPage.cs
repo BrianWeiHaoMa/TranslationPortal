@@ -32,6 +32,12 @@ public static class HeadlessPage
     public static PageStep ChooseOption(string id, string value) =>
         new("choose-option", JsonSerializer.Serialize(new[] { id, value }));
 
+    /// <summary>Enters synthetic text and fires the input event.</summary>
+    public static PageStep TypeIn(string id, string value) =>
+        new("type-in", JsonSerializer.Serialize(new[] { id, value }));
+
+    public static PageStep Reveal(string id) => new("reveal", id);
+
     public static PageRun Run(params PageStep[] steps) => Run(null, steps);
 
     public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), steps);
@@ -63,10 +69,10 @@ public static class HeadlessPage
         var shownWhenPosted = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(shown.Groups[1].Value))!;
         var controls = Regex.Match(dom, "<pre id=\"stand-in-controls\">(.*?)</pre>", RegexOptions.Singleline);
         var state = JsonSerializer.Deserialize<ControlState>(WebUtility.HtmlDecode(controls.Groups[1].Value))!;
-        return new PageRun(dom[..posted.Index], messages, shownWhenPosted, state.VisibleIds, state.SelectedValues);
+        return new PageRun(dom[..posted.Index], messages, shownWhenPosted, state.VisibleIds, state.SelectedValues, state.FieldValues);
     }
 
-    private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues);
+    private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues, Dictionary<string, string> FieldValues);
 
     private static string DumpDom(string index, string profile, (int Width, int Height)? size)
     {
@@ -134,6 +140,22 @@ public static class HeadlessPage
             }
             select.value = option;
             select.dispatchEvent(new Event('change', { bubbles: true }));
+          } else if (kind === 'type-in') {
+            const [id, text] = JSON.parse(value);
+            const input = document.getElementById(id);
+            if (input.disabled) {
+              throw new Error('Input #' + id + ' is disabled');
+            }
+            input.value = text;
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+          } else if (kind === 'reveal') {
+            const control = document.getElementById(value);
+            control.scrollIntoView({ block: 'center' });
+            const box = control.getBoundingClientRect();
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            if (!control.contains(hit)) {
+              throw new Error('Cannot scroll to #' + value);
+            }
           }
         }
         const controls = document.createElement('pre');
@@ -146,6 +168,7 @@ public static class HeadlessPage
         controls.textContent = JSON.stringify({
           VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
           SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
+          FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'password' && item.value ? 'nonempty' : item.value])),
         });
         const posted = document.createElement('pre');
         posted.id = 'stand-in-posted';
@@ -169,7 +192,8 @@ public sealed record PageRun(
     IReadOnlyList<string> Posted,
     IReadOnlyList<string> ShownWhenPosted,
     IReadOnlyList<string> VisibleIds,
-    IReadOnlyDictionary<string, string> SelectedValues)
+    IReadOnlyDictionary<string, string> SelectedValues,
+    IReadOnlyDictionary<string, string> FieldValues)
 {
     /// <summary>Whether the document has an element with <paramref name="id"/>.</summary>
     public bool Has(string id) => Dom.Contains($"id=\"{id}\"", StringComparison.Ordinal);

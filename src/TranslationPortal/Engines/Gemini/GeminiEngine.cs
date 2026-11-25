@@ -1,13 +1,19 @@
 namespace TranslationPortal.Engines;
 
 /// <summary>The Gemini engine uses the credential owner for every provider request.</summary>
-public sealed class GeminiEngine(GeminiKeys keys) : IEngine
+public sealed class GeminiEngine(GeminiKeys keys) : IEngine, IGeminiKeyControls
 {
     private readonly GeminiSpeech speech = new(keys.SendAsync);
 
     public EngineName Name => EngineName.Gemini;
 
     public bool IsReady => keys.Status.IsStored;
+
+    GeminiKeyStatus IGeminiKeyControls.KeyStatus => keys.Status;
+
+    Task<GeminiKeyEntryResult> IGeminiKeyControls.EnterKeyAsync(string candidate) => keys.EnterAsync(candidate);
+
+    Task<bool> IGeminiKeyControls.RemoveKeyAsync() => keys.RemoveAsync();
 
     public event Action? ReadinessChanged
     {

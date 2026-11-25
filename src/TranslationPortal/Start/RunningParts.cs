@@ -25,17 +25,24 @@ public sealed class RunningParts
     private readonly DirectionsPart directions;
     private readonly AudioRouter audio;
     private readonly SettingsIntents saving;
+    private readonly GeminiKeyIntents? keyChanges;
     private bool shutDown;
 
-    private RunningParts(HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving)
+    private RunningParts(
+        HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, GeminiKeyIntents? keyChanges)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
         this.audio = audio;
         this.saving = saving;
+        this.keyChanges = keyChanges;
     }
 
     public DirectionsPart Directions => directions;
+
+    internal static RunningParts StartWithGemini(
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, GeminiKeys keys, WindowHost host) =>
+        Start(clock, settings, startAudio, startHotkeys, [new GeminiEngine(keys)], host);
 
     /// <summary>
     /// Starts the parts over <paramref name="settings"/> with <paramref name="engines"/>, the window's
@@ -57,11 +64,14 @@ public sealed class RunningParts
         SettingsIntents? saving = null;
         try
         {
-            directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), engines, host);
+            var registered = engines.ToArray();
+            directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), registered, host);
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!);
-            host.Attach(directions, saving);
-            return new RunningParts(hotkeys, directions, audio!, saving);
+            var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
+            var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
+            host.Attach(directions, saving, keyChanges);
+            return new RunningParts(hotkeys, directions, audio!, saving, keyChanges);
         }
         catch
         {
@@ -74,8 +84,8 @@ public sealed class RunningParts
     }
 
     /// <summary>
-    /// Finishes queued saves, then ends Hotkeys, Directions and Audio, leaving the virtual microphone silent and no
-    /// thread, stream, or registration behind. A second call does nothing.
+    /// Closes the audio streams before waiting for outstanding saves or a key check, then ends the other parts.
+    /// A second call does nothing.
     /// </summary>
     public void Shutdown()
     {
@@ -85,9 +95,11 @@ public sealed class RunningParts
         }
 
         shutDown = true;
-        saving.Dispose();
+        // Unsubscribing from Settings can wait for a write already in progress.
+        audio.Shutdown();
         hotkeys.Shutdown();
         directions.Dispose();
-        audio.Shutdown();
+        saving.Dispose();
+        keyChanges?.WaitForCompletion();
     }
 }

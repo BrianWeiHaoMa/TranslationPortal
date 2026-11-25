@@ -59,6 +59,7 @@ public sealed record VirtualMicrophoneView(bool Present, bool CableListed, strin
 /// now; the latest setback; which engine is selected and whether it is local or cloud (G1); whether, translating, the
 /// call hears the user's own voice beside the translations, between holds too (G26); the device options and saved
 /// choices, even when missing (the G23, G31 entry); the virtual microphone; and which microphone meters are in use.
+/// The saved engine can differ from the effective one during preparation.
 /// </summary>
 public sealed record DirectionsView(
     OutgoingMode Mode,
@@ -67,6 +68,7 @@ public sealed record DirectionsView(
     OutgoingSetback? Setback,
     EngineName Engine,
     bool EngineIsLocal,
+    EngineName SavedEngine,
     bool TranslatingCarriesOwnVoice,
     HeadphoneTestView HeadphoneTest,
     AudioDeviceView Microphone,

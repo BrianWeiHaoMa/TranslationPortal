@@ -252,11 +252,11 @@ public sealed class OutgoingAcceptanceTests
             var profileId = first.SelectNewProfile(Language.MandarinChinese, Language.English);
             profile = first.Settings.Current.FindProfile(profileId)!;
             Assert.True(first.Settings.AssignHotkey(HotkeyAction.PassThrough, hotkey).IsSaved);
-            Assert.True(first.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+            first.Gemini.SetReady(true);
+            first.ChooseEngine(EngineName.Gemini);
             Assert.True(first.Settings.ChooseVoice(EngineName.Gemini, Language.English, voice).IsSaved);
             Assert.True(first.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
             Assert.True(first.Settings.SetOutgoingVoiceVolume(0.5).IsSaved);
-            first.Gemini.SetReady(true);
             first.Settle();
             Toggle(first, OutgoingMode.Translating);
         }

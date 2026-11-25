@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
+<link rel="stylesheet" href="engines.css">
 </head>
 <body>
 <div class="window">
@@ -31,6 +32,7 @@
     <nav class="view-nav" aria-label="Views">
       <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
+      <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="setbacks" id="setbacks" role="region" aria-label="Missing requirements" tabindex="0" hidden>
@@ -39,6 +41,8 @@
     </div>
     <p class="own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
     <p class="note" id="note" hidden></p>
+    <p class="note" id="save-feedback" role="status" hidden></p>
+    <p class="note" id="key-feedback" role="status" hidden></p>
     <div class="view-content">
       <section class="transcript-pane" id="session-view" data-panel="session-view" aria-label="Transcript">
         <div class="pane-head">
@@ -78,6 +82,30 @@
         </div>
         <p class="device-feedback" id="device-feedback" role="status" hidden></p>
       </section>
+      <section class="engines-view" id="engines-view" data-panel="engines-view" aria-labelledby="engines-title" hidden>
+        <h1 id="engines-title">Engines</h1>
+        <div class="engine-cards">
+          <section class="engine-card" aria-labelledby="local-title">
+            <div class="engine-card-heading"><h2 id="local-title">Local engine</h2><span class="tag is-local">Local</span></div>
+            <p class="engine-detail" id="local-model-status">Runs on this PC and requires downloaded models.</p>
+            <button type="button" class="button" id="select-local" aria-label="Select Local engine" disabled>Select</button>
+          </section>
+          <section class="engine-card" aria-labelledby="gemini-title">
+            <div class="engine-card-heading"><h2 id="gemini-title">Gemini</h2><span class="tag is-cloud">Cloud</span></div>
+            <p class="engine-detail">Sends speech, text and context to Google for translation.</p>
+            <p class="engine-detail" id="gemini-key-status" role="status">Loading API key status…</p>
+            <form class="gemini-key-form" id="gemini-key-form" autocomplete="off">
+              <label for="gemini-key" id="gemini-key-label">Google AI Studio API key</label>
+              <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" required disabled>
+              <div class="engine-actions">
+                <button type="submit" class="button" id="save-gemini-key" disabled>Check and save key</button>
+                <button type="button" class="button" id="remove-gemini-key" hidden disabled>Remove key</button>
+              </div>
+            </form>
+            <button type="button" class="button" id="select-gemini" aria-label="Select Gemini" disabled>Select</button>
+          </section>
+        </div>
+      </section>
       <aside class="side">
         <section class="side-card" aria-label="Virtual microphone">
           <h2>Virtual microphone</h2>
@@ -98,6 +126,7 @@
 </div>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
+<script src="engines.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

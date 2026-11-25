@@ -1,3 +1,4 @@
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 
@@ -56,6 +57,53 @@ public sealed class RunningPartsTests
         Assert.Equal(sentBefore, rig.Sent.Count);
         Assert.Throws<ObjectDisposedException>(() => rig.Directions.Drained().GetAwaiter().GetResult());
         rig.Dispose();
+    }
+
+    [Fact]
+    public async Task Shutdown_stops_the_cable_while_a_committed_engine_save_finishes()
+    {
+        var limit = TimeSpan.FromSeconds(5);
+        using var rig = new AppRig();
+        var microphone = rig.MakeEverythingPresent();
+        microphone.Sound = _ => 0.25f;
+        rig.PageLoaded();
+        Assert.True((bool)rig.PageAsks("pass-through", 71)["accepted"]!);
+        rig.Advance(TimeSpan.FromMilliseconds(200));
+        var output = rig.Cable!.Stream!;
+        Assert.True(output.IsRunning);
+        Assert.NotEmpty(rig.ClipFrames());
+
+        using var committed = new ManualResetEventSlim();
+        using var finishSave = new ManualResetEventSlim();
+        using var subscription = rig.Settings.Subscribe(document =>
+        {
+            if (document.Engine == EngineName.Gemini)
+            {
+                committed.Set();
+                finishSave.Wait();
+            }
+        });
+
+        Task? shutdown = null;
+        try
+        {
+            rig.WindowThread.Run(() => rig.Host.Receive("""
+                {"type":"intent","id":72,"name":"choose-engine","arguments":{"engine":"gemini"}}
+                """));
+            Assert.True(committed.Wait(limit));
+            rig.WindowThread.Run(rig.Host.DisconnectPage);
+            shutdown = Task.Run(rig.Parts.Shutdown);
+            Assert.True(SpinWait.SpinUntil(() => !output.IsRunning, limit), "Pass-through still ran while the app waited for the engine save.");
+            Assert.Equal(EngineName.Gemini, SettingsStore.Open(rig.Settings.Folder).Current.Engine);
+        }
+        finally
+        {
+            finishSave.Set();
+            if (shutdown is not null)
+            {
+                await shutdown.WaitAsync(limit);
+            }
+        }
     }
 
     [Fact]
