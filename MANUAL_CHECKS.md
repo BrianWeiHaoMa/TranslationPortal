@@ -211,6 +211,17 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** capture needs F8, a short hesitation splits the first sentence, the long pause fails to split the two sentences, continued speech goes missing at the maximum, or the far end hears original speech.
 - **Settles:** G6, G7, G8, G9, G10, G18, G33.
 
+## Open mic from the published folder on a fresh Windows PC
+
+- **Needs:** a signed-in Windows 11 x64 PC with a microphone, headphones and WebView2. Use a fresh test account with no TranslationPortal settings and a PC with no separately installed Visual C++ Redistributable. A call app, VB-CABLE, local models and a real Gemini key are unnecessary.
+- **Do:**
+  1. On the publishing PC, run `dotnet publish src/TranslationPortal -c Release --self-contained true` from the repository root. Copy the entire `src/TranslationPortal/bin/Release/net10.0-windows/win-x64/publish` folder to the test PC.
+  2. Disconnect the test PC from the network and run `TranslationPortal.exe` from that folder. In Audio Devices choose the microphone and headphones. In Engines enter `offline-detector-test` and choose **Check and save key**. Wait for the Unchecked verdict, then select Gemini. In Profiles create and select a Japanese-to-English profile.
+  3. In Outgoing choose Open mic. With outgoing Off, select **Test in headphones**, wait for the prompt to speak, say a short Japanese sentence and pause. After the test finishes, remove the test key in Engines before reconnecting the PC.
+- **Pass:** the published app opens, detects the sentence and creates one Test entry. The entry becomes Failed with “Gemini could not be reached” because the PC is offline.
+- **Failure:** the published app fails to open, prompts for a separate runtime, reports a speech-detector error, or never captures the sentence. Report the step and the message shown.
+- **Settles:** F2, G9, G19, G29 and the Technical Specification's *Foundations* for the packaged CPU detector.
+
 ## Original volume and Cancel in the two capture styles
 
 - **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and another program recording CABLE Output. Use the default F8 hotkey or its current assignment.
