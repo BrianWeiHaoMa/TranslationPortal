@@ -10,7 +10,10 @@ public enum FailureCause
 }
 
 /// <summary>A step's failure: its one cause, and one sentence for the transcript that quotes nothing of the utterance.</summary>
-public sealed record StepFailure(FailureCause Cause, string Sentence);
+public sealed record StepFailure(FailureCause Cause, string Sentence)
+{
+    internal static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
+}
 
 /// <summary>How a step ended: its value, or its failure; exactly one is set.</summary>
 public sealed record StepResult<T>

@@ -180,15 +180,32 @@ public sealed class AppRig : IDisposable
     /// <summary>The page sends <paramref name="json"/>, as the control hands it to the host on the window's thread.</summary>
     public void PageSays(string json)
     {
+        var automatic = CanWaitForAutomaticPreparation();
         WindowThread.Run(() => Host.Receive(json));
         Settle();
 
         // An intent's answer comes once Directions has handled it, by way of the task it completes: wait for it.
-        if (WindowMessages.Read(json) is PageIntent intent)
+        if (WindowMessages.Read(json) is not PageIntent intent)
         {
-            Assert.True(
-                SpinWait.SpinUntil(() => Messages(WindowMessages.AnswerType).Any(answer => (long)answer["id"]! == intent.Id), TimeSpan.FromSeconds(5)),
-                $"Intent {intent.Id} was not answered.");
+            return;
+        }
+
+        JsonObject? answer = null;
+        ObservedChange.Wait(sent, () =>
+        {
+            answer = Messages(WindowMessages.AnswerType).LastOrDefault(message => (long)message["id"]! == intent.Id);
+            return answer is not null;
+        }, $"Intent {intent.Id} was not answered.");
+        if (automatic && (bool)answer!["accepted"]!)
+        {
+            if (intent.Intent is { Name: Intent.OutgoingModeName } mode && mode.Arguments.GetValueOrDefault("mode") == "translating")
+            {
+                WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
+            }
+            else if (intent.Intent is { Name: Intent.StartHeadphoneTestName })
+            {
+                WaitForView(view => (bool)view["headphoneTest"]!["awaitingHold"]!);
+            }
         }
     }
 
@@ -210,12 +227,28 @@ public sealed class AppRig : IDisposable
     /// <summary>The key's make and break at the keyboard edge, each with an instant of its own.</summary>
     public void Tap(KeyboardKey key)
     {
+        Settle();
+        var waitForTranslating = CanWaitForAutomaticPreparation()
+            && Settings.Current.Hotkeys.GetValueOrDefault(HotkeyAction.PassThrough) == HotkeysRig.Key(key)
+            && Mode != "translating"
+            && ((JsonArray)View["outgoing"]!["translatingLacks"]!).Count == 0;
         Clock.Advance(TimeSpan.FromMilliseconds(10));
         Keyboard.Down(key);
         Clock.Advance(TimeSpan.FromMilliseconds(10));
         Keyboard.Up(key);
         Settle();
+        if (waitForTranslating)
+        {
+            WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
+        }
     }
+
+    public void WaitForView(Func<JsonObject, bool> matches) =>
+        ObservedChange.Wait(sent, () => ViewsSent.LastOrDefault() is { } view && matches(view), "The page did not receive the expected view.");
+
+    private bool CanWaitForAutomaticPreparation() =>
+        ViewsSent.LastOrDefault() is { } view
+        && ((string?)view["engine"]!["name"] == "local" ? Local : Gemini).PreparesAutomatically;
 
     /// <summary>
     /// A microphone added and chosen, by default in the virtual microphone's own format, a profile selected, the local
@@ -268,6 +301,7 @@ public sealed class AppRig : IDisposable
         lock (sent)
         {
             sent.Add(text);
+            Monitor.PulseAll(sent);
         }
 
         if (AcknowledgeEachEntry && JsonNode.Parse(text) is JsonObject { } message && (string)message["type"]! == WindowMessages.EntryType)

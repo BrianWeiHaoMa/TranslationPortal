@@ -111,6 +111,54 @@ public sealed class HeadphoneTestPageTests
     }
 
     [Fact]
+    public async Task The_sessions_cancel_button_ends_a_test_while_preparation_is_pending()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        using var preparation = rig.Local.HoldPreparation();
+        var start = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
+        rig.PageSays(IntentPost(start, "start-headphone-test"));
+        var abandoned = await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        var page = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("cancel"));
+        Assert.False(page.IsDisabled("cancel"));
+        Assert.False(page.IsShown("start-headphone-test"));
+        Assert.DoesNotContain("Hold your push-to-talk", page.TextOf("headphone-test-status"), StringComparison.OrdinalIgnoreCase);
+        var posted = JsonNode.Parse(IntentPost(page, "cancel"))!.AsObject();
+        posted["id"] = 2;
+        rig.PageSays(posted.ToJsonString());
+        Assert.True(abandoned.IsCancellationRequested);
+        preparation.Finish();
+        rig.Hold();
+        Assert.Empty(rig.EntriesSent);
+        Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
+    }
+
+    [Fact]
+    public async Task A_translating_request_replaces_the_pending_spoken_test_on_the_page_immediately()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        using var test = rig.Local.HoldPreparation();
+        rig.PageSays("""{"type":"intent","id":1,"name":"start-headphone-test","arguments":{}}""");
+        var abandoned = await test.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        using var translating = rig.Local.HoldPreparation();
+        Assert.True((bool)rig.PageAsks("translating", id: 2)["accepted"]!);
+        await translating.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(abandoned.IsCancellationRequested);
+        Assert.Equal("off", rig.Mode);
+        var page = HeadlessPage.Run(ShowView(rig));
+        Assert.False(page.IsShown("headphone-test-status"));
+        Assert.True(page.IsShown("start-headphone-test"));
+        Assert.True(page.IsDisabled("cancel"));
+    }
+
+    [Fact]
     public void Both_refusals_fit_without_crowding_out_the_session_controls()
     {
         using var rig = new AppRig(withCable: false);

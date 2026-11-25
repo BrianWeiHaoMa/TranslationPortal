@@ -37,7 +37,7 @@ public sealed class SettingsIntentConcurrencyTests
             rig.Keyboard.Down(KeyboardKey.F9);
             rig.Keyboard.Up(KeyboardKey.F9);
             await rig.Directions.Drained().WaitAsync(WaitLimit);
-            rig.WindowThread.Drain();
+            rig.WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
             Assert.Equal("translating", rig.Mode);
 
             rig.Keyboard.Down(KeyboardKey.F8);

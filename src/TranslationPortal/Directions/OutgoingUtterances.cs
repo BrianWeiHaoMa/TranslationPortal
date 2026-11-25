@@ -17,8 +17,6 @@ internal sealed class OutgoingUtterances(
     Transcript transcript, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
     Action playFailureSound, Action<bool> testFinished) : IClipOwner
 {
-    private static readonly StepFailure EngineStopped = new(FailureCause.EngineError, "The engine stopped with an error.");
-
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
 
@@ -92,7 +90,7 @@ internal sealed class OutgoingUtterances(
         Held = null;
         foreach (var utterance in inOrder)
         {
-            utterance.Abandon.Cancel();
+            _ = utterance.Abandon.CancelAsync();
             transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
         }
 
@@ -104,7 +102,7 @@ internal sealed class OutgoingUtterances(
     {
         foreach (var utterance in inOrder)
         {
-            utterance.Abandon.Cancel();
+            _ = utterance.Abandon.CancelAsync();
         }
     }
 
@@ -173,8 +171,35 @@ internal sealed class OutgoingUtterances(
         }
 
         next.Phase = UtterancePhase.InSteps;
-        var samples = next.TakeSamples();
-        Run(next, engine => engine.Recognize(samples, next.Stamp.Profile.UserLanguage, next.Abandon.Token), Recognized);
+        if (next.Stamp.Preparation is not { Recovered: false } preparation)
+        {
+            Recognize(next);
+        }
+        else if (preparation.TakeFailure() is { } failure)
+        {
+            Fail(next, failure);
+        }
+        else
+        {
+            EnginePreparation.Start(next.Stamp.Engine, next.Abandon.Token, handBack, retried =>
+            {
+                if (retried is not null)
+                {
+                    Fail(next, retried);
+                }
+                else
+                {
+                    preparation.Recovered = true;
+                    Recognize(next);
+                }
+            });
+        }
+    }
+
+    private void Recognize(OutgoingUtterance utterance)
+    {
+        var samples = utterance.TakeSamples();
+        Run(utterance, engine => engine.Recognize(samples, utterance.Stamp.Profile.UserLanguage, utterance.Abandon.Token), Recognized);
     }
 
     private void Recognized(OutgoingUtterance utterance, string text)
@@ -204,7 +229,7 @@ internal sealed class OutgoingUtterances(
         // A clip with no samples voices nothing: the engine could not voice it (G19), and it is never shown as voiced (G18).
         if (clip.Samples is not { Length: > 0 } || clip.SampleRate <= 0)
         {
-            Fail(utterance, EngineStopped);
+            Fail(utterance, StepFailure.EngineStopped);
             return;
         }
 
@@ -287,7 +312,7 @@ internal sealed class OutgoingUtterances(
         var result = ended.IsCompletedSuccessfully ? ended.Result : null;
         if (result is null)
         {
-            Fail(utterance, EngineStopped);
+            Fail(utterance, StepFailure.EngineStopped);
         }
         else if (result.Failure is { } failure)
         {

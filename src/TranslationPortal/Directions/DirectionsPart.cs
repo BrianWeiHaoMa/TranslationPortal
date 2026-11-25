@@ -25,6 +25,7 @@ public sealed partial class DirectionsPart : IDisposable
     private readonly Action engineChanged;
     private readonly Transcript transcript;
     private readonly OutgoingUtterances outgoing;
+    private readonly OutgoingStamps stamps = new();
     private readonly ClipReports clips = new();
     private readonly Headphones headphones;
 
@@ -47,7 +48,6 @@ public sealed partial class DirectionsPart : IDisposable
     // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
     // behind such a block takes effect from here, never recalling what passed (STAGE: instants and confirming a gain).
     private Instant? capturedThrough;
-    private Instant translatingSince;
 
     private DirectionsPart(
         IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener)
@@ -123,6 +123,8 @@ public sealed partial class DirectionsPart : IDisposable
         thread.Post(() =>
         {
             subscription?.Dispose();
+            AbandonRoutePreparation();
+            AbandonSelectionPreparation();
             capture?.Dispose();
             outgoing.AbandonAll();
             foreach (var engine in engines.Values)
@@ -150,7 +152,10 @@ public sealed partial class DirectionsPart : IDisposable
     {
         var volumeBefore = document?.OutgoingOriginalVolume;
         var monitorBefore = document?.MonitorVolume;
+        var engineBefore = document?.Engine;
+        var takenAt = clock.Now;
         document = handed;
+        RememberOutgoingStamp(takenAt);
         if (handed.MonitorVolume != monitorBefore)
         {
             router!.SetMonitorVolume(handed.MonitorVolume);
@@ -163,6 +168,7 @@ public sealed partial class DirectionsPart : IDisposable
 
         headphones.Choose(handed, router!);
 
+        TakeEngineChoice(engineBefore, handed.Engine);
         Reconsider();
 
         // A volume saved during a hold governs the rest of it, from the instant Directions takes it (G26).
@@ -282,12 +288,17 @@ public sealed partial class DirectionsPart : IDisposable
             return;
         }
 
-        var facts = Facts();
-        var begun = Latest(isTest ? at : Instant.Max(at, translatingSince), capturedThrough);
-        outgoing.Begin(begun, UtteranceStamp.Take(document!, facts.Engine!, facts.Profile!), isTest);
+        if (stamps.AtPress(at) is not { } stamp)
+        {
+            return;
+        }
+
+        var begun = Latest(at, capturedThrough);
+        outgoing.Begin(begun, stamp, isTest);
         if (isTest)
         {
             headphoneTestArmedAt = null;
+            stamps.Reset();
         }
         else
         {
@@ -325,12 +336,14 @@ public sealed partial class DirectionsPart : IDisposable
         {
             if (EndHeadphoneTest())
             {
+                failedPreparation?.TakeFailure();
                 Publish();
             }
 
             return;
         }
 
+        failedPreparation?.TakeFailure();
         var held = outgoing.Held;
         outgoing.DiscardUnvoiced();
         if (held is not null)
@@ -384,31 +397,10 @@ public sealed partial class DirectionsPart : IDisposable
         return Switch(target);
     }
 
-    /// <summary>The user's switch: refused, changing nothing but the setback, when the mode it goes to lacks something (G21).</summary>
-    private IntentAnswer Switch(OutgoingMode target)
-    {
-        var lacks = OutgoingNeeds.Lacks(target, Facts());
-        if (lacks != OutgoingLacks.None)
-        {
-            setback = new OutgoingSetback(target, Refused: true, lacks);
-            PlayWarningSound();
-            Publish();
-            return IntentAnswer.No(OutgoingNeeds.Describe(target, lacks));
-        }
-
-        setback = null;
-        if (Enter(target))
-        {
-            PlayModeSound(target);
-        }
-
-        Publish();
-        return IntentAnswer.Yes;
-    }
-
     /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
     private void Reconsider()
     {
+        AdoptMissingPendingEngine();
         var facts = Facts();
         ReconsiderHeadphoneTest(facts);
         var lacks = OutgoingNeeds.Lacks(mode, facts);
@@ -419,6 +411,8 @@ public sealed partial class DirectionsPart : IDisposable
             PlayWarningSound();
         }
 
+        ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None);
+        RememberOutgoingStamp(clock.Now);
         Publish();
     }
 
@@ -440,12 +434,9 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         var now = clock.Now;
-        if (target == OutgoingMode.Translating)
-        {
-            translatingSince = now;
-        }
-
+        stamps.Reset();
         mode = target;
+        RememberOutgoingStamp(now);
         router!.SetMicrophoneGain(MicrophoneGain(), now);
         return true;
     }
@@ -454,7 +445,7 @@ public sealed partial class DirectionsPart : IDisposable
         microphone is not null && runningMicrophoneId is not null,
         virtualMicrophonePresent,
         document?.SelectedProfile,
-        document is null ? null : engines.GetValueOrDefault(document.Engine));
+        engines.GetValueOrDefault(effectiveEngine));
 
     private void Publish()
     {
@@ -470,8 +461,8 @@ public sealed partial class DirectionsPart : IDisposable
             OutgoingNeeds.Lacks(OutgoingMode.PassThrough, facts),
             OutgoingNeeds.Lacks(OutgoingMode.Translating, facts),
             setback,
-            document.Engine,
-            document.Engine.IsLocal(),
+            effectiveEngine,
+            effectiveEngine.IsLocal(),
             OutgoingNeeds.TranslatingCarriesOwnVoice(mode, document.OutgoingOriginalVolume),
             HeadphoneTestState(facts),
             microphoneView,

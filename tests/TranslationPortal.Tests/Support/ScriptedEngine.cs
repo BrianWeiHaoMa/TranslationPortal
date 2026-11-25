@@ -3,14 +3,15 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Tests.Support;
 
 /// <summary>
-/// The stand-in at the Engines boundary (R8). A check makes it ready or not and sets its languages; every step it is
-/// asked for is recorded with what it was given and stays open until the check ends it in a result or a failure, so
-/// several steps, of several utterances or of an engine no longer selected, can be open at once.
+/// The stand-in at the Engines boundary (R8). Speech steps record what they were given and stay open until the check
+/// ends them. Preparation succeeds immediately unless the check holds the next call.
 /// </summary>
 public sealed class ScriptedEngine(EngineName name) : IEngine
 {
     private readonly object gate = new();
     private readonly List<ScriptedStep> steps = [];
+    private readonly Queue<ScriptedPreparation> nextPreparations = new();
+    private int preparationCount;
     private bool ready;
     private IReadOnlySet<Language> languages = new HashSet<Language> { Language.English, Language.Japanese, Language.MandarinChinese };
 
@@ -18,14 +19,22 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
 
     public EngineName Name { get; } = name;
 
+    public Action? ReadinessSampled { get; set; }
+
+    public Action? ReadingLanguages { get; set; }
+
     public bool IsReady
     {
         get
         {
+            bool sampled;
             lock (gate)
             {
-                return ready;
+                sampled = ready;
             }
+
+            ReadinessSampled?.Invoke();
+            return sampled;
         }
     }
 
@@ -33,6 +42,7 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
     {
         get
         {
+            ReadingLanguages?.Invoke();
             lock (gate)
             {
                 return languages;
@@ -40,7 +50,7 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
         }
     }
 
-    /// <summary>Every step asked for, in order, each with what it was given.</summary>
+    /// <summary>Every speech step asked for, in order, each with what it was given.</summary>
     public IReadOnlyList<ScriptedStep> Steps
     {
         get
@@ -51,6 +61,34 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
             }
         }
     }
+
+    public int PreparationCount => Volatile.Read(ref preparationCount);
+
+    public bool PreparesAutomatically
+    {
+        get
+        {
+            lock (gate)
+            {
+                return nextPreparations.Count == 0;
+            }
+        }
+    }
+
+    /// <summary>Controls the next prepare call at the engine boundary, including its work before returning a task.</summary>
+    public ScriptedPreparation HoldPreparation(bool blockBeforeReturning = false)
+    {
+        var held = new ScriptedPreparation(blockBeforeReturning);
+        lock (gate)
+        {
+            nextPreparations.Enqueue(held);
+        }
+
+        return held;
+    }
+
+    public void WaitForStep<TGiven>() =>
+        ObservedChange.Wait(gate, () => steps.Any(step => step.IsOpen && step.Given is TGiven), $"The engine did not receive {typeof(TGiven).Name}.");
 
     /// <summary>Makes it ready or not, telling whoever listens, as an engine does when its models arrive or its key goes.</summary>
     public void SetReady(bool isReady)
@@ -87,10 +125,16 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
         Open<SynthesizedClip>(new SynthesizeGiven(text, language, voice), abandon);
 
-    public async Task<StepFailure?> Prepare(CancellationToken abandon)
+    public Task<StepFailure?> Prepare(CancellationToken abandon)
     {
-        var result = await Open<bool>(new PrepareGiven(), abandon);
-        return result.Failure;
+        Interlocked.Increment(ref preparationCount);
+        ScriptedPreparation? held;
+        lock (gate)
+        {
+            nextPreparations.TryDequeue(out held);
+        }
+
+        return held?.Begin(abandon) ?? Task.FromResult<StepFailure?>(null);
     }
 
     private static string VoiceName(Language language, int number) => $"{language.Name()}-voice-{number}";
@@ -101,6 +145,7 @@ public sealed class ScriptedEngine(EngineName name) : IEngine
         lock (gate)
         {
             steps.Add(step);
+            Monitor.PulseAll(gate);
         }
 
         return step.Result;
@@ -146,4 +191,32 @@ public sealed record TranslateGiven(string Text, Language From, Language To, str
 
 public sealed record SynthesizeGiven(string Text, Language Language, string Voice);
 
-public sealed record PrepareGiven;
+public sealed class ScriptedPreparation(bool blockBeforeReturning) : IDisposable
+{
+    private readonly TaskCompletionSource<CancellationToken> entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource releaseEntry = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<StepFailure?> result = new();
+
+    public Task<CancellationToken> Entered => entered.Task;
+
+    public void AllowReturn() => releaseEntry.TrySetResult();
+
+    public void Finish(StepFailure? failure = null) => result.SetResult(failure);
+
+    internal Task<StepFailure?> Begin(CancellationToken abandon)
+    {
+        entered.SetResult(abandon);
+        if (blockBeforeReturning)
+        {
+            releaseEntry.Task.GetAwaiter().GetResult();
+        }
+
+        return result.Task;
+    }
+
+    public void Dispose()
+    {
+        AllowReturn();
+        result.TrySetResult(null);
+    }
+}

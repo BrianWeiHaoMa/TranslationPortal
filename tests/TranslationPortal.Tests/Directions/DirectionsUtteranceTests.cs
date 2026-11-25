@@ -183,7 +183,7 @@ public sealed class DirectionsUtteranceTests
         rig.Press(HotkeyAction.PushToTalk);
         rig.Advance(0.3 * Second);
         Assert.True(rig.Settings.EditProfile(profile, "Changed", Language.MandarinChinese, Language.Japanese, "Changed context.").IsSaved);
-        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        rig.ChooseEngine(EngineName.Gemini);
         Assert.True(rig.Settings.ChooseVoice(EngineName.Local, Language.English, "en-voice-1").IsSaved);
         rig.Settle();
         Assert.Equal(OutgoingMode.Translating, rig.View.Mode);

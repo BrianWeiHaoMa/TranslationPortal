@@ -96,13 +96,15 @@ public sealed class WindowHostTests
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
         rig.PageLoaded();
+        rig.Tap(KeyboardKey.F9);
+        Assert.Equal("translating", rig.Mode);
         var sentBefore = rig.Sent.Count;
 
         IntentAnswer answer;
         using (rig.WindowThread.Hold())
         {
             rig.Directions.HandKey(HotkeyAction.PassThrough, KeyMotion.Press, rig.Clock.Now);
-            var asked = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.PassThrough));
+            var asked = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off));
 
             // Each times out, failing the check, if Directions waited for the window's thread.
             await rig.Directions.Drained().WaitAsync(TimeSpan.FromSeconds(5));
@@ -112,8 +114,8 @@ public sealed class WindowHostTests
 
         rig.Settle();
         Assert.True(answer.Accepted);
-        Assert.Equal("pass-through", rig.Mode);
-        Assert.Contains(rig.ViewsSent, view => (string)view["outgoing"]!["mode"]! == "translating");
+        Assert.Equal("off", rig.Mode);
+        Assert.Contains(rig.ViewsSent, view => (string)view["outgoing"]!["mode"]! == "pass-through");
     }
 
     [Fact]

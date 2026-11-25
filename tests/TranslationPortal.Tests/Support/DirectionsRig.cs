@@ -156,8 +156,16 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public void Press(HotkeyAction hotkey)
     {
+        var waitForTranslating = hotkey == HotkeyAction.PassThrough
+            && View.Mode != OutgoingMode.Translating
+            && View.TranslatingLacks == OutgoingLacks.None
+            && EffectiveEngine.PreparesAutomatically;
         Directions.HandKey(hotkey, KeyMotion.Press, Clock.Now);
         Settle();
+        if (waitForTranslating)
+        {
+            WaitForView(view => view.Mode == OutgoingMode.Translating);
+        }
     }
 
     public void Release(HotkeyAction hotkey)
@@ -232,7 +240,35 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public IntentAnswer Switch(OutgoingMode mode) => Ask(Intent.SwitchOutgoing(mode));
 
-    public IntentAnswer Ask(Intent intent) => Directions.HandIntent(intent).GetAwaiter().GetResult();
+    public IntentAnswer Ask(Intent intent)
+    {
+        var automatic = EffectiveEngine.PreparesAutomatically;
+        var answer = Directions.HandIntent(intent).GetAwaiter().GetResult();
+        if (answer.Accepted && automatic)
+        {
+            if (intent.Name == Intent.OutgoingModeName && intent.Arguments["mode"] == "translating")
+            {
+                WaitForView(view => view.Mode == OutgoingMode.Translating);
+            }
+            else if (intent.Name == Intent.StartHeadphoneTestName)
+            {
+                WaitForView(view => view.HeadphoneTest.AwaitingHold);
+            }
+        }
+
+        return answer;
+    }
+
+    public void WaitForView(Func<DirectionsView, bool> matches) =>
+        ObservedChange.Wait(views, () => views.Count > 0 && matches(views[^1]), "Directions did not publish the expected view.");
+
+    public void ChooseEngine(EngineName name)
+    {
+        Assert.True(Settings.ChooseEngine(name).IsSaved);
+        WaitForView(view => view.Engine == name);
+    }
+
+    private ScriptedEngine EffectiveEngine => View.Engine == EngineName.Local ? Local : Gemini;
 
     public void ViewChanged(DirectionsView view)
     {
@@ -240,6 +276,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         {
             views.Add(view);
             ViewThreads.Add(Environment.CurrentManagedThreadId);
+            Monitor.PulseAll(views);
         }
     }
 

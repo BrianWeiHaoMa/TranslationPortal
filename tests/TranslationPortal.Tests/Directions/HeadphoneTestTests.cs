@@ -25,8 +25,7 @@ public sealed class HeadphoneTestTests
         Assert.True(rig.Settings.EditProfile(profile, "Changed", Language.MandarinChinese, Language.Japanese, "Different context").IsSaved);
         Assert.True(rig.Settings.ChooseVoice(EngineName.Local, Language.English, "en-voice-1").IsSaved);
         rig.Gemini.SetReady(true);
-        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
-        rig.Settle();
+        rig.ChooseEngine(EngineName.Gemini);
         mic.Sound = _ => -0.25f;
         rig.Advance(TimeSpan.FromMilliseconds(100));
         Assert.Empty(rig.Local.Steps);

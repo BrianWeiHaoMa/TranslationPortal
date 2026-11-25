@@ -71,8 +71,8 @@ public sealed class DirectionsOwnershipTests
 
             for (var press = 0; press < 25; press++)
             {
-                rig.Directions.HandKey(HotkeyAction.PassThrough, KeyMotion.Press, rig.Clock.Now);
-                var answer = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off));
+                rig.Directions.HandKey(HotkeyAction.Off, KeyMotion.Press, rig.Clock.Now);
+                var answer = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.PassThrough));
                 lock (answers)
                 {
                     answers.Add(answer);

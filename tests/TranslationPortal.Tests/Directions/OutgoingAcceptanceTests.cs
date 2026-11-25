@@ -145,8 +145,7 @@ public sealed class OutgoingAcceptanceTests
         var microphone = rig.MakeEverythingPresent();
         var cable = rig.Cable!;
         rig.Gemini.SetReady(true);
-        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
-        rig.Settle();
+        rig.ChooseEngine(EngineName.Gemini);
         Toggle(rig, OutgoingMode.Translating);
         Hold(rig, microphone);
         rig.EndRecognize("first utterance");
