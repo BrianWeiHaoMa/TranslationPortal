@@ -151,7 +151,17 @@
         <div class="engine-cards">
           <section class="engine-card" aria-labelledby="local-title">
             <div class="engine-card-heading"><h2 id="local-title">Local engine</h2><span class="tag is-local">Local</span></div>
-            <p class="engine-detail" id="local-model-status">Runs on this PC and requires downloaded models.</p>
+            <p class="engine-detail">Runs on this PC and requires downloaded models.</p>
+            <p class="engine-detail" id="local-model-status" role="status">Loading local model status…</p>
+            <progress class="local-model-progress" id="local-model-progress" max="100" value="0" aria-label="Local model download" hidden></progress>
+            <p class="engine-detail is-error" id="local-model-failure" hidden></p>
+            <p class="engine-detail" id="local-model-hardware">Reference hardware: a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed. A graphics card is not required: without one the models run on the processor.</p>
+            <div class="engine-actions">
+              <button type="button" class="button" id="download-local-models" hidden disabled>Download models</button>
+              <button type="button" class="button" id="cancel-local-models-download" hidden disabled>Cancel download</button>
+              <button type="button" class="button" id="remove-local-models" hidden disabled>Remove models</button>
+            </div>
+            <p class="engine-detail" id="local-model-note" role="status" hidden></p>
             <button type="button" class="button" id="select-local" aria-label="Select Local engine" disabled>Select</button>
           </section>
           <section class="engine-card" aria-labelledby="gemini-title">

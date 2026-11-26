@@ -360,6 +360,8 @@
     } else if (message.type === 'gemini-key') {
       engines.showKey(message);
       showFeedback(keyFeedback, message.feedback);
+    } else if (message.type === 'local-models') {
+      engines.showModels(message);
     } else if (message.type === 'entry') {
       showEntry(message);
     } else if (message.type === 'microphone-level') {

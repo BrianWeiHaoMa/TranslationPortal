@@ -26,18 +26,21 @@ public sealed class RunningParts
     private readonly AudioRouter audio;
     private readonly SettingsIntents saving;
     private readonly GeminiKeyIntents? keyChanges;
+    private readonly LocalModelIntents? modelChanges;
     private LocalEngine? local;
     private LocalModels? models;
     private bool shutDown;
 
     private RunningParts(
-        HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, GeminiKeyIntents? keyChanges)
+        HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, GeminiKeyIntents? keyChanges,
+        LocalModelIntents? modelChanges)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
         this.audio = audio;
         this.saving = saving;
         this.keyChanges = keyChanges;
+        this.modelChanges = modelChanges;
     }
 
     public DirectionsPart Directions => directions;
@@ -93,8 +96,10 @@ public sealed class RunningParts
             saving = new SettingsIntents(settings, audio!, directions);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
-            host.Attach(directions, saving, keyChanges);
-            return new RunningParts(hotkeys, directions, audio!, saving, keyChanges);
+            var localEngine = registered.OfType<LocalEngine>().SingleOrDefault();
+            var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
+            host.Attach(directions, saving, keyChanges, modelChanges);
+            return new RunningParts(hotkeys, directions, audio!, saving, keyChanges, modelChanges);
         }
         catch
         {
@@ -107,7 +112,8 @@ public sealed class RunningParts
     }
 
     /// <summary>
-    /// Closes the audio streams before waiting for outstanding saves or a key check, then ends the other parts.
+    /// Closes the audio streams before waiting for outstanding saves, a key check or a removal of the models, then ends
+    /// the other parts; a running download of the models ends without waiting for its file.
     /// A second call does nothing.
     /// </summary>
     public void Shutdown()
@@ -127,6 +133,8 @@ public sealed class RunningParts
         local?.Shutdown();
         directions.Dispose();
         keyChanges?.WaitForCompletion();
+        // A removal in progress finishes deleting before the store closes.
+        modelChanges?.WaitForCompletion();
         models?.Dispose();
     }
 }

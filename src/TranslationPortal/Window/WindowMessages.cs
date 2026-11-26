@@ -10,7 +10,7 @@ namespace TranslationPortal.Window;
 /// The one definition of every message between the host and the page (Composition Window: "The host defines every
 /// message's shape"). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
 /// <c>answer</c>, an intent accepted or refused with its reason; <c>entry</c>, one transcript entry at one revision;
-/// <c>gemini-key</c> and <c>save-feedback</c>, safe operation state; and <c>microphone-level</c>, a peak for the view's
+/// <c>gemini-key</c>, <c>local-models</c> and <c>save-feedback</c>, safe operation state; and <c>microphone-level</c>, a peak for the view's
 /// meter revision. From the page: <c>loaded</c>, once it listens;
 /// <c>intent</c>, a name with string arguments and a number the answer repeats; <c>acknowledged</c>, an entry's number
 /// and revision once shown; and <c>microphone-chooser</c>, a visit number on opening the chooser or null on leaving.
@@ -27,6 +27,7 @@ public static class WindowMessages
     public const string MicrophoneChooserType = "microphone-chooser";
     public const string SaveFeedbackType = "save-feedback";
     public const string GeminiKeyType = "gemini-key";
+    public const string LocalModelsType = "local-models";
 
     // The one table of the names the page is sent for an entry's outcome (G18).
     private static readonly (UtteranceOutcome Value, string Name)[] OutcomeNames =
@@ -271,6 +272,35 @@ public static class WindowMessages
             ["text"] = feedback.Reason,
         },
     }.ToJsonString();
+
+    /// <summary>
+    /// The local models as their store says (State Models): ready, anything on the disk, the manifest's total, the bytes
+    /// arrived while a download runs (otherwise null), whether a removal is running, and the last failure with what to do.
+    /// </summary>
+    internal static string LocalModels(LocalModelsState state, bool removing) => new JsonObject
+    {
+        ["type"] = LocalModelsType,
+        ["ready"] = state.IsReady,
+        ["onDisk"] = state.IsOnDisk,
+        ["totalBytes"] = state.TotalBytes,
+        ["arrivedBytes"] = state.ArrivedBytes,
+        ["removing"] = removing,
+        ["failure"] = state.Failure is null ? null : new JsonObject
+        {
+            ["text"] = state.Failure,
+            ["action"] = LocalModelsAction(state.Failure),
+        },
+    }.ToJsonString();
+
+    /// <summary>What the user does after <paramref name="failure"/>, one of the store's failure sentences.</summary>
+    private static string LocalModelsAction(string failure) => failure switch
+    {
+        LocalModelDownloadFailure.Network => "Check the network connection, then download the models again.",
+        LocalModelDownloadFailure.Mismatch => "Download the models again.",
+        LocalModelDownloadFailure.Disk => "Free some disk space, or check that the TranslationPortal folder can be written, then download the models again.",
+        Engines.LocalModels.RemovalRefused => "Close any program using the model files, then remove the models again.",
+        _ => "Try again.",
+    };
 
     /// <summary>
     /// Reads one message from the page: a <see cref="PageLoaded"/>, a <see cref="PageIntent"/>, or null for text that

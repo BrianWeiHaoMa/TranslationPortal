@@ -6,6 +6,16 @@ function makeEnginesView(postIntent) {
     gemini: document.getElementById('select-gemini'),
   };
   const localModelStatus = document.getElementById('local-model-status');
+  const modelControls = {
+    download: document.getElementById('download-local-models'),
+    cancel: document.getElementById('cancel-local-models-download'),
+    remove: document.getElementById('remove-local-models'),
+  };
+  const modelProgress = document.getElementById('local-model-progress');
+  const modelFailure = document.getElementById('local-model-failure');
+  const modelNote = document.getElementById('local-model-note');
+  let models = null;
+  let changingModels = null;
   const form = document.getElementById('gemini-key-form');
   const input = document.getElementById('gemini-key');
   const inputLabel = document.getElementById('gemini-key-label');
@@ -59,6 +69,50 @@ function makeEnginesView(postIntent) {
     });
   }
 
+  // Sizes as Windows Explorer shows them: 1024-based, one decimal.
+  function size(bytes) {
+    const gigabytes = bytes / 1073741824;
+    return gigabytes >= 1 ? gigabytes.toFixed(1) + ' GB' : (bytes / 1048576).toFixed(1) + ' MB';
+  }
+
+  function showModelControls() {
+    if (models === null) {
+      return;
+    }
+    const downloading = models.arrivedBytes !== null;
+    const total = size(models.totalBytes);
+    if (models.removing) {
+      localModelStatus.textContent = 'Removing the local models…';
+    } else if (downloading) {
+      localModelStatus.textContent = 'Downloading local models · ' + size(models.arrivedBytes) + ' of ' + total;
+    } else if (models.ready) {
+      localModelStatus.textContent = 'Downloaded · ' + total;
+    } else {
+      localModelStatus.textContent = 'Not downloaded · ' + total + ' download';
+    }
+    modelProgress.hidden = !downloading;
+    modelProgress.value = downloading && models.totalBytes > 0 ? (100 * models.arrivedBytes) / models.totalBytes : 0;
+    modelFailure.hidden = models.failure === null;
+    modelFailure.textContent = models.failure === null ? '' : models.failure.text + ' ' + models.failure.action;
+    modelControls.download.hidden = models.removing || downloading || models.ready;
+    modelControls.cancel.hidden = models.removing || !downloading;
+    modelControls.remove.hidden = models.removing || downloading || !models.onDisk;
+    for (const button of Object.values(modelControls)) {
+      button.disabled = changingModels !== null;
+    }
+  }
+
+  for (const [control, name] of [
+    ['download', 'download-local-models'],
+    ['cancel', 'cancel-local-models-download'],
+    ['remove', 'remove-local-models'],
+  ]) {
+    modelControls[control].addEventListener('click', () => {
+      changingModels = postIntent(name, {});
+      showModelControls();
+    });
+  }
+
   input.addEventListener('input', showKeyControls);
   form.addEventListener('submit', (event) => {
     event.preventDefault();
@@ -84,16 +138,24 @@ function makeEnginesView(postIntent) {
     show(view) {
       effective = view.engine.name;
       saved = view.engine.savedName;
-      localModelStatus.textContent = effective === 'local' && view.outgoing.translatingLacks.includes('engine-not-ready')
-        ? 'Models not downloaded. Download the local models to translate on this PC.'
-        : 'Runs on this PC and requires downloaded models.';
       showChoices();
     },
     showKey(state) {
       key = state;
       showKeyControls();
     },
+    showModels(state) {
+      models = state;
+      showModelControls();
+    },
     answer(answer) {
+      if (changingModels === answer.id) {
+        changingModels = null;
+        modelNote.hidden = answer.accepted;
+        modelNote.textContent = answer.accepted ? '' : answer.reason;
+        showModelControls();
+        return true;
+      }
       if (choosing === answer.id) {
         choosing = null;
         showChoices();

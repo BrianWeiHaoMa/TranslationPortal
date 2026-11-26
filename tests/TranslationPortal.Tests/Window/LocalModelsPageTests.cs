@@ -1,0 +1,114 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
+using TranslationPortal.Tests.Support;
+using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.LocalModelsPage;
+
+namespace TranslationPortal.Tests.Window;
+
+/// <summary>
+/// The local card in the shipped page, given only what the composed app sent it, with the scripted download source
+/// (G2, L5, P5, Composition Window).
+/// </summary>
+[Collection(RealLocalEngine.Collection)]
+public sealed class LocalModelsPageTests
+{
+    private const string OpenEngines = "nav-engines";
+
+    [Fact]
+    public void Before_any_download_the_card_shows_the_manifests_size_beside_the_reference_hardware_and_offers_download()
+    {
+        // About 4.9 MB, a total no page could have typed in.
+        var source = new ScriptedModelSource(3, ("recognition.bin", 40_000), ("translation.gguf", 5_100_000));
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+
+        var page = Run([.. app.Sent.Select(Deliver), Click(OpenEngines), Click("download-local-models")]);
+        var intent = Assert.Single(page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
+        // Read as the download intent left the page: the size and hardware were shown before it.
+        var shownThen = page.ShownWhenPosted[page.Posted.ToList().FindIndex(text => text.Contains("\"intent\"", StringComparison.Ordinal))];
+        Assert.Contains("Not downloaded · 4.9 MB download", shownThen, StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", shownThen, StringComparison.Ordinal);
+        var hardware = page.TextOf("local-model-hardware");
+        foreach (var part in new[] { "GeForce RTX 4080 (16 GB)", "Ryzen 9 9950X3D", "96 GB of memory", "NVIDIA's display driver", "A graphics card is not required" })
+        {
+            Assert.Contains(part, hardware, StringComparison.Ordinal);
+        }
+
+        Assert.True(page.IsShown("local-model-hardware"));
+        Assert.True(page.IsShown("download-local-models"));
+        Assert.True(page.IsHidden("cancel-local-models-download"));
+        Assert.True(page.IsHidden("remove-local-models"));
+        Assert.Equal("download-local-models", (string?)intent["name"]);
+        app.PageSays(intent.ToJsonString());
+        Assert.True((bool)app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
+            .Last(message => (string?)message["type"] == "answer")["accepted"]!, "The host refused the page's own download intent.");
+    }
+
+    [Fact]
+    public async Task A_running_download_shows_its_progress_and_a_reloaded_page_shows_it_again()
+    {
+        var source = ScriptedModelSource.ThreeFiles();
+        var hold = source.HoldInBody("translation.gguf");
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+        Assert.True(Ask(app, "download-local-models", 1));
+        await hold.Reached;
+        WaitFor(app, state => state["arrivedBytes"] is not null && (long)state["arrivedBytes"]! > 40_000);
+
+        app.PageFails();
+        var reloadAt = app.Sent.Count;
+        app.PageLoaded();
+        var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("cancel-local-models-download")]);
+        Assert.Matches(@"^Downloading local models · \d\.\d MB of 2\.6 MB$", page.TextOf("local-model-status"));
+        Assert.True(page.IsShown("local-model-progress"));
+        var progress = double.Parse(
+            Regex.Match(page.Dom, "id=\"local-model-progress\"[^>]*value=\"([0-9.]+)\"|value=\"([0-9.]+)\"[^>]*id=\"local-model-progress\"") is { Success: true } found
+                ? found.Groups[1].Success ? found.Groups[1].Value : found.Groups[2].Value
+                : "0",
+            CultureInfo.InvariantCulture);
+        Assert.InRange(progress, 1, 99);
+        Assert.True(page.IsShown("cancel-local-models-download"));
+        var cancel = Assert.Single(page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
+        app.PageSays(cancel.ToJsonString());
+        WaitFor(app, state => state["arrivedBytes"] is null);
+        var resumed = source.HoldInBody("translation.gguf");
+        Assert.True(Ask(app, "download-local-models", 50));
+        await resumed.Reached;
+        resumed.Release();
+        Assert.True(page.IsHidden("download-local-models"));
+        Assert.True(page.IsHidden("remove-local-models"));
+        var ready = WaitFor(app, state => (bool)state["ready"]!);
+
+        var downloaded = Run([Deliver(ready.ToJsonString()), Click(OpenEngines)]);
+        Assert.Equal("Downloaded · 2.6 MB", downloaded.TextOf("local-model-status"));
+        Assert.True(downloaded.IsShown("remove-local-models"));
+        Assert.True(downloaded.IsHidden("download-local-models"));
+    }
+
+    [Fact]
+    public async Task A_failed_download_shows_its_cause_and_what_to_do_and_offers_download_and_removal()
+    {
+        var source = ScriptedModelSource.ThreeFiles();
+        var hold = source.HoldInBody("translation.gguf");
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+        Assert.True(Ask(app, "download-local-models", 1));
+        await hold.Reached;
+        hold.Fail();
+        var failed = WaitFor(app, state => state["failure"] is not null);
+
+        var page = Run([Deliver(failed.ToJsonString()), Click(OpenEngines), Click("remove-local-models"),
+            Deliver("""{"type":"answer","id":1,"accepted":false,"reason":"No local model files are on this PC."}"""), Reveal("local-model-note")]);
+        Assert.True(page.IsShown("local-model-failure"));
+        Assert.Equal(
+            "The models could not be downloaded because the network or the download server failed. Check the network connection, then download the models again.",
+            page.TextOf("local-model-failure"));
+        Assert.True(page.IsShown("download-local-models"));
+        Assert.True(page.IsShown("local-model-note"));
+        Assert.Equal("No local model files are on this PC.", page.TextOf("local-model-note"));
+        Assert.True(page.IsShown("remove-local-models"));
+        Assert.False(page.IsDisabled("remove-local-models"));
+    }
+}

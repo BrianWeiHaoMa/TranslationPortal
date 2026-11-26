@@ -40,6 +40,9 @@ public sealed class LocalEngine : IEngine
 
     public EngineName Name => EngineName.Local;
 
+    /// <summary>The one store of the models this engine reads.</summary>
+    internal LocalModels Models => models;
+
     public bool IsReady
     {
         get

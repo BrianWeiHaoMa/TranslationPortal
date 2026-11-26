@@ -5,7 +5,7 @@ namespace TranslationPortal.Window;
 /// <summary>
 /// The Window part's host, between Directions and the page (Composition Window). Directions replays the view and
 /// transcript after a page loads. The host replays safe feedback for settings and key changes independently of their
-/// original intent answers. Pending meter readings coalesce.
+/// original intent answers, and the local models' state. Pending meter readings coalesce.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -14,6 +14,7 @@ public sealed class WindowHost : IDirectionsListener
     private DirectionsPart? directions;
     private SettingsIntents? saving;
     private GeminiKeyIntents? keyChanges;
+    private LocalModelIntents? modelChanges;
     private long? loadedBeforeDirections;
 
     // Directions owns the slot reference. The window only takes the reading inside a queued slot.
@@ -40,7 +41,8 @@ public sealed class WindowHost : IDirectionsListener
     }
 
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
-    internal void Attach(DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents)
+    internal void Attach(
+        DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
         lock (gate)
@@ -48,11 +50,19 @@ public sealed class WindowHost : IDirectionsListener
             directions = started;
             saving = settingsIntents;
             keyChanges = geminiKeyIntents;
+            modelChanges = localModelIntents;
+            if (localModelIntents is not null)
+            {
+                // The page is sent the latest state, read on the window thread; a download goes on while no page listens.
+                localModelIntents.Changed += _ => toWindowThread(SendModelsState);
+            }
+
             if (loadedBeforeDirections is { } generation)
             {
                 started.HandPageLoaded(generation);
                 loadedBeforeDirections = null;
                 toWindowThread(SendKeyState);
+                toWindowThread(SendModelsState);
             }
         }
     }
@@ -152,6 +162,7 @@ public sealed class WindowHost : IDirectionsListener
             SendSaveFeedback();
         }
         SendKeyState();
+        SendModelsState();
         lock (gate)
         {
             if (directions is null)
@@ -180,12 +191,14 @@ public sealed class WindowHost : IDirectionsListener
         DirectionsPart? attached;
         SettingsIntents? settingsIntents;
         GeminiKeyIntents? gemini;
+        LocalModelIntents? models;
         var generation = pageGeneration;
         lock (gate)
         {
             attached = directions;
             settingsIntents = saving;
             gemini = keyChanges;
+            models = modelChanges;
         }
 
         if (attached is null)
@@ -197,6 +210,12 @@ public sealed class WindowHost : IDirectionsListener
         if (GeminiKeyIntents.Handles(intent.Name))
         {
             AskForKeyChange(id, intent, generation, gemini);
+            return;
+        }
+
+        if (LocalModelIntents.Handles(intent.Name))
+        {
+            AskForModelChange(id, intent, generation, models);
             return;
         }
 
@@ -251,6 +270,38 @@ public sealed class WindowHost : IDirectionsListener
             SendKeyState();
             SendAnswer(id, answer, generation);
         });
+    }
+
+    private void AskForModelChange(long id, Intent intent, long generation, LocalModelIntents? models)
+    {
+        if (models is null)
+        {
+            SendAnswer(id, IntentAnswer.No("The local engine is unavailable."), generation);
+            return;
+        }
+
+        var change = models.Start(intent);
+        SendModelsState();
+        WhenAnswered(change, answer =>
+        {
+            models.Complete(change);
+            SendModelsState();
+            SendAnswer(id, answer, generation);
+        });
+    }
+
+    private void SendModelsState()
+    {
+        LocalModelIntents? models;
+        lock (gate)
+        {
+            models = modelChanges;
+        }
+
+        if (models is not null)
+        {
+            SendIfLoaded(WindowMessages.LocalModels(models.State, models.IsRemoving));
+        }
     }
 
     private void WhenAnswered(Task<IntentAnswer> pending, Action<IntentAnswer> onWindow) => pending.ContinueWith(
