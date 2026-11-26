@@ -114,12 +114,15 @@ public sealed class EngineHostTests
     }
 
     [Fact]
-    public void Only_the_host_references_whisper_and_it_names_no_network_or_file_writing_call()
+    public void Only_the_host_references_whisper_and_llamasharp_and_it_names_no_network_or_file_writing_call()
     {
         var source = Path.Combine(RepositoryRoot.Path, "src");
-        // The app copies the host's files into its folder but references no Whisper package and compiles against no host code.
+        // The app copies the host's files into its folder but references neither package and compiles against no host code.
         var app = File.ReadAllText(Path.Combine(source, "TranslationPortal", "TranslationPortal.csproj"));
         Assert.DoesNotContain("<PackageReference Include=\"Whisper", app, StringComparison.Ordinal);
+        Assert.DoesNotContain("<PackageReference Include=\"LLamaSharp", app, StringComparison.Ordinal);
+        Assert.Contains("<PackageReference Include=\"LLamaSharp\" />",
+            File.ReadAllText(Path.Combine(source, "TranslationPortal.EngineHost", "TranslationPortal.EngineHost.csproj")), StringComparison.Ordinal);
         Assert.Contains(
             "<ProjectReference Include=\"..\\TranslationPortal.EngineHost\\TranslationPortal.EngineHost.csproj\" ReferenceOutputAssembly=\"false\" Private=\"false\" />",
             app, StringComparison.Ordinal);

@@ -16,11 +16,18 @@ internal static class EngineHostWire
 
     internal const string Marker = "\u001ETranslationPortal.EngineHost/1 ";
 
-    /// <summary>Loads the models a step needs; answered once they are loaded, or with <see cref="Causes.LoadFailed"/>.</summary>
+    /// <summary>Loads the models the steps need; answered once they are loaded, or with <see cref="Causes.LoadFailed"/>.</summary>
     internal const string Load = "load";
 
     /// <summary>Recognizes <see cref="EngineHostRequest.Samples"/> in <see cref="EngineHostRequest.Language"/>.</summary>
     internal const string Recognize = "recognize";
+
+    /// <summary>
+    /// Translates <see cref="EngineHostRequest.Text"/> from <see cref="EngineHostRequest.From"/> into
+    /// <see cref="EngineHostRequest.To"/>, given <see cref="EngineHostRequest.Context"/> and
+    /// <see cref="EngineHostRequest.Conversation"/>.
+    /// </summary>
+    internal const string Translate = "translate";
 
     /// <summary>Stops the step <see cref="EngineHostRequest.Id"/> names; it is answered with <see cref="Causes.Abandoned"/> once it has stopped.</summary>
     internal const string Abandon = "abandon";
@@ -32,6 +39,12 @@ internal static class EngineHostWire
         internal const string LoadFailed = "load-failed";
         internal const string StepFailed = "step-failed";
         internal const string Abandoned = "abandoned";
+
+        /// <summary>The translation request and the room its reply needs exceed the translation context.</summary>
+        internal const string DoesNotFit = "does-not-fit";
+
+        /// <summary>The translation's reply reached its length bound without ending.</summary>
+        internal const string ReplyUnended = "reply-unended";
     }
 
     private static readonly JsonSerializerOptions Options = new()
@@ -90,12 +103,25 @@ internal static class EngineHostWire
 }
 
 /// <summary>
-/// One request to the host: <see cref="EngineHostWire.Load"/> with the recognition model's path,
-/// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples, or
-/// <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
+/// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths,
+/// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples,
+/// <see cref="EngineHostWire.Translate"/> with the text, the stored names of its two languages, the context and the
+/// conversation in order, or <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
 /// </summary>
 internal sealed record EngineHostRequest(
-    long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null);
+    long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null,
+    string? TranslationModel = null, string? Text = null, string? From = null, string? To = null, string? Context = null,
+    IReadOnlyList<EngineHostTurn>? Conversation = null);
+
+/// <summary>
+/// One utterance of the recent conversation: its direction (<see cref="Outgoing"/> or <see cref="Incoming"/>), its
+/// recognized text, and its translated text if it has one.
+/// </summary>
+internal sealed record EngineHostTurn(string Direction, string RecognizedText, string? TranslatedText = null)
+{
+    internal const string Outgoing = "outgoing";
+    internal const string Incoming = "incoming";
+}
 
 /// <summary>The host's answer to request <paramref name="Id"/>: its text, or one of <see cref="EngineHostWire.Causes"/>; a load's success carries neither.</summary>
 internal sealed record EngineHostAnswer(long Id, string? Text = null, string? Cause = null);

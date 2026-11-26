@@ -30,7 +30,7 @@ public sealed class LocalEngine : IEngine
         this.models = models;
         host = new LocalEngineHost(
             hostPath, models.RecognitionModelPath ?? throw new ArgumentException("The manifest names no recognition model.", nameof(models)),
-            contain, abandonGrace);
+            models.TranslationModelPath, contain, abandonGrace);
         models.Changed += OnModelsChanged;
         lock (gate)
         {
@@ -83,9 +83,12 @@ public sealed class LocalEngine : IEngine
     public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
         IsReady ? Task.Run(() => host.Recognize(samples, language, abandon)) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
+    // Off the caller's thread, as recognition is: the request is written to the host there.
     public Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
-        Task.FromResult(StepResult<string>.Failed(NotYetOffered));
+        IsReady
+            ? Task.Run(() => host.Translate(text, from, to, context, conversation, abandon))
+            : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
         Task.FromResult(StepResult<SynthesizedClip>.Failed(NotYetOffered));

@@ -89,6 +89,50 @@ public sealed class LocalEngineTests
     }
 
     [Fact]
+    public async Task A_translation_model_that_cannot_load_fails_preparing_and_translating()
+    {
+        using var local = new RealLocalEngine(translationNotAModel: true);
+
+        var prepared = await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous);
+        var translated = await local.Engine.Translate("こんにちは", Language.Japanese, Language.English, "", [], CancellationToken.None)
+            .WaitAsync(Generous);
+
+        Assert.Equal(LocalEngineHost.CouldNotLoad, prepared);
+        Assert.Equal(FailureCause.EngineError, prepared!.Cause);
+        Assert.Equal(LocalEngineHost.CouldNotLoad, translated.Failure);
+    }
+
+    [Fact]
+    public async Task A_translation_too_large_for_the_context_fails_with_its_cause_and_the_host_serves_the_next_step()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+        ConversationTurn[] conversation = [new(Direction.Incoming, new string('話', 4_000), null)];
+
+        var refused = await local.Engine.Translate(new string('文', 200), Language.Japanese, Language.English, new string('文', 2_000),
+            conversation, CancellationToken.None).WaitAsync(Generous);
+        var heard = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+
+        Assert.Equal(LocalEngineHost.DoesNotFit, refused.Failure);
+        Assert.Equal(FailureCause.EngineError, refused.Failure!.Cause);
+        Assert.DoesNotContain("文", refused.Failure.Sentence, StringComparison.Ordinal);
+        Assert.Equal(FailureCause.NoSpeech, heard.Failure?.Cause);
+        Assert.Equal(host, RealLocalEngine.OneHost());
+    }
+
+    [Fact]
+    public async Task Without_the_models_translating_fails_and_starts_no_host()
+    {
+        using var local = new RealLocalEngine(present: false);
+
+        var translated = await local.Engine.Translate("hello", Language.English, Language.Japanese, "", [], CancellationToken.None);
+
+        Assert.Equal(LocalEngine.NotDownloaded, translated.Failure);
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
     public async Task A_model_that_cannot_load_fails_preparing_and_each_step_none_hangs_and_the_next_step_tries_again()
     {
         using var local = new RealLocalEngine(notAModel: true);
@@ -259,6 +303,7 @@ public sealed class LocalEngineTests
 
         bool removed;
         using (new FileStream(local.Models.RecognitionModelPath!, FileMode.Open, FileAccess.Read, FileShare.Read))
+        using (new FileStream(local.Models.TranslationModelPath!, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
             removed = await local.Engine.RemoveModelsAsync().WaitAsync(Generous);
         }

@@ -5,7 +5,7 @@ namespace TranslationPortal.Engines;
 
 /// <summary>
 /// The engine host as the local engine drives it (Composition Engines): one child process at a time, spoken to over its
-/// standard input and output (<see cref="EngineHostWire"/>), with the recognition model loaded in
+/// standard input and output (<see cref="EngineHostWire"/>), with the recognition and translation models loaded in
 /// <see cref="Prepare"/>. Its exit fails every step it held, and a host that was serving is replaced and loaded at once;
 /// a step that arrives during a load waits for it and fails with its cause. After <see cref="Shutdown"/> none starts.
 /// </summary>
@@ -14,6 +14,10 @@ internal sealed class LocalEngineHost
     internal static readonly StepFailure CouldNotStart = new(FailureCause.EngineError, "The local engine could not start.");
     internal static readonly StepFailure CouldNotLoad = new(FailureCause.EngineError, "The local engine could not load its models.");
     internal static readonly StepFailure StepError = new(FailureCause.EngineError, "The local engine could not recognize the utterance.");
+    internal static readonly StepFailure TranslationError = new(FailureCause.EngineError, "The local engine could not translate the utterance.");
+    internal static readonly StepFailure DoesNotFit = new(
+        FailureCause.EngineError, "The utterance, the profile's context and the recent conversation are too long for the local engine to translate together.");
+    internal static readonly StepFailure ReplyUnended = new(FailureCause.EngineError, "The local engine's translation did not end.");
     internal static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
     internal static readonly StepFailure BeingRemoved = new(FailureCause.EngineError, "The local models are being removed.");
 
@@ -23,6 +27,7 @@ internal sealed class LocalEngineHost
 
     private readonly string hostPath;
     private readonly string recognitionModel;
+    private readonly string? translationModel;
     private readonly Action contain;
     private readonly TimeSpan abandonGrace;
     private readonly object gate = new();
@@ -38,23 +43,59 @@ internal sealed class LocalEngineHost
 
     /// <param name="hostPath">The host's executable.</param>
     /// <param name="recognitionModel">The recognition model's path, which the host loads.</param>
+    /// <param name="translationModel">The translation model's path, which the host loads beside it, if any.</param>
     /// <param name="contain">Run once, before the first host starts: puts this process in its job and excludes the host from crash reports.</param>
     /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
-    internal LocalEngineHost(string hostPath, string recognitionModel, Action contain, TimeSpan? abandonGrace = null)
+    internal LocalEngineHost(string hostPath, string recognitionModel, string? translationModel, Action contain, TimeSpan? abandonGrace = null)
     {
         this.hostPath = hostPath;
         this.recognitionModel = recognitionModel;
+        this.translationModel = translationModel;
         this.contain = contain;
         this.abandonGrace = abandonGrace ?? DefaultAbandonGrace;
     }
 
-    /// <summary>Ends once a host has loaded the recognition model (null), or in the load's failure.</summary>
+    /// <summary>Ends once a host has loaded the models (null), or in the load's failure.</summary>
     internal async Task<StepFailure?> Prepare(CancellationToken abandon) => (await Load(abandon).ConfigureAwait(false)).Failure;
 
     /// <summary>The words in <paramref name="samples"/>, recognized in <paramref name="language"/>, which the host is told.</summary>
     internal async Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon)
     {
         var encoded = EngineHostWire.Samples(samples);
+        return await Step(id => new EngineHostRequest(id, EngineHostWire.Recognize, Language: language.Name(), Samples: encoded), abandon)
+            .ConfigureAwait(false) switch
+        {
+            { Failure: { } failure } => StepResult<string>.Failed(failure),
+            { Answer.Text: { } text } => StepResult<string>.Done(text),
+            { Answer.Cause: EngineHostWire.Causes.NoSpeech } => StepResult<string>.Failed(NoSpeech),
+            _ => StepResult<string>.Failed(StepError),
+        };
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> in <paramref name="to"/>, translated by the host given the whole context and conversation,
+    /// in order; a request that does not fit fails (Composition Engines).
+    /// </summary>
+    internal async Task<StepResult<string>> Translate(
+        string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon)
+    {
+        var turns = conversation.Select(turn => new EngineHostTurn(
+            turn.Direction == Direction.Outgoing ? EngineHostTurn.Outgoing : EngineHostTurn.Incoming, turn.RecognizedText, turn.TranslatedText)).ToList();
+        return await Step(id => new EngineHostRequest(
+                id, EngineHostWire.Translate, Text: text, From: from.Name(), To: to.Name(), Context: context, Conversation: turns), abandon)
+            .ConfigureAwait(false) switch
+        {
+            { Failure: { } failure } => StepResult<string>.Failed(failure),
+            { Answer.Text: { } translated } => StepResult<string>.Done(translated),
+            { Answer.Cause: EngineHostWire.Causes.DoesNotFit } => StepResult<string>.Failed(DoesNotFit),
+            { Answer.Cause: EngineHostWire.Causes.ReplyUnended } => StepResult<string>.Failed(ReplyUnended),
+            _ => StepResult<string>.Failed(TranslationError),
+        };
+    }
+
+    /// <summary>The host's answer to the request <paramref name="ask"/> builds, or the failure that ended the step without one.</summary>
+    private async Task<(EngineHostAnswer? Answer, StepFailure? Failure)> Step(Func<long, EngineHostRequest> ask, CancellationToken abandon)
+    {
         while (true)
         {
             // Never held by a host that may be killed to stop an abandoned step: its exit would fail this one too. A step
@@ -74,24 +115,17 @@ internal sealed class LocalEngineHost
             var loaded = await Load(abandon).ConfigureAwait(false);
             if (loaded.Failure is not null)
             {
-                return StepResult<string>.Failed(loaded.Failure);
+                return (null, loaded.Failure);
             }
 
-            var request = new EngineHostRequest(NextId(), EngineHostWire.Recognize, Language: language.Name(), Samples: encoded);
-            var (sent, answer) = await Ask(loaded.Host!, request, abandon).ConfigureAwait(false);
+            var (sent, answer) = await Ask(loaded.Host!, ask(NextId()), abandon).ConfigureAwait(false);
             if (!sent)
             {
                 // Its host exited before this was sent, so it held nothing of it: the next load replaces that host.
                 continue;
             }
 
-            return answer switch
-            {
-                null => StepResult<string>.Failed(StepFailure.EngineStopped),
-                { Text: { } text } => StepResult<string>.Done(text),
-                { Cause: EngineHostWire.Causes.NoSpeech } => StepResult<string>.Failed(NoSpeech),
-                _ => StepResult<string>.Failed(StepError),
-            };
+            return answer is null ? (null, StepFailure.EngineStopped) : (answer, null);
         }
     }
 
@@ -212,7 +246,8 @@ internal sealed class LocalEngineHost
 
     private async Task<Loaded> LoadOn(HostProcess host)
     {
-        var (_, answer) = await Ask(host, new EngineHostRequest(NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel),
+        var (_, answer) = await Ask(
+            host, new EngineHostRequest(NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel),
             CancellationToken.None).ConfigureAwait(false);
         if (answer is { Cause: null })
         {
@@ -336,7 +371,7 @@ internal sealed class LocalEngineHost
         /// <summary>Ends once the process has exited.</summary>
         internal Task Ended => ended.Task;
 
-        /// <summary>Has loaded the recognition model.</summary>
+        /// <summary>Has loaded the models.</summary>
         internal volatile bool Serving;
 
         internal bool HasExited

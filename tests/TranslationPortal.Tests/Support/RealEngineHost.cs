@@ -36,11 +36,23 @@ internal sealed class RealEngineHost : IDisposable
     /// <summary>whisper.cpp's tiny model-format file for its own tests: loads, and holds a recognition about two seconds here.</summary>
     public static string TestModel => Path.Combine(AppContext.BaseDirectory, "Support", "EngineHostFiles", "for-tests-ggml-tiny.bin");
 
-    public long Send(string op, string? model = null, string? language = null, float[]? samples = null)
+    /// <summary>llama.cpp's tinyllamas model-format file for its own tests: loads in a moment and generates a token in microseconds.</summary>
+    public static string TestTranslationModel => Path.Combine(AppContext.BaseDirectory, "Support", "EngineHostFiles", "stories260K.gguf");
+
+    public long Send(string op, string? model = null, string? language = null, float[]? samples = null, string? translationModel = null)
     {
         var id = Interlocked.Increment(ref nextId);
         answers[id] = new TaskCompletionSource<EngineHostAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
-        Write(new EngineHostRequest(id, op, model, language, samples is null ? null : EngineHostWire.Samples(samples)));
+        Write(new EngineHostRequest(id, op, model, language, samples is null ? null : EngineHostWire.Samples(samples), translationModel));
+        return id;
+    }
+
+    /// <summary>Sends <paramref name="request"/> under the next id.</summary>
+    public long Send(EngineHostRequest request)
+    {
+        var id = Interlocked.Increment(ref nextId);
+        answers[id] = new TaskCompletionSource<EngineHostAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Write(request with { Id = id });
         return id;
     }
 

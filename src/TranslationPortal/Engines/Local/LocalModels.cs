@@ -251,6 +251,8 @@ public sealed class LocalModels : IDisposable
     /// <summary>Where the recognition model is stored, or null when the manifest names none.</summary>
     internal string? RecognitionModelPath => manifest.RecognitionModel is { } file ? PathOf(file) : null;
 
+    internal string? TranslationModelPath => manifest.TranslationModel is { } file ? PathOf(file) : null;
+
     private bool IsAnythingOnDisk()
     {
         try

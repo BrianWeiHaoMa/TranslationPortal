@@ -18,6 +18,7 @@ internal sealed class HostSteps
     private readonly object gate = new();
     private (long Id, CancellationTokenSource Abandon)? running;
     private WhisperFactory? recognition;
+    private HostTranslation? translation;
 
     internal HostSteps(Action<EngineHostAnswer> answer)
     {
@@ -66,6 +67,7 @@ internal sealed class HostSteps
             {
                 EngineHostWire.Load => Load(request),
                 EngineHostWire.Recognize => Recognize(request, abandon.Token),
+                EngineHostWire.Translate => Translate(request, abandon.Token),
                 _ => new EngineHostAnswer(request.Id, Cause: EngineHostWire.Causes.StepFailed),
             };
             bool wasAbandoned;
@@ -80,8 +82,7 @@ internal sealed class HostSteps
             {
                 if (request.Op == EngineHostWire.Load)
                 {
-                    recognition?.Dispose();
-                    recognition = null;
+                    Unload();
                 }
 
                 answered = new(request.Id, Cause: EngineHostWire.Causes.Abandoned);
@@ -91,12 +92,12 @@ internal sealed class HostSteps
         }
     }
 
+    /// <summary>Loads the recognition model and, when the request names one, the translation model; either failing loads neither.</summary>
     private EngineHostAnswer Load(EngineHostRequest request)
     {
         try
         {
-            recognition?.Dispose();
-            recognition = null;
+            Unload();
             var loaded = WhisperFactory.FromPath(request.RecognitionModel ?? throw new ArgumentException("No recognition model."));
             try
             {
@@ -110,11 +111,38 @@ internal sealed class HostSteps
             }
 
             recognition = loaded;
+            translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
             return new(request.Id);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
+            Unload();
             return new(request.Id, Cause: EngineHostWire.Causes.LoadFailed);
+        }
+    }
+
+    private void Unload()
+    {
+        recognition?.Dispose();
+        recognition = null;
+        translation?.Dispose();
+        translation = null;
+    }
+
+    private EngineHostAnswer Translate(EngineHostRequest request, CancellationToken abandon)
+    {
+        if (translation is null)
+        {
+            return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
+        }
+
+        try
+        {
+            return translation.Translate(request, abandon);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return new(request.Id, Cause: abandon.IsCancellationRequested ? EngineHostWire.Causes.Abandoned : EngineHostWire.Causes.StepFailed);
         }
     }
 

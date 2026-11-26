@@ -1,0 +1,146 @@
+using TranslationPortal.Engines;
+using TranslationPortal.EngineHost;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Engines;
+
+/// <summary>
+/// The engine host's translation (G17, Composition Engines): the text its own code builds for the model, and the real
+/// host over llama.cpp's model-format file for tests (R8).
+/// </summary>
+[Collection(RealLocalEngine.Collection)]
+public sealed class EngineHostTranslationTests
+{
+    private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
+
+    private static readonly EngineHostRequest Request = new(
+        1, EngineHostWire.Translate, Text: "まだ探している", From: "ja", To: "en",
+        Context: "My friend ミカ is always called Captain M in English.",
+        Conversation:
+        [
+            new(EngineHostTurn.Outgoing, "ミカはどこ？", "Where is Captain M?"),
+            new(EngineHostTurn.Incoming, "Has your sister found her keys?"),
+            new(EngineHostTurn.Incoming, "She went left.", "左に行った。"),
+        ]);
+
+    [Fact]
+    public void The_model_is_given_the_context_then_each_turn_in_order_with_its_direction_and_texts_then_the_text_and_its_languages()
+    {
+        var text = Prompt(Request)!;
+
+        // A stock translate-this-sentence prompt would hold only the last two.
+        string[] inOrder =
+        [
+            "My friend ミカ is always called Captain M in English.",
+            "Outgoing, said: ミカはどこ？",
+            "Outgoing, translated: Where is Captain M?",
+            "Incoming, said: Has your sister found her keys?",
+            "Incoming, said: She went left.",
+            "Incoming, translated: 左に行った。",
+            "Japanese text into English",
+            "まだ探している",
+        ];
+        var at = inOrder.Select(part => text.IndexOf(part, StringComparison.Ordinal)).ToArray();
+        Assert.All(at, (found, i) => Assert.True(found >= 0, $"The model is not given: {inOrder[i]}"));
+        Assert.Equal(at.Order(), at);
+        // A turn heard and never translated carries no translation line.
+        Assert.Equal(2, text.Split("Incoming, said:").Length - 1);
+        Assert.Single(text.Split("Incoming, translated:").Skip(1));
+        Assert.EndsWith("\nまだ探している", text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_largest_context_and_conversation_reach_the_model_whole_and_an_empty_context_or_conversation_adds_nothing()
+    {
+        var context = string.Concat(Enumerable.Repeat("文脈の始まり", 400))[..2_000];
+        var turns = Enumerable.Range(0, 8)
+            .Select(i => new EngineHostTurn(i % 2 == 0 ? EngineHostTurn.Outgoing : EngineHostTurn.Incoming,
+                $"{i}発言" + new string('あ', 246), $"{i}訳" + new string('い', 247)))
+            .ToList();
+
+        var largest = Prompt(Request with { Context = context, Conversation = turns })!;
+        var bare = Prompt(Request with { Context = "", Conversation = [] })!;
+
+        Assert.Contains(context, largest, StringComparison.Ordinal);
+        Assert.All(turns, turn =>
+        {
+            Assert.Contains(turn.RecognizedText, largest, StringComparison.Ordinal);
+            Assert.Contains(turn.TranslatedText!, largest, StringComparison.Ordinal);
+        });
+        Assert.DoesNotContain("[Background Information]", bare, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Recent Conversation]", bare, StringComparison.Ordinal);
+        Assert.StartsWith("Please translate the following Japanese text into English.", bare, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("auto", "en", EngineHostTurn.Incoming)]
+    [InlineData("ja", "fr", EngineHostTurn.Incoming)]
+    [InlineData("ja", "en", "sideways")]
+    public void A_language_other_than_the_three_or_a_turn_without_its_direction_builds_nothing(string from, string to, string direction) =>
+        Assert.Null(Prompt(Request with { From = from, To = to, Conversation = [new(direction, "words")] }));
+
+    [Fact]
+    public async Task A_translation_model_that_is_not_a_model_fails_the_load_and_the_translation_after_it()
+    {
+        using var folder = new ScratchFolder();
+        var notAModel = folder.File("Hy-MT2-7B-Q4_K_M.gguf");
+        await File.WriteAllBytesAsync(notAModel, Enumerable.Range(0, 4096).Select(i => (byte)(i * 31)).ToArray());
+        using var host = new RealEngineHost();
+
+        var loaded = await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel, translationModel: notAModel), Generous);
+        var translated = await host.Answer(host.Send(Request), Generous);
+        var heard = await host.Answer(host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]), Generous);
+
+        Assert.Equal(EngineHostWire.Causes.LoadFailed, loaded.Cause);
+        Assert.Equal(EngineHostWire.Causes.StepFailed, translated.Cause);
+        // Neither model is kept from a failed load.
+        Assert.Equal(EngineHostWire.Causes.StepFailed, heard.Cause);
+    }
+
+    [Fact]
+    public async Task Models_in_a_folder_named_in_japanese_load()
+    {
+        // A Windows account named in Japanese puts %LOCALAPPDATA%, and so the models folder, under such a name.
+        using var folder = new ScratchFolder();
+        var models = Directory.CreateDirectory(Path.Combine(folder.Path, "ユーザー日本語", "models")).FullName;
+        var recognition = Path.Combine(models, "recognition.bin");
+        var translation = Path.Combine(models, "translation.gguf");
+        File.Copy(RealEngineHost.TestModel, recognition);
+        File.Copy(RealEngineHost.TestTranslationModel, translation);
+        using var host = new RealEngineHost();
+
+        var loaded = await host.Answer(host.Send(EngineHostWire.Load, model: recognition, translationModel: translation), Generous);
+
+        Assert.Null(loaded.Cause);
+    }
+
+    [Fact]
+    public async Task A_request_too_large_for_the_translation_context_fails_and_one_that_fits_is_computed_whole()
+    {
+        using var host = new RealEngineHost();
+        var loaded = await host.Answer(
+            host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel, translationModel: RealEngineHost.TestTranslationModel), Generous);
+        // The test model's tokenizer spells each Japanese character as about three byte tokens: far past the context.
+        var tooLarge = Request with { Context = new string('文', 2_000), Conversation = [new(EngineHostTurn.Incoming, new string('話', 4_000))] };
+        // About two thousand tokens of English: inside the context, past what the test model was trained on.
+        var fits = Request with
+        {
+            Context = string.Concat(Enumerable.Repeat("The match starts at noon. ", 77)),
+            Conversation = [new(EngineHostTurn.Incoming, string.Concat(Enumerable.Repeat("Where did everyone go? ", 174)))],
+        };
+
+        var refused = await host.Answer(host.Send(tooLarge), Generous);
+        var computed = await host.Answer(host.Send(fits), Generous);
+
+        Assert.Null(loaded.Cause);
+        Assert.Equal(EngineHostWire.Causes.DoesNotFit, refused.Cause);
+        Assert.Null(refused.Text);
+        // Its whole prompt decoded: a reply, or one that reached the bound, never a refusal or a failed computation.
+        Assert.True(computed is { Text: not null } or { Cause: EngineHostWire.Causes.ReplyUnended }, $"Answered {computed}.");
+    }
+
+    // The text the host's own translation builds for this request.
+    private static string? Prompt(EngineHostRequest request) => TranslationPrompt.Text(
+        request.Text, request.From, request.To, request.Context,
+        request.Conversation?.Select(turn => ((string?)turn.Direction, (string?)turn.RecognizedText, turn.TranslatedText)).ToList());
+}

@@ -32,10 +32,12 @@ internal sealed class LocalModelManifest
             4_624_648_896,
             "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b"),
     ],
-    recognitionModel: "ggml-large-v3-turbo-q5_0.bin");
+    recognitionModel: "ggml-large-v3-turbo-q5_0.bin",
+    translationModel: "Hy-MT2-7B-Q4_K_M.gguf");
 
     /// <param name="recognitionModel">Which of <paramref name="files"/> the engine host loads for recognition, if any.</param>
-    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files, string? recognitionModel = null)
+    /// <param name="translationModel">Which of <paramref name="files"/> the engine host loads for translation, if any.</param>
+    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files, string? recognitionModel = null, string? translationModel = null)
     {
         if (files.Count == 0 || files.Select(file => file.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
         {
@@ -53,10 +55,8 @@ internal sealed class LocalModelManifest
 
         Files = files;
         TotalBytes = files.Sum(file => file.Size);
-        RecognitionModel = recognitionModel is null
-            ? null
-            : files.SingleOrDefault(file => file.Name == recognitionModel)
-              ?? throw new ArgumentException($"The manifest names no file {recognitionModel}.", nameof(recognitionModel));
+        RecognitionModel = Named(files, recognitionModel, nameof(recognitionModel));
+        TranslationModel = Named(files, translationModel, nameof(translationModel));
     }
 
     internal IReadOnlyList<LocalModelFile> Files { get; }
@@ -64,8 +64,16 @@ internal sealed class LocalModelManifest
     /// <summary>The file the engine host loads for recognition, or null when the manifest names none.</summary>
     internal LocalModelFile? RecognitionModel { get; }
 
+    /// <summary>The file the engine host loads for translation, or null when the manifest names none.</summary>
+    internal LocalModelFile? TranslationModel { get; }
+
     /// <summary>The size shown to the user: the sum of every file's size.</summary>
     internal long TotalBytes { get; }
+
+    private static LocalModelFile? Named(IReadOnlyList<LocalModelFile> files, string? name, string parameter) =>
+        name is null
+            ? null
+            : files.SingleOrDefault(file => file.Name == name) ?? throw new ArgumentException($"The manifest names no file {name}.", parameter);
 
     private static bool IsPlainName(string name) =>
         name.Length > 0 && name == Path.GetFileName(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&

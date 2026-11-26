@@ -6,6 +6,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PublishSelfContained>true</PublishSelfContained>
     <RootNamespace>TranslationPortal.EngineHost</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,6 +15,10 @@
     <PackageReference Include="Whisper.net" GeneratePathProperty="true" />
     <PackageReference Include="Whisper.net.Runtime" />
     <PackageReference Include="Whisper.net.Runtime.NoAvx" />
+    <!-- llama.cpp through LLamaSharp, which loads the translation model (Foundations: Local inference), referenced by this
+         project alone (R6); its CPU builds, one per instruction set, of which LLamaSharp loads the one the processor runs. -->
+    <PackageReference Include="LLamaSharp" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" />
   </ItemGroup>
 
   <ItemGroup>
@@ -22,6 +27,10 @@
     <Content Include="$(PkgWhisper_net)\LICENSE" Condition="'$(PkgWhisper_net)' != ''" Link="Whisper.net.LICENSE.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="whisper.cpp.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- LLamaSharp's licence (v0.30.0), llama.cpp's at the commit LLamaSharp 0.30.0 builds (815a2a5), and those of the
+         libraries LLamaSharp brings that are not part of .NET; none of their packages carries a licence file. -->
+    <Content Include="LLamaSharp.LICENSE.txt;llama.cpp.LICENSE.txt;CommunityToolkit.LICENSE.txt;System.Linq.Async.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>

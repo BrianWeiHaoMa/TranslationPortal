@@ -7,10 +7,11 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Tests.Support;
 
 /// <summary>
-/// The real local engine and its real host process over a scratch <c>models</c> folder whose manifest names one
-/// recognition model: whisper.cpp's model-format file for tests (<see cref="RealEngineHost.TestModel"/>), which holds a
-/// recognition about two seconds per 30 s of sound here, or a file that is not a model. The download source answers
-/// at Engines' network edge with the same bytes, so a removed model can be downloaded again offline.
+/// The real local engine and its real host process over a scratch <c>models</c> folder whose manifest names a
+/// recognition model, whisper.cpp's model-format file for tests (<see cref="RealEngineHost.TestModel"/>), which holds a
+/// recognition about two seconds per 30 s of sound here, and a translation model, llama.cpp's
+/// (<see cref="RealEngineHost.TestTranslationModel"/>); either can be a file that is not a model. The download source
+/// answers at Engines' network edge with the same bytes, so removed models can be downloaded again offline.
 /// </summary>
 internal sealed class RealLocalEngine : IDisposable
 {
@@ -18,46 +19,58 @@ internal sealed class RealLocalEngine : IDisposable
     public const string Collection = "Engine hosts of this process";
 
     private const string RecognitionName = "recognition.bin";
+    private const string TranslationName = "translation.gguf";
     private readonly ScratchFolder folder;
     private readonly bool ownsFolder;
     private int containments;
 
-    /// <param name="present">Whether the model is downloaded at the start.</param>
-    /// <param name="notAModel">The model is a file that is not a model, so every load fails.</param>
+    /// <param name="present">Whether the models are downloaded at the start.</param>
+    /// <param name="notAModel">The recognition model is a file that is not a model, so every load fails.</param>
     /// <param name="contain">Run in place of the app's containment before the first host starts; by default only counted.</param>
     /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
     /// <param name="storage">A scratch folder owned by the check.</param>
     /// <param name="hostPath">The executable started as the host; by default the real one, <see cref="HostPath"/>.</param>
+    /// <param name="translationNotAModel">The translation model is a file that is not a model, so every load fails.</param>
     public RealLocalEngine(
         bool present = true, bool notAModel = false, Action? contain = null, TimeSpan? abandonGrace = null, ScratchFolder? storage = null,
-        string? hostPath = null)
+        string? hostPath = null, bool translationNotAModel = false)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
-        Models = OpenModels(folder.Path, present, notAModel);
+        Models = OpenModels(folder.Path, present, notAModel, translationNotAModel);
         Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
     }
 
     /// <summary>
-    /// The store of the models over <paramref name="dataFolder"/>'s <c>models</c> folder, as the app opens it, with the
-    /// recognition model downloaded when <paramref name="present"/>; downloading it again needs no network.
+    /// The store of the models over <paramref name="dataFolder"/>'s <c>models</c> folder, as the app opens it, with both
+    /// models downloaded when <paramref name="present"/>; downloading them again needs no network.
     /// </summary>
-    public static LocalModels OpenModels(string dataFolder, bool present = true, bool notAModel = false)
+    public static LocalModels OpenModels(string dataFolder, bool present = true, bool notAModel = false, bool translationNotAModel = false)
     {
-        byte[] bytes = notAModel
-            ? [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 31))]
-            : File.ReadAllBytes(RealEngineHost.TestModel);
-        var file = new LocalModelFile(
-            RecognitionName, new("https://huggingface.co/example/resolve/0/recognition.bin"), bytes.Length,
-            Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        byte[] notModelBytes = [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 31))];
+        var contents = new Dictionary<string, byte[]>
+        {
+            [RecognitionName] = notAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestModel),
+            [TranslationName] = translationNotAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestTranslationModel),
+        };
+        var files = contents.Select(entry => new LocalModelFile(
+            entry.Key, new($"https://huggingface.co/example/resolve/0/{entry.Key}"), entry.Value.Length,
+            Convert.ToHexStringLower(SHA256.HashData(entry.Value)))).ToList();
         if (present)
         {
             Directory.CreateDirectory(Path.Combine(dataFolder, "models"));
-            File.WriteAllBytes(Path.Combine(dataFolder, "models", file.StoredName), bytes);
+            foreach (var file in files)
+            {
+                File.WriteAllBytes(Path.Combine(dataFolder, "models", file.StoredName), contents[file.Name]);
+            }
         }
 
-        return LocalModels.Open(dataFolder, new LocalModelManifest([file], recognitionModel: RecognitionName), (_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }));
+        return LocalModels.Open(
+            dataFolder, new LocalModelManifest(files, recognitionModel: RecognitionName, translationModel: TranslationName), (request, _) =>
+                Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(contents[Path.GetFileName(request.RequestUri!.AbsolutePath)]),
+                }));
     }
 
     /// <summary>The host executable built beside the checks.</summary>

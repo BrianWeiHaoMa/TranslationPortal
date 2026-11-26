@@ -20,6 +20,8 @@
     <!-- The one WebView2 control (Foundations: Window); only Window/MainWindow.cs names it. -->
     <PackageReference Include="Microsoft.Web.WebView2" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" GeneratePathProperty="true" />
+    <!-- ONNX Runtime asks for 9.0 or later and the engine host's LLamaSharp for 10.0.13; they share this app folder's one copy. -->
+    <PackageReference Include="System.Numerics.Tensors" />
   </ItemGroup>
 
   <ItemGroup>
@@ -54,6 +56,16 @@
              Link="runtimes\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
              Link="runtimes\noavx\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- LLamaSharp loads each llama.cpp CPU build by full path too, and its ggml libraries import vcomp140.dll and the C++
+         runtime: each build gets its own copy, for the same reason. -->
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\native\avx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\native\avx2\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\native\avx512\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\native\noavx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>
@@ -75,6 +87,10 @@
     <ItemGroup>
       <EngineHostFile Include="$(EngineHostFolder)TranslationPortal.EngineHost.exe;$(EngineHostFolder)TranslationPortal.EngineHost.dll;$(EngineHostFolder)TranslationPortal.EngineHost.deps.json;$(EngineHostFolder)TranslationPortal.EngineHost.runtimeconfig.json;$(EngineHostFolder)Whisper.net.dll;$(EngineHostFolder)Whisper.net.LICENSE.txt;$(EngineHostFolder)whisper.cpp.LICENSE.txt" />
       <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\*.dll;$(EngineHostFolder)runtimes\noavx\win-x64\*.dll" />
+      <!-- LLamaSharp, the libraries it brings (System.Numerics.Tensors is the app's own), its licences and its win-x64 CPU builds. -->
+      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.dll;$(EngineHostFolder)CommunityToolkit.HighPerformance.dll;$(EngineHostFolder)Microsoft.Bcl.AsyncInterfaces.dll;$(EngineHostFolder)Microsoft.Bcl.Memory.dll;$(EngineHostFolder)Microsoft.Extensions.AI.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.DependencyInjection.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.Logging.Abstractions.dll;$(EngineHostFolder)System.Interactive.Async.dll;$(EngineHostFolder)System.Linq.Async.dll" />
+      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt" />
+      <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\native\*\*.dll" />
       <Content Include="@(EngineHostFile)" Link="$([MSBuild]::MakeRelative('$(EngineHostFolder)', '%(FullPath)'))"
                CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     </ItemGroup>

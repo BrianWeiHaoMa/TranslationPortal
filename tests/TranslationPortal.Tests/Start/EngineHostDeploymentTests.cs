@@ -6,9 +6,9 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Start;
 
 /// <summary>
-/// The folder the build makes for the app holds the engine host, Whisper's win-x64 CPU and no-AVX builds with the C++
-/// runtime they import, and their licences, so the local engine prepares from the app folder alone (Foundations
-/// Runtime and Local inference, R9, S12).
+/// The folder the build makes for the app holds the engine host, Whisper's win-x64 CPU and no-AVX builds and LLamaSharp's
+/// win-x64 CPU builds, each with the C++ runtime it imports, and their licences, so the local engine prepares from the
+/// app folder alone (Foundations Runtime and Local inference, R9, S12).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostDeploymentTests
@@ -39,12 +39,29 @@ public sealed class EngineHostDeploymentTests
             }
         }
 
+        foreach (var file in new[] { "LLamaSharp.dll", "CommunityToolkit.HighPerformance.dll", "System.Linq.Async.dll", "System.Numerics.Tensors.dll" })
+        {
+            Assert.True(File.Exists(Path.Combine(AppFolder, file)), $"{file} is not in the app folder.");
+        }
+
+        string[] llamaBuilds = ["avx", "avx2", "avx512", "noavx"];
+        foreach (var build in llamaBuilds.Select(build => Path.Combine("runtimes", "win-x64", "native", build)))
+        {
+            // The files LLamaSharp loads from a CPU build, and what they import.
+            foreach (var file in CppRuntimeFiles.Concat(["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"]))
+            {
+                Assert.True(File.Exists(Path.Combine(AppFolder, build, file)), $"{file} is not beside the llama.cpp build in {build}.");
+            }
+        }
+
         var folders = Directory.EnumerateFiles(Path.Combine(AppFolder, "runtimes"), "*", SearchOption.AllDirectories)
             .Select(file => Path.GetRelativePath(AppFolder, Path.GetDirectoryName(file)!))
             .Distinct()
             .Order();
         Assert.Equal(
-            new[] { Path.Combine("runtimes", "noavx", "win-x64"), Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "win-x64", "native") },
+            new[] { Path.Combine("runtimes", "noavx", "win-x64"), Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "win-x64", "native") }
+                .Concat(llamaBuilds.Select(build => Path.Combine("runtimes", "win-x64", "native", build)))
+                .Order(),
             folders);
 
         Assert.Contains("Copyright (c) 2024 sandrohanea", File.ReadAllText(Path.Combine(AppFolder, "Whisper.net.LICENSE.txt")), StringComparison.Ordinal);
@@ -54,6 +71,13 @@ public sealed class EngineHostDeploymentTests
             File.ReadAllText(Path.Combine(AppFolder, "whisper.cpp.LICENSE.txt")));
         Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(AppFolder, "whisper.cpp.LICENSE.txt")), StringComparison.Ordinal);
         Assert.Contains("vcomp140.dll", File.ReadAllText(Path.Combine(AppFolder, "msvc-runtime.NOTICE.txt")), StringComparison.Ordinal);
+        foreach (var notice in new[] { "LLamaSharp.LICENSE.txt", "llama.cpp.LICENSE.txt", "CommunityToolkit.LICENSE.txt", "System.Linq.Async.LICENSE.txt" })
+        {
+            Assert.Equal(
+                File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", notice)),
+                File.ReadAllText(Path.Combine(AppFolder, notice)));
+            Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(AppFolder, notice)), StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -71,5 +95,8 @@ public sealed class EngineHostDeploymentTests
             .ToArray();
         Assert.Contains(runtime, module => string.Equals(module.ModuleName, "vcomp140.dll", StringComparison.OrdinalIgnoreCase));
         Assert.All(runtime, module => Assert.StartsWith(AppFolder + Path.DirectorySeparatorChar, module.FileName, StringComparison.OrdinalIgnoreCase));
+        // The translation model loaded too, through a llama.cpp CPU build in the app folder.
+        var llama = Assert.Single(host.Modules.Cast<ProcessModule>(), module => string.Equals(module.ModuleName, "llama.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith(Path.Combine(AppFolder, "runtimes", "win-x64", "native") + Path.DirectorySeparatorChar, llama.FileName, StringComparison.OrdinalIgnoreCase);
     }
 }
