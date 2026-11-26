@@ -56,6 +56,18 @@ public sealed class LocalModels : IDisposable
     /// <summary>Raised at every change of <see cref="State"/>, in order, on a pool thread; never once the store is closed.</summary>
     public event Action<LocalModelsState>? Changed;
 
+    /// <summary>Ends once the listeners have been told every change made so far; a listener's failure is not rethrown.</summary>
+    internal Task Told
+    {
+        get
+        {
+            lock (gate)
+            {
+                return telling.ContinueWith(static _ => { }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+            }
+        }
+    }
+
     /// <summary>Starts downloading the files not yet present. False while one runs, during a removal, when ready, or once closed.</summary>
     public bool StartDownload()
     {

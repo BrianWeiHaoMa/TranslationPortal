@@ -15,6 +15,7 @@ internal sealed class LocalEngineHost
     internal static readonly StepFailure CouldNotLoad = new(FailureCause.EngineError, "The local engine could not load its models.");
     internal static readonly StepFailure StepError = new(FailureCause.EngineError, "The local engine could not recognize the utterance.");
     internal static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
+    internal static readonly StepFailure BeingRemoved = new(FailureCause.EngineError, "The local models are being removed.");
 
     // Whisper stops an abandoned recognition only between its 30-second windows; past this the host is replaced instead.
     private static readonly TimeSpan DefaultAbandonGrace = TimeSpan.FromSeconds(1);
@@ -29,8 +30,10 @@ internal sealed class LocalEngineHost
     private HostProcess? current;
     private Task stopping = Task.CompletedTask;
     private readonly Dictionary<long, Asked> inFlight = [];
+    private readonly HashSet<HostProcess> live = [];
     private bool contained;
     private bool shutDown;
+    private bool removing;
     private long nextId;
 
     /// <param name="hostPath">The host's executable.</param>
@@ -109,6 +112,38 @@ internal sealed class LocalEngineHost
         ending?.Ended.Wait(ExitWait);
     }
 
+    /// <summary>
+    /// Ends every host this engine started and waits for each to exit, so none holds a model file open; until
+    /// <see cref="AllowStarts"/>, none starts and every step fails with <see cref="BeingRemoved"/>.
+    /// </summary>
+    internal async Task EndForRemoval()
+    {
+        List<HostProcess> ending;
+        lock (gate)
+        {
+            removing = true;
+            ending = [.. live];
+            current = null;
+            loading = null;
+        }
+
+        foreach (var host in ending)
+        {
+            host.Kill();
+        }
+
+        await Task.WhenAny(Task.WhenAll(ending.Select(host => host.Ended)), Task.Delay(ExitWait)).ConfigureAwait(false);
+    }
+
+    /// <summary>Hosts may start again, for the next step, after <see cref="EndForRemoval"/>.</summary>
+    internal void AllowStarts()
+    {
+        lock (gate)
+        {
+            removing = false;
+        }
+    }
+
     private long NextId() => Interlocked.Increment(ref nextId);
 
     /// <summary>
@@ -123,6 +158,11 @@ internal sealed class LocalEngineHost
             if (shutDown)
             {
                 return Task.FromResult(new Loaded(null, StepFailure.EngineStopped));
+            }
+
+            if (removing)
+            {
+                return Task.FromResult(new Loaded(null, BeingRemoved));
             }
 
             if (loading is null ||
@@ -157,6 +197,15 @@ internal sealed class LocalEngineHost
         }
 
         current = host;
+        // Kept until the process has exited, not merely its output ended: until then it may still hold a model file open.
+        live.Add(host);
+        _ = host.Ended.ContinueWith(_ =>
+        {
+            lock (gate)
+            {
+                live.Remove(host);
+            }
+        }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         // Written to the host outside the gate.
         return Task.Run(() => LoadOn(host));
     }
@@ -243,7 +292,8 @@ internal sealed class LocalEngineHost
         lock (gate)
         {
             // A host that was serving is replaced and loaded at once, so the next step does not wait for the load to start.
-            // One that exits while loading is not: that load fails, and the next step tries again.
+            // One that exits while loading is not: that load fails, and the next step tries again. A removal clears
+            // current, so a host it ends is not replaced.
             if (!shutDown && host.Serving && current == host)
             {
                 loading = StartLoad();

@@ -218,4 +218,61 @@ public sealed class LocalEngineTests
         Assert.Null(await contained.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         Assert.Equal([-1], hostsWhenContained);
     }
+
+    [Fact]
+    public async Task Removing_ends_a_serving_host_before_deleting_and_starts_none_afterwards()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+
+        Assert.True(await local.Engine.RemoveModelsAsync().WaitAsync(Generous));
+
+        // A serving host that exits is otherwise replaced at once: a removal leaves none, and no file.
+        Assert.True(RealLocalEngine.Ends(host, TimeSpan.Zero));
+        Assert.Empty(RealLocalEngine.Hosts());
+        Assert.Empty(Directory.EnumerateFiles(Path.GetDirectoryName(local.Models.RecognitionModelPath!)!));
+        Assert.False(local.Engine.IsReady);
+        Assert.Equal(LocalEngine.NotDownloaded, await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task During_a_refused_removal_steps_fail_with_its_cause_and_no_host_starts_and_the_remaining_files_serve_afterwards()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+        StepFailure? preparedDuring = null;
+        StepResult<string>? recognizedDuring = null;
+        IReadOnlyList<int>? hostsDuring = null;
+        // Told the refusal before the removal ends: still inside it.
+        local.Models.Changed += state =>
+        {
+            if (state.Failure is not null)
+            {
+                preparedDuring = local.Engine.Prepare(CancellationToken.None).GetAwaiter().GetResult();
+                recognizedDuring = local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).GetAwaiter().GetResult();
+                hostsDuring = RealLocalEngine.Hosts();
+            }
+        };
+
+        bool removed;
+        using (new FileStream(local.Models.RecognitionModelPath!, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            removed = await local.Engine.RemoveModelsAsync().WaitAsync(Generous);
+        }
+
+        Assert.False(removed);
+        Assert.Equal(LocalModels.RemovalRefused, local.Models.State.Failure);
+        Assert.True(RealLocalEngine.Ends(host, TimeSpan.Zero));
+        Assert.Equal(LocalEngineHost.BeingRemoved, preparedDuring);
+        Assert.Equal(LocalEngineHost.BeingRemoved, recognizedDuring?.Failure);
+        Assert.Empty(hostsDuring!);
+
+        // Every file remained, so the engine is still ready and a host serves again.
+        Assert.True(local.Engine.IsReady);
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        RealLocalEngine.OneHost(not: host);
+    }
 }

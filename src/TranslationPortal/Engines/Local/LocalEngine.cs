@@ -18,6 +18,7 @@ public sealed class LocalEngine : IEngine
     private readonly LocalModels models;
     private readonly LocalEngineHost host;
     private readonly object gate = new();
+    private readonly SemaphoreSlim removals = new(1);
     private bool ready;
 
     /// <param name="models">The one store of the models; its said state decides readiness.</param>
@@ -85,6 +86,34 @@ public sealed class LocalEngine : IEngine
 
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
         Task.FromResult(StepResult<SynthesizedClip>.Failed(NotYetOffered));
+
+    /// <summary>
+    /// The one removal of the models (State Models): ends every engine host first, because Windows refuses to delete a
+    /// file a host has open, then deletes the files and waits until the result is told, readiness included; no host
+    /// starts in between. False when Windows refused a deletion; the engine is then as the remaining files make it.
+    /// </summary>
+    public async Task<bool> RemoveModelsAsync()
+    {
+        await removals.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await host.EndForRemoval().ConfigureAwait(false);
+            try
+            {
+                var removed = await models.RemoveAsync().ConfigureAwait(false);
+                await models.Told.ConfigureAwait(false);
+                return removed;
+            }
+            finally
+            {
+                host.AllowStarts();
+            }
+        }
+        finally
+        {
+            removals.Release();
+        }
+    }
 
     /// <summary>Ends the engine host and lets none start; readiness is no longer followed. A second call does nothing.</summary>
     public void Shutdown()
