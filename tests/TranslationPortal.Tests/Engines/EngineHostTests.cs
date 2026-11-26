@@ -6,6 +6,7 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Engines;
 
 /// <summary>The real engine host process over whisper.cpp's model-format file for tests (Composition Engines, R6, R8).</summary>
+[Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostTests
 {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
@@ -76,6 +77,19 @@ public sealed class EngineHostTests
         Assert.Equal(EngineHostWire.Causes.Abandoned, (await host.Answer(held, TimeSpan.FromSeconds(20))).Cause);
         Assert.Equal(EngineHostWire.Causes.Abandoned, (await host.Answer(waiting, Generous)).Cause);
         Assert.Equal(EngineHostWire.Causes.NoSpeech, (await host.Answer(next, Generous)).Cause);
+    }
+
+    [Fact]
+    public void Sound_that_never_rises_above_silence_is_no_speech_and_any_louder_sample_is_heard()
+    {
+        var quiet = RealLocalEngine.Noise(2).Select(sample => sample / 200).ToArray();
+        var heard = (float[])quiet.Clone();
+        heard[16_000] = 0.002f;
+
+        Assert.True(RecognizedText.IsSilent(new float[32_000]));
+        Assert.True(RecognizedText.IsSilent(quiet));
+        Assert.False(RecognizedText.IsSilent(heard));
+        Assert.False(RecognizedText.IsSilent([0f, float.NaN]));
     }
 
     [Theory]

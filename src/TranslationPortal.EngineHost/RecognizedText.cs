@@ -10,6 +10,24 @@ namespace TranslationPortal.EngineHost;
 /// </summary>
 public static partial class RecognizedText
 {
+    // About -60 dBFS: below any speech a headset microphone carries. Whisper writes words such as "Thank you." over silence,
+    // so sound that never rises above this is no speech without asking the model.
+    private const float SilentPeak = 0.001f;
+
+    /// <summary>Whether <paramref name="samples"/> never rise above the level of silence.</summary>
+    public static bool IsSilent(ReadOnlySpan<float> samples)
+    {
+        foreach (var sample in samples)
+        {
+            if (!(Math.Abs(sample) < SilentPeak))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     public static string? From(IEnumerable<string> segments)
     {
         ArgumentNullException.ThrowIfNull(segments);

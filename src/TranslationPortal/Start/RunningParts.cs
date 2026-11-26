@@ -26,6 +26,8 @@ public sealed class RunningParts
     private readonly AudioRouter audio;
     private readonly SettingsIntents saving;
     private readonly GeminiKeyIntents? keyChanges;
+    private LocalEngine? local;
+    private LocalModels? models;
     private bool shutDown;
 
     private RunningParts(
@@ -40,9 +42,30 @@ public sealed class RunningParts
 
     public DirectionsPart Directions => directions;
 
-    internal static RunningParts StartWithGemini(
-        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, GeminiKeys keys, WindowHost host) =>
-        Start(clock, settings, startAudio, startHotkeys, [new GeminiEngine(keys)], host);
+    /// <summary>
+    /// Starts the parts with both engines: the local engine over the one store of the models, its host started from
+    /// <paramref name="hostPath"/>, and the cloud engine over the key owner. <see cref="Shutdown"/> ends the engine host
+    /// and closes <paramref name="localModels"/>.
+    /// </summary>
+    internal static RunningParts StartWithEngines(
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
+        GeminiKeys keys, WindowHost host)
+    {
+        var local = new LocalEngine(localModels, hostPath, EngineHostContainment.Contain);
+        try
+        {
+            var parts = Start(clock, settings, startAudio, startHotkeys, [local, new GeminiEngine(keys)], host);
+            parts.local = local;
+            parts.models = localModels;
+            return parts;
+        }
+        catch
+        {
+            local.Shutdown();
+            localModels.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>
     /// Starts the parts over <paramref name="settings"/> with <paramref name="engines"/>, the window's
@@ -100,7 +123,10 @@ public sealed class RunningParts
         hotkeys.Shutdown();
         // The queued saves still need the Directions catalogue and must hand over their committed documents.
         saving.Dispose();
+        // The host ends first, so no step Directions still holds waits on it; none starts afterwards.
+        local?.Shutdown();
         directions.Dispose();
         keyChanges?.WaitForCompletion();
+        models?.Dispose();
     }
 }

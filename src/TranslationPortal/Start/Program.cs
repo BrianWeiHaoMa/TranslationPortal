@@ -65,8 +65,9 @@ public static class Program
         RunningParts parts;
         try
         {
-            parts = RunningParts.StartWithGemini(
-                new SystemClock(), settings, AudioRouter.StartOnWindows, HotkeysPart.StartOnWindows, GeminiKeys.Open(folder), host);
+            parts = RunningParts.StartWithEngines(
+                new SystemClock(), settings, AudioRouter.StartOnWindows, HotkeysPart.StartOnWindows, LocalModels.Open(folder),
+                Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName), GeminiKeys.Open(folder), host);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

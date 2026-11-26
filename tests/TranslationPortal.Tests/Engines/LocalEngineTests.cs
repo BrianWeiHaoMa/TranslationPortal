@@ -1,0 +1,221 @@
+using System.Diagnostics;
+using TranslationPortal.Engines;
+using TranslationPortal.Tests.Support;
+
+namespace TranslationPortal.Tests.Engines;
+
+/// <summary>
+/// The local engine over the real engine host process (Composition Engines; the G5, G7 entries; G19, G21; P3), with
+/// whisper.cpp's model-format file for tests or a file that is not a model (R8).
+/// </summary>
+[Collection(RealLocalEngine.Collection)]
+public sealed class LocalEngineTests
+{
+    private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
+
+    [Fact]
+    public void It_offers_english_japanese_and_mandarin_each_with_one_default_voice()
+    {
+        using var local = new RealLocalEngine();
+
+        Assert.Equal(EngineName.Local, local.Engine.Name);
+        Assert.Equal([Language.English, Language.Japanese, Language.MandarinChinese], local.Engine.Languages.Order());
+        Assert.Equal(["af_heart", "jf_alpha", "zf_xiaobei"],
+            local.Engine.Languages.Order().Select(language => Assert.Single(local.Engine.Voices(language))));
+        Assert.All(local.Engine.Languages, language => Assert.Equal(local.Engine.Voices(language)[0], local.Engine.DefaultVoice(language)));
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task It_is_ready_exactly_while_the_models_are_said_to_be_present()
+    {
+        using var local = new RealLocalEngine();
+        var changes = new List<bool>();
+        local.Engine.ReadinessChanged += () =>
+        {
+            lock (changes)
+            {
+                changes.Add(local.Engine.IsReady);
+            }
+        };
+        Assert.True(local.Engine.IsReady);
+
+        int Told()
+        {
+            lock (changes)
+            {
+                return changes.Count;
+            }
+        }
+
+        Assert.True(await local.Models.RemoveAsync());
+        Assert.True(SpinWait.SpinUntil(() => Told() == 1, Generous));
+        Assert.False(local.Engine.IsReady);
+        Assert.True(local.Models.StartDownload());
+        Assert.True(SpinWait.SpinUntil(() => Told() == 2, Generous));
+        Assert.True(local.Engine.IsReady);
+
+        lock (changes)
+        {
+            Assert.Equal([false, true], changes);
+        }
+    }
+
+    [Fact]
+    public async Task Without_the_models_preparing_fails_and_starts_no_host()
+    {
+        using var local = new RealLocalEngine(present: false);
+
+        Assert.False(local.Engine.IsReady);
+        Assert.Equal(LocalEngine.NotDownloaded, await local.Engine.Prepare(CancellationToken.None));
+        Assert.Equal(LocalEngine.NotDownloaded, (await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None)).Failure);
+        Assert.Equal(0, local.Containments);
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task Preparing_loads_the_model_in_one_contained_host_and_silence_is_no_speech()
+    {
+        using var local = new RealLocalEngine();
+
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = Assert.Single(RealLocalEngine.Hosts());
+        var heard = await local.Engine.Recognize(new float[16_000], Language.Japanese, CancellationToken.None).WaitAsync(Generous);
+
+        Assert.Equal(FailureCause.NoSpeech, heard.Failure?.Cause);
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.Equal([host], RealLocalEngine.Hosts());
+        Assert.Equal(1, local.Containments);
+    }
+
+    [Fact]
+    public async Task A_model_that_cannot_load_fails_preparing_and_each_step_none_hangs_and_the_next_step_tries_again()
+    {
+        using var local = new RealLocalEngine(notAModel: true);
+
+        Assert.Equal(LocalEngineHost.CouldNotLoad, await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var first = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+        var second = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+
+        Assert.Equal(LocalEngineHost.CouldNotLoad, first.Failure);
+        Assert.Equal(LocalEngineHost.CouldNotLoad, second.Failure);
+        Assert.Equal(FailureCause.EngineError, first.Failure!.Cause);
+        // A failed load's host does not stay.
+        Assert.True(SpinWait.SpinUntil(() => RealLocalEngine.Hosts().Count == 0, Generous));
+
+        // The next step tries again: with a model there now, it loads and is answered.
+        File.Copy(RealEngineHost.TestModel, local.Models.RecognitionModelPath!, overwrite: true);
+        var third = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+        Assert.Equal(FailureCause.NoSpeech, third.Failure?.Cause);
+    }
+
+    [Fact]
+    public async Task A_killed_host_fails_the_step_it_held_and_a_new_host_loaded_at_once_serves_the_next()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var first = RealLocalEngine.OneHost();
+        var idle = RealLocalEngine.ComputedBy(first);
+
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, CancellationToken.None);
+        RealLocalEngine.WaitUntilComputing(first, idle);
+        using (var process = Process.GetProcessById(first))
+        {
+            process.Kill();
+        }
+
+        var failed = await held.WaitAsync(TimeSpan.FromSeconds(20));
+        Assert.Equal(StepFailure.EngineStopped, failed.Failure);
+        // Started without waiting for a step.
+        var second = RealLocalEngine.OneHost(not: first);
+        var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+
+        Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
+        Assert.Equal([second], RealLocalEngine.Hosts());
+        Assert.Equal(1, local.Containments);
+    }
+
+    [Fact]
+    public async Task An_abandoned_recognition_lets_the_next_one_be_answered_in_about_its_own_time()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        using var abandon = new CancellationTokenSource();
+
+        // Some 40 s of computing here unless it stops.
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
+        Assert.NotSame(held, await Task.WhenAny(held, Task.Delay(TimeSpan.FromSeconds(1))));
+        await abandon.CancelAsync();
+        var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(20));
+
+        Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held);
+    }
+
+    [Fact]
+    public async Task A_host_that_does_not_stop_an_abandoned_step_in_time_is_replaced_and_its_exit_fails_the_other_steps_it_held()
+    {
+        using var local = new RealLocalEngine(abandonGrace: TimeSpan.Zero);
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var first = RealLocalEngine.OneHost();
+        var idle = RealLocalEngine.ComputedBy(first);
+        using var abandon = new CancellationTokenSource();
+
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
+        RealLocalEngine.WaitUntilComputing(first, idle);
+        var waiting = local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None);
+        Assert.NotSame(waiting, await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(1))));
+        await abandon.CancelAsync();
+
+        // Composition Engines: the host's exit is "a failure of every step it held", and G19 retries nothing.
+        Assert.Equal(StepFailure.EngineStopped, (await waiting.WaitAsync(Generous)).Failure);
+        Assert.True(RealLocalEngine.Ends(first, TimeSpan.FromSeconds(10)));
+        var second = RealLocalEngine.OneHost(not: first);
+        var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+        Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
+        Assert.Equal([second], RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task A_host_that_never_answers_its_load_is_ended_by_shutdown_and_preparing_ends()
+    {
+        // Windows' sort reads standard input to its end before it writes anything: a host that never answers.
+        using var local = new RealLocalEngine(hostPath: Path.Combine(Environment.SystemDirectory, "sort.exe"));
+        var preparing = local.Engine.Prepare(CancellationToken.None);
+        Assert.NotSame(preparing, await Task.WhenAny(preparing, Task.Delay(TimeSpan.FromSeconds(1))));
+
+        local.Engine.Shutdown();
+
+        Assert.Equal(StepFailure.EngineStopped, await preparing.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    [Fact]
+    public async Task Shutdown_ends_the_host_and_none_starts_afterwards()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+
+        local.Engine.Shutdown();
+
+        Assert.True(RealLocalEngine.Ends(host, TimeSpan.Zero));
+        Assert.Equal(StepFailure.EngineStopped, await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.Equal(StepFailure.EngineStopped,
+            (await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous)).Failure);
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task Containment_runs_before_the_first_host_starts_and_its_failure_fails_preparing()
+    {
+        var hostsWhenContained = new List<int>();
+        using var refused = new RealLocalEngine(contain: () => throw new InvalidOperationException("No job."));
+        using var contained = new RealLocalEngine(contain: () => hostsWhenContained.AddRange(RealLocalEngine.Hosts().Append(-1)));
+
+        Assert.Equal(LocalEngineHost.CouldNotStart, await refused.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.Empty(RealLocalEngine.Hosts());
+        Assert.Null(await contained.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.Equal([-1], hostsWhenContained);
+    }
+}

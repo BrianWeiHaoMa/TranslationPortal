@@ -4,10 +4,11 @@ using TranslationPortal.Directions;
 using TranslationPortal.Tests.Support;
 
 // The child apphost runs this before Program so the test exercises the packaged detector without opening a window.
-internal static class StartupHook
+internal static partial class StartupHook
 {
     internal static void Initialize()
     {
+        RunEngineHostCheck();
         RunCheck();
         Environment.Exit(0);
     }

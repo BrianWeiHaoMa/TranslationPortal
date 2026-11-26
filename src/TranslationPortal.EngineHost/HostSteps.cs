@@ -128,8 +128,13 @@ internal sealed class HostSteps
 
         try
         {
-            var text = RecognizeAsync(recognition, request.Language, EngineHostWire.Samples(request.Samples), abandon)
-                .GetAwaiter().GetResult();
+            var samples = EngineHostWire.Samples(request.Samples);
+            if (RecognizedText.IsSilent(samples))
+            {
+                return new(request.Id, Cause: EngineHostWire.Causes.NoSpeech);
+            }
+
+            var text = RecognizeAsync(recognition, request.Language, samples, abandon).GetAwaiter().GetResult();
             return text is null
                 ? new(request.Id, Cause: EngineHostWire.Causes.NoSpeech)
                 : new(request.Id, Text: text);

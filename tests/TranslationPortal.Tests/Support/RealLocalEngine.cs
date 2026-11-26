@@ -1,0 +1,198 @@
+using System.Diagnostics;
+using System.Net;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// The real local engine and its real host process over a scratch <c>models</c> folder whose manifest names one
+/// recognition model: whisper.cpp's model-format file for tests (<see cref="RealEngineHost.TestModel"/>), which holds a
+/// recognition about two seconds per 30 s of sound here, or a file that is not a model. The download source answers
+/// at Engines' network edge with the same bytes, so a removed model can be downloaded again offline.
+/// </summary>
+internal sealed class RealLocalEngine : IDisposable
+{
+    /// <summary>The checks that start engine hosts from this process run one at a time, so each sees only its own hosts.</summary>
+    public const string Collection = "Engine hosts of this process";
+
+    private const string RecognitionName = "recognition.bin";
+    private readonly ScratchFolder folder;
+    private readonly bool ownsFolder;
+    private int containments;
+
+    /// <param name="present">Whether the model is downloaded at the start.</param>
+    /// <param name="notAModel">The model is a file that is not a model, so every load fails.</param>
+    /// <param name="contain">Run in place of the app's containment before the first host starts; by default only counted.</param>
+    /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
+    /// <param name="storage">A scratch folder owned by the check.</param>
+    /// <param name="hostPath">The executable started as the host; by default the real one, <see cref="HostPath"/>.</param>
+    public RealLocalEngine(
+        bool present = true, bool notAModel = false, Action? contain = null, TimeSpan? abandonGrace = null, ScratchFolder? storage = null,
+        string? hostPath = null)
+    {
+        folder = storage ?? new ScratchFolder();
+        ownsFolder = storage is null;
+        Models = OpenModels(folder.Path, present, notAModel);
+        Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
+    }
+
+    /// <summary>
+    /// The store of the models over <paramref name="dataFolder"/>'s <c>models</c> folder, as the app opens it, with the
+    /// recognition model downloaded when <paramref name="present"/>; downloading it again needs no network.
+    /// </summary>
+    public static LocalModels OpenModels(string dataFolder, bool present = true, bool notAModel = false)
+    {
+        byte[] bytes = notAModel
+            ? [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 31))]
+            : File.ReadAllBytes(RealEngineHost.TestModel);
+        var file = new LocalModelFile(
+            RecognitionName, new("https://huggingface.co/example/resolve/0/recognition.bin"), bytes.Length,
+            Convert.ToHexStringLower(SHA256.HashData(bytes)));
+        if (present)
+        {
+            Directory.CreateDirectory(Path.Combine(dataFolder, "models"));
+            File.WriteAllBytes(Path.Combine(dataFolder, "models", file.StoredName), bytes);
+        }
+
+        return LocalModels.Open(dataFolder, new LocalModelManifest([file], recognitionModel: RecognitionName), (_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes) }));
+    }
+
+    /// <summary>The host executable built beside the checks.</summary>
+    public static string HostPath => Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName);
+
+    public LocalModels Models { get; }
+
+    public LocalEngine Engine { get; }
+
+    /// <summary>How many times the default containment ran.</summary>
+    public int Containments => Volatile.Read(ref containments);
+
+    /// <summary>Sound the test model computes on for about two seconds per 30 s here, unless the step is stopped.</summary>
+    public static float[] Noise(int seconds)
+    {
+        var noise = new float[16_000 * seconds];
+        var random = new Random(7);
+        for (var i = 0; i < noise.Length; i++)
+        {
+            noise[i] = (float)(random.NextDouble() - 0.5) * 0.2f;
+        }
+
+        return noise;
+    }
+
+    /// <summary>Whether the process <paramref name="id"/> ends within <paramref name="within"/>.</summary>
+    public static bool Ends(int id, TimeSpan within)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(id);
+            return process.WaitForExit(within);
+        }
+        catch (ArgumentException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>The engine host processes running whose parent is <paramref name="parentId"/>, by default this process.</summary>
+    public static IReadOnlyList<int> Hosts(int? parentId = null)
+    {
+        var parent = parentId ?? Environment.ProcessId;
+        var snapshot = CreateToolhelp32Snapshot(SnapProcesses, 0);
+        try
+        {
+            List<int> hosts = [];
+            var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
+            for (var more = Process32FirstW(snapshot, ref entry); more; more = Process32NextW(snapshot, ref entry))
+            {
+                if (entry.ParentProcessId == parent && string.Equals(entry.ExeFile, EngineHostWire.HostFileName, StringComparison.OrdinalIgnoreCase)
+                    && !Ends((int)entry.ProcessId, TimeSpan.Zero))
+                {
+                    hosts.Add((int)entry.ProcessId);
+                }
+            }
+
+            return hosts;
+        }
+        finally
+        {
+            CloseHandle(snapshot);
+        }
+    }
+
+    /// <summary>
+    /// Waits until host <paramref name="id"/>, idle since it loaded, has computed for half a second: it holds a
+    /// recognition, not merely one on its way to it.
+    /// </summary>
+    public static void WaitUntilComputing(int id, TimeSpan idle)
+    {
+        using var process = Process.GetProcessById(id);
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            process.Refresh();
+            return process.TotalProcessorTime - idle > TimeSpan.FromMilliseconds(500);
+        }, TimeSpan.FromSeconds(30)), $"Engine host {id} did not start computing.");
+    }
+
+    /// <summary>The processor time host <paramref name="id"/> has used so far.</summary>
+    public static TimeSpan ComputedBy(int id)
+    {
+        using var process = Process.GetProcessById(id);
+        return process.TotalProcessorTime;
+    }
+
+    /// <summary>The one host this process runs, once there is exactly one other than <paramref name="not"/>, within 30 s.</summary>
+    public static int OneHost(int? not = null)
+    {
+        int? found = null;
+        Assert.True(SpinWait.SpinUntil(() => Hosts() is [var only] && only != not && (found = only) is not null, TimeSpan.FromSeconds(30)),
+            $"No single engine host other than {not} is running: {string.Join(", ", Hosts())}.");
+        return found!.Value;
+    }
+
+    public void Dispose()
+    {
+        Engine.Shutdown();
+        Models.Dispose();
+        if (ownsFolder)
+        {
+            folder.Dispose();
+        }
+    }
+
+    private const uint SnapProcesses = 0x2;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct ProcessEntry
+    {
+        public uint Size;
+        public uint Usage;
+        public uint ProcessId;
+        public IntPtr DefaultHeapId;
+        public uint ModuleId;
+        public uint Threads;
+        public uint ParentProcessId;
+        public int PriorityClassBase;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string ExeFile;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32FirstW(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool Process32NextW(IntPtr snapshot, ref ProcessEntry entry);
+
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool CloseHandle(IntPtr handle);
+}

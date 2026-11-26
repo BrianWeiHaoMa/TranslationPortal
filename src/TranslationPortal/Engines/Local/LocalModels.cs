@@ -236,6 +236,9 @@ public sealed class LocalModels : IDisposable
     /// <summary>Where <paramref name="file"/> stands once verified: the one path readiness, the download and the engine use.</summary>
     internal string PathOf(LocalModelFile file) => Path.Combine(folder, file.StoredName);
 
+    /// <summary>Where the recognition model is stored, or null when the manifest names none.</summary>
+    internal string? RecognitionModelPath => manifest.RecognitionModel is { } file ? PathOf(file) : null;
+
     private bool IsAnythingOnDisk()
     {
         try

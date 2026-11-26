@@ -31,9 +31,11 @@ internal sealed class LocalModelManifest
             new("https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/Hy-MT2-7B-Q4_K_M.gguf"),
             4_624_648_896,
             "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b"),
-    ]);
+    ],
+    recognitionModel: "ggml-large-v3-turbo-q5_0.bin");
 
-    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files)
+    /// <param name="recognitionModel">Which of <paramref name="files"/> the engine host loads for recognition, if any.</param>
+    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files, string? recognitionModel = null)
     {
         if (files.Count == 0 || files.Select(file => file.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
         {
@@ -51,9 +53,16 @@ internal sealed class LocalModelManifest
 
         Files = files;
         TotalBytes = files.Sum(file => file.Size);
+        RecognitionModel = recognitionModel is null
+            ? null
+            : files.SingleOrDefault(file => file.Name == recognitionModel)
+              ?? throw new ArgumentException($"The manifest names no file {recognitionModel}.", nameof(recognitionModel));
     }
 
     internal IReadOnlyList<LocalModelFile> Files { get; }
+
+    /// <summary>The file the engine host loads for recognition, or null when the manifest names none.</summary>
+    internal LocalModelFile? RecognitionModel { get; }
 
     /// <summary>The size shown to the user: the sum of every file's size.</summary>
     internal long TotalBytes { get; }

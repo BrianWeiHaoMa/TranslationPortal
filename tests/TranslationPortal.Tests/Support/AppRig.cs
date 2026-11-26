@@ -23,6 +23,7 @@ public sealed class AppRig : IDisposable
 
     private readonly ScratchFolder folder;
     private readonly bool ownsFolder;
+    private readonly bool realLocal;
     private readonly List<string> sent = [];
     private bool connected;
 
@@ -32,15 +33,20 @@ public sealed class AppRig : IDisposable
     /// <param name="startHotkeys">Hotkeys' start; by default on <see cref="Keyboard"/>.</param>
     /// <param name="gemini">The Gemini stand-in, optionally with controllable key changes.</param>
     /// <param name="storage">A scratch folder owned by the test, for restarting over the same files.</param>
-    /// <param name="openProductionKeys">Starts the executable's real Gemini registration with this key owner.</param>
+    /// <param name="openProductionKeys">Starts the executable's real registration of both engines with this key owner.</param>
     /// <param name="withLocal">Registers a scripted local engine for checks that use it.</param>
+    /// <param name="openLocalModels">
+    /// Starts the executable's real registration of both engines with this store of the models, the real engine host
+    /// built beside the checks, and a key owner whose sending fails unless <paramref name="openProductionKeys"/> is given.
+    /// </param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
         ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
-        bool withLocal = true)
+        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
+        realLocal = openLocalModels is not null || openProductionKeys is not null;
         Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
         Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
         Settings = SettingsStore.Open(folder.Path);
@@ -62,9 +68,11 @@ public sealed class AppRig : IDisposable
         {
             AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
-            Parts = openProductionKeys is null
+            Parts = openProductionKeys is null && openLocalModels is null
                 ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host)
-                : RunningParts.StartWithGemini(Clock, Settings, audio, hotkeys, openProductionKeys(folder.Path), Host);
+                : RunningParts.StartWithEngines(
+                    Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
+                    (openProductionKeys ?? OfflineKeys)(folder.Path), Host);
         }
         catch
         {
@@ -80,6 +88,9 @@ public sealed class AppRig : IDisposable
     }
 
     public StandInClock Clock { get; } = new();
+
+    private static GeminiKeys OfflineKeys(string path) =>
+        GeminiKeys.Open(path, (_, _) => throw new InvalidOperationException("The checks send nothing to Gemini."));
 
     public StandInAudioEdge Edge { get; }
 
@@ -268,9 +279,10 @@ public sealed class AppRig : IDisposable
     public void WaitForView(Func<JsonObject, bool> matches) =>
         ObservedChange.Wait(sent, () => ViewsSent.LastOrDefault() is { } view && matches(view), "The page did not receive the expected view.");
 
+    // The real local engine's preparation starts a host and loads its model: its checks wait for it themselves.
     private bool CanWaitForAutomaticPreparation() =>
         ViewsSent.LastOrDefault() is { } view
-        && ((string?)view["engine"]!["name"] == "local" ? Local : Gemini).PreparesAutomatically;
+        && ((string?)view["engine"]!["name"] == "local" ? !realLocal && Local.PreparesAutomatically : Gemini.PreparesAutomatically);
 
     /// <summary>
     /// A microphone added and chosen, by default in the virtual microphone's own format, a profile selected, the local

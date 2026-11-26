@@ -1,0 +1,111 @@
+using System.Collections.Frozen;
+
+namespace TranslationPortal.Engines;
+
+/// <summary>
+/// The local engine (Composition Engines): ready exactly while the models are downloaded, as <see cref="LocalModels"/>
+/// says, offering English, Japanese and Mandarin Chinese (P3). Its steps run in the engine host
+/// (<see cref="LocalEngineHost"/>).
+/// </summary>
+public sealed class LocalEngine : IEngine
+{
+    internal static readonly StepFailure NotDownloaded = new(FailureCause.EngineError, "The local models are not downloaded.");
+    internal static readonly StepFailure NotYetOffered = new(FailureCause.EngineError, "The local engine cannot do this step yet.");
+
+    private static readonly FrozenSet<Language> Offered =
+        new[] { Language.English, Language.Japanese, Language.MandarinChinese }.ToFrozenSet();
+
+    private readonly LocalModels models;
+    private readonly LocalEngineHost host;
+    private readonly object gate = new();
+    private bool ready;
+
+    /// <param name="models">The one store of the models; its said state decides readiness.</param>
+    /// <param name="hostPath">The engine host's executable.</param>
+    /// <param name="contain">Run once, before the first host starts (S5, S13).</param>
+    /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
+    internal LocalEngine(LocalModels models, string hostPath, Action contain, TimeSpan? abandonGrace = null)
+    {
+        this.models = models;
+        host = new LocalEngineHost(
+            hostPath, models.RecognitionModelPath ?? throw new ArgumentException("The manifest names no recognition model.", nameof(models)),
+            contain, abandonGrace);
+        models.Changed += OnModelsChanged;
+        lock (gate)
+        {
+            ready = models.State.IsReady;
+        }
+    }
+
+    public EngineName Name => EngineName.Local;
+
+    public bool IsReady
+    {
+        get
+        {
+            lock (gate)
+            {
+                return ready;
+            }
+        }
+    }
+
+    public event Action? ReadinessChanged;
+
+    public IReadOnlySet<Language> Languages => Offered;
+
+    // Until the voice model's voices are stated, each language's one voice is its default, by the publisher's name.
+    public IReadOnlyList<string> Voices(Language language) => Offered.Contains(language) ? [DefaultVoice(language)] : [];
+
+    public string DefaultVoice(Language language) => language switch
+    {
+        Language.English => "af_heart",
+        Language.Japanese => "jf_alpha",
+        Language.MandarinChinese => "zf_xiaobei",
+        _ => throw new ArgumentOutOfRangeException(nameof(language)),
+    };
+
+    public Task<StepFailure?> Prepare(CancellationToken abandon)
+    {
+        if (abandon.IsCancellationRequested)
+        {
+            return Task.FromCanceled<StepFailure?>(abandon);
+        }
+
+        return IsReady ? Task.Run(() => host.Prepare(abandon)) : Task.FromResult<StepFailure?>(NotDownloaded);
+    }
+
+    // Off the caller's thread: the samples are encoded and written to the host there.
+    public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
+        IsReady ? Task.Run(() => host.Recognize(samples, language, abandon)) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
+
+    public Task<StepResult<string>> Translate(
+        string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
+        Task.FromResult(StepResult<string>.Failed(NotYetOffered));
+
+    public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
+        Task.FromResult(StepResult<SynthesizedClip>.Failed(NotYetOffered));
+
+    /// <summary>Ends the engine host and lets none start; readiness is no longer followed. A second call does nothing.</summary>
+    public void Shutdown()
+    {
+        models.Changed -= OnModelsChanged;
+        host.Shutdown();
+    }
+
+    // Judged from the state told, never re-read: a removal then a fast download must still reach Directions as two changes.
+    private void OnModelsChanged(LocalModelsState state)
+    {
+        lock (gate)
+        {
+            if (ready == state.IsReady)
+            {
+                return;
+            }
+
+            ready = state.IsReady;
+        }
+
+        ReadinessChanged?.Invoke();
+    }
+}

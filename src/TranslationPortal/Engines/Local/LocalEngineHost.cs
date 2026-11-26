@@ -1,0 +1,420 @@
+using System.Diagnostics;
+using System.Text;
+
+namespace TranslationPortal.Engines;
+
+/// <summary>
+/// The engine host as the local engine drives it (Composition Engines): one child process at a time, spoken to over its
+/// standard input and output (<see cref="EngineHostWire"/>), with the recognition model loaded in
+/// <see cref="Prepare"/>. Its exit fails every step it held, and a host that was serving is replaced and loaded at once;
+/// a step that arrives during a load waits for it and fails with its cause. After <see cref="Shutdown"/> none starts.
+/// </summary>
+internal sealed class LocalEngineHost
+{
+    internal static readonly StepFailure CouldNotStart = new(FailureCause.EngineError, "The local engine could not start.");
+    internal static readonly StepFailure CouldNotLoad = new(FailureCause.EngineError, "The local engine could not load its models.");
+    internal static readonly StepFailure StepError = new(FailureCause.EngineError, "The local engine could not recognize the utterance.");
+    internal static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
+
+    // Whisper stops an abandoned recognition only between its 30-second windows; past this the host is replaced instead.
+    private static readonly TimeSpan DefaultAbandonGrace = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(5);
+
+    private readonly string hostPath;
+    private readonly string recognitionModel;
+    private readonly Action contain;
+    private readonly TimeSpan abandonGrace;
+    private readonly object gate = new();
+    private Task<Loaded>? loading;
+    private HostProcess? current;
+    private Task stopping = Task.CompletedTask;
+    private readonly Dictionary<long, Asked> inFlight = [];
+    private bool contained;
+    private bool shutDown;
+    private long nextId;
+
+    /// <param name="hostPath">The host's executable.</param>
+    /// <param name="recognitionModel">The recognition model's path, which the host loads.</param>
+    /// <param name="contain">Run once, before the first host starts: puts this process in its job and excludes the host from crash reports.</param>
+    /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
+    internal LocalEngineHost(string hostPath, string recognitionModel, Action contain, TimeSpan? abandonGrace = null)
+    {
+        this.hostPath = hostPath;
+        this.recognitionModel = recognitionModel;
+        this.contain = contain;
+        this.abandonGrace = abandonGrace ?? DefaultAbandonGrace;
+    }
+
+    /// <summary>Ends once a host has loaded the recognition model (null), or in the load's failure.</summary>
+    internal async Task<StepFailure?> Prepare(CancellationToken abandon) => (await Load(abandon).ConfigureAwait(false)).Failure;
+
+    /// <summary>The words in <paramref name="samples"/>, recognized in <paramref name="language"/>, which the host is told.</summary>
+    internal async Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon)
+    {
+        var encoded = EngineHostWire.Samples(samples);
+        while (true)
+        {
+            // Never held by a host that may be killed to stop an abandoned step: its exit would fail this one too. A step
+            // abandoned so recently that its own stop has not begun is stopped from here.
+            Task stopped;
+            lock (gate)
+            {
+                foreach (var asked in inFlight.Values.Where(asked => asked.Abandon.IsCancellationRequested).ToList())
+                {
+                    Stop(asked);
+                }
+
+                stopped = stopping;
+            }
+
+            await stopped.WaitAsync(abandon).ConfigureAwait(false);
+            var loaded = await Load(abandon).ConfigureAwait(false);
+            if (loaded.Failure is not null)
+            {
+                return StepResult<string>.Failed(loaded.Failure);
+            }
+
+            var request = new EngineHostRequest(NextId(), EngineHostWire.Recognize, Language: language.Name(), Samples: encoded);
+            var (sent, answer) = await Ask(loaded.Host!, request, abandon).ConfigureAwait(false);
+            if (!sent)
+            {
+                // Its host exited before this was sent, so it held nothing of it: the next load replaces that host.
+                continue;
+            }
+
+            return answer switch
+            {
+                null => StepResult<string>.Failed(StepFailure.EngineStopped),
+                { Text: { } text } => StepResult<string>.Done(text),
+                { Cause: EngineHostWire.Causes.NoSpeech } => StepResult<string>.Failed(NoSpeech),
+                _ => StepResult<string>.Failed(StepError),
+            };
+        }
+    }
+
+    /// <summary>Ends the host and lets none start afterwards; every step it held fails. A second call does nothing.</summary>
+    internal void Shutdown()
+    {
+        HostProcess? ending;
+        lock (gate)
+        {
+            shutDown = true;
+            ending = current;
+            current = null;
+            loading = null;
+        }
+
+        // Loaded or still loading, it is killed; its exit fails every step it held.
+        ending?.Kill();
+        ending?.Ended.Wait(ExitWait);
+    }
+
+    private long NextId() => Interlocked.Increment(ref nextId);
+
+    /// <summary>
+    /// The load serving the next step: the current one, or a new one when there is none, the last one failed, or its host
+    /// has exited since (an exit that raced the load's answer is not replaced at once).
+    /// </summary>
+    private Task<Loaded> Load(CancellationToken abandon)
+    {
+        Task<Loaded> load;
+        lock (gate)
+        {
+            if (shutDown)
+            {
+                return Task.FromResult(new Loaded(null, StepFailure.EngineStopped));
+            }
+
+            if (loading is null ||
+                (loading is { IsCompletedSuccessfully: true, Result: var done } && (done.Failure is not null || done.Host!.HasExited)))
+            {
+                loading = StartLoad();
+            }
+
+            load = loading;
+        }
+
+        return load.WaitAsync(abandon);
+    }
+
+    // Under the gate.
+    private Task<Loaded> StartLoad()
+    {
+        HostProcess host;
+        try
+        {
+            if (!contained)
+            {
+                contain();
+                contained = true;
+            }
+
+            host = HostProcess.Start(hostPath, OnExited);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return Task.FromResult(new Loaded(null, CouldNotStart));
+        }
+
+        current = host;
+        // Written to the host outside the gate.
+        return Task.Run(() => LoadOn(host));
+    }
+
+    private async Task<Loaded> LoadOn(HostProcess host)
+    {
+        var (_, answer) = await Ask(host, new EngineHostRequest(NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel),
+            CancellationToken.None).ConfigureAwait(false);
+        if (answer is { Cause: null })
+        {
+            host.Serving = true;
+            return new Loaded(host, null);
+        }
+
+        host.Kill();
+        return new Loaded(null, answer is null ? StepFailure.EngineStopped : CouldNotLoad);
+    }
+
+    /// <summary>Whether <paramref name="request"/> was sent, and its answer: null once the host has exited without one.</summary>
+    private async Task<(bool Sent, EngineHostAnswer? Answer)> Ask(HostProcess host, EngineHostRequest request, CancellationToken abandon)
+    {
+        if (host.Send(request) is not { } answer)
+        {
+            return (false, null);
+        }
+
+        var asked = new Asked(host, request.Id, answer, abandon);
+        lock (gate)
+        {
+            inFlight[request.Id] = asked;
+        }
+
+        try
+        {
+            return (true, await answer.WaitAsync(abandon).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) when (abandon.IsCancellationRequested)
+        {
+            lock (gate)
+            {
+                Stop(asked);
+            }
+
+            throw;
+        }
+        finally
+        {
+            lock (gate)
+            {
+                inFlight.Remove(request.Id);
+            }
+        }
+    }
+
+    // Under the gate. Once per abandoned step, and off the abandoning thread: writing to the host can wait on a host that
+    // has stopped reading.
+    private void Stop(Asked asked)
+    {
+        if (!asked.Stopping)
+        {
+            asked.Stopping = true;
+            stopping = Task.WhenAll(stopping, Task.Run(() => StopAbandoned(asked.Host, asked.Id, asked.Answer)));
+        }
+    }
+
+    /// <summary>
+    /// Asks the host to stop the step, and kills the host if it has not stopped within the grace. Its exit then fails the
+    /// other steps it held, as any exit does, and a new host is loaded at once. Ends once either has happened.
+    /// </summary>
+    private async Task StopAbandoned(HostProcess host, long id, Task<EngineHostAnswer?> abandoned)
+    {
+        var grace = Task.Delay(abandonGrace);
+        _ = host.Send(new EngineHostRequest(id, EngineHostWire.Abandon));
+        if (await Task.WhenAny(abandoned, grace).ConfigureAwait(false) != abandoned)
+        {
+            host.Kill();
+            // Its exit handled, so the next step goes to the host that replaces it.
+            await Task.WhenAny(host.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
+        }
+    }
+
+    private void OnExited(HostProcess host)
+    {
+        lock (gate)
+        {
+            // A host that was serving is replaced and loaded at once, so the next step does not wait for the load to start.
+            // One that exits while loading is not: that load fails, and the next step tries again.
+            if (!shutDown && host.Serving && current == host)
+            {
+                loading = StartLoad();
+            }
+        }
+    }
+
+    private sealed record Loaded(HostProcess? Host, StepFailure? Failure);
+
+    /// <summary>A step sent to a host and not yet answered, with the token that abandons it.</summary>
+    private sealed class Asked(HostProcess host, long id, Task<EngineHostAnswer?> answer, CancellationToken abandon)
+    {
+        internal HostProcess Host => host;
+
+        internal long Id => id;
+
+        internal Task<EngineHostAnswer?> Answer => answer;
+
+        internal CancellationToken Abandon => abandon;
+
+        internal bool Stopping { get; set; }
+    }
+
+    /// <summary>One host process and the requests it holds.</summary>
+    private sealed class HostProcess
+    {
+        private readonly Process process;
+        private readonly Action<HostProcess> exited;
+        private readonly Dictionary<long, TaskCompletionSource<EngineHostAnswer?>> held = [];
+        private readonly object writing = new();
+        private readonly TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private bool hasExited;
+
+        private HostProcess(Process process, Action<HostProcess> exited)
+        {
+            this.process = process;
+            this.exited = exited;
+        }
+
+        /// <summary>Ends once the process has exited.</summary>
+        internal Task Ended => ended.Task;
+
+        /// <summary>Has loaded the recognition model.</summary>
+        internal volatile bool Serving;
+
+        internal bool HasExited
+        {
+            get
+            {
+                lock (held)
+                {
+                    return hasExited;
+                }
+            }
+        }
+
+        internal static HostProcess Start(string path, Action<HostProcess> exited)
+        {
+            var start = new ProcessStartInfo(path)
+            {
+                UseShellExecute = false,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+                StandardInputEncoding = new UTF8Encoding(false),
+                StandardOutputEncoding = new UTF8Encoding(false),
+                WorkingDirectory = Path.GetDirectoryName(path),
+            };
+            var process = Process.Start(start) ?? throw new InvalidOperationException("The engine host did not start.");
+            var host = new HostProcess(process, exited);
+            // Read and dropped, so a full error pipe never stops the host; nothing of it is kept (R4).
+            process.ErrorDataReceived += (_, _) => { };
+            process.BeginErrorReadLine();
+            _ = Task.Run(host.ReadAnswers);
+            return host;
+        }
+
+        /// <summary>
+        /// Null when the host had already exited and nothing was sent; otherwise the answer to <paramref name="request"/>,
+        /// which is null once the host exits without one.
+        /// </summary>
+        internal Task<EngineHostAnswer?>? Send(EngineHostRequest request)
+        {
+            var answer = new TaskCompletionSource<EngineHostAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            lock (held)
+            {
+                if (hasExited)
+                {
+                    return null;
+                }
+
+                if (request.Op != EngineHostWire.Abandon)
+                {
+                    held[request.Id] = answer;
+                }
+            }
+
+            // Apart from the held requests, so answers are taken while a long request is written.
+            lock (writing)
+            {
+                try
+                {
+                    process.StandardInput.WriteLine(EngineHostWire.Line(request));
+                    process.StandardInput.Flush();
+                }
+                catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException)
+                {
+                    // The host is gone; its standard output ending answers every held request.
+                }
+            }
+
+            return answer.Task;
+        }
+
+        internal void Kill()
+        {
+            try
+            {
+                process.Kill();
+            }
+            catch (Exception error) when (error is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // Already exited.
+            }
+        }
+
+        private async Task ReadAnswers()
+        {
+            try
+            {
+                while (await process.StandardOutput.ReadLineAsync().ConfigureAwait(false) is { } line)
+                {
+                    if (EngineHostWire.ReadAnswer(line) is not { } answer)
+                    {
+                        continue;
+                    }
+
+                    TaskCompletionSource<EngineHostAnswer?>? waiting;
+                    lock (held)
+                    {
+                        if (held.Remove(answer.Id, out waiting))
+                        {
+                            waiting.SetResult(answer);
+                        }
+                    }
+                }
+            }
+            catch (Exception error) when (error is IOException or ObjectDisposedException)
+            {
+                // The channel broke: the host is treated as exited.
+            }
+
+            Kill();
+            List<TaskCompletionSource<EngineHostAnswer?>> unanswered;
+            lock (held)
+            {
+                hasExited = true;
+                unanswered = [.. held.Values];
+                held.Clear();
+            }
+
+            exited(this);
+            foreach (var waiting in unanswered)
+            {
+                waiting.SetResult(null);
+            }
+
+            process.WaitForExit();
+            process.Dispose();
+            ended.SetResult();
+        }
+    }
+}

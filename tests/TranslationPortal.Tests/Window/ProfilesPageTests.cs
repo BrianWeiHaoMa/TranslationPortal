@@ -51,7 +51,8 @@ public sealed class ProfilesPageTests
     [Fact]
     public void A_missing_backend_keeps_saved_profiles_visible_and_selectable_until_an_engine_offers_languages()
     {
-        using var app = new AppRig(openProductionKeys: path => GeminiKeys.Open(path));
+        // The production registration now always offers the local engine (G1); the saved engine missing is the scripted rig without it.
+        using var app = new AppRig(withLocal: false);
         var profile = app.Settings.CreateProfile("Saved <profile>", Language.MandarinChinese, Language.English, "Saved context");
         app.PageLoaded();
         PageStep[] initial = [Deliver(app.View.ToJsonString()), Click(OpenProfiles)];

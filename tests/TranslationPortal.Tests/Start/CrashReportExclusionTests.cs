@@ -35,7 +35,7 @@ public sealed class CrashReportExclusionTests
         var program = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Start", "Program.cs"));
 
         var excluded = program.IndexOf("CrashReportExclusion.ExcludeThisExecutable()", StringComparison.Ordinal);
-        var started = program.IndexOf("RunningParts.StartWithGemini(", StringComparison.Ordinal);
+        var started = program.IndexOf("RunningParts.StartWithEngines(", StringComparison.Ordinal);
         var openedKey = program.IndexOf("GeminiKeys.Open(", StringComparison.Ordinal);
 
         Assert.True(excluded > 0 && started > excluded, "The exclusion is not made before the parts start.");
