@@ -19,6 +19,7 @@ internal sealed class HostSteps
     private (long Id, CancellationTokenSource Abandon)? running;
     private WhisperFactory? recognition;
     private HostTranslation? translation;
+    private HostVoice? voice;
 
     internal HostSteps(Action<EngineHostAnswer> answer)
     {
@@ -92,7 +93,10 @@ internal sealed class HostSteps
         }
     }
 
-    /// <summary>Loads the recognition model and, when the request names one, the translation model; either failing loads neither.</summary>
+    /// <summary>
+    /// Loads the recognition model and, when the request names them, the translation model and the voice model with its
+    /// voices; any failing loads none.
+    /// </summary>
     private EngineHostAnswer Load(EngineHostRequest request)
     {
         try
@@ -112,6 +116,7 @@ internal sealed class HostSteps
 
             recognition = loaded;
             translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
+            voice = request.VoiceModel is { } voiceModel ? HostVoice.Load(voiceModel, request.Voices ?? new Dictionary<string, string>()) : null;
             return new(request.Id);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -127,6 +132,8 @@ internal sealed class HostSteps
         recognition = null;
         translation?.Dispose();
         translation = null;
+        voice?.Dispose();
+        voice = null;
     }
 
     private EngineHostAnswer Translate(EngineHostRequest request, CancellationToken abandon)

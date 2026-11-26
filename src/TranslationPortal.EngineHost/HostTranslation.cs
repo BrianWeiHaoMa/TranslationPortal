@@ -96,8 +96,10 @@ internal sealed class HostTranslation : IDisposable
             _ when abandon.IsCancellationRequested => new(request.Id, Cause: EngineHostWire.Causes.Abandoned),
             null => new(request.Id, Cause: EngineHostWire.Causes.StepFailed),
             { Ended: false } => new(request.Id, Cause: EngineHostWire.Causes.ReplyUnended),
-            { Text: var text } when string.IsNullOrWhiteSpace(text) => new(request.Id, Cause: EngineHostWire.Causes.StepFailed),
-            { Text: var text } => new(request.Id, Text: text.Trim()),
+            // A reply of punctuation alone holds no words to speak.
+            { Text: var text } => ReplyText.Plain(text) is var plain && plain.Any(char.IsLetterOrDigit)
+                ? new(request.Id, Text: plain)
+                : new(request.Id, Cause: EngineHostWire.Causes.StepFailed),
         };
     }
 

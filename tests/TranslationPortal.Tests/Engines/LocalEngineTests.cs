@@ -14,15 +14,21 @@ public sealed class LocalEngineTests
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
 
     [Fact]
-    public void It_offers_english_japanese_and_mandarin_each_with_one_default_voice()
+    public void The_local_engine_offers_kokoros_voices_by_name_with_a_default_among_each_languages_own()
     {
         using var local = new RealLocalEngine();
 
         Assert.Equal(EngineName.Local, local.Engine.Name);
         Assert.Equal([Language.English, Language.Japanese, Language.MandarinChinese], local.Engine.Languages.Order());
-        Assert.Equal(["af_heart", "jf_alpha", "zf_xiaobei"],
-            local.Engine.Languages.Order().Select(language => Assert.Single(local.Engine.Voices(language))));
-        Assert.All(local.Engine.Languages, language => Assert.Equal(local.Engine.Voices(language)[0], local.Engine.DefaultVoice(language)));
+        // Kokoro-82M v1.0's voices as its publisher lists them (`VOICES.md`): American and British English, Japanese, Mandarin.
+        string[] american = ["af_heart", "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah",
+            "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "am_santa"];
+        string[] british = ["bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"];
+        Assert.Equal([.. american, .. british], local.Engine.Voices(Language.English));
+        Assert.Equal(["jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo"], local.Engine.Voices(Language.Japanese));
+        Assert.Equal(["zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang"],
+            local.Engine.Voices(Language.MandarinChinese));
+        Assert.Equal(["af_heart", "jf_alpha", "zf_xiaobei"], local.Engine.Languages.Order().Select(local.Engine.DefaultVoice));
         Assert.Empty(RealLocalEngine.Hosts());
     }
 
@@ -100,6 +106,20 @@ public sealed class LocalEngineTests
         Assert.Equal(LocalEngineHost.CouldNotLoad, prepared);
         Assert.Equal(FailureCause.EngineError, prepared!.Cause);
         Assert.Equal(LocalEngineHost.CouldNotLoad, translated.Failure);
+    }
+
+    [Fact]
+    public async Task A_voice_model_that_cannot_load_fails_preparing_and_the_steps_after_it()
+    {
+        using var local = new RealLocalEngine(voiceNotAModel: true);
+
+        var prepared = await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous);
+        var heard = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+
+        // The voice model loads in preparing, never at the first voicing (the G5 entry).
+        Assert.Equal(LocalEngineHost.CouldNotLoad, prepared);
+        Assert.Equal(FailureCause.EngineError, prepared!.Cause);
+        Assert.Equal(LocalEngineHost.CouldNotLoad, heard.Failure);
     }
 
     [Fact]

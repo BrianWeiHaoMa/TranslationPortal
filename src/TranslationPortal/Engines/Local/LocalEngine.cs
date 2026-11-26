@@ -30,7 +30,7 @@ public sealed class LocalEngine : IEngine
         this.models = models;
         host = new LocalEngineHost(
             hostPath, models.RecognitionModelPath ?? throw new ArgumentException("The manifest names no recognition model.", nameof(models)),
-            models.TranslationModelPath, contain, abandonGrace);
+            models.TranslationModelPath, contain, abandonGrace, new(models.VoiceModelPath, models.VoicePaths));
         models.Changed += OnModelsChanged;
         lock (gate)
         {
@@ -58,16 +58,9 @@ public sealed class LocalEngine : IEngine
 
     public IReadOnlySet<Language> Languages => Offered;
 
-    // Until the voice model's voices are stated, each language's one voice is its default, by the publisher's name.
-    public IReadOnlyList<string> Voices(Language language) => Offered.Contains(language) ? [DefaultVoice(language)] : [];
+    public IReadOnlyList<string> Voices(Language language) => LocalVoices.Of(language);
 
-    public string DefaultVoice(Language language) => language switch
-    {
-        Language.English => "af_heart",
-        Language.Japanese => "jf_alpha",
-        Language.MandarinChinese => "zf_xiaobei",
-        _ => throw new ArgumentOutOfRangeException(nameof(language)),
-    };
+    public string DefaultVoice(Language language) => LocalVoices.DefaultOf(language);
 
     public Task<StepFailure?> Prepare(CancellationToken abandon)
     {

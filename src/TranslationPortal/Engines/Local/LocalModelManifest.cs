@@ -16,6 +16,8 @@ internal sealed class LocalModelManifest
     /// <summary>A file being downloaded carries this ending until its SHA-256 matches.</summary>
     internal const string TemporaryEnding = ".download";
 
+    private const string KokoroAddress = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
+
     // T1's until-measured choices. Each address names one commit, so a publisher replacing a file cannot change what is fetched.
     internal static readonly LocalModelManifest BuiltIn = new(
     [
@@ -31,13 +33,23 @@ internal sealed class LocalModelManifest
             new("https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/Hy-MT2-7B-Q4_K_M.gguf"),
             4_624_648_896,
             "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b"),
+        // Kokoro-82M v1.0 at full precision, Apache-2.0, and each of its voices' files.
+        new("model.onnx", new($"{KokoroAddress}/onnx/model.onnx"), 325_532_232, "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb"),
+        .. LocalVoices.All.Select(voice => new LocalModelFile(
+            voice.FileName, new($"{KokoroAddress}/voices/{voice.FileName}"), LocalVoices.FileSize, voice.Sha256)),
     ],
     recognitionModel: "ggml-large-v3-turbo-q5_0.bin",
-    translationModel: "Hy-MT2-7B-Q4_K_M.gguf");
+    translationModel: "Hy-MT2-7B-Q4_K_M.gguf",
+    voiceModel: "model.onnx",
+    voices: LocalVoices.All.ToDictionary(voice => voice.Name, voice => voice.FileName));
 
     /// <param name="recognitionModel">Which of <paramref name="files"/> the engine host loads for recognition, if any.</param>
     /// <param name="translationModel">Which of <paramref name="files"/> the engine host loads for translation, if any.</param>
-    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files, string? recognitionModel = null, string? translationModel = null)
+    /// <param name="voiceModel">Which of <paramref name="files"/> the engine host loads to voice, if any.</param>
+    /// <param name="voices">Each voice's name and which of <paramref name="files"/> holds it, if the manifest names a voice model.</param>
+    internal LocalModelManifest(
+        IReadOnlyList<LocalModelFile> files, string? recognitionModel = null, string? translationModel = null, string? voiceModel = null,
+        IReadOnlyDictionary<string, string>? voices = null)
     {
         if (files.Count == 0 || files.Select(file => file.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
         {
@@ -57,6 +69,9 @@ internal sealed class LocalModelManifest
         TotalBytes = files.Sum(file => file.Size);
         RecognitionModel = Named(files, recognitionModel, nameof(recognitionModel));
         TranslationModel = Named(files, translationModel, nameof(translationModel));
+        VoiceModel = Named(files, voiceModel, nameof(voiceModel));
+        Voices = (voices ?? new Dictionary<string, string>())
+            .ToDictionary(voice => voice.Key, voice => Named(files, voice.Value, nameof(voices))!);
     }
 
     internal IReadOnlyList<LocalModelFile> Files { get; }
@@ -66,6 +81,12 @@ internal sealed class LocalModelManifest
 
     /// <summary>The file the engine host loads for translation, or null when the manifest names none.</summary>
     internal LocalModelFile? TranslationModel { get; }
+
+    /// <summary>The file the engine host loads to voice, or null when the manifest names none.</summary>
+    internal LocalModelFile? VoiceModel { get; }
+
+    /// <summary>Each voice's file, by the voice's name.</summary>
+    internal IReadOnlyDictionary<string, LocalModelFile> Voices { get; }
 
     /// <summary>The size shown to the user: the sum of every file's size.</summary>
     internal long TotalBytes { get; }

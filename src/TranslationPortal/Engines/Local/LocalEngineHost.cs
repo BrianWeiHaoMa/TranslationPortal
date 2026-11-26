@@ -28,6 +28,7 @@ internal sealed class LocalEngineHost
     private readonly string hostPath;
     private readonly string recognitionModel;
     private readonly string? translationModel;
+    private readonly LocalVoiceFiles? voice;
     private readonly Action contain;
     private readonly TimeSpan abandonGrace;
     private readonly object gate = new();
@@ -46,8 +47,11 @@ internal sealed class LocalEngineHost
     /// <param name="translationModel">The translation model's path, which the host loads beside it, if any.</param>
     /// <param name="contain">Run once, before the first host starts: puts this process in its job and excludes the host from crash reports.</param>
     /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
-    internal LocalEngineHost(string hostPath, string recognitionModel, string? translationModel, Action contain, TimeSpan? abandonGrace = null)
+    /// <param name="voice">The voice model's path and each voice's, which the host loads beside them, if any.</param>
+    internal LocalEngineHost(
+        string hostPath, string recognitionModel, string? translationModel, Action contain, TimeSpan? abandonGrace = null, LocalVoiceFiles? voice = null)
     {
+        this.voice = voice;
         this.hostPath = hostPath;
         this.recognitionModel = recognitionModel;
         this.translationModel = translationModel;
@@ -247,7 +251,9 @@ internal sealed class LocalEngineHost
     private async Task<Loaded> LoadOn(HostProcess host)
     {
         var (_, answer) = await Ask(
-            host, new EngineHostRequest(NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel),
+            host, new EngineHostRequest(
+                NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
+                VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices),
             CancellationToken.None).ConfigureAwait(false);
         if (answer is { Cause: null })
         {

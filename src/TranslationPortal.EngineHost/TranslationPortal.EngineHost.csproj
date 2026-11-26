@@ -19,6 +19,9 @@
          project alone (R6); its CPU builds, one per instruction set, of which LLamaSharp loads the one the processor runs. -->
     <PackageReference Include="LLamaSharp" />
     <PackageReference Include="LLamaSharp.Backend.Cpu" />
+    <!-- ONNX Runtime's CPU build runs the voice model (Foundations: Local inference). The app ships the same pinned build
+         beside the host, which loads that app-local copy. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" />
   </ItemGroup>
 
   <ItemGroup>
@@ -36,6 +39,8 @@
   <ItemGroup>
     <!-- The channel's one definition, shared with the app. -->
     <Compile Include="..\TranslationPortal\Engines\Local\EngineHostWire.cs" Link="EngineHostWire.cs" />
+    <!-- The one rule that loads the pinned ONNX Runtime app-locally and turns its telemetry off, shared with the speech detector. -->
+    <Compile Include="..\TranslationPortal\Directions\SpeechDetector\OnnxCpuRuntime.cs" Link="OnnxCpuRuntime.cs" />
   </ItemGroup>
 
 </Project>

@@ -253,6 +253,11 @@ public sealed class LocalModels : IDisposable
 
     internal string? TranslationModelPath => manifest.TranslationModel is { } file ? PathOf(file) : null;
 
+    internal string? VoiceModelPath => manifest.VoiceModel is { } file ? PathOf(file) : null;
+
+    /// <summary>Where each voice is stored, by the voice's name.</summary>
+    internal IReadOnlyDictionary<string, string> VoicePaths => manifest.Voices.ToDictionary(voice => voice.Key, voice => PathOf(voice.Value));
+
     private bool IsAnythingOnDisk()
     {
         try

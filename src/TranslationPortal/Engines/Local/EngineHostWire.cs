@@ -103,7 +103,7 @@ internal static class EngineHostWire
 }
 
 /// <summary>
-/// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths,
+/// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths and each voice's by its name,
 /// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples,
 /// <see cref="EngineHostWire.Translate"/> with the text, the stored names of its two languages, the context and the
 /// conversation in order, or <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
@@ -111,7 +111,7 @@ internal static class EngineHostWire
 internal sealed record EngineHostRequest(
     long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null,
     string? TranslationModel = null, string? Text = null, string? From = null, string? To = null, string? Context = null,
-    IReadOnlyList<EngineHostTurn>? Conversation = null);
+    IReadOnlyList<EngineHostTurn>? Conversation = null, string? VoiceModel = null, IReadOnlyDictionary<string, string>? Voices = null);
 
 /// <summary>
 /// One utterance of the recent conversation: its direction (<see cref="Outgoing"/> or <see cref="Incoming"/>), its

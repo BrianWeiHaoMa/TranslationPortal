@@ -79,6 +79,19 @@ public sealed class EngineHostTranslationTests
     public void A_language_other_than_the_three_or_a_turn_without_its_direction_builds_nothing(string from, string to, string direction) =>
         Assert.Null(Prompt(Request with { From = from, To = to, Conversation = [new(direction, "words")] }));
 
+    // misaki's inline form sets a word's pronunciation, stress or number reading, so the voice would say something
+    // other than the text shown.
+    [Theory]
+    [InlineData("Watch [Kokoro](/kˈOkəɹO/) on the right.", "Watch Kokoro on the right.")]
+    [InlineData("[Two](+2) enemies, [3](#a#) more.", "Two enemies, 3 more.")]
+    [InlineData("A [[nested](1)](/x/) form.", "A nested form.")]
+    [InlineData("  [Hello](-1)  ", "Hello")]
+    [InlineData("Brackets [alone] and (alone) stay.", "Brackets [alone] and (alone) stay.")]
+    [InlineData("Move [left](then right).", "Move left (then right).")]
+    [InlineData("[It](0.5) is [here]().", "It is here.")]
+    public void A_reply_holding_the_voice_front_ends_inline_forms_keeps_their_words_and_none_of_the_forms(string reply, string returned) =>
+        Assert.Equal(returned, ReplyText.Plain(reply));
+
     [Fact]
     public async Task A_translation_model_that_is_not_a_model_fails_the_load_and_the_translation_after_it()
     {

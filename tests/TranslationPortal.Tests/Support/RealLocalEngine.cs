@@ -10,7 +10,8 @@ namespace TranslationPortal.Tests.Support;
 /// The real local engine and its real host process over a scratch <c>models</c> folder whose manifest names a
 /// recognition model, whisper.cpp's model-format file for tests (<see cref="RealEngineHost.TestModel"/>), which holds a
 /// recognition about two seconds per 30 s of sound here, and a translation model, llama.cpp's
-/// (<see cref="RealEngineHost.TestTranslationModel"/>); either can be a file that is not a model. The download source
+/// (<see cref="RealEngineHost.TestTranslationModel"/>); either can be a file that is not a model, and a voice model that
+/// is not one can join them, with one voice. The download source
 /// answers at Engines' network edge with the same bytes, so removed models can be downloaded again offline.
 /// </summary>
 internal sealed class RealLocalEngine : IDisposable
@@ -20,6 +21,8 @@ internal sealed class RealLocalEngine : IDisposable
 
     private const string RecognitionName = "recognition.bin";
     private const string TranslationName = "translation.gguf";
+    private const string VoiceModelName = "voice.onnx";
+    private const string VoiceName = "af_heart";
     private readonly ScratchFolder folder;
     private readonly bool ownsFolder;
     private int containments;
@@ -31,13 +34,14 @@ internal sealed class RealLocalEngine : IDisposable
     /// <param name="storage">A scratch folder owned by the check.</param>
     /// <param name="hostPath">The executable started as the host; by default the real one, <see cref="HostPath"/>.</param>
     /// <param name="translationNotAModel">The translation model is a file that is not a model, so every load fails.</param>
+    /// <param name="voiceNotAModel">The manifest also names a voice model, a file that is not a model, so every load fails.</param>
     public RealLocalEngine(
         bool present = true, bool notAModel = false, Action? contain = null, TimeSpan? abandonGrace = null, ScratchFolder? storage = null,
-        string? hostPath = null, bool translationNotAModel = false)
+        string? hostPath = null, bool translationNotAModel = false, bool voiceNotAModel = false)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
-        Models = OpenModels(folder.Path, present, notAModel, translationNotAModel);
+        Models = OpenModels(folder.Path, present, notAModel, translationNotAModel, voiceNotAModel);
         Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
     }
 
@@ -45,7 +49,8 @@ internal sealed class RealLocalEngine : IDisposable
     /// The store of the models over <paramref name="dataFolder"/>'s <c>models</c> folder, as the app opens it, with both
     /// models downloaded when <paramref name="present"/>; downloading them again needs no network.
     /// </summary>
-    public static LocalModels OpenModels(string dataFolder, bool present = true, bool notAModel = false, bool translationNotAModel = false)
+    public static LocalModels OpenModels(
+        string dataFolder, bool present = true, bool notAModel = false, bool translationNotAModel = false, bool voiceNotAModel = false)
     {
         byte[] notModelBytes = [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 31))];
         var contents = new Dictionary<string, byte[]>
@@ -53,6 +58,13 @@ internal sealed class RealLocalEngine : IDisposable
             [RecognitionName] = notAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestModel),
             [TranslationName] = translationNotAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestTranslationModel),
         };
+        if (voiceNotAModel)
+        {
+            contents[VoiceModelName] = notModelBytes;
+            // A voice file of the right size, so only the model fails.
+            contents[$"{VoiceName}.bin"] = new byte[LocalVoices.FileSize];
+        }
+
         var files = contents.Select(entry => new LocalModelFile(
             entry.Key, new($"https://huggingface.co/example/resolve/0/{entry.Key}"), entry.Value.Length,
             Convert.ToHexStringLower(SHA256.HashData(entry.Value)))).ToList();
@@ -66,7 +78,11 @@ internal sealed class RealLocalEngine : IDisposable
         }
 
         return LocalModels.Open(
-            dataFolder, new LocalModelManifest(files, recognitionModel: RecognitionName, translationModel: TranslationName), (request, _) =>
+            dataFolder,
+            new LocalModelManifest(
+                files, recognitionModel: RecognitionName, translationModel: TranslationName, voiceModel: voiceNotAModel ? VoiceModelName : null,
+                voices: voiceNotAModel ? new Dictionary<string, string> { [VoiceName] = $"{VoiceName}.bin" } : null),
+            (request, _) =>
                 Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new ByteArrayContent(contents[Path.GetFileName(request.RequestUri!.AbsolutePath)]),
