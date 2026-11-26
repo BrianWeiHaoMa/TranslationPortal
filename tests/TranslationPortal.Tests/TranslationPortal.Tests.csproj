@@ -18,6 +18,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TranslationPortal\TranslationPortal.csproj" />
     <ProjectReference Include="..\..\src\TranslationPortal.Probe\TranslationPortal.Probe.csproj" />
+    <!-- The real engine host, run as a process by the Engines checks. -->
+    <ProjectReference Include="..\..\src\TranslationPortal.EngineHost\TranslationPortal.EngineHost.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- whisper.cpp's own model-format file for tests (MIT): a real model input small enough to keep here (R8). -->
+    <None Include="Support\EngineHostFiles\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

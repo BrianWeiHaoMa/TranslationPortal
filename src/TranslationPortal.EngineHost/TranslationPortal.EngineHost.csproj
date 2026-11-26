@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- The engine host: the child process that alone runs the local engine's models (Composition Engines, R6, S10). -->
+    <OutputType>Exe</OutputType>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PublishSelfContained>true</PublishSelfContained>
+    <RootNamespace>TranslationPortal.EngineHost</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- whisper.cpp through Whisper.net (Foundations: Local inference), referenced by this project alone (R6). The CPU
+         build, and its build for processors without AVX, which Whisper.net loads only where AVX is absent. -->
+    <PackageReference Include="Whisper.net" />
+    <PackageReference Include="Whisper.net.Runtime" />
+    <PackageReference Include="Whisper.net.Runtime.NoAvx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The channel's one definition, shared with the app. -->
+    <Compile Include="..\TranslationPortal\Engines\Local\EngineHostWire.cs" Link="EngineHostWire.cs" />
+  </ItemGroup>
+
+</Project>

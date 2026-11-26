@@ -1,0 +1,91 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.Text;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// The real engine host process, started from the checks' folder and spoken to over its standard input and output with
+/// the app's own wire (<see cref="EngineHostWire"/>), with whisper.cpp's model-format file for tests as its model.
+/// </summary>
+internal sealed class RealEngineHost : IDisposable
+{
+    private readonly Process process;
+    private readonly ConcurrentDictionary<long, TaskCompletionSource<EngineHostAnswer>> answers = new();
+    private long nextId;
+
+    public RealEngineHost()
+    {
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName))
+        {
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            CreateNoWindow = true,
+            StandardOutputEncoding = new UTF8Encoding(false),
+            StandardInputEncoding = new UTF8Encoding(false),
+        };
+        process = Process.Start(start)!;
+        process.ErrorDataReceived += (_, _) => { };
+        process.BeginErrorReadLine();
+        _ = Task.Run(ReadAnswers);
+    }
+
+    /// <summary>whisper.cpp's tiny model-format file for its own tests: loads, and holds a recognition about two seconds here.</summary>
+    public static string TestModel => Path.Combine(AppContext.BaseDirectory, "Support", "EngineHostFiles", "for-tests-ggml-tiny.bin");
+
+    public long Send(string op, string? model = null, string? language = null, float[]? samples = null)
+    {
+        var id = Interlocked.Increment(ref nextId);
+        answers[id] = new TaskCompletionSource<EngineHostAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Write(new EngineHostRequest(id, op, model, language, samples is null ? null : EngineHostWire.Samples(samples)));
+        return id;
+    }
+
+    public void Abandon(long id) => Write(new EngineHostRequest(id, EngineHostWire.Abandon));
+
+    public async Task<EngineHostAnswer> Answer(long id, TimeSpan within)
+    {
+        try
+        {
+            return await answers[id].Task.WaitAsync(within);
+        }
+        catch (TimeoutException)
+        {
+            throw new TimeoutException($"The host did not answer request {id} within {within}.");
+        }
+    }
+
+    public void Dispose()
+    {
+        if (!process.HasExited)
+        {
+            process.Kill();
+        }
+
+        process.WaitForExit();
+        process.Dispose();
+    }
+
+    private void Write(EngineHostRequest request)
+    {
+        lock (process)
+        {
+            process.StandardInput.WriteLine(EngineHostWire.Line(request));
+            process.StandardInput.Flush();
+        }
+    }
+
+    private async Task ReadAnswers()
+    {
+        while (await process.StandardOutput.ReadLineAsync() is { } line)
+        {
+            if (EngineHostWire.ReadAnswer(line) is { } answer && answers.TryGetValue(answer.Id, out var waiting))
+            {
+                waiting.TrySetResult(answer);
+            }
+        }
+    }
+}

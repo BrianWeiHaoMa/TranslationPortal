@@ -1,0 +1,101 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace TranslationPortal.Engines;
+
+/// <summary>
+/// The one definition of what crosses between the app and the engine host, over the host's standard input and output
+/// (Composition Engines). Compiled into both executables. Each message is one line: <see cref="Marker"/>, then the
+/// message as JSON. A reader ignores any line, or the part of one before the marker, that is not a message, so text a
+/// native library prints to standard output cannot be taken for an answer.
+/// </summary>
+internal static class EngineHostWire
+{
+    /// <summary>The host's file name in the app folder; also what Windows Error Reporting excludes (S13).</summary>
+    internal const string HostFileName = "TranslationPortal.EngineHost.exe";
+
+    internal const string Marker = "\u001ETranslationPortal.EngineHost/1 ";
+
+    /// <summary>Loads the models a step needs; answered once they are loaded, or with <see cref="Causes.LoadFailed"/>.</summary>
+    internal const string Load = "load";
+
+    /// <summary>Recognizes <see cref="EngineHostRequest.Samples"/> in <see cref="EngineHostRequest.Language"/>.</summary>
+    internal const string Recognize = "recognize";
+
+    /// <summary>Stops the step <see cref="EngineHostRequest.Id"/> names; it is answered with <see cref="Causes.Abandoned"/> once it has stopped.</summary>
+    internal const string Abandon = "abandon";
+
+    /// <summary>Why the host answered without a result. Causes only: an answer never quotes an utterance (R4).</summary>
+    internal static class Causes
+    {
+        internal const string NoSpeech = "no-speech";
+        internal const string LoadFailed = "load-failed";
+        internal const string StepFailed = "step-failed";
+        internal const string Abandoned = "abandoned";
+    }
+
+    private static readonly JsonSerializerOptions Options = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
+    internal static string Line(EngineHostRequest request) => Marker + JsonSerializer.Serialize(request, Options);
+
+    internal static string Line(EngineHostAnswer answer) => Marker + JsonSerializer.Serialize(answer, Options);
+
+    internal static EngineHostRequest? ReadRequest(string line) => Read<EngineHostRequest>(line);
+
+    internal static EngineHostAnswer? ReadAnswer(string line) => Read<EngineHostAnswer>(line);
+
+    /// <summary>Mono 16 kHz samples as their little-endian 32-bit float bytes in base64.</summary>
+    internal static string Samples(float[] samples)
+    {
+        var bytes = new byte[samples.Length * sizeof(float)];
+        Buffer.BlockCopy(samples, 0, bytes, 0, bytes.Length);
+        return Convert.ToBase64String(bytes);
+    }
+
+    internal static float[] Samples(string encoded)
+    {
+        var bytes = Convert.FromBase64String(encoded);
+        if (bytes.Length % sizeof(float) != 0)
+        {
+            throw new FormatException("The samples are not whole 32-bit floats.");
+        }
+
+        var samples = new float[bytes.Length / sizeof(float)];
+        Buffer.BlockCopy(bytes, 0, samples, 0, bytes.Length);
+        return samples;
+    }
+
+    private static T? Read<T>(string line)
+        where T : class
+    {
+        var at = line.IndexOf(Marker, StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<T>(line.AsSpan(at + Marker.Length), Options);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+}
+
+/// <summary>
+/// One request to the host: <see cref="EngineHostWire.Load"/> with the recognition model's path,
+/// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples, or
+/// <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
+/// </summary>
+internal sealed record EngineHostRequest(
+    long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null);
+
+/// <summary>The host's answer to request <paramref name="Id"/>: its text, or one of <see cref="EngineHostWire.Causes"/>; a load's success carries neither.</summary>
+internal sealed record EngineHostAnswer(long Id, string? Text = null, string? Cause = null);

@@ -1,0 +1,169 @@
+using System.Collections.Concurrent;
+using TranslationPortal.Engines;
+using Whisper.net;
+
+namespace TranslationPortal.EngineHost;
+
+/// <summary>
+/// Runs the host's requests one at a time, in the order they arrived, on one thread. An abandon removes a waiting request,
+/// or stops the running one, which is then answered <see cref="EngineHostWire.Causes.Abandoned"/> once the model has
+/// stopped computing it.
+/// </summary>
+internal sealed class HostSteps
+{
+    private readonly Action<EngineHostAnswer> answer;
+    private readonly BlockingCollection<EngineHostRequest> waiting = [];
+    private readonly HashSet<long> queued = [];
+    private readonly HashSet<long> abandoned = [];
+    private readonly object gate = new();
+    private (long Id, CancellationTokenSource Abandon)? running;
+    private WhisperFactory? recognition;
+
+    internal HostSteps(Action<EngineHostAnswer> answer)
+    {
+        this.answer = answer;
+        new Thread(Run) { IsBackground = true, Name = "Engine host steps" }.Start();
+    }
+
+    internal void Take(EngineHostRequest request)
+    {
+        lock (gate)
+        {
+            if (request.Op != EngineHostWire.Abandon)
+            {
+                queued.Add(request.Id);
+                waiting.Add(request);
+            }
+            else if (running is { } step && step.Id == request.Id)
+            {
+                step.Abandon.Cancel();
+            }
+            else if (queued.Contains(request.Id))
+            {
+                abandoned.Add(request.Id);
+            }
+        }
+    }
+
+    private void Run()
+    {
+        foreach (var request in waiting.GetConsumingEnumerable())
+        {
+            using var abandon = new CancellationTokenSource();
+            lock (gate)
+            {
+                queued.Remove(request.Id);
+                if (abandoned.Remove(request.Id))
+                {
+                    answer(new(request.Id, Cause: EngineHostWire.Causes.Abandoned));
+                    continue;
+                }
+
+                running = (request.Id, abandon);
+            }
+
+            var answered = request.Op switch
+            {
+                EngineHostWire.Load => Load(request),
+                EngineHostWire.Recognize => Recognize(request, abandon.Token),
+                _ => new EngineHostAnswer(request.Id, Cause: EngineHostWire.Causes.StepFailed),
+            };
+            bool wasAbandoned;
+            lock (gate)
+            {
+                running = null;
+                wasAbandoned = abandon.IsCancellationRequested;
+            }
+
+            // An abandon that arrived while the step was ending still wins: its result, or a model it loaded, is not kept.
+            if (wasAbandoned && answered.Cause != EngineHostWire.Causes.Abandoned)
+            {
+                if (request.Op == EngineHostWire.Load)
+                {
+                    recognition?.Dispose();
+                    recognition = null;
+                }
+
+                answered = new(request.Id, Cause: EngineHostWire.Causes.Abandoned);
+            }
+
+            answer(answered);
+        }
+    }
+
+    private EngineHostAnswer Load(EngineHostRequest request)
+    {
+        try
+        {
+            recognition?.Dispose();
+            recognition = null;
+            var loaded = WhisperFactory.FromPath(request.RecognitionModel ?? throw new ArgumentException("No recognition model."));
+            try
+            {
+                // Whisper.net 1.9.1 reports a model it could not load only when the first builder is made.
+                _ = loaded.CreateBuilder();
+            }
+            catch
+            {
+                loaded.Dispose();
+                throw;
+            }
+
+            recognition = loaded;
+            return new(request.Id);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return new(request.Id, Cause: EngineHostWire.Causes.LoadFailed);
+        }
+    }
+
+    private EngineHostAnswer Recognize(EngineHostRequest request, CancellationToken abandon)
+    {
+        // Recognition is told its language and never guesses one (Composition Engines): only the three stored names.
+        if (recognition is null || request.Language is not ("en" or "ja" or "zh") || request.Samples is null)
+        {
+            return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
+        }
+
+        try
+        {
+            var text = RecognizeAsync(recognition, request.Language, EngineHostWire.Samples(request.Samples), abandon)
+                .GetAwaiter().GetResult();
+            return text is null
+                ? new(request.Id, Cause: EngineHostWire.Causes.NoSpeech)
+                : new(request.Id, Text: text);
+        }
+        catch (OperationCanceledException) when (abandon.IsCancellationRequested)
+        {
+            return new(request.Id, Cause: EngineHostWire.Causes.Abandoned);
+        }
+        catch (Exception error) when (error is not OutOfMemoryException)
+        {
+            return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
+        }
+    }
+
+    private static async Task<string?> RecognizeAsync(WhisperFactory factory, string language, float[] samples, CancellationToken abandon)
+    {
+        var processor = factory.CreateBuilder()
+            .WithLanguage(language)
+            .WithThreads(Math.Max(1, Environment.ProcessorCount / 2))
+            .Build();
+        try
+        {
+            List<string> segments = [];
+            await foreach (var segment in processor.ProcessAsync(samples, abandon))
+            {
+                segments.Add(segment.Text);
+            }
+
+            return RecognizedText.From(segments);
+        }
+        finally
+        {
+            // Whisper.net's enumeration ends at an abandon before the model stops; this waits until it has stopped.
+            await processor.DisposeAsync();
+        }
+    }
+}
