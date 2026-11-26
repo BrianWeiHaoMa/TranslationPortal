@@ -26,6 +26,13 @@ public sealed class SpokenNumbersTests
     [InlineData("Set the dial to .5 or -.25.", "Set the dial to point five or minus point two five.")]
     [InlineData("It's −5 degrees.", "It's minus five degrees.")]
     [InlineData("Door code 007, room 0.", "Door code zero zero seven, room zero.")]
+    [InlineData("$1.50, $0.50, $1, $1,000 and $2.5", "one dollar and fifty cents, fifty cents, one dollar, one thousand dollars and two point five dollars")]
+    [InlineData("£1.01 or €3", "one pound and one penny or three euros")]
+    [InlineData("1⁄2, 3⁄4, 2⁄3 and 5⁄8", "one half, three quarters, two thirds and five eighths")]
+    [InlineData("2 1⁄2 more", "two and one half more")]
+    [InlineData("1/2 HP, 24 / 7", "one slash two HP, twenty-four slash seven")]
+    [InlineData("a 2× scope, 3 × 4", "a two times scope, three times four")]
+    [InlineData("#1 and #22", "number one and number twenty-two")]
     public void Each_number_is_read_as_english_words(string text, string spoken) =>
         Assert.Equal(spoken, SpokenNumbers.English(text));
 

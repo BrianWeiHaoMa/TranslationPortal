@@ -89,7 +89,7 @@
       <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\*.dll;$(EngineHostFolder)runtimes\noavx\win-x64\*.dll" />
       <!-- LLamaSharp, the libraries it brings (System.Numerics.Tensors is the app's own), its licences and its win-x64 CPU builds. -->
       <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.dll;$(EngineHostFolder)CommunityToolkit.HighPerformance.dll;$(EngineHostFolder)Microsoft.Bcl.AsyncInterfaces.dll;$(EngineHostFolder)Microsoft.Bcl.Memory.dll;$(EngineHostFolder)Microsoft.Extensions.AI.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.DependencyInjection.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.Logging.Abstractions.dll;$(EngineHostFolder)System.Interactive.Async.dll;$(EngineHostFolder)System.Linq.Async.dll" />
-      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt" />
+      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt;$(EngineHostFolder)MisakiSharp.LICENSE.txt;$(EngineHostFolder)MisakiSharp.NOTICE.txt" />
       <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\native\*\*.dll" />
       <Content Include="@(EngineHostFile)" Link="$([MSBuild]::MakeRelative('$(EngineHostFolder)', '%(FullPath)'))"
                CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />

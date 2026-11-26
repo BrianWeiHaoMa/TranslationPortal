@@ -6,7 +6,8 @@ namespace TranslationPortal.EngineHost;
 
 /// <summary>
 /// Numbers in English text read as words by a routine written for the app (T5), since the voice front end's own
-/// number verbalization does not ship (R9, S12): "3 enemies" is "three enemies", "1.5" is "one point five".
+/// number verbalization does not ship (R9, S12): "3 enemies" is "three enemies", "1.5" is "one point five", "$1.50" is
+/// "one dollar and fifty cents".
 /// </summary>
 public static partial class SpokenNumbers
 {
@@ -20,6 +21,14 @@ public static partial class SpokenNumbers
 
     private static readonly (long Size, string Name)[] Scales =
         [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
+
+    // Each currency's unit and hundredth, singular then plural.
+    private static readonly Dictionary<char, (string One, string Many, string Hundredth, string Hundredths)> Currencies = new()
+    {
+        ['$'] = ("dollar", "dollars", "cent", "cents"),
+        ['£'] = ("pound", "pounds", "penny", "pence"),
+        ['€'] = ("euro", "euros", "cent", "cents"),
+    };
 
     private static readonly Dictionary<string, string> IrregularOrdinals = new()
     {
@@ -35,19 +44,31 @@ public static partial class SpokenNumbers
     /// <summary>
     /// <paramref name="text"/> with every number in words: whole numbers with or without thousands separators, a sign,
     /// decimals with or without a whole part, ordinals ("3rd") and percentages, in any script's decimal digits, full-width
-    /// ones included. A number touching letters is set apart from them by spaces.
+    /// ones included; an amount after a currency sign, with its unit; a fraction ("1⁄2", as "½" normalizes, is "one
+    /// half"; "1 1⁄2" is "one and one half"); and the signs between or before numbers that would otherwise go unsaid ("1/2" is "one slash two", "2×" is
+    /// "two times", "#1" is "number one"). A number touching letters is set apart from them by spaces.
     /// </summary>
-    public static string English(string text) =>
-        Number().Replace(text, number =>
+    public static string English(string text)
+    {
+        var said = Fraction().Replace(text, fraction => (fraction.Groups["units"].Success ? Spoken(Number().Match(fraction.Groups["units"].Value)) + " and " : "") +
+            Fraction(fraction.Groups["over"].Value, fraction.Groups["under"].Value));
+        said = Slash().Replace(said, " slash ");
+        said = Times().Replace(said, " times ");
+        said = NumberSign().Replace(said, "number ");
+        return Number().Replace(said, number =>
         {
             var words = Words(number);
-            var before = number.Index > 0 && char.IsLetter(text[number.Index - 1]) ? " " : "";
+            var before = number.Index > 0 && char.IsLetter(said[number.Index - 1]) ? " " : "";
             var end = number.Index + number.Length;
-            var after = end < text.Length && char.IsLetter(text[end]) ? " " : "";
+            var after = end < said.Length && char.IsLetter(said[end]) ? " " : "";
             return before + words + after;
         });
+    }
 
-    private static string Words(Match number)
+    private static string Words(Match number) =>
+        number.Groups["currency"].Success ? Amount(number, Spoken(number)) : Spoken(number);
+
+    private static string Spoken(Match number)
     {
         var whole = Ascii(number.Groups["whole"].Value.Replace(",", "", StringComparison.Ordinal));
         List<string> words = [];
@@ -78,6 +99,54 @@ public static partial class SpokenNumbers
         }
 
         return number.Groups["percent"].Success ? spoken + " percent" : spoken;
+    }
+
+    // An amount in a currency: whole units, and hundredths when there are exactly two decimals; otherwise the number as
+    // it is read, then the unit.
+    private static string Amount(Match number, string spoken)
+    {
+        var (one, many, hundredth, hundredths) = Currencies[number.Groups["currency"].Value[0]];
+        var sign = number.Groups["sign"].Success ? "minus " : "";
+        var whole = Ascii(number.Groups["whole"].Value.Replace(",", "", StringComparison.Ordinal));
+        var fraction = Ascii(number.Groups["fraction"].Value);
+        if (fraction.Length != 2 || whole.Length == 0 || !long.TryParse(whole, NumberStyles.None, CultureInfo.InvariantCulture, out var units))
+        {
+            return spoken + " " + (spoken == "one" ? one : many);
+        }
+
+        var cents = int.Parse(fraction, CultureInfo.InvariantCulture);
+        List<string> parts = [];
+        if (units != 0 || cents == 0)
+        {
+            parts.Add(Cardinal(units) + " " + (units == 1 ? one : many));
+        }
+
+        if (cents != 0)
+        {
+            parts.Add(Cardinal(cents) + " " + (cents == 1 ? hundredth : hundredths));
+        }
+
+        return sign + string.Join(" and ", parts);
+    }
+
+    // "one half", "three quarters", "five eighths".
+    private static string Fraction(string over, string under)
+    {
+        var numerator = Ascii(over);
+        var denominator = Ascii(under);
+        if (!long.TryParse(numerator, NumberStyles.None, CultureInfo.InvariantCulture, out var count) || count >= 1_000_000_000_000_000 ||
+            !long.TryParse(denominator, NumberStyles.None, CultureInfo.InvariantCulture, out var parts) || parts is < 2 or >= 1_000_000_000_000_000)
+        {
+            return $"{over} slash {under}";
+        }
+
+        var part = parts switch
+        {
+            2 => count == 1 ? "half" : "halves",
+            4 => count == 1 ? "quarter" : "quarters",
+            _ => Ordinal(Cardinal(parts)) + (count == 1 ? "" : "s"),
+        };
+        return Cardinal(count) + " " + part;
     }
 
     private static string Cardinal(long value)
@@ -121,8 +190,21 @@ public static partial class SpokenNumbers
     // A sign, hyphen-minus or minus, only where it cannot be a hyphen or a range: at the start or after a space or an
     // opening bracket. A decimal without a whole part only where a word cannot end before its point.
     [GeneratedRegex(
-        @"(?<sign>(?<=^|[\s(\[])[-−])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−])\.(?<fraction>\d+))" +
+        @"(?<sign>(?<=^|[\s(\[])[-−])?(?<currency>[$£€])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−])\.(?<fraction>\d+))" +
         @"(?:(?<ordinal>st|nd|rd|th)(?!\p{L}))?(?<percent>%)?",
         RegexOptions.IgnoreCase)]
     private static partial Regex Number();
+
+    // A fraction written with the fraction slash, as Unicode's fraction characters normalize, after any whole units.
+    [GeneratedRegex(@"(?:(?<units>\d+) )?(?<over>\d+)⁄(?<under>\d+)")]
+    private static partial Regex Fraction();
+
+    [GeneratedRegex(@"(?<=\d)\s?/\s?(?=\d)")]
+    private static partial Regex Slash();
+
+    [GeneratedRegex(@"(?<=\d)\s?×\s?|\s?×\s?(?=\d)")]
+    private static partial Regex Times();
+
+    [GeneratedRegex(@"#(?=\d)")]
+    private static partial Regex NumberSign();
 }

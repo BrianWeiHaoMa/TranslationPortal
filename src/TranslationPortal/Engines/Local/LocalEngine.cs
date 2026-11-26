@@ -10,7 +10,6 @@ namespace TranslationPortal.Engines;
 public sealed class LocalEngine : IEngine
 {
     internal static readonly StepFailure NotDownloaded = new(FailureCause.EngineError, "The local models are not downloaded.");
-    internal static readonly StepFailure NotYetOffered = new(FailureCause.EngineError, "The local engine cannot do this step yet.");
 
     private static readonly FrozenSet<Language> Offered =
         new[] { Language.English, Language.Japanese, Language.MandarinChinese }.ToFrozenSet();
@@ -83,8 +82,11 @@ public sealed class LocalEngine : IEngine
             ? Task.Run(() => host.Translate(text, from, to, context, conversation, abandon))
             : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
+    // Off the caller's thread, as the other steps are.
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
-        Task.FromResult(StepResult<SynthesizedClip>.Failed(NotYetOffered));
+        IsReady
+            ? Task.Run(() => host.Synthesize(text, language, voice, abandon))
+            : Task.FromResult(StepResult<SynthesizedClip>.Failed(NotDownloaded));
 
     /// <summary>
     /// The one removal of the models (State Models): ends every engine host first, because Windows refuses to delete a

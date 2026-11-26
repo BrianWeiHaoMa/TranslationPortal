@@ -1,0 +1,76 @@
+using TranslationPortal.EngineHost;
+
+namespace TranslationPortal.Tests.Engines;
+
+/// <summary>
+/// The engine host's English front end, which needs no model (R8): every word of the text comes out as sound the voice
+/// model speaks, so the translation shown is what is voiced (G18, T5, S11).
+/// </summary>
+public sealed class EnglishFrontEndTests
+{
+    private static readonly EnglishFrontEnd FrontEnd = EnglishFrontEnd.Load();
+
+    [Theory]
+    // A made-up name, Z-O-R-B-L-A-X, in American and in British English.
+    [InlineData("Zorblax", "af_heart", "zˌiˌOˌɑɹbˌiˌɛlˌAˈɛks")]
+    [InlineData("Zorblax", "bf_emma", "zˌiːˌQˌɑːbˌiːˌɛlˌAˈɛks")]
+    // An abbreviation in capitals, X-Q-Z.
+    [InlineData("XQZ", "am_michael", "ˌɛkskjˌuzˈi")]
+    // Accents set aside: Z-O-R-B-L-E-X; and an unaccented Latin letter made plain: Z-O-R-B-L-A-X.
+    [InlineData("Zörblëx", "af_heart", "zˌiˌOˌɑɹbˌiˌɛlˌiˈɛks")]
+    [InlineData("Zørblax", "af_heart", "zˌiˌOˌɑɹbˌiˌɛlˌAˈɛks")]
+    public void A_word_the_lexicon_lacks_is_spelled_letter_by_letter(string word, string voice, string spelled) =>
+        Assert.Equal(spelled, FrontEnd.Phonemes(word, voice));
+
+    [Fact]
+    public void Only_the_words_the_lexicon_lacks_are_spelled()
+    {
+        Assert.Equal(FrontEnd.Phonemes("Captain", "af_heart") + " zˌiˌOˌɑɹbˌiˌɛlˌAˈɛks", FrontEnd.Phonemes("Captain-Zorblax", "af_heart"));
+        Assert.Contains("ˌɛkskjˌuzˈi", FrontEnd.Phonemes("Tell XQZ to move.", "af_heart"), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("3 enemies on the left.", "three enemies on the left.")]
+    [InlineData("It is 2026.", "It is two thousand twenty-six.")]
+    [InlineData("Wait 1.5 seconds.", "Wait one point five seconds.")]
+    [InlineData("Take the 3rd door.", "Take the third door.")]
+    [InlineData("The buy-in is $1.50.", "The buy-in is one dollar and fifty cents.")]
+    [InlineData("Bring $20.", "Bring twenty dollars.")]
+    [InlineData("Use the 2× scope.", "Use the two times scope.")]
+    [InlineData("He has 1/2 HP.", "He has one slash two HP.")]
+    [InlineData("I need ½ HP.", "I need one half HP.")]
+    [InlineData("Wait 1½ minutes.", "Wait one and one half minutes.")]
+    [InlineData("Ping the 𝟚nd spot.", "Ping the second spot.")]
+    [InlineData("Take #1.", "Take number one.")]
+    public void Numbers_are_spoken_as_the_words_they_stand_for(string text, string words)
+    {
+        Assert.Equal(FrontEnd.Phonemes(words, "af_heart"), FrontEnd.Phonemes(text, "af_heart"));
+        Assert.Equal(FrontEnd.Phonemes(words, "bm_george"), FrontEnd.Phonemes(text, "bm_george"));
+    }
+
+    [Theory]
+    [InlineData("Captain M said: \"Move to B-12, now!\" — and watch the café (50% off).")]
+    [InlineData("Zorblax and XQZ will meet at 3rd street at 7:30 tonight; bring $20.")]
+    [InlineData("Nice play 🔥, Đorđe!")]
+    public void Every_symbol_given_to_the_voice_model_is_one_it_speaks(string text)
+    {
+        var phonemes = FrontEnd.Phonemes(text, "af_heart")!;
+
+        // The voice model's input leaves out a symbol outside its alphabet; none may be there to leave out.
+        Assert.Equal(phonemes.Trim().Length, KokoroPhonemes.Passes(phonemes).Single().Length);
+        Assert.DoesNotContain("❓", phonemes, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    // A word in a script whose letters have no English names: the whole text is refused rather than voiced without it.
+    [InlineData("Ping 東京 now.")]
+    [InlineData("Москва is far.")]
+    public void A_text_with_a_word_that_cannot_be_said_has_no_phonemes(string text) =>
+        Assert.Null(FrontEnd.Phonemes(text, "af_heart"));
+
+    [Theory]
+    [InlineData("jf_alpha")]
+    [InlineData("zf_xiaobei")]
+    public void A_voice_that_is_not_english_has_no_english_phonemes(string voice) =>
+        Assert.Null(FrontEnd.Phonemes("Hello.", voice));
+}

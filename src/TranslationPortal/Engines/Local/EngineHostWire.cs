@@ -29,6 +29,13 @@ internal static class EngineHostWire
     /// </summary>
     internal const string Translate = "translate";
 
+    /// <summary>
+    /// Speaks <see cref="EngineHostRequest.Text"/> in <see cref="EngineHostRequest.Language"/> in
+    /// <see cref="EngineHostRequest.Voice"/>; answered with the whole clip's <see cref="EngineHostAnswer.Samples"/> at its
+    /// <see cref="EngineHostAnswer.SampleRate"/>.
+    /// </summary>
+    internal const string Synthesize = "synthesize";
+
     /// <summary>Stops the step <see cref="EngineHostRequest.Id"/> names; it is answered with <see cref="Causes.Abandoned"/> once it has stopped.</summary>
     internal const string Abandon = "abandon";
 
@@ -61,7 +68,7 @@ internal static class EngineHostWire
 
     internal static EngineHostAnswer? ReadAnswer(string line) => Read<EngineHostAnswer>(line);
 
-    /// <summary>Mono 16 kHz samples as their little-endian 32-bit float bytes in base64.</summary>
+    /// <summary>Mono samples as their little-endian 32-bit float bytes in base64.</summary>
     internal static string Samples(float[] samples)
     {
         var bytes = new byte[samples.Length * sizeof(float)];
@@ -106,12 +113,14 @@ internal static class EngineHostWire
 /// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths and each voice's by its name,
 /// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples,
 /// <see cref="EngineHostWire.Translate"/> with the text, the stored names of its two languages, the context and the
-/// conversation in order, or <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
+/// conversation in order, <see cref="EngineHostWire.Synthesize"/> with the text, the language's stored name and the voice's
+/// name, or <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
 /// </summary>
 internal sealed record EngineHostRequest(
     long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null,
     string? TranslationModel = null, string? Text = null, string? From = null, string? To = null, string? Context = null,
-    IReadOnlyList<EngineHostTurn>? Conversation = null, string? VoiceModel = null, IReadOnlyDictionary<string, string>? Voices = null);
+    IReadOnlyList<EngineHostTurn>? Conversation = null, string? VoiceModel = null, IReadOnlyDictionary<string, string>? Voices = null,
+    string? Voice = null);
 
 /// <summary>
 /// One utterance of the recent conversation: its direction (<see cref="Outgoing"/> or <see cref="Incoming"/>), its
@@ -123,5 +132,8 @@ internal sealed record EngineHostTurn(string Direction, string RecognizedText, s
     internal const string Incoming = "incoming";
 }
 
-/// <summary>The host's answer to request <paramref name="Id"/>: its text, or one of <see cref="EngineHostWire.Causes"/>; a load's success carries neither.</summary>
-internal sealed record EngineHostAnswer(long Id, string? Text = null, string? Cause = null);
+/// <summary>
+/// The host's answer to request <paramref name="Id"/>: its text, or its clip's samples (<see cref="EngineHostWire.Samples(float[])"/>)
+/// at their rate, or one of <see cref="EngineHostWire.Causes"/>; a load's success carries none.
+/// </summary>
+internal sealed record EngineHostAnswer(long Id, string? Text = null, string? Cause = null, string? Samples = null, int? SampleRate = null);

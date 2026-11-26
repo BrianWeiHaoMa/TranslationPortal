@@ -89,6 +89,7 @@ public sealed class EngineHostTranslationTests
     [InlineData("Brackets [alone] and (alone) stay.", "Brackets [alone] and (alone) stay.")]
     [InlineData("Move [left](then right).", "Move left (then right).")]
     [InlineData("[It](0.5) is [here]().", "It is here.")]
+    [InlineData("Meet at [spawn](2.5) minutes.", "Meet at spawn (2.5) minutes.")]
     public void A_reply_holding_the_voice_front_ends_inline_forms_keeps_their_words_and_none_of_the_forms(string reply, string returned) =>
         Assert.Equal(returned, ReplyText.Plain(reply));
 

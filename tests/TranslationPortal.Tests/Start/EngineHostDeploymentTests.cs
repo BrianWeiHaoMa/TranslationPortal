@@ -81,6 +81,59 @@ public sealed class EngineHostDeploymentTests
     }
 
     [Fact]
+    public void The_app_folder_ships_misakisharps_english_front_end_with_its_notices_and_nothing_r9_excludes()
+    {
+        var copied = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", "Misaki");
+        foreach (var notice in new[] { "MisakiSharp.LICENSE.txt", "MisakiSharp.NOTICE.txt" })
+        {
+            Assert.Equal(File.ReadAllText(Path.Combine(copied, notice)), File.ReadAllText(Path.Combine(AppFolder, notice)));
+        }
+
+        Assert.Contains("Apache License", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.LICENSE.txt")), StringComparison.Ordinal);
+        Assert.Contains("removed are the English number verbalization", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.NOTICE.txt")), StringComparison.Ordinal);
+
+        var files = Directory.EnumerateFiles(AppFolder, "*", SearchOption.AllDirectories).ToList();
+        Assert.DoesNotContain(files, file => Path.GetFileName(file).Contains("espeak", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(files, file => Path.GetFileName(file).StartsWith("MisakiSharp", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".txt", StringComparison.Ordinal));
+
+        // Every assembly in the folder: of MisakiSharp's resources only the English tables and the lexicons' GOLD sections,
+        // and of its code only the English front end, with neither the espeak fallback nor the number verbalization.
+        string[] englishTables =
+        [
+            "MisakiSharp.en_lexicon_gb_gold.tsv.gz", "MisakiSharp.en_lexicon_us_gold.tsv.gz", "MisakiSharp.en_tagger.bin.gz", "MisakiSharp.en_tokenizer.tsv.gz",
+        ];
+        List<string> misakiResources = [];
+        List<string> misakiTypes = [];
+        foreach (var file in files.Where(file => file.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)))
+        {
+            var assembly = ShippedAssembly.Read(file);
+            Assert.DoesNotContain(assembly.Resources, name => name.Contains("espeak", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(assembly.Types, type => type.Contains("espeak", StringComparison.OrdinalIgnoreCase) || type.Contains("Num2Words", StringComparison.Ordinal));
+            misakiResources.AddRange(assembly.Resources.Where(name => name.StartsWith("MisakiSharp.", StringComparison.Ordinal)));
+            misakiTypes.AddRange(assembly.Types.Where(type => type.StartsWith("MisakiSharp.", StringComparison.Ordinal)));
+            Assert.DoesNotContain(assembly.Methods, method => method is "MisakiSharp.EnglishG2P/Lexicon.GetNumber" or "MisakiSharp.EnglishG2P/Lexicon.IsNumber");
+            foreach (var lexicon in assembly.Resources.Where(name => name.StartsWith("MisakiSharp.en_lexicon_", StringComparison.Ordinal)))
+            {
+                var lines = assembly.GzipLines(lexicon).ToList();
+                Assert.Equal(["##GOLD"], lines.Where(line => line.StartsWith("##", StringComparison.Ordinal)));
+                // The GOLD section's own entries at beb91a9 and nothing beside them, with the line saying it was cut.
+                Assert.Equal(lexicon.Contains("_us_", StringComparison.Ordinal) ? 178_649 : 172_935, lines.Count);
+                Assert.StartsWith("# Changed by TranslationPortal", lines[1], StringComparison.Ordinal);
+            }
+
+            if (Path.GetFileName(file) == "TranslationPortal.EngineHost.dll")
+            {
+                // The host holds no data but the English front end's, whatever it is named.
+                Assert.Equal(englishTables, assembly.Resources.Order(StringComparer.Ordinal));
+            }
+        }
+
+        Assert.Equal(englishTables, misakiResources.Order(StringComparer.Ordinal));
+        Assert.All(misakiTypes, type => Assert.Matches(@"^MisakiSharp\.English(G2P|Tokenizer|Tagger)(/|$)", type));
+        Assert.Contains("MisakiSharp.EnglishG2P", misakiTypes);
+    }
+
+    [Fact]
     public async Task The_host_started_from_the_app_folder_prepares_with_its_cpp_runtime_from_that_folder()
     {
         using var local = new RealLocalEngine(hostPath: Path.Combine(AppFolder, EngineHostWire.HostFileName));

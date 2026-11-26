@@ -37,6 +37,18 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- MisakiSharp's English front end, built from its source without the parts R9 excludes (S12): its tokenizer and tagger
+         tables and the GOLD sections of its two English lexicons, under the names its code reads them by. -->
+    <EmbeddedResource Include="Misaki\en_lexicon_us_gold.tsv.gz" LogicalName="MisakiSharp.en_lexicon_us_gold.tsv.gz" />
+    <EmbeddedResource Include="Misaki\en_lexicon_gb_gold.tsv.gz" LogicalName="MisakiSharp.en_lexicon_gb_gold.tsv.gz" />
+    <EmbeddedResource Include="Misaki\en_tokenizer.tsv.gz" LogicalName="MisakiSharp.en_tokenizer.tsv.gz" />
+    <EmbeddedResource Include="Misaki\en_tagger.bin.gz" LogicalName="MisakiSharp.en_tagger.bin.gz" WithCulture="false" />
+    <!-- Its Apache-2.0 licence and its notice, with the line saying what was removed, beside the host (Apache-2.0 section 4). -->
+    <Content Include="Misaki\MisakiSharp.LICENSE.txt;Misaki\MisakiSharp.NOTICE.txt" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- The channel's one definition, shared with the app. -->
     <Compile Include="..\TranslationPortal\Engines\Local\EngineHostWire.cs" Link="EngineHostWire.cs" />
     <!-- The one rule that loads the pinned ONNX Runtime app-locally and turns its telemetry off, shared with the speech detector. -->

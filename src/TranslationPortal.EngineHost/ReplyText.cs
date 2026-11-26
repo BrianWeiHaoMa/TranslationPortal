@@ -33,7 +33,8 @@ public static partial class ReplyText
     [GeneratedRegex(@"\[(?<words>[^\]]+)\]\((?<feature>[^\)]*)\)")]
     private static partial Regex InlineForm();
 
-    // The features misaki reads; it drops any other feature silently.
-    [GeneratedRegex(@"^(?:[+-]?\d*\.?\d+|/.*/|#.*#|\s*)$")]
+    // The features MisakiSharp's English front end reads (EnglishG2P.ParseFeature): a whole stress number or a half,
+    // phonemes, number flags; it drops any other feature silently.
+    [GeneratedRegex(@"^(?:[+-]?\d+|[+-]?0\.5|/.*/|#.*#|\s*)$")]
     private static partial Regex Feature();
 }

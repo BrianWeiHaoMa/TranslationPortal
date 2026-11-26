@@ -17,6 +17,7 @@ internal sealed class LocalEngineHost
     internal static readonly StepFailure TranslationError = new(FailureCause.EngineError, "The local engine could not translate the utterance.");
     internal static readonly StepFailure DoesNotFit = new(
         FailureCause.EngineError, "The utterance, the profile's context and the recent conversation are too long for the local engine to translate together.");
+    internal static readonly StepFailure SynthesisError = new(FailureCause.EngineError, "The local engine could not voice the translation.");
     internal static readonly StepFailure ReplyUnended = new(FailureCause.EngineError, "The local engine's translation did not end.");
     internal static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
     internal static readonly StepFailure BeingRemoved = new(FailureCause.EngineError, "The local models are being removed.");
@@ -94,6 +95,26 @@ internal sealed class LocalEngineHost
             { Answer.Cause: EngineHostWire.Causes.DoesNotFit } => StepResult<string>.Failed(DoesNotFit),
             { Answer.Cause: EngineHostWire.Causes.ReplyUnended } => StepResult<string>.Failed(ReplyUnended),
             _ => StepResult<string>.Failed(TranslationError),
+        };
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> spoken by the host in <paramref name="voice"/>, one of <paramref name="language"/>'s, as one
+    /// whole clip at the voice model's rate.
+    /// </summary>
+    internal async Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon)
+    {
+        if (!LocalVoices.Of(language).Contains(voice))
+        {
+            return StepResult<SynthesizedClip>.Failed(SynthesisError);
+        }
+
+        return await Step(id => new EngineHostRequest(id, EngineHostWire.Synthesize, Language: language.Name(), Text: text, Voice: voice), abandon)
+            .ConfigureAwait(false) switch
+        {
+            { Failure: { } failure } => StepResult<SynthesizedClip>.Failed(failure),
+            { Answer: { Samples: { } samples, SampleRate: { } rate } } => StepResult<SynthesizedClip>.Done(new(EngineHostWire.Samples(samples), rate)),
+            _ => StepResult<SynthesizedClip>.Failed(SynthesisError),
         };
     }
 

@@ -153,6 +153,29 @@ public sealed class LocalEngineTests
     }
 
     [Fact]
+    public async Task A_voice_outside_the_languages_own_or_one_the_host_cannot_speak_fails_voicing_and_the_host_serves_the_next_step()
+    {
+        using var local = new RealLocalEngine(present: false);
+        Assert.Equal(LocalEngine.NotDownloaded, (await local.Engine.Synthesize("Hello.", Language.English, "af_heart", CancellationToken.None)).Failure);
+        using var ready = new RealLocalEngine();
+        Assert.Null(await ready.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+
+        // A name the catalogue lacks, and an English voice asked to speak Japanese.
+        var unknown = await ready.Engine.Synthesize("Hello.", Language.English, "af_nobody", CancellationToken.None).WaitAsync(Generous);
+        var otherLanguage = await ready.Engine.Synthesize("Hello.", Language.Japanese, "af_heart", CancellationToken.None).WaitAsync(Generous);
+        // This rig's host loads no voice model, so a voice the catalogue offers still cannot be spoken.
+        var unloaded = await ready.Engine.Synthesize("Hello there, Zorblax.", Language.English, "af_heart", CancellationToken.None).WaitAsync(Generous);
+        var heard = await ready.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+
+        Assert.All(new[] { unknown, otherLanguage, unloaded }, voiced => Assert.Equal(LocalEngineHost.SynthesisError, voiced.Failure));
+        Assert.Equal(FailureCause.EngineError, LocalEngineHost.SynthesisError.Cause);
+        Assert.DoesNotContain("Zorblax", LocalEngineHost.SynthesisError.Sentence, StringComparison.Ordinal);
+        Assert.Equal(FailureCause.NoSpeech, heard.Failure?.Cause);
+        Assert.Equal(host, RealLocalEngine.OneHost());
+    }
+
+    [Fact]
     public async Task A_model_that_cannot_load_fails_preparing_and_each_step_none_hangs_and_the_next_step_tries_again()
     {
         using var local = new RealLocalEngine(notAModel: true);
