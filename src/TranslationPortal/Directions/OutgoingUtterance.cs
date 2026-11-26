@@ -7,11 +7,12 @@ namespace TranslationPortal.Directions;
 
 /// <summary>
 /// What an utterance is stamped with when it begins (the stamp entry, G1, G16): the selected engine, the profile
-/// governing its direction as it then stands, the voice for the call's language, the conversation generation, and any
-/// applicable preparation failure.
+/// governing its direction as it then stands, the voice for the call's language, the conversation generation, any
+/// applicable preparation failure, and the outgoing lag limit then saved, null for none (G27).
 /// Every step uses the stamp, never the current selection.
 /// </summary>
-internal sealed record UtteranceStamp(IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation, long ConversationGeneration)
+internal sealed record UtteranceStamp(
+    IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation, long ConversationGeneration, TimeSpan? LagLimit)
 {
     /// <summary>
     /// The stamp of an utterance beginning now: the voice chosen for the call's language when the engine offers it,
@@ -24,7 +25,8 @@ internal sealed record UtteranceStamp(IEngine Engine, Profile Profile, string Vo
         var voice = document.VoiceFor(engine.Name, language) is { } chosen && engine.Voices(language).Contains(chosen)
             ? chosen
             : engine.DefaultVoice(language);
-        return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration);
+        var lagLimit = document.OutgoingLagLimitMilliseconds is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : (TimeSpan?)null;
+        return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration, lagLimit);
     }
 }
 
@@ -58,8 +60,20 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public Instant Begun { get; } = begun;
 
-    /// <summary>The release or detected end's instant. The delay and lag limit measure from it (the G15/G27 entry).</summary>
+    /// <summary>Where its samples stop: the release, never before what was already confirmed, or the detected end.</summary>
     public Instant? End { get; private set; }
+
+    /// <summary>
+    /// The instant it ended: the release as its key reported it, or the detected end. The delay and the lag limit
+    /// measure from it (the G15/G27 entry), even when its samples stop later.
+    /// </summary>
+    public Instant? Ended { get; private set; }
+
+    /// <summary>
+    /// The latest instant its first sample may begin to play on the virtual microphone: its end plus its stamped lag
+    /// limit; null for none, before it ends, and for a test, which G27 does not reach (G29).
+    /// </summary>
+    public Instant? LatestStart => !IsTest && Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
 
     public UtteranceStamp Stamp { get; } = stamp;
 
@@ -81,11 +95,12 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     public bool Acknowledged { get; set; }
 
     /// <summary>
-    /// Ends the hold at <paramref name="end"/>. When the block covering it was already handled, through
-    /// <paramref name="capturedThrough"/>, every sample is here.
+    /// Ends the hold, released at <paramref name="released"/>, with its samples up to <paramref name="end"/>. When the
+    /// block covering it was already handled, through <paramref name="capturedThrough"/>, every sample is here.
     /// </summary>
-    public void Release(Instant end, Instant? capturedThrough)
+    public void Release(Instant released, Instant end, Instant? capturedThrough)
     {
+        Ended = released;
         End = end;
         if (capturedThrough is { } through && through >= end)
         {
@@ -96,6 +111,7 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     public void CompleteDetection(SpeechEnded end)
     {
         End = end.At;
+        Ended = end.At;
         detectedSamples = end.Samples;
         Phase = UtterancePhase.Captured;
     }

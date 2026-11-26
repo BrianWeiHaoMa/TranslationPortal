@@ -172,6 +172,10 @@ public sealed class SettingsStore
     public SettingsResult SetRecentConversationLength(int length) =>
         Change(document => document with { RecentConversationLength = length });
 
+    /// <summary>Sets the outgoing lag limit in milliseconds, or none with null (G27).</summary>
+    public SettingsResult SetOutgoingLagLimitMilliseconds(int? milliseconds) =>
+        Change(document => document with { OutgoingLagLimitMilliseconds = milliseconds });
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);

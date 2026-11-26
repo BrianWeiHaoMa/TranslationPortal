@@ -53,6 +53,13 @@ public sealed record SettingsDocument
 
     public int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
 
+    /// <summary>
+    /// How long after its end an outgoing utterance may start being voiced, from
+    /// <see cref="SettingsRules.MinOutgoingLagLimitMilliseconds"/> to <see cref="SettingsRules.MaxOutgoingLagLimitMilliseconds"/>;
+    /// null is none, where it starts until the user sets one (G27).
+    /// </summary>
+    public int? OutgoingLagLimitMilliseconds { get; init; }
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);

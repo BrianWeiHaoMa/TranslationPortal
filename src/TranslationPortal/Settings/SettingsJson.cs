@@ -89,6 +89,15 @@ internal static class SettingsJson
             json.WriteBoolean("modeSoundsSilenced", document.ModeSoundsSilenced);
             json.WriteNumber("monitorVolume", document.MonitorVolume);
             json.WriteNumber("recentConversationLength", document.RecentConversationLength);
+            json.WritePropertyName("outgoingLagLimitMilliseconds");
+            if (document.OutgoingLagLimitMilliseconds is { } lagLimit)
+            {
+                json.WriteNumberValue(lagLimit);
+            }
+            else
+            {
+                json.WriteNullValue();
+            }
             json.WriteEndObject();
         }
 
@@ -134,6 +143,9 @@ internal static class SettingsJson
                 RecentConversationLength = Optional(root, "recentConversationLength") is { } conversationLength
                     ? Expect(conversationLength, JsonValueKind.Number).GetInt32()
                     : defaults.RecentConversationLength,
+                OutgoingLagLimitMilliseconds = Optional(root, "outgoingLagLimitMilliseconds") is { } lagLimit
+                    ? NullableInt(lagLimit)
+                    : defaults.OutgoingLagLimitMilliseconds,
             };
         }
         catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)
@@ -300,6 +312,9 @@ internal static class SettingsJson
 
     private static string? NullableString(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.String).GetString();
+
+    private static int? NullableInt(JsonElement element) =>
+        element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.Number).GetInt32();
 
     private static string RequiredString(JsonElement element, string name) =>
         Expect(Required(element, name), JsonValueKind.String).GetString()!;

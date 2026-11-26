@@ -59,7 +59,8 @@ public sealed partial class DirectionsPart : IDisposable
         this.engines = engines.ToDictionary(engine => engine.Name);
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
-        outgoing = new OutgoingUtterances(transcript, conversation, thread.Post, new OutgoingVoice(this), clips, PlayFailureSound, HeadphoneTestFinished);
+        outgoing = new OutgoingUtterances(
+            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -341,7 +342,7 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         var end = HoldEndsAt(at, held);
-        outgoing.Release(end, capturedThrough);
+        outgoing.Release(at, end, capturedThrough);
         if (!held.IsTest)
         {
             ApplyCaptureStyleAfterRelease(end);

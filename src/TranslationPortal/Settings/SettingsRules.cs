@@ -22,6 +22,13 @@ public static class SettingsRules
     public const int DefaultOpenMicMaximumMilliseconds = 15000;
     public const int MaxOpenMicMaximumMilliseconds = 60000;
 
+    /// <summary>
+    /// G27: the shortest limit leaves room for a short sentence's three steps and its first frame, so that some
+    /// translations can still start within it; the longest is the open-mic maximum utterance length's.
+    /// </summary>
+    public const int MinOutgoingLagLimitMilliseconds = 2000;
+    public const int MaxOutgoingLagLimitMilliseconds = 60000;
+
     public const int MinRecentConversationLength = 0;
     public const int DefaultRecentConversationLength = 8;
     public const int MaxRecentConversationLength = 20;
@@ -39,6 +46,7 @@ public static class SettingsRules
             ?? CheckChoices(document)
             ?? CheckCapture(document)
             ?? CheckVolumes(document)
+            ?? CheckOutgoingLagLimit(document)
             ?? (IsRecentConversationLengthValid(document.RecentConversationLength)
                 ? null
                 : $"The recent conversation length must be from {MinRecentConversationLength} to {MaxRecentConversationLength} utterances.");
@@ -202,6 +210,11 @@ public static class SettingsRules
 
         return null;
     }
+
+    private static string? CheckOutgoingLagLimit(SettingsDocument document) =>
+        document.OutgoingLagLimitMilliseconds is null or (>= MinOutgoingLagLimitMilliseconds and <= MaxOutgoingLagLimitMilliseconds)
+            ? null
+            : $"The outgoing lag limit must be none or from {MinOutgoingLagLimitMilliseconds} to {MaxOutgoingLagLimitMilliseconds} milliseconds.";
 
     private static string? CheckVolumes(SettingsDocument document)
     {

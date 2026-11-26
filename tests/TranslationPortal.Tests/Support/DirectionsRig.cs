@@ -147,6 +147,22 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         return microphone;
     }
 
+    /// <summary>
+    /// Everything present, the headphones chosen with mode sounds silenced, the monitor at <paramref name="monitor"/>,
+    /// and the outgoing lag limit saved; returns the headphones.
+    /// </summary>
+    public StandInEndpoint MakeEverythingPresentUnderLagLimit(int? lagLimitMilliseconds, double monitor = 0)
+    {
+        MakeEverythingPresent();
+        var headphones = Edge.AddHeadphones();
+        Assert.True(Settings.ChooseHeadphones(new DeviceChoice(headphones.Endpoint.Id, headphones.Endpoint.Name)).IsSaved);
+        Assert.True(Settings.SetModeSoundsSilenced(true).IsSaved);
+        Assert.True(Settings.SetMonitorVolume(monitor).IsSaved);
+        Assert.True(Settings.SetOutgoingLagLimitMilliseconds(lagLimitMilliseconds).IsSaved);
+        Settle();
+        return headphones;
+    }
+
     public void Settle() => Directions.Drained().GetAwaiter().GetResult();
 
     /// <summary>Moves time, letting Directions handle each period's blocks before that period's render, as it keeps up in the app.</summary>

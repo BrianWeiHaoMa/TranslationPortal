@@ -10,12 +10,15 @@ namespace TranslationPortal.Directions;
 /// is taken through its stamped engine's three steps, oldest first; a failure marks it failed and the next proceeds
 /// (G19). One clip at a time is voiced through <paramref name="voice"/>, a test only in the headphones (G29): the
 /// oldest utterance's, once it is whole and the page has acknowledged the entry carrying its text (the G18 entry).
-/// Directions' thread only (R1): each step's end, and Audio's reports, are handed back to it through
+/// An utterance under a lag limit that cannot start in time is not voiced (G27): one waiting outside an engine step
+/// is marked so as <paramref name="clock"/> passes its latest start, one in a step when the step ends, and one handed
+/// over when Audio reports it expired.
+/// Directions' thread only (R1): each step's end, Audio's reports, and the clock's wakes are handed back to it through
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// </summary>
 internal sealed class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
-    Action playFailureSound, Action<bool> testFinished) : IClipOwner
+    IClock clock, Action playFailureSound, Action<bool> testFinished) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
@@ -26,6 +29,10 @@ internal sealed class OutgoingUtterances(
     // The utterance whose clip Audio has, from the hand-over until Audio reports its end: no other clip is handed
     // before then (G7: one at a time), even after a stop, since a stopped clip plays out what the endpoint already has.
     private Voicing? voicing;
+
+    // The one wake for the earliest latest start among the utterances waiting outside an engine step.
+    private IDisposable? wake;
+    private Instant? wakeAt;
 
     /// <summary>The utterance whose hold is on, or null.</summary>
     public OutgoingUtterance? Held { get; private set; }
@@ -51,17 +58,25 @@ internal sealed class OutgoingUtterances(
     {
         utterance.CompleteDetection(end);
         StartNextSteps();
+        WakeAtNextLatestStart();
     }
 
-    public void FailDetection(OutgoingUtterance utterance, string cause) =>
-        Fail(utterance, new StepFailure(FailureCause.EngineError, cause));
-
-    /// <summary>Ends the hold at <paramref name="end"/>; its steps begin once every sample up to it has arrived.</summary>
-    public void Release(Instant end, Instant? capturedThrough)
+    public void FailDetection(OutgoingUtterance utterance, string cause)
     {
-        Held!.Release(end, capturedThrough);
+        Fail(utterance, new StepFailure(FailureCause.EngineError, cause));
+        WakeAtNextLatestStart();
+    }
+
+    /// <summary>
+    /// Ends the hold, released at <paramref name="released"/>, with its samples up to <paramref name="end"/>; its steps
+    /// begin once every sample up to there has arrived.
+    /// </summary>
+    public void Release(Instant released, Instant end, Instant? capturedThrough)
+    {
+        Held!.Release(released, end, capturedThrough);
         Held = null;
         StartNextSteps();
+        WakeAtNextLatestStart();
     }
 
     /// <summary>A captured block: each utterance still capturing takes its part of it.</summary>
@@ -73,6 +88,7 @@ internal sealed class OutgoingUtterances(
         }
 
         StartNextSteps();
+        WakeAtNextLatestStart();
     }
 
     /// <summary>
@@ -110,6 +126,7 @@ internal sealed class OutgoingUtterances(
         }
 
         inOrder.Clear();
+        WakeAtNextLatestStart();
     }
 
     /// <summary>At shutdown: every open step is abandoned.</summary>
@@ -119,6 +136,8 @@ internal sealed class OutgoingUtterances(
         {
             _ = utterance.Abandon.CancelAsync();
         }
+
+        wake?.Dispose();
     }
 
     /// <summary>
@@ -137,6 +156,7 @@ internal sealed class OutgoingUtterances(
 
         utterance.Acknowledged = true;
         VoiceNext();
+        WakeAtNextLatestStart();
     }
 
     /// <summary>Audio reports the clip's first sample began to play at <paramref name="at"/>: its entry gains the delay from the utterance's end.</summary>
@@ -148,13 +168,13 @@ internal sealed class OutgoingUtterances(
         }
 
         current.Started = true;
-        var end = current.Utterance.End!.Value;
-        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - end });
+        var ended = current.Utterance.Ended!.Value;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - ended });
     }
 
     /// <summary>
-    /// Audio reports the clip ended: played whole, voiced; stopped or lost after its start, cut short; before it, not
-    /// voiced. The next clip may then be handed over.
+    /// Audio reports the clip ended: played whole, voiced; stopped or lost after its start, cut short; before it, or
+    /// expired, not voiced. The next clip may then be handed over.
     /// </summary>
     public void ClipEnded(long clipId, ClipEnd end)
     {
@@ -180,6 +200,7 @@ internal sealed class OutgoingUtterances(
         }
 
         VoiceNext();
+        WakeAtNextLatestStart();
     }
 
     private void StartNextSteps()
@@ -211,12 +232,19 @@ internal sealed class OutgoingUtterances(
                     preparation.Recovered = true;
                     Recognize(next);
                 }
+
+                WakeAtNextLatestStart();
             });
         }
     }
 
     private void Recognize(OutgoingUtterance utterance)
     {
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
         var samples = utterance.TakeSamples();
         Run(utterance, engine => engine.Recognize(samples, utterance.Stamp.Profile.UserLanguage, utterance.Abandon.Token), Recognized);
     }
@@ -224,6 +252,11 @@ internal sealed class OutgoingUtterances(
     private void Recognized(OutgoingUtterance utterance, string text)
     {
         transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
         var profile = utterance.Stamp.Profile;
 
         // The engine may read its request after later clip reports, clears, or selections have changed the conversation.
@@ -238,6 +271,11 @@ internal sealed class OutgoingUtterances(
     {
         // The entry shows the very string given to synthesize (the G18 entry).
         utterance.TextRevision = transcript.Revise(utterance.Number, entry => entry with { TranslatedText = text }).Revision;
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
         Run(
             utterance,
             engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
@@ -250,6 +288,11 @@ internal sealed class OutgoingUtterances(
         if (clip.Samples is not { Length: > 0 } || clip.SampleRate <= 0)
         {
             Fail(utterance, StepFailure.EngineStopped);
+            return;
+        }
+
+        if (SkipIfLate(utterance))
+        {
             return;
         }
 
@@ -279,6 +322,7 @@ internal sealed class OutgoingUtterances(
     /// </summary>
     private void VoiceNext()
     {
+        SkipWaitingLate();
         if (voicing is not null || inOrder.FirstOrDefault() is not { Phase: UtterancePhase.Whole, Acknowledged: true } next)
         {
             return;
@@ -288,7 +332,7 @@ internal sealed class OutgoingUtterances(
         var clip = next.Clip!;
         next.Clip = null;
         voicing = new Voicing(next, clips.Take(this));
-        var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume);
+        var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume) { LatestStart = next.LatestStart };
         if (next.IsTest)
         {
             voice.PlayOnHeadphones(playback);
@@ -342,6 +386,93 @@ internal sealed class OutgoingUtterances(
         {
             then(utterance, result.Value!);
         }
+
+        WakeAtNextLatestStart();
+    }
+
+    /// <summary>Whether the clock has passed the latest start of <paramref name="utterance"/>: equality may still start (G27).</summary>
+    private bool IsLate(OutgoingUtterance utterance) => utterance.LatestStart is { } latest && clock.Now > latest;
+
+    /// <summary>
+    /// After an engine step, or before the first: an utterance past its latest start goes no further and keeps what
+    /// the engine produced; the queue then moves on.
+    /// </summary>
+    private bool SkipIfLate(OutgoingUtterance utterance)
+    {
+        if (!IsLate(utterance))
+        {
+            return false;
+        }
+
+        Skip(utterance);
+        VoiceNext();
+        StartNextSteps();
+        return true;
+    }
+
+    /// <summary>Whether it waits outside an engine step, where the clock alone can find it late; in a step, the step's end decides.</summary>
+    private static bool WaitsOutsideSteps(OutgoingUtterance utterance) => utterance.Phase != UtterancePhase.InSteps;
+
+    /// <summary>Marks not voiced each utterance past its latest start that waits outside an engine step.</summary>
+    private void SkipWaitingLate()
+    {
+        var late = inOrder.Where(utterance => WaitsOutsideSteps(utterance) && IsLate(utterance)).ToList();
+        foreach (var utterance in late)
+        {
+            // Failing an earlier one hands the queue on, which can already have settled a later one.
+            if (inOrder.Contains(utterance))
+            {
+                Skip(utterance);
+            }
+        }
+
+        if (late.Count > 0)
+        {
+            StartNextSteps();
+        }
+    }
+
+    private void Skip(OutgoingUtterance utterance)
+    {
+        // A preparation failure it carries is what the engine would have answered first: it fails with that cause (G19).
+        if (WaitsOutsideSteps(utterance)
+            && utterance.Stamp.Preparation is { Recovered: false } preparation
+            && preparation.TakeFailure() is { } failure)
+        {
+            Fail(utterance, failure);
+            return;
+        }
+
+        utterance.Clip = null;
+        inOrder.Remove(utterance);
+        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+    }
+
+    /// <summary>The clock wakes Directions just after the earliest latest start of an utterance waiting outside a step.</summary>
+    private void WakeAtNextLatestStart()
+    {
+        var next = inOrder
+            .Where(WaitsOutsideSteps)
+            .Select(utterance => utterance.LatestStart)
+            .Min();
+        if (next == wakeAt)
+        {
+            return;
+        }
+
+        wake?.Dispose();
+        wake = null;
+        wakeAt = next;
+        if (next is { } latest)
+        {
+            wake = clock.WakeAt(latest + TimeSpan.FromTicks(1), () => handBack(Woken));
+        }
+    }
+
+    private void Woken()
+    {
+        VoiceNext();
+        WakeAtNextLatestStart();
     }
 
     /// <summary>An utterance whose clip Audio has, and what Audio has reported of it.</summary>
