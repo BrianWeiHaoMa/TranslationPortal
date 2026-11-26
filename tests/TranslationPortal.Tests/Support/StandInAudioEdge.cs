@@ -440,7 +440,7 @@ public sealed class StandInStream : IEdgeStream
         var buffer = new float[wanted * Format.Channels];
         var now = edge.Clock.Now;
         var firstFrameAt = StartedAt.PlusFrames(firstFrame, Format.SampleRate);
-        Source!.Fill(buffer, new RenderTiming(now, firstFrameAt >= now ? firstFrameAt : null));
+        Source!.Fill(buffer, RenderTiming.Judged(now, firstFrameAt));
         HandedSamples.AddRange(buffer);
     }
 

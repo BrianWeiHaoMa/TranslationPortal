@@ -77,7 +77,8 @@ public sealed class ScriptedRenderBuffer(int capacity, int sampleRate) : IRender
 
     public bool GivesNoReading { get; set; }
 
-    public Action? BeforeFreeFrames { get; set; }
+    /// <summary>Runs once the free space has been counted, before it is returned.</summary>
+    public Action? AfterFreeFrames { get; set; }
 
     public long Written { get; private set; }
 
@@ -91,8 +92,9 @@ public sealed class ScriptedRenderBuffer(int capacity, int sampleRate) : IRender
     public int FreeFrames()
     {
         Call();
-        BeforeFreeFrames?.Invoke();
-        return (int)(Capacity - Math.Max(0, Written - PlayingFrame));
+        var free = (int)(Capacity - Math.Max(0, Written - PlayingFrame));
+        AfterFreeFrames?.Invoke();
+        return free;
     }
 
     public void Write(byte[] bytes, int frames)

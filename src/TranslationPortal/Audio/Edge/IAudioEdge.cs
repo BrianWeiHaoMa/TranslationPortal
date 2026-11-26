@@ -85,9 +85,15 @@ public interface ICaptureTarget
 }
 
 /// <summary>
-/// The shared clock at fill and the scheduled presentation of the first frame, if the edge can guarantee it.
+/// The shared clock at fill, and the instant the fill's first frame would begin to play as judged from the endpoint's
+/// readings taken last before the fill, or null when they cannot tell. Windows can still start it later than judged:
+/// shared-mode WASAPI takes no deadline with the frames (G27, Composition Audio, a clip).
 /// </summary>
-public readonly record struct RenderTiming(Instant Now, Instant? FirstFrameAt);
+public readonly record struct RenderTiming(Instant Now, Instant? FirstFrameAt)
+{
+    /// <summary>The timing for a fill whose first frame the readings put at <paramref name="firstFrameAt"/>; an instant already past tells nothing.</summary>
+    public static RenderTiming Judged(Instant now, Instant? firstFrameAt) => new(now, firstFrameAt >= now ? firstFrameAt : null);
+}
 
 /// <summary>What a render stream plays from.</summary>
 public interface IRenderSource

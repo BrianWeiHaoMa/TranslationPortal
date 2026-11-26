@@ -33,30 +33,30 @@ public sealed class RenderPump(EdgeSampleFormat format, IRenderBuffer buffer, IR
 
     /// <summary>
     /// Reports what has begun to play, then fills what Windows' buffer can take; false once the stream has failed. The
-    /// clock is read before the fill, so what it says is measured against the frames handed over before it.
+    /// free space is read first and the clock last before the fill, so what the clock says is measured against the frames
+    /// handed over before it, and the fill's first frame is judged from the freshest reading.
     /// </summary>
     public bool Pump()
     {
-        if (HasFailed || !Attempt(buffer.Read, out var reading))
+        if (HasFailed || Attempt(buffer.FreeFrames) is not { } free || !Attempt(buffer.Read, out var reading))
         {
             return false;
         }
 
-        if (reading is { } position && played.Take(position.Position, position.Frequency, position.Stamp, filled) is { } report)
+        Instant? nextFrameAt = null;
+        if (reading is { } position)
         {
-            source.Played(report.Frame, report.At);
-        }
-
-        if (Attempt(buffer.FreeFrames) is not { } free)
-        {
-            return false;
+            nextFrameAt = played.NextFrameAt(position.Position, position.Frequency, position.Stamp, filled);
+            if (played.Take(position.Position, position.Frequency, position.Stamp, filled) is { } report)
+            {
+                source.Played(report.Frame, report.At);
+            }
         }
 
         if (free > 0)
         {
             var samples = new float[free * format.Channels];
-            // WASAPI reports what played, and ReleaseBuffer cannot reserve a presentation slot.
-            source.Fill(samples, new RenderTiming(clock.Now, FirstFrameAt: null));
+            source.Fill(samples, RenderTiming.Judged(clock.Now, nextFrameAt));
             var bytes = new byte[free * format.BytesPerFrame];
             SampleCodec.Encode(format, samples, bytes);
             if (!Attempt(() => buffer.Write(bytes, free)))
