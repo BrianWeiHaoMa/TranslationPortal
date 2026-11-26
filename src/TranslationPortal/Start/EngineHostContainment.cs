@@ -12,6 +12,10 @@ namespace TranslationPortal.Start;
 internal static class EngineHostContainment
 {
     private const uint KillOnJobClose = 0x2000;
+
+    // Lets only a process created asking to break away leave the job: the browser opener (Window/BrowserOpening.cs).
+    // Never silent breakaway, which would let every child leave, the host included.
+    private const uint BreakawayOk = 0x800;
     private const int ExtendedLimitInformation = 9;
     private static readonly object Gate = new();
 
@@ -34,7 +38,7 @@ internal static class EngineHostContainment
                 throw new Win32Exception(Marshal.GetLastWin32Error());
             }
 
-            var limits = new ExtendedLimits { Basic = new BasicLimits { LimitFlags = KillOnJobClose } };
+            var limits = new ExtendedLimits { Basic = new BasicLimits { LimitFlags = KillOnJobClose | BreakawayOk } };
             if (!SetInformationJobObject(created, ExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimits>()) ||
                 !AssignProcessToJobObject(created, GetCurrentProcess()))
             {

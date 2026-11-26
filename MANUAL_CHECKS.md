@@ -254,3 +254,15 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** emptying drops transcript entries, the far end hears a different translation from the one shown, an empty action or length 0 carries the earlier topic into the repeated sentence, or restart loses the chosen length or shows old entries. If Gemini gives equally context-free wording to both versions, record the context comparison as inconclusive.
 - **Settles:** G17, G18, G23, G24 and L7/P7 for the outgoing controls.
 - **Waiting:** Product Done when 7 also needs the T3 volume-lowering check on the reference PC, working call-app capture and Listening, and a second ready engine with its models or key. Run the friend's question and the first-switch-after-restart steps when those are available.
+
+## The browser the app opens stays open after the app closes
+
+- **Needs:** a signed-in desktop, the app built, the local models downloaded in Engines, and no browser window open. Turn off both VB-CABLE devices, playback and recording, in Windows' sound settings for the length of the check, so the Session view offers VB-CABLE's web address as a link.
+- **Do:**
+  1. Start `TranslationPortal.exe`. In Engines, select Gemini and then the local engine again, and wait until Task Manager's Details tab shows `TranslationPortal.EngineHost.exe`.
+  2. In Session, click `https://vb-audio.com/Cable/` in the words about the missing virtual microphone.
+  3. Close TranslationPortal's window. Start it again, wait as in step 1, click the link again, then end `TranslationPortal.exe` from Task Manager's Details tab.
+  4. Turn both VB-CABLE devices back on.
+- **Pass:** step 2 opens VB-Audio's page in your default browser, and TranslationPortal stays open. In step 3 the browser stays open with its pages each time, while `TranslationPortal.EngineHost.exe` disappears from Task Manager within seconds of TranslationPortal ending.
+- **Failure:** the link opens nothing, the browser closes with TranslationPortal, or `TranslationPortal.EngineHost.exe` outlives it. Note which, and which browser is the default.
+- **Settles:** S5 (the engine host in the app's job from its first instant, ended with the app) and a web address opened outside that job.

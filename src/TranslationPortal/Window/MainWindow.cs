@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -183,12 +182,13 @@ public sealed class MainWindow : Form
         }
     }
 
-    // A web address the page offers goes to the user's own browser; anything else goes nowhere.
+    // A web address the page offers goes to the user's own browser, outside the engine host's job so closing the app
+    // leaves it open; anything else goes nowhere.
     private static void OpenInBrowser(string address)
     {
         if (WindowNavigation.OpensInBrowser(address))
         {
-            Process.Start(new ProcessStartInfo(address) { UseShellExecute = true })?.Dispose();
+            BrowserOpening.Open(address);
         }
     }
 }
