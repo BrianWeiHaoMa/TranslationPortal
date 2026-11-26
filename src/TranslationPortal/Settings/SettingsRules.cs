@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using TranslationPortal.Engines;
 
 namespace TranslationPortal.Settings;
@@ -28,6 +29,10 @@ public static class SettingsRules
     /// </summary>
     public const int MinOutgoingLagLimitMilliseconds = 2000;
     public const int MaxOutgoingLagLimitMilliseconds = 60000;
+
+    /// <summary>The finite lag limits the Outgoing view offers, shortest first; each is within the bounds above.</summary>
+    public static readonly ImmutableArray<int> OutgoingLagLimitChoicesMilliseconds =
+        [MinOutgoingLagLimitMilliseconds, 3000, 4000, 5000, 6000, 8000, 10000, 15000, 20000, 30000, 45000, MaxOutgoingLagLimitMilliseconds];
 
     public const int MinRecentConversationLength = 0;
     public const int DefaultRecentConversationLength = 8;

@@ -111,6 +111,13 @@
               <input type="number" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled>
             </div>
             <p class="outgoing-hint" id="outgoing-monitor-hint">Plays the translation in your headphones while the call hears it.</p>
+            <div class="outgoing-setting">
+              <label for="outgoing-lag-limit">Lag limit</label>
+              <select id="outgoing-lag-limit" aria-describedby="outgoing-lag-hint" disabled>
+                <option value="none">None</option>
+              </select>
+            </div>
+            <p class="outgoing-hint" id="outgoing-lag-hint">With a limit, a translation that would start later than this after its utterance ends (when you release the push-to-talk key, or when Open mic detects the pause) is skipped and marked Not voiced. A change applies from your next utterance. It does not make translating faster.</p>
           </section>
         </div>
       </section>

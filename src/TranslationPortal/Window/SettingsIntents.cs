@@ -119,6 +119,7 @@ internal sealed class SettingsIntents : IDisposable
         Register<double>("set-outgoing-voice-volume", "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
         Register<double>("set-outgoing-original-volume", "Own voice volume", TryVolume, settings.SetOutgoingOriginalVolume);
         Register<double>("set-monitor-volume", "Monitor volume", TryVolume, settings.SetMonitorVolume);
+        Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);
         Register<int>("set-recent-conversation-length", "Recent conversation length", TryNonNegativeInteger, settings.SetRecentConversationLength);
 
         void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
@@ -147,6 +148,24 @@ internal sealed class SettingsIntents : IDisposable
     // NumberStyles.None still allows trailing nulls. The intent takes a string of digits.
     private static bool TryNonNegativeInteger(string value, out int parsed) =>
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out parsed) && !value.Contains('\0');
+
+    // "none" is G27's setting without a limit; any other value is milliseconds, which Settings' rule bounds.
+    private static bool TryLagLimit(string value, out int? parsed)
+    {
+        parsed = null;
+        if (value == "none")
+        {
+            return true;
+        }
+
+        if (!TryNonNegativeInteger(value, out var milliseconds))
+        {
+            return false;
+        }
+
+        parsed = milliseconds;
+        return true;
+    }
 
     private static bool TryVolume(string value, out double parsed) =>
         double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out parsed);

@@ -9,6 +9,7 @@ function makeOutgoingSettingsView(postIntent) {
     ['outgoing-original-volume', 'originalVolume', 2],
     ['monitor-volume', 'monitorVolume', 2],
   ].map(([id, key, units, min, max]) => ({ input: document.getElementById(id), key, units, min, max }));
+  const lagLimit = document.getElementById('outgoing-lag-limit');
   const pending = new Set();
   const editing = new Set();
   let settings = null;
@@ -19,6 +20,24 @@ function makeOutgoingSettingsView(postIntent) {
     return Number(coefficient + 'e' + (Number(power) + places));
   }
 
+  // None is its own choice, never a number (G27).
+  function lagLimitValue(milliseconds) {
+    return milliseconds === null ? 'none' : String(milliseconds);
+  }
+
+  // A saved limit the list does not offer, such as one from an edited file, is still shown as it is.
+  function showLagLimit(next) {
+    const offered = ['none', ...next.lagLimitChoicesMilliseconds.map(String)];
+    const current = lagLimitValue(next.lagLimitMilliseconds);
+    const values = offered.includes(current) ? offered : [...offered, current];
+    if (Array.from(lagLimit.options, (option) => option.value).join() !== values.join()) {
+      lagLimit.replaceChildren(...values.map((value) =>
+        new Option(value === 'none' ? 'None' : Number(value) / 1000 + ' seconds', value)));
+    }
+    lagLimit.value = current;
+    lagLimit.disabled = false;
+  }
+
   function save(control, proposed, confirmed) {
     // Show the last saved value until a view confirms the replacement. A refusal may come with no view.
     control.value = confirmed;
@@ -26,6 +45,7 @@ function makeOutgoingSettingsView(postIntent) {
   }
 
   style.addEventListener('change', () => save(style, style.value, settings.captureStyle));
+  lagLimit.addEventListener('change', () => save(lagLimit, lagLimit.value, lagLimitValue(settings.lagLimitMilliseconds)));
   for (const { input, key, units } of fields) {
     function commit() {
       if (editing.delete(input)) {
@@ -60,6 +80,9 @@ function makeOutgoingSettingsView(postIntent) {
       if (!settings || next.captureStyle !== settings.captureStyle) {
         style.value = next.captureStyle;
         style.disabled = false;
+      }
+      if (!settings || next.lagLimitMilliseconds !== settings.lagLimitMilliseconds) {
+        showLagLimit(next);
       }
       for (const { input, key, units, min, max } of fields) {
         if (!settings) {

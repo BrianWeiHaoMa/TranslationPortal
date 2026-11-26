@@ -14,6 +14,7 @@ public static class OutgoingControlsPage
     public const string Voice = "outgoing-voice-volume";
     public const string Original = "outgoing-original-volume";
     public const string MonitorVolume = "monitor-volume";
+    public const string LagLimit = "outgoing-lag-limit";
     public const string Outgoing = "nav-outgoing";
     public const string CaptureStatus = "capture-style-status";
 

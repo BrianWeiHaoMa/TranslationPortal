@@ -28,7 +28,8 @@ public sealed partial class DirectionsPart
         }
 
         return new(saved.OutgoingCaptureStyle, effectiveStyle, saved.OpenMicPauseMilliseconds,
-            saved.OpenMicMaximumMilliseconds, saved.OutgoingVoiceVolume, saved.OutgoingOriginalVolume, saved.MonitorVolume);
+            saved.OpenMicMaximumMilliseconds, saved.OutgoingVoiceVolume, saved.OutgoingOriginalVolume, saved.MonitorVolume,
+            saved.OutgoingLagLimitMilliseconds);
     }
 
     private void TakeOutgoingCaptureChoices(SettingsDocument? before, Instant at)
