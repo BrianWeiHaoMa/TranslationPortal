@@ -117,7 +117,13 @@ public sealed class EngineHostTests
     public void Only_the_host_references_whisper_and_it_names_no_network_or_file_writing_call()
     {
         var source = Path.Combine(RepositoryRoot.Path, "src");
-        Assert.DoesNotContain("Whisper", File.ReadAllText(Path.Combine(source, "TranslationPortal", "TranslationPortal.csproj")), StringComparison.Ordinal);
+        // The app copies the host's files into its folder but references no Whisper package and compiles against no host code.
+        var app = File.ReadAllText(Path.Combine(source, "TranslationPortal", "TranslationPortal.csproj"));
+        Assert.DoesNotContain("<PackageReference Include=\"Whisper", app, StringComparison.Ordinal);
+        Assert.Contains(
+            "<ProjectReference Include=\"..\\TranslationPortal.EngineHost\\TranslationPortal.EngineHost.csproj\" ReferenceOutputAssembly=\"false\" Private=\"false\" />",
+            app, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(app, "<ProjectReference "));
         var forbidden = new Regex(
             @"\b(HttpClient|HttpMessageHandler|WebRequest|WebClient|Socket|TcpClient|UdpClient|ClientWebSocket|Dns|" +
             @"File\.(Write|Append|Create|Open|Move|Copy|Replace)\w*|FileStream|StreamWriter\s*\(\s*""|Directory\.Create\w*)\b");

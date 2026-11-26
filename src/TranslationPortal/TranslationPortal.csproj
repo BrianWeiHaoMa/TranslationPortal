@@ -44,7 +44,41 @@
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="Directions\SpeechDetector\msvc-runtime.NOTICE.txt" Link="msvc-runtime.NOTICE.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- Both Whisper CPU builds import vcomp140.dll and the C++ runtime. Whisper.net loads them by full path with
+         LOAD_WITH_ALTERED_SEARCH_PATH, so Windows looks for their imports in their own folder and System32, never the app
+         folder: each build gets its own copy, or a PC without the runtime installed cannot load it. -->
+    <WhisperBuildRuntimeFile Include="@(VisualCppRuntimeFile)" />
+    <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\..\Microsoft.VC143.OpenMP\vcomp140.dll" Sha256="55ABA23CDCD6484FBB06F4155B8CA75ADFCE7A881F10AFD0C49457165E677164" />
+    <WhisperBuildRuntimeFile Include="$(VisualCppRuntimeDirectory)\..\Microsoft.VC143.OpenMP\vcomp140.dll" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\noavx\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The engine host is built before the app and laid out in its folder; the app compiles against none of it (R6). -->
+    <ProjectReference Include="..\TranslationPortal.EngineHost\TranslationPortal.EngineHost.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- The host's own files from its output: its executable, Whisper.net, the licences, and only the win-x64 CPU and no-AVX
+       builds of the Whisper packages, which also lay out Linux, x86 and arm64 builds no win-x64 PC loads. Under a
+       self-contained publish the host is built self-contained too, and its runtime files are the app's own. A package
+       the host adds puts its win-x64 files and notices here. -->
+  <Target Name="AddEngineHostToAppFolder" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
+    <MSBuild Projects="..\TranslationPortal.EngineHost\TranslationPortal.EngineHost.csproj" Targets="GetTargetPath" Properties="Configuration=$(Configuration)">
+      <Output TaskParameter="TargetOutputs" ItemName="EngineHostAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <EngineHostFolder>@(EngineHostAssembly->'%(RootDir)%(Directory)')</EngineHostFolder>
+    </PropertyGroup>
+    <ItemGroup>
+      <EngineHostFile Include="$(EngineHostFolder)TranslationPortal.EngineHost.exe;$(EngineHostFolder)TranslationPortal.EngineHost.dll;$(EngineHostFolder)TranslationPortal.EngineHost.deps.json;$(EngineHostFolder)TranslationPortal.EngineHost.runtimeconfig.json;$(EngineHostFolder)Whisper.net.dll;$(EngineHostFolder)Whisper.net.LICENSE.txt;$(EngineHostFolder)whisper.cpp.LICENSE.txt" />
+      <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\*.dll;$(EngineHostFolder)runtimes\noavx\win-x64\*.dll" />
+      <Content Include="@(EngineHostFile)" Link="$([MSBuild]::MakeRelative('$(EngineHostFolder)', '%(FullPath)'))"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+  </Target>
 
   <Target Name="RefreshOnnxRuntimeForPublish" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>

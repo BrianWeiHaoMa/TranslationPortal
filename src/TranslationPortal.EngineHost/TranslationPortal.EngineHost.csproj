@@ -11,9 +11,17 @@
   <ItemGroup>
     <!-- whisper.cpp through Whisper.net (Foundations: Local inference), referenced by this project alone (R6). The CPU
          build, and its build for processors without AVX, which Whisper.net loads only where AVX is absent. -->
-    <PackageReference Include="Whisper.net" />
+    <PackageReference Include="Whisper.net" GeneratePathProperty="true" />
     <PackageReference Include="Whisper.net.Runtime" />
     <PackageReference Include="Whisper.net.Runtime.NoAvx" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Whisper.net's and whisper.cpp's MIT licences, beside the builds they cover (R9, S12). whisper.cpp's is the LICENSE
+         at the commit Whisper.net 1.9.1 pins as its submodule (f24588a); the runtime packages carry no licence file. -->
+    <Content Include="$(PkgWhisper_net)\LICENSE" Condition="'$(PkgWhisper_net)' != ''" Link="Whisper.net.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="whisper.cpp.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>

@@ -2,7 +2,9 @@ Microsoft Visual C++ 2015–2022 Runtime, Windows x64, 14.44.35211.0
 Copyright Microsoft Corporation. All rights reserved.
 
 Visual Studio 2022 app-local redistributable files:
-msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll.
+msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll, and vcomp140.dll
+(Microsoft.VC143.OpenMP). Copies of all five sit beside each Whisper build, in
+runtimes\win-x64 and runtimes\noavx\win-x64.
 
 Visual Studio 2022 redistribution terms and list:
 https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution#visual-c-runtime-files
