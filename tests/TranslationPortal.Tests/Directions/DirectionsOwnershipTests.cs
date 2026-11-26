@@ -34,7 +34,13 @@ public sealed class DirectionsOwnershipTests
     public void Directions_and_engines_limit_file_access_and_log_nothing()
     {
         var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
-        var keyOwner = Path.Combine(product, "Engines", "Gemini", "GeminiKeyFile.cs");
+        // R4 lets the key file owner write the protected key; Composition Engines gives the local engine the models folder.
+        var fileOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            Path.Combine(product, "Engines", "Gemini", "GeminiKeyFile.cs"),
+            Path.Combine(product, "Engines", "Local", "LocalModels.cs"),
+            Path.Combine(product, "Engines", "Local", "LocalModelDownload.cs"),
+        };
         var detector = Path.Combine(product, "Directions", "SpeechDetector");
         // Foundations ships both assets. Only these read-only opens are exempt from the source guard.
         var artifactReads = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -52,8 +58,7 @@ public sealed class DirectionsOwnershipTests
             .SelectMany(part => Directory.EnumerateFiles(Path.Combine(product, part), "*.cs", SearchOption.AllDirectories))
             .SelectMany(path =>
             {
-                // R4 gives the key file owner an exception for the protected key and its replacement.
-                var markers = string.Equals(path, keyOwner, StringComparison.OrdinalIgnoreCase) ? diagnostics : allMarkers;
+                var markers = fileOwners.Contains(path) ? diagnostics : allMarkers;
                 var source = File.ReadAllText(path);
                 if (artifactReads.TryGetValue(path, out var read))
                 {
@@ -71,6 +76,26 @@ public sealed class DirectionsOwnershipTests
         Assert.Contains("SuppressTelemetry();", runtime, StringComparison.Ordinal);
         Assert.Equal(2, File.ReadLines(Path.Combine(detector, "SileroVad.cs"))
             .Count(line => line.Trim() == "OnnxCpuRuntime.SuppressTelemetry();"));
+    }
+
+    [Fact]
+    public void Only_the_cloud_engine_and_the_model_download_name_a_network_client()
+    {
+        // R3: only the cloud engine, the key check (through the cloud engine's transport) and the model download connect.
+        var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
+        string[] transports =
+        [
+            Path.Combine(product, "Engines", "Gemini", "GeminiTransport.cs"),
+            Path.Combine(product, "Engines", "Local", "LocalModelTransport.cs"),
+        ];
+        string[] clients = ["HttpClient", "HttpMessageHandler", "SocketsHttpHandler", "TcpClient", "UdpClient", "Socket(", "WebSocket", "WebRequest"];
+
+        var offending = Directory.EnumerateFiles(product, "*.cs", SearchOption.AllDirectories)
+            .Where(path => !transports.Contains(path, StringComparer.OrdinalIgnoreCase))
+            .SelectMany(path => clients.Where(File.ReadAllText(path).Contains).Select(client => $"{Path.GetFileName(path)}: {client}"))
+            .ToList();
+
+        Assert.Empty(offending);
     }
 
     [Fact]

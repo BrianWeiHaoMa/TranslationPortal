@@ -1,0 +1,64 @@
+namespace TranslationPortal.Engines;
+
+/// <summary>One file the local engine needs: its name, its address at a fixed revision, its size and SHA-256.</summary>
+internal sealed record LocalModelFile(string Name, Uri Address, long Size, string Sha256)
+{
+    /// <summary>
+    /// Its name in the models folder. It carries the start of the SHA-256, so a later build that pins another revision
+    /// under the same name never takes the earlier bytes as present.
+    /// </summary>
+    internal string StoredName => $"{Sha256[..16]}-{Name}";
+}
+
+/// <summary>The files the local engine needs (Composition Engines). The engine is ready exactly when each is present under its name.</summary>
+internal sealed class LocalModelManifest
+{
+    /// <summary>A file being downloaded carries this ending until its SHA-256 matches.</summary>
+    internal const string TemporaryEnding = ".download";
+
+    // T1's until-measured choices. Each address names one commit, so a publisher replacing a file cannot change what is fetched.
+    internal static readonly LocalModelManifest BuiltIn = new(
+    [
+        // Whisper large-v3-turbo, q5_0, MIT.
+        new(
+            "ggml-large-v3-turbo-q5_0.bin",
+            new("https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin"),
+            574_041_195,
+            "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
+        // Tencent Hy-MT2-7B, Q4_K_M, Apache-2.0.
+        new(
+            "Hy-MT2-7B-Q4_K_M.gguf",
+            new("https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/Hy-MT2-7B-Q4_K_M.gguf"),
+            4_624_648_896,
+            "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b"),
+    ]);
+
+    internal LocalModelManifest(IReadOnlyList<LocalModelFile> files)
+    {
+        if (files.Count == 0 || files.Select(file => file.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() != files.Count)
+        {
+            throw new ArgumentException("A manifest names at least one file, each once.", nameof(files));
+        }
+
+        foreach (var file in files)
+        {
+            if (!IsPlainName(file.Name) || !file.Address.IsAbsoluteUri || file.Address.Scheme != Uri.UriSchemeHttps ||
+                file.Size <= 0 || file.Sha256.Length != 64 || !file.Sha256.All(char.IsAsciiHexDigitLower))
+            {
+                throw new ArgumentException($"The manifest entry {file.Name} is not valid.", nameof(files));
+            }
+        }
+
+        Files = files;
+        TotalBytes = files.Sum(file => file.Size);
+    }
+
+    internal IReadOnlyList<LocalModelFile> Files { get; }
+
+    /// <summary>The size shown to the user: the sum of every file's size.</summary>
+    internal long TotalBytes { get; }
+
+    private static bool IsPlainName(string name) =>
+        name.Length > 0 && name == Path.GetFileName(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
+        name.Trim(' ', '.') == name && !name.EndsWith(TemporaryEnding, StringComparison.OrdinalIgnoreCase);
+}

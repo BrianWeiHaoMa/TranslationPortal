@@ -16,10 +16,13 @@ public sealed class ScratchFolder : IDisposable
 
     public string File(string name) => System.IO.Path.Combine(Path, name);
 
-    /// <summary>Denies the current user creating files in the folder until the result is disposed: a real file-system fault.</summary>
-    public IDisposable DenyCreatingFiles()
+    /// <summary>
+    /// Denies the current user creating files in the folder, or in its subfolder <paramref name="within"/>, created if
+    /// absent, until the result is disposed: a real file-system fault.
+    /// </summary>
+    public IDisposable DenyCreatingFiles(string? within = null)
     {
-        var directory = new DirectoryInfo(Path);
+        var directory = Directory.CreateDirectory(within is null ? Path : System.IO.Path.Combine(Path, within));
         var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.CreateFiles, AccessControlType.Deny);
         var security = directory.GetAccessControl();
         security.AddAccessRule(rule);
