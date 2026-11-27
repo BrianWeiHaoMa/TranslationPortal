@@ -5,9 +5,10 @@ namespace TranslationPortal.Directions;
 
 /// <summary>
 /// Which engines Directions still needs (the stamp entry: "An engine is released only when no utterance stamped with it
-/// remains"): the effective selection, a selection or route being prepared, every utterance's stamp until it ends, and a
-/// stamp a capture start can still take. After each event an engine that has left that set is handed to the release the
-/// composition gave, once, on Directions' thread; it can join the set again and leave it again.
+/// remains"): the effective selection, a selection or route being prepared, every utterance's stamp until it ends, a
+/// stamp a capture start can still take, and every voice sample still being synthesized. After each event an engine
+/// that has left that set is handed to the release the composition gave, once, on Directions' thread; it can join the
+/// set again and leave it again.
 /// </summary>
 public sealed partial class DirectionsPart
 {
@@ -40,7 +41,7 @@ public sealed partial class DirectionsPart
 
     private HashSet<EngineName> EnginesInUse(Instant now, out Instant? wakeAt)
     {
-        HashSet<EngineName> inUse = [effectiveEngine, .. outgoing.StampedEngines()];
+        HashSet<EngineName> inUse = [effectiveEngine, .. outgoing.StampedEngines(), .. SampledEngines()];
         if (preparingSelection is not null && document is not null)
         {
             inUse.Add(document.Engine);

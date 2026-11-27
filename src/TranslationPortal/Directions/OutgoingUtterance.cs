@@ -21,13 +21,16 @@ internal sealed record UtteranceStamp(
     public static UtteranceStamp Take(
         SettingsDocument document, IEngine engine, Profile profile, FailedPreparation? preparation, long conversationGeneration)
     {
-        var language = profile.CallLanguage;
-        var voice = document.VoiceFor(engine.Name, language) is { } chosen && engine.Voices(language).Contains(chosen)
-            ? chosen
-            : engine.DefaultVoice(language);
+        var voice = VoiceInUse(document, engine, profile.CallLanguage);
         var lagLimit = document.OutgoingLagLimitMilliseconds is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : (TimeSpan?)null;
         return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration, lagLimit);
     }
+
+    /// <summary>The voice chosen for <paramref name="language"/> when <paramref name="engine"/> offers it, and otherwise the engine's default.</summary>
+    public static string VoiceInUse(SettingsDocument document, IEngine engine, Language language) =>
+        document.VoiceFor(engine.Name, language) is { } chosen && engine.Voices(language).Contains(chosen)
+            ? chosen
+            : engine.DefaultVoice(language);
 }
 
 /// <summary>Where an outgoing utterance is on its way from capture to its whole clip.</summary>

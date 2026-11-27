@@ -170,7 +170,18 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** the Session meter follows the test hold. The English sentence plays once, in Gemini's default English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test. Switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. With the headphones unplugged the window names what to connect or choose. In step 5 the meter follows the first sentence, only its translation plays in the headphones, and the transcript gets one new Test entry. The cable remains silent.
 - **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result.
 - **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
-- **Waiting:** testing a user-chosen voice and hearing its sample need the voice chooser and sample playback.
+
+## Choosing and sampling voices on real headphones
+
+- **Needs:** a signed-in desktop, a chosen microphone and real headphones, VB-CABLE, ready local models, and a working Gemini key. Select a Japanese-to-English profile with Push-to-talk. Join a call with a listener at the far end, select the virtual microphone as the call app's input, and set a separate recorder to CABLE Output.
+- **Do:**
+  1. Select the local engine and open **Voices**. Click **Sample** for two English voices and choose **Use** for the one you can distinguish from the other. Check that it is marked **In use**.
+  2. In Outgoing, set **Your own voice** and **Hear it yourself** to 50% and **Translated voice** above 0%. In each outgoing mode (Off, Pass-through, and Translating), start a CABLE Output recording, return to **Voices**, and click **Sample** for the chosen English voice. Stay quiet during playback. Stop and listen to each recording and ask the far-end listener what they heard.
+  3. Start a CABLE Output recording. With outgoing Off, select **Test in headphones** on Session, hold the push-to-talk key and say a Japanese sentence. Then switch to Translating and repeat the same sentence in the call. Compare the English voice in the headphone test, the monitored translation, and the recorded translation with the voice you sampled. Ask the listener to confirm that the far end heard the same voice as the recording and heard nothing during the headphone test.
+  4. Select Gemini and repeat steps 1 through 3 with Gemini's English voices.
+- **Pass:** for each engine, the sample is audible in the headphones in all three outgoing modes. The far end and the virtual microphone recordings contain no sample speech. The local sample speaks its sentence as words. The headphone test and the far end hear the English voice marked **In use** in Voices, as in product Done when 11. The headphone test itself reaches only the headphones.
+- **Failure:** a sample is inaudible in the headphones, reaches the far end or the virtual microphone recording, or the local sample spells out its words letter by letter. A different English voice in either spoken translation or test speech reaching the call also fails the check. Record the engine, selected voice, outgoing mode, and which output carried the unexpected sound.
+- **Settles:** G7, G29, and product Done when 11.
 
 ## Fresh setup, Gemini translation in a call, and provider failure
 

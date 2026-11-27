@@ -111,7 +111,7 @@ public sealed class RunningParts
                     }
                 });
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
-            saving = new SettingsIntents(settings, audio!, directions);
+            saving = new SettingsIntents(settings, audio!, directions, registered);
             hotkeyChanges = new HotkeyIntents(hotkeys, settings);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);

@@ -17,6 +17,9 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
 
     internal const string EmptyConversationName = "empty-conversation";
 
+    /// <summary>Play a sample of the voice named by <c>voice</c>, of the <c>engine</c> the page lists, for <c>language</c> (G29).</summary>
+    public const string SampleVoiceName = "sample-voice";
+
     public static Intent SwitchOutgoing(OutgoingMode mode) =>
         new(OutgoingModeName, new Dictionary<string, string> { ["mode"] = OutgoingModeNames.Name(mode) });
 

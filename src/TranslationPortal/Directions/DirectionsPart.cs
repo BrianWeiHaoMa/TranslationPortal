@@ -130,6 +130,7 @@ public sealed partial class DirectionsPart : IDisposable
         thread.Post(() =>
         {
             subscription?.Dispose();
+            samplesShutdown.Cancel();
             AbandonRoutePreparation();
             AbandonSelectionPreparation();
             speechDetector?.Dispose();
@@ -426,6 +427,11 @@ public sealed partial class DirectionsPart : IDisposable
             return EmptyConversation(intent);
         }
 
+        if (intent.Name == Intent.SampleVoiceName)
+        {
+            return SampleVoice(intent);
+        }
+
         if (intent.Name != Intent.OutgoingModeName)
         {
             return IntentAnswer.No($"No intent is named \"{intent.Name}\".");
@@ -526,6 +532,7 @@ public sealed partial class DirectionsPart : IDisposable
             SpeechDetectionFailure = speechDetectionFailure,
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversationLength = document.RecentConversationLength,
+            Voices = VoicesState(),
         };
         if (view != lastView)
         {

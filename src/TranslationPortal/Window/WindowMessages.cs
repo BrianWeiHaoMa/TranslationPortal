@@ -137,6 +137,7 @@ public static class WindowMessages
                 ["savedName"] = view.SavedEngine.Name(),
             },
             ["profiles"] = Profiles(view.Profiles),
+            ["voices"] = VoiceMessages.Voices(view),
         };
         return message.ToJsonString();
     }
@@ -198,7 +199,7 @@ public static class WindowMessages
         })]),
     };
 
-    private static string LanguageLabel(Language language) => language == Language.MandarinChinese
+    internal static string LanguageLabel(Language language) => language == Language.MandarinChinese
         ? "Mandarin Chinese"
         : language.ToString();
 

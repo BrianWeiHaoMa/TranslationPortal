@@ -64,6 +64,9 @@ public class ScriptedEngine(EngineName name) : IEngine
 
     public int PreparationCount => Volatile.Read(ref preparationCount);
 
+    /// <summary>Put before each voice's name, so two engines can offer voices of different names.</summary>
+    public string VoicePrefix { get; init; } = "";
+
     public bool PreparesAutomatically
     {
         get
@@ -137,7 +140,7 @@ public class ScriptedEngine(EngineName name) : IEngine
         return held?.Begin(abandon) ?? Task.FromResult<StepFailure?>(null);
     }
 
-    private static string VoiceName(Language language, int number) => $"{language.Name()}-voice-{number}";
+    private string VoiceName(Language language, int number) => $"{VoicePrefix}{language.Name()}-voice-{number}";
 
     private Task<StepResult<T>> Open<T>(object given, CancellationToken abandon)
     {

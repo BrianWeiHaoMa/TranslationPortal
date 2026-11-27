@@ -85,7 +85,7 @@ public static class LackWords
             "Check that both of VB-CABLE's devices, playback and recording, are turned on in Windows' sound settings.");
     }
 
-    private static Words Missing(OutgoingLacks lack, DirectionsView view) => lack switch
+    internal static Words Missing(OutgoingLacks lack, DirectionsView view) => lack switch
     {
         OutgoingLacks.Microphone when view.Microphone.Name is { } name => new Words(
             $"Your microphone, {name}, is not connected or is turned off.",

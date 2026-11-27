@@ -1,0 +1,220 @@
+using System.Collections.Immutable;
+using TranslationPortal.Audio;
+using TranslationPortal.Clock;
+using TranslationPortal.Engines;
+using TranslationPortal.Settings;
+
+namespace TranslationPortal.Directions;
+
+/// <summary>One language's voices under the engine the window shows: the one in use, and the engine's default (G7, Composition Engines).</summary>
+internal sealed record LanguageVoices(Language Language, ImmutableArray<string> Voices, string InUse, string Default)
+{
+    public bool Equals(LanguageVoices? other) =>
+        other is not null && Language == other.Language && InUse == other.InUse && Default == other.Default
+        && Voices.SequenceEqual(other.Voices);
+
+    public override int GetHashCode() => HashCode.Combine(Language, InUse, Default, Voices.Length);
+}
+
+/// <summary>A sample being synthesized (<see cref="Playing"/> false) or played on the headphones.</summary>
+internal sealed record VoiceSampleView(Language Language, string Voice, bool Playing);
+
+/// <summary>
+/// A sample of a voice of <see cref="Engine"/> that could not play: refused or ended for what it <see cref="Lacked"/>, or
+/// failed with the engine's <see cref="Failure"/> sentence.
+/// </summary>
+internal sealed record VoiceSampleSetback(EngineName Engine, Language Language, string Voice, OutgoingLacks Lacked, string? Failure);
+
+/// <summary>
+/// The Voices view: for the effective engine, each language it offers with its voices; the sample in progress; and the
+/// latest sample of its voices that could not play, until the next sample is asked for.
+/// </summary>
+internal sealed record VoicesView(EngineName Engine, ImmutableArray<LanguageVoices> Languages, VoiceSampleView? Sample, VoiceSampleSetback? Setback)
+{
+    public bool Equals(VoicesView? other) =>
+        other is not null && Engine == other.Engine && Sample == other.Sample && Setback == other.Setback
+        && Languages.SequenceEqual(other.Languages);
+
+    public override int GetHashCode() => HashCode.Combine(Engine, Sample, Setback, Languages.Length);
+}
+
+/// <summary>
+/// Voice samples (G29: "Wherever the user chooses a voice, they can hear a sample of it in the headphones"). A sample is
+/// a <c>synthesize</c> of a fixed sentence in the voice's language, played on the headphones only, never on the virtual
+/// microphone and never with a monitor copy (the G6 entry). It is not an utterance: it has no transcript entry, no
+/// recent-conversation turn and no lag limit. Its synthesis runs off Directions' thread (R1), and the engine it asks
+/// is kept from release until that step ends, as an utterance stamped with it keeps it (the stamp entry). A new sample
+/// supersedes the one before: one still being synthesized is never played, one playing is stopped by its identifier.
+/// </summary>
+public sealed partial class DirectionsPart
+{
+    private readonly List<VoiceSample> samplesInSynthesis = [];
+    private readonly CancellationTokenSource samplesShutdown = new();
+    private VoiceSample? sample;
+    private VoiceSampleSetback? sampleSetback;
+
+    /// <summary>What a sample of a voice says in that voice's language: every word plain to its engine's voice (Composition Engines, T5).</summary>
+    public static string SampleSentence(Language language) => language switch
+    {
+        Language.English => "Hello, this is how I sound when I speak for you.",
+        Language.Japanese => "こんにちは、この声で話します。",
+        Language.MandarinChinese => "你好，我会用这个声音说话。",
+        _ => throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value."),
+    };
+
+    private IEnumerable<EngineName> SampledEngines() => samplesInSynthesis.Select(asked => asked.Engine.Name);
+
+    private VoicesView VoicesState()
+    {
+        var languages = ImmutableArray<LanguageVoices>.Empty;
+        if (engines.GetValueOrDefault(effectiveEngine) is { } engine)
+        {
+            var offered = engine.Languages;
+            languages = [.. Enum.GetValues<Language>().Where(offered.Contains).Select(language => new LanguageVoices(
+                language, [.. engine.Voices(language)], UtteranceStamp.VoiceInUse(document!, engine, language), engine.DefaultVoice(language)))];
+        }
+
+        return new VoicesView(
+            effectiveEngine,
+            languages,
+            sample is { } current ? new VoiceSampleView(current.Language, current.Voice, current.ClipId is not null) : null,
+            // A setback about another engine's voice, which the view no longer lists, would be said in this engine's words.
+            sampleSetback?.Engine == effectiveEngine ? sampleSetback : null);
+    }
+
+    private IntentAnswer SampleVoice(Intent intent)
+    {
+        if (intent.Arguments.Count != 3
+            || !EngineNames.TryParse(intent.Arguments.GetValueOrDefault("engine"), out var engineName)
+            || !LanguageNames.TryParse(intent.Arguments.GetValueOrDefault("language"), out var language)
+            || intent.Arguments.GetValueOrDefault("voice") is not { } voice)
+        {
+            return IntentAnswer.No("Choose a voice from the Voices view to hear a sample of it.");
+        }
+
+        // The page lists the effective engine's voices; a list it showed before another engine took effect is stale.
+        if (engineName != effectiveEngine || engines.GetValueOrDefault(effectiveEngine) is not { } engine)
+        {
+            return IntentAnswer.No($"{EngineWords(effectiveEngine)} is now the selected engine. Choose one of its voices to hear a sample.");
+        }
+
+        if (!engine.Languages.Contains(language) || !engine.Voices(language).Contains(voice))
+        {
+            return IntentAnswer.No($"{EngineWords(engineName)} offers no voice named \"{voice}\" for that language.");
+        }
+
+        var lacks = (engine.IsReady ? OutgoingLacks.None : OutgoingLacks.EngineNotReady)
+            | (headphones.IsPresent ? OutgoingLacks.None : OutgoingLacks.Headphones);
+        if (lacks != OutgoingLacks.None)
+        {
+            sampleSetback = new VoiceSampleSetback(engineName, language, voice, lacks, null);
+            Publish();
+            return IntentAnswer.No(OutgoingNeeds.Describe("A voice sample", lacks));
+        }
+
+        SupersedeSample();
+        sampleSetback = null;
+        var asked = new VoiceSample(engine, language, voice);
+        sample = asked;
+        samplesInSynthesis.Add(asked);
+        Task<StepResult<SynthesizedClip>> synthesis;
+        try
+        {
+            // A superseded sample's step is left to end, never abandoned: the local engine ends its host when an
+            // abandoned step does not answer at once, and the next utterance would then wait for the models to load.
+            synthesis = engine.Synthesize(SampleSentence(language), language, voice, samplesShutdown.Token);
+        }
+        catch (Exception thrown) when (thrown is not OutOfMemoryException)
+        {
+            synthesis = Task.FromException<StepResult<SynthesizedClip>>(thrown);
+        }
+
+        synthesis.ContinueWith(
+            ended => thread.Post(() => SampleSynthesized(asked, ended)),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        Publish();
+        return IntentAnswer.Yes;
+    }
+
+    private void SupersedeSample()
+    {
+        if (sample?.ClipId is { } playing)
+        {
+            router!.StopOnHeadphones(playing);
+        }
+
+        sample = null;
+    }
+
+    private void SampleSynthesized(VoiceSample asked, Task<StepResult<SynthesizedClip>> ended)
+    {
+        samplesInSynthesis.Remove(asked);
+        if (asked != sample)
+        {
+            return;
+        }
+
+        var result = ended.IsCompletedSuccessfully ? ended.Result : null;
+        var failure = result is null ? StepFailure.EngineStopped : result.Failure;
+        if (failure is null && result!.Value is not { Samples.Length: > 0, SampleRate: > 0 })
+        {
+            failure = StepFailure.EngineStopped;
+        }
+
+        if (failure is not null || !headphones.IsPresent)
+        {
+            sample = null;
+            sampleSetback = new VoiceSampleSetback(
+                asked.Engine.Name, asked.Language, asked.Voice, failure is null ? OutgoingLacks.Headphones : OutgoingLacks.None, failure?.Sentence);
+            Publish();
+            return;
+        }
+
+        var clip = result!.Value!;
+        var owner = new SampleClipOwner(this, asked);
+        asked.ClipId = clips.Take(owner);
+        Publish();
+        router!.PlayOnHeadphones(new Clip(asked.ClipId.Value, clip.Samples, clip.SampleRate, document!.OutgoingVoiceVolume));
+    }
+
+    private void SampleEnded(VoiceSample ended, ClipEnd end)
+    {
+        if (ended != sample)
+        {
+            return;
+        }
+
+        sample = null;
+        if (end == ClipEnd.LostWithEndpoint)
+        {
+            sampleSetback = new VoiceSampleSetback(ended.Engine.Name, ended.Language, ended.Voice, OutgoingLacks.Headphones, null);
+        }
+
+        Publish();
+    }
+
+    private static string EngineWords(EngineName engine) => engine.IsLocal() ? "The local engine" : "Gemini";
+
+    private sealed class VoiceSample(IEngine engine, Language language, string voice)
+    {
+        public IEngine Engine { get; } = engine;
+
+        public Language Language { get; } = language;
+
+        public string Voice { get; } = voice;
+
+        /// <summary>Its clip's identifier once handed to the headphones.</summary>
+        public long? ClipId { get; set; }
+    }
+
+    private sealed class SampleClipOwner(DirectionsPart part, VoiceSample owned) : IClipOwner
+    {
+        public void ClipStarted(long clipId, Instant at)
+        {
+        }
+
+        public void ClipEnded(long clipId, ClipEnd end) => part.SampleEnded(owned, end);
+    }
+}

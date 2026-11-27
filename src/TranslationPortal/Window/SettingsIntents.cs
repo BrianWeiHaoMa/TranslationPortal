@@ -14,8 +14,9 @@ internal sealed class SettingsIntents : IDisposable
     private readonly BlockingCollection<RequestedSave> requests = new();
     private readonly Thread worker;
 
-    public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions)
+    public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions, IEnumerable<IEngine> engines)
     {
+        var catalogues = engines.ToDictionary(engine => engine.Name);
         handlers = new(StringComparer.Ordinal)
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
@@ -26,6 +27,7 @@ internal sealed class SettingsIntents : IDisposable
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
+            [VoiceMessages.ChooseVoiceName] = intent => ChooseVoice(intent, settings, catalogues, directions),
         };
         RegisterSettingsAppliedByDirections(settings, directions);
         // File writes and their answers must make progress even when thread-pool work is backed up.
@@ -109,6 +111,34 @@ internal sealed class SettingsIntents : IDisposable
 
         var result = settings.ChooseEngine(engine);
         return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
+    }
+
+    private static IntentAnswer ChooseVoice(
+        Intent intent, SettingsStore settings, IReadOnlyDictionary<EngineName, IEngine> catalogues, DirectionsPart directions)
+    {
+        if (intent.Arguments.Count != 3
+            || !EngineNames.TryParse(intent.Arguments.GetValueOrDefault("engine"), out var engineName)
+            || !LanguageNames.TryParse(intent.Arguments.GetValueOrDefault("language"), out var language)
+            || intent.Arguments.GetValueOrDefault("voice") is not { } voice)
+        {
+            return IntentAnswer.No("Choose a voice from the Voices view. The change was not saved.");
+        }
+
+        // The slot is the engine whose list the page showed; only a voice that engine offers for the language is saved (G7).
+        if (!catalogues.TryGetValue(engineName, out var engine) || !engine.Languages.Contains(language) || !engine.Voices(language).Contains(voice))
+        {
+            return IntentAnswer.No($"That engine offers no voice named \"{voice}\" for {WindowMessages.LanguageLabel(language)}. The change was not saved.");
+        }
+
+        var result = settings.ChooseVoice(engineName, language, voice);
+        if (!result.IsSaved)
+        {
+            return IntentAnswer.No(result.Reason!);
+        }
+
+        directions.Drained().GetAwaiter().GetResult();
+        // The view marks the voice in use; a success banner could move another control while the user clicks it.
+        return IntentAnswer.Yes;
     }
 
     private static IntentAnswer ClearHotkey(Intent intent, SettingsStore settings)

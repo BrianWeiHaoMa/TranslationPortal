@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="outgoing.css">
 <link rel="stylesheet" href="general.css">
 <link rel="stylesheet" href="hotkeys.css">
+<link rel="stylesheet" href="voices.css">
 </head>
 <body>
 <div class="window">
@@ -44,6 +45,7 @@
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
       <button type="button" class="button" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view">Hotkeys &amp; sounds</button>
+      <button type="button" class="button" id="nav-voices" data-view="voices-view" aria-controls="voices-view">Voices</button>
       <button type="button" class="button" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
@@ -268,6 +270,18 @@
           <p class="hotkeys-hint" id="mode-sounds-hint">The sounds for entering translating, pass-through and off. The warning and the failure sound always play.</p>
         </section>
       </section>
+      <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="voices-title" hidden>
+        <h1 id="voices-title">Voices</h1>
+        <div class="voice-sample-feedback" role="status">
+          <p id="voice-sample-status" hidden></p>
+          <div class="refusal" id="voice-sample-setback" hidden>
+            <strong id="voice-sample-setback-title"></strong>
+            <ul class="lacks" id="voice-sample-setback-items"></ul>
+          </div>
+          <p class="refusal" id="voice-sample-refusal" hidden></p>
+        </div>
+        <div class="voice-languages" id="voice-languages"></div>
+      </section>
       <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
         <h1 id="general-title">General</h1>
         <section class="general-card" aria-labelledby="recent-conversation-title">
@@ -305,6 +319,7 @@
 <script src="outgoing.js"></script>
 <script src="general.js"></script>
 <script src="hotkeys.js"></script>
+<script src="voices.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

@@ -61,6 +61,7 @@
   const outgoingSettings = makeOutgoingSettingsView(postIntent);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
+  const voices = makeVoicesView(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -240,7 +241,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -357,6 +358,7 @@
     const message = event.data;
     if (message.type === 'view') {
       showView(message);
+      voices.show(message.voices);
     } else if (message.type === 'answer') {
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
