@@ -12,21 +12,75 @@ public static partial class ReplyText
     /// <summary>
     /// <paramref name="reply"/> with each of misaki's inline forms, <c>[words](feature)</c>, replaced by its words: the
     /// feature too, in brackets, unless it is one misaki reads (a stress number, <c>/phonemes/</c> or <c>#flags#</c>, or
-    /// nothing), so no word of the reply is lost. Repeated until none is left, since removing one can join brackets
-    /// around it into another.
+    /// nothing), so no word of the reply is lost. A form counts as the voice front end sees it, after its normalization,
+    /// so "［words］（feature）" is one; brackets that make no form stay as written. Repeated until none is left, since
+    /// removing one can join brackets around it into another. A yen sign translated from Mandarin is written
+    /// <c>CN¥</c>, since the voice reads a bare one as yen and is not told the source language.
     /// </summary>
-    public static string Plain(string reply)
+    public static string Plain(string reply, string? from)
     {
-        var plain = reply;
-        for (var previous = ""; previous != plain;)
+        var written = from != "zh" ? reply : YenSign().Replace(reply, sign =>
+            SpokenNumbers.StartsWithYenAmount(EnglishFrontEnd.Normalized(reply[sign.Index..])) ? "CN¥" : sign.Value);
+        var units = Units(written);
+        for (Match form; (form = InlineForm().Match(Seen(units))).Success;)
         {
-            previous = plain;
-            plain = InlineForm().Replace(plain, form => Feature().IsMatch(form.Groups["feature"].Value)
-                ? form.Groups["words"].Value
-                : $"{form.Groups["words"].Value} ({form.Groups["feature"].Value})");
+            var words = Slice(units, form.Groups["words"].Index, form.Groups["words"].Length);
+            var feature = Slice(units, form.Groups["feature"].Index, form.Groups["feature"].Length);
+            List<(string Shown, string Seen)> plain = [.. words];
+            if (!Feature().IsMatch(EnglishFrontEnd.Normalized(Seen(feature))))
+            {
+                plain = [.. words, (" (", " ("), .. feature, (")", ")")];
+            }
+
+            units = [.. Slice(units, 0, form.Index), .. plain, .. Slice(units, form.Index + form.Length, Seen(units).Length - form.Index - form.Length)];
         }
 
-        return plain.Trim();
+        return string.Concat(units.Select(unit => unit.Shown)).Trim();
+    }
+
+    // Each character of the text as shown and as the front end sees it where that matters to a form: as its
+    // normalization when that holds a bracket or nothing, as an emoji the front end sets aside. Any other character is
+    // seen as shown, so the brackets stay as written wherever they make no form.
+    private static List<(string Shown, string Seen)> Units(string text)
+    {
+        List<(string Shown, string Seen)> units = [];
+        for (var at = 0; at < text.Length; at += units[^1].Shown.Length)
+        {
+            var shown = char.IsSurrogatePair(text, at) ? text.Substring(at, 2) : text[at].ToString();
+            var seen = char.IsSurrogate(shown[0]) && shown.Length == 1 ? shown : EnglishFrontEnd.Normalized(shown);
+            units.Add((shown, seen.Length == 0 || seen.AsSpan().IndexOfAny("[]()") >= 0 ? seen : shown));
+        }
+
+        return units;
+    }
+
+    private static string Seen(List<(string Shown, string Seen)> units) => string.Concat(units.Select(unit => unit.Seen));
+
+    // The units covering seen characters [start, start + length): a unit only partly covered is cut to its seen part, and
+    // one seen as nothing is kept at either end, so only one between a form's halves goes with the form.
+    private static List<(string Shown, string Seen)> Slice(List<(string Shown, string Seen)> units, int start, int length)
+    {
+        List<(string Shown, string Seen)> slice = [];
+        var end = start + length;
+        var at = 0;
+        foreach (var (shown, seen) in units)
+        {
+            var first = Math.Max(start, at);
+            var last = Math.Min(end, at + seen.Length);
+            if (seen.Length == 0 ? at >= start && at <= end : first == at && last == at + seen.Length)
+            {
+                slice.Add((shown, seen));
+            }
+            else if (last > first)
+            {
+                var part = seen[(first - at)..(last - at)];
+                slice.Add((part, part));
+            }
+
+            at += seen.Length;
+        }
+
+        return slice;
     }
 
     // misaki's link pattern, as MisakiSharp's English front end matches it.
@@ -37,4 +91,8 @@ public static partial class ReplyText
     // phonemes, number flags; it drops any other feature silently.
     [GeneratedRegex(@"^(?:[+-]?\d+|[+-]?0\.5|/.*/|#.*#|\s*)$")]
     private static partial Regex Feature();
+
+    // A yen sign, or its full-width form, not already written as yen or yuan.
+    [GeneratedRegex(@"(?<!CN|JP)[¥￥]", RegexOptions.IgnoreCase)]
+    private static partial Regex YenSign();
 }

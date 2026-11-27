@@ -46,13 +46,19 @@ public sealed partial class EnglishFrontEnd
             return null;
         }
 
-        // Compatibility forms as the characters they stand for ("𝟚" is "2", "½" is "1⁄2", and "1½" is "1 1⁄2", not "11⁄2");
-        // then what lies outside the Basic Multilingual Plane, emoji above all, is set aside, as the front end cannot take a
-        // character in two halves.
-        var whole = FractionAfterDigit().Replace(text, " ");
-        var plain = new string([.. whole.Normalize(NormalizationForm.FormKC).Where(symbol => !char.IsSurrogate(symbol))]);
-        var phonemes = dialect.Phonemize(SpokenNumbers.English(plain)).Phonemes;
+        var phonemes = dialect.Phonemize(SpokenNumbers.English(Normalized(text))).Phonemes;
         return phonemes.Contains(Unknown, StringComparison.Ordinal) ? null : phonemes;
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> as the front end reads it: compatibility forms as the characters they stand for ("𝟚" is "2",
+    /// "½" is "1⁄2", and "1½" is "1 1⁄2", not "11⁄2"); then what lies outside the Basic Multilingual Plane, emoji above all,
+    /// set aside, as the front end cannot take a character in two halves.
+    /// </summary>
+    internal static string Normalized(string text)
+    {
+        var whole = FractionAfterDigit().Replace(text, " ");
+        return new string([.. whole.Normalize(NormalizationForm.FormKC).Where(symbol => !char.IsSurrogate(symbol))]);
     }
 
     // Between a digit and one of Unicode's fraction characters.

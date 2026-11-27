@@ -97,7 +97,7 @@ internal sealed class HostTranslation : IDisposable
             null => new(request.Id, Cause: EngineHostWire.Causes.StepFailed),
             { Ended: false } => new(request.Id, Cause: EngineHostWire.Causes.ReplyUnended),
             // A reply of punctuation alone holds no words to speak.
-            { Text: var text } => ReplyText.Plain(text) is var plain && plain.Any(char.IsLetterOrDigit)
+            { Text: var text } => ReplyText.Plain(text, request.From) is var plain && plain.Any(char.IsLetterOrDigit)
                 ? new(request.Id, Text: plain)
                 : new(request.Id, Cause: EngineHostWire.Causes.StepFailed),
         };

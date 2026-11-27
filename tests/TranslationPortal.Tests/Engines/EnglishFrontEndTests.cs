@@ -42,6 +42,12 @@ public sealed class EnglishFrontEndTests
     [InlineData("Wait 1½ minutes.", "Wait one and one half minutes.")]
     [InlineData("Ping the 𝟚nd spot.", "Ping the second spot.")]
     [InlineData("Take #1.", "Take number one.")]
+    [InlineData("It costs ¥500 or 5 yen.", "It costs five hundred yen or five yen.")]
+    [InlineData("It costs ￥500.", "It costs five hundred yen.")]
+    [InlineData("It costs CN¥500.", "It costs five hundred yuan.")]
+    [InlineData("Temperature is 30°C today.", "Temperature is thirty degrees Celsius today.")]
+    [InlineData("Temperature is 30℃, or 86℉.", "Temperature is thirty degrees Celsius, or eighty-six degrees Fahrenheit.")]
+    [InlineData("Turn 90° left.", "Turn ninety degrees left.")]
     public void Numbers_are_spoken_as_the_words_they_stand_for(string text, string words)
     {
         Assert.Equal(FrontEnd.Phonemes(words, "af_heart"), FrontEnd.Phonemes(text, "af_heart"));

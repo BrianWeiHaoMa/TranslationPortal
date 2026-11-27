@@ -13,6 +13,8 @@ public sealed class EngineHostTranslationTests
 {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
 
+    private static readonly Lazy<EnglishFrontEnd> FrontEnd = new(EnglishFrontEnd.Load);
+
     private static readonly EngineHostRequest Request = new(
         1, EngineHostWire.Translate, Text: "まだ探している", From: "ja", To: "en",
         Context: "My friend ミカ is always called Captain M in English.",
@@ -90,8 +92,39 @@ public sealed class EngineHostTranslationTests
     [InlineData("Move [left](then right).", "Move left (then right).")]
     [InlineData("[It](0.5) is [here]().", "It is here.")]
     [InlineData("Meet at [spawn](2.5) minutes.", "Meet at spawn (2.5) minutes.")]
+    // Forms the voice front end's normalization makes: full-width and small brackets, a parenthesized digit, and an emoji
+    // it sets aside between the two halves.
+    [InlineData("Say ［hello］（/kˈæt/） now.", "Say hello now.")]
+    [InlineData("Say [hello]﹙/kˈæt/﹚ now.", "Say hello now.")]
+    [InlineData("Say ［hello］⑴ now.", "Say hello now.")]
+    [InlineData("Say [hello]😀(/kˈæt/) now.", "Say hello now.")]
+    [InlineData("Go ［left］（then right）.", "Go left (then right).")]
+    // Full-width brackets that make no form stay as written.
+    [InlineData("東京（とうきょう）と［注］です。", "東京（とうきょう）と［注］です。")]
     public void A_reply_holding_the_voice_front_ends_inline_forms_keeps_their_words_and_none_of_the_forms(string reply, string returned) =>
-        Assert.Equal(returned, ReplyText.Plain(reply));
+        Assert.Equal(returned, ReplyText.Plain(reply, "ja"));
+
+    [Theory]
+    [InlineData("Say ［hello］（/kˈæt/） now.", "Say hello now.")]
+    [InlineData("Say ［hello］⑴ now.", "Say hello now.")]
+    [InlineData("Say [hello]😀(/kˈæt/) now.", "Say hello now.")]
+    [InlineData("Go ［left］（then right）.", "Go left (then right).")]
+    public void The_voice_front_end_says_the_words_of_what_the_reply_code_returns_and_no_control(string reply, string words)
+    {
+        var frontEnd = FrontEnd.Value;
+
+        Assert.Equal(frontEnd.Phonemes(words, "af_heart"), frontEnd.Phonemes(ReplyText.Plain(reply, "ja"), "af_heart"));
+    }
+
+    // "¥" is yen in Japanese and yuan in Mandarin; the voice is not told the source language, so the text says which.
+    [Theory]
+    [InlineData("It costs ¥500 or ￥20.", "zh", "It costs CN¥500 or CN¥20.")]
+    [InlineData("It costs ¥500 or ￥20.", "ja", "It costs ¥500 or ￥20.")]
+    [InlineData("The ¥ sign.", "zh", "The ¥ sign.")]
+    [InlineData("Pay ¥𝟚 or ¥½.", "zh", "Pay CN¥𝟚 or CN¥½.")]
+    [InlineData("Pay JP¥500 or CN¥20.", "zh", "Pay JP¥500 or CN¥20.")]
+    public void A_yen_sign_from_mandarin_is_written_as_yuan(string reply, string from, string returned) =>
+        Assert.Equal(returned, ReplyText.Plain(reply, from));
 
     [Fact]
     public async Task A_translation_model_that_is_not_a_model_fails_the_load_and_the_translation_after_it()

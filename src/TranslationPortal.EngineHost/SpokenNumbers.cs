@@ -22,13 +22,19 @@ public static partial class SpokenNumbers
     private static readonly (long Size, string Name)[] Scales =
         [(1_000_000_000_000, "trillion"), (1_000_000_000, "billion"), (1_000_000, "million"), (1_000, "thousand")];
 
-    // Each currency's unit and hundredth, singular then plural.
-    private static readonly Dictionary<char, (string One, string Many, string Hundredth, string Hundredths)> Currencies = new()
+    // Each currency's unit and hundredth, singular then plural; a currency whose hundredths go unnamed in speech reads its
+    // decimals as a number. A bare "¥" is yen: translation from Mandarin writes yuan as "CN¥".
+    private static readonly Dictionary<string, (string One, string Many, string? Hundredth, string? Hundredths)> Currencies = new()
     {
-        ['$'] = ("dollar", "dollars", "cent", "cents"),
-        ['£'] = ("pound", "pounds", "penny", "pence"),
-        ['€'] = ("euro", "euros", "cent", "cents"),
+        ["$"] = ("dollar", "dollars", "cent", "cents"),
+        ["£"] = ("pound", "pounds", "penny", "pence"),
+        ["€"] = ("euro", "euros", "cent", "cents"),
+        ["¥"] = ("yen", "yen", null, null),
+        ["JP¥"] = ("yen", "yen", null, null),
+        ["CN¥"] = ("yuan", "yuan", null, null),
     };
+
+    private static readonly Dictionary<string, string> TemperatureScales = new() { ["C"] = "Celsius", ["F"] = "Fahrenheit" };
 
     private static readonly Dictionary<string, string> IrregularOrdinals = new()
     {
@@ -44,9 +50,10 @@ public static partial class SpokenNumbers
     /// <summary>
     /// <paramref name="text"/> with every number in words: whole numbers with or without thousands separators, a sign,
     /// decimals with or without a whole part, ordinals ("3rd") and percentages, in any script's decimal digits, full-width
-    /// ones included; an amount after a currency sign, with its unit; a fraction ("1⁄2", as "½" normalizes, is "one
-    /// half"; "1 1⁄2" is "one and one half"); and the signs between or before numbers that would otherwise go unsaid ("1/2" is "one slash two", "2×" is
-    /// "two times", "#1" is "number one"). A number touching letters is set apart from them by spaces.
+    /// ones included; an amount after a currency sign, with its unit; degrees, with a temperature scale after them; a
+    /// fraction ("1⁄2", as "½" normalizes, is "one half"; "1 1⁄2" is "one and one half"); and the signs between or before
+    /// numbers that would otherwise go unsaid ("1/2" is "one slash two", "2×" is "two times", "#1" is "number one"). A
+    /// number touching letters, or a number after it, is set apart by spaces.
     /// </summary>
     public static string English(string text)
     {
@@ -60,10 +67,14 @@ public static partial class SpokenNumbers
             var words = Words(number);
             var before = number.Index > 0 && char.IsLetter(said[number.Index - 1]) ? " " : "";
             var end = number.Index + number.Length;
-            var after = end < said.Length && char.IsLetter(said[end]) ? " " : "";
+            var after = end < said.Length && char.IsLetterOrDigit(said[end]) ? " " : "";
             return before + words + after;
         });
     }
+
+    /// <summary>Whether <paramref name="text"/> starts with an amount after a bare yen sign, which this routine reads as yen.</summary>
+    internal static bool StartsWithYenAmount(string text) =>
+        Number().Match(text) is { Success: true, Index: 0 } number && number.Groups["currency"].Value == "¥";
 
     private static string Words(Match number) =>
         number.Groups["currency"].Success ? Amount(number, Spoken(number)) : Spoken(number);
@@ -98,6 +109,12 @@ public static partial class SpokenNumbers
             spoken = Ordinal(spoken);
         }
 
+        if (number.Groups["degrees"].Success)
+        {
+            spoken += spoken == "one" ? " degree" : " degrees";
+            return number.Groups["scale"].Success ? spoken + " " + TemperatureScales[number.Groups["scale"].Value.ToUpperInvariant()] : spoken;
+        }
+
         return number.Groups["percent"].Success ? spoken + " percent" : spoken;
     }
 
@@ -105,11 +122,12 @@ public static partial class SpokenNumbers
     // it is read, then the unit.
     private static string Amount(Match number, string spoken)
     {
-        var (one, many, hundredth, hundredths) = Currencies[number.Groups["currency"].Value[0]];
+        var (one, many, hundredth, hundredths) = Currencies[number.Groups["currency"].Value.ToUpperInvariant()];
         var sign = number.Groups["sign"].Success ? "minus " : "";
         var whole = Ascii(number.Groups["whole"].Value.Replace(",", "", StringComparison.Ordinal));
         var fraction = Ascii(number.Groups["fraction"].Value);
-        if (fraction.Length != 2 || whole.Length == 0 || !long.TryParse(whole, NumberStyles.None, CultureInfo.InvariantCulture, out var units))
+        if (hundredth is null || hundredths is null || fraction.Length != 2 || whole.Length == 0 ||
+            !long.TryParse(whole, NumberStyles.None, CultureInfo.InvariantCulture, out var units))
         {
             return spoken + " " + (spoken == "one" ? one : many);
         }
@@ -190,8 +208,8 @@ public static partial class SpokenNumbers
     // A sign, hyphen-minus or minus, only where it cannot be a hyphen or a range: at the start or after a space or an
     // opening bracket. A decimal without a whole part only where a word cannot end before its point.
     [GeneratedRegex(
-        @"(?<sign>(?<=^|[\s(\[])[-−])?(?<currency>[$£€])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−])\.(?<fraction>\d+))" +
-        @"(?:(?<ordinal>st|nd|rd|th)(?!\p{L}))?(?<percent>%)?",
+        @"(?<sign>(?<=^|[\s(\[])[-−])?(?<currency>(?:CN|JP)?¥|[$£€])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−$£€¥])\.(?<fraction>\d+))" +
+        @"(?:(?<ordinal>st|nd|rd|th)(?!\p{L}))?(?:(?<percent>%)|\s?(?<degrees>°)(?:(?<scale>[CF])(?!\p{L}))?)?",
         RegexOptions.IgnoreCase)]
     private static partial Regex Number();
 
