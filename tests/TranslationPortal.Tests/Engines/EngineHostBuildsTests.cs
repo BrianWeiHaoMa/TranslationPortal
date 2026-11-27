@@ -88,6 +88,106 @@ public sealed class EngineHostBuildsTests
         Assert.False(local.Engine.HostBuilds.CardAllowed);
     }
 
+    [Fact]
+    public async Task A_host_ended_from_outside_before_answering_a_card_load_is_followed_by_the_cpu_builds_in_the_same_prepare_for_the_rest_of_the_run()
+    {
+        using var local = new RealLocalEngine();
+        Task<StepFailure?> preparing;
+        Task<StepResult<string>> waiting;
+        int tried;
+        using (var held = new HeldModelFile(local.Models.RecognitionModelPath!))
+        {
+            preparing = local.Engine.Prepare(CancellationToken.None);
+            // The host allowed the card waits inside its open of the model, so its load cannot be answered.
+            Assert.True(held.Opened(Generous));
+            tried = RealLocalEngine.OneHost();
+            Assert.Contains(ModulesOf(tried), module => In(module, WhisperCudaBuild));
+            // A step arriving during the load waits for it.
+            waiting = local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None);
+            using (var process = Process.GetProcessById(tried))
+            {
+                process.Kill();
+            }
+
+            Assert.True(RealLocalEngine.Ends(tried, Generous));
+            Assert.False(preparing.IsCompleted);
+        }
+
+        // S10: its end is the card failing; the CPU builds load inside the same Prepare, and no step fails for it.
+        Assert.Null(await preparing.WaitAsync(Generous));
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
+        Assert.Equal(FailureCause.NoSpeech, (await waiting.WaitAsync(Generous)).Failure?.Cause);
+        var serving = RealLocalEngine.OneHost(not: tried);
+        AssertUntried(serving);
+
+        // Composition Engines: an exit fails every step its host held; the CPU builds that follow rescue none. Silence
+        // was answered without computing, so the host is idle here.
+        var idle = RealLocalEngine.ComputedBy(serving);
+        var holding = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, CancellationToken.None);
+        RealLocalEngine.WaitUntilComputing(serving, idle);
+        using (var process = Process.GetProcessById(serving))
+        {
+            process.Kill();
+        }
+
+        Assert.Equal(StepFailure.EngineStopped, (await holding.WaitAsync(Generous)).Failure);
+        var replacement = RealLocalEngine.OneHost(not: serving);
+        await AssertServes(local);
+        AssertUntried(replacement);
+
+        // For the rest of the run: the host loaded once removed models are present again stays on the CPU builds too.
+        Assert.True(await local.Engine.RemoveModelsAsync().WaitAsync(Generous));
+        Assert.True(local.Models.StartDownload());
+        Assert.True(SpinWait.SpinUntil(() => local.Engine.IsReady, Generous));
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        AssertUntried(RealLocalEngine.OneHost(not: replacement));
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
+    }
+
+    [Fact]
+    public async Task A_removal_that_ends_a_held_card_load_settles_nothing_and_the_next_load_tries_the_card_again()
+    {
+        using var local = new RealLocalEngine();
+        Task<StepFailure?> preparing;
+        Task<bool> removing;
+        using (var held = new HeldModelFile(local.Models.RecognitionModelPath!))
+        {
+            preparing = local.Engine.Prepare(CancellationToken.None);
+            Assert.True(held.Opened(Generous));
+            var tried = RealLocalEngine.OneHost();
+            removing = local.Engine.RemoveModelsAsync();
+            Assert.True(RealLocalEngine.Ends(tried, Generous));
+        }
+
+        Assert.True(await removing.WaitAsync(Generous));
+        Assert.NotNull(await preparing.WaitAsync(Generous));
+        Assert.True(local.Engine.HostBuilds.CardAllowed);
+
+        Assert.True(local.Models.StartDownload());
+        Assert.True(SpinWait.SpinUntil(() => local.Engine.IsReady, Generous));
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        // Only a load that tried the card settles the CPU builds, by its answer here.
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
+        AssertUntried(RealLocalEngine.OneHost());
+    }
+
+    [Fact]
+    public async Task A_shutdown_that_ends_a_held_card_load_settles_nothing()
+    {
+        using var local = new RealLocalEngine();
+        using var held = new HeldModelFile(local.Models.RecognitionModelPath!);
+        var preparing = local.Engine.Prepare(CancellationToken.None);
+        Assert.True(held.Opened(Generous));
+        var tried = RealLocalEngine.OneHost();
+
+        local.Engine.Shutdown();
+
+        Assert.True(RealLocalEngine.Ends(tried, Generous));
+        Assert.Equal(StepFailure.EngineStopped, await preparing.WaitAsync(Generous));
+        Assert.True(local.Engine.HostBuilds.CardAllowed);
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
     private static async Task AssertServes(RealLocalEngine local)
     {
         var heard = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);

@@ -171,7 +171,7 @@ internal sealed class LocalEngineHost
         }
 
         // Loaded or still loading, it is killed; its exit fails every step it held.
-        ending?.Kill();
+        ending?.End();
         ending?.Ended.Wait(ExitWait);
     }
 
@@ -192,7 +192,7 @@ internal sealed class LocalEngineHost
 
         foreach (var host in ending)
         {
-            host.Kill();
+            host.End();
         }
 
         await Task.WhenAny(Task.WhenAll(ending.Select(host => host.Ended)), Task.Delay(ExitWait)).ConfigureAwait(false);
@@ -282,7 +282,7 @@ internal sealed class LocalEngineHost
                 NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
                 VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices),
             CancellationToken.None).ConfigureAwait(false);
-        if (answer is not null && host.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
+        if (host.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
         {
             return await LoadOnCpu(host).ConfigureAwait(false);
         }
@@ -293,21 +293,26 @@ internal sealed class LocalEngineHost
             return new Loaded(host, null);
         }
 
-        host.Kill();
+        host.End();
         return new Loaded(null, answer is null ? StepFailure.EngineStopped : CouldNotLoad);
     }
 
     /// <summary>
-    /// After a load with the card allowed answered that the card did not serve: the run settles on the CPU builds, that
-    /// host ends, and a host on the CPU builds loads in its place, within the same load. A library keeps the build it
-    /// first loaded for the life of its process, so the host that tried the card is not reused. A host this process had
-    /// already ended, by a removal or <see cref="Shutdown"/>, settles nothing.
+    /// After a load with the card allowed answered that the card did not serve, or its host exited before answering (a
+    /// CUDA error can end the process, S10): the run settles on the CPU builds, that host ends, and a host on the CPU
+    /// builds loads in its place, within the same load. A library keeps the build it first loaded for the life of its
+    /// process, so the host that tried the card is not reused. A host this process had already ended, by a removal,
+    /// <see cref="Shutdown"/> or an abandoned step's kill, settles nothing, and its load fails.
     /// </summary>
     private async Task<Loaded> LoadOnCpu(HostProcess tried)
     {
+        bool settled;
         lock (gate)
         {
-            if (current == tried)
+            // The run's one commit point: only an end this process did not cause is the card failing. A removal or
+            // shutdown that came after the host had already died does not undo that.
+            settled = !tried.EndedHere;
+            if (settled)
             {
                 builds.SettleOnCpu();
             }
@@ -315,12 +320,12 @@ internal sealed class LocalEngineHost
 
         // Ended first, so the two never hold the models, or the card's memory, at once. It stays current meanwhile, so a
         // removal or shutdown in between, which clears current, stops the replacement too.
-        tried.Kill();
+        tried.End();
         await Task.WhenAny(tried.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
         HostProcess? next;
         lock (gate)
         {
-            if (current != tried || shutDown || removing)
+            if (!settled || current != tried || shutDown || removing)
             {
                 return new Loaded(null, removing ? BeingRemoved : StepFailure.EngineStopped);
             }
@@ -388,7 +393,7 @@ internal sealed class LocalEngineHost
         _ = host.Send(new EngineHostRequest(id, EngineHostWire.Abandon));
         if (await Task.WhenAny(abandoned, grace).ConfigureAwait(false) != abandoned)
         {
-            host.Kill();
+            host.End();
             // Its exit handled, so the next step goes to the host that replaces it.
             await Task.WhenAny(host.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
         }
@@ -399,8 +404,9 @@ internal sealed class LocalEngineHost
         lock (gate)
         {
             // A host that was serving is replaced and loaded at once, so the next step does not wait for the load to start.
-            // One that exits while loading is not: that load fails, and the next step tries again. A removal clears
-            // current, so a host it ends is not replaced.
+            // One that exits while loading is not: that load ends on the CPU builds when the card was allowed and this
+            // process did not end it, and otherwise fails, and the next step tries again. A removal clears current, so a
+            // host it ends is not replaced.
             if (!shutDown && host.Serving && current == host)
             {
                 loading = StartLoad();
@@ -433,6 +439,7 @@ internal sealed class LocalEngineHost
         private readonly object writing = new();
         private readonly TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private bool hasExited;
+        private bool endedHere;
 
         private HostProcess(Process process, Action<HostProcess> exited)
         {
@@ -519,7 +526,30 @@ internal sealed class LocalEngineHost
             return answer.Task;
         }
 
-        internal void Kill()
+        /// <summary>Was ended by this process (<see cref="End"/>) before it had exited, so its exit says nothing of the card.</summary>
+        internal bool EndedHere
+        {
+            get
+            {
+                lock (held)
+                {
+                    return endedHere;
+                }
+            }
+        }
+
+        /// <summary>Ends the process on this process's own account: a removal, a shutdown, an abandoned step, a failed load.</summary>
+        internal void End()
+        {
+            lock (held)
+            {
+                endedHere |= !hasExited;
+            }
+
+            Kill();
+        }
+
+        private void Kill()
         {
             try
             {

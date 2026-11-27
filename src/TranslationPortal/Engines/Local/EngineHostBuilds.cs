@@ -20,9 +20,9 @@ internal sealed class EngineHostBuilds
 
     /// <summary>
     /// Whether a load answered <paramref name="answer"/> served on the card: recognition, and translation when it was
-    /// asked to load, each on the CUDA 12 build. A failed load did not.
+    /// asked to load, each on the CUDA 12 build. A failed load did not, nor one whose host exited before answering (null).
     /// </summary>
-    internal static bool ServedOnCard(EngineHostAnswer answer, bool translationAsked) =>
-        answer.Cause is null && answer.RecognitionBuild == EngineHostWire.Builds.Card
+    internal static bool ServedOnCard(EngineHostAnswer? answer, bool translationAsked) =>
+        answer is { Cause: null } && answer.RecognitionBuild == EngineHostWire.Builds.Card
         && (!translationAsked || answer.TranslationBuild == EngineHostWire.Builds.Card);
 }
