@@ -8,8 +8,8 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.EngineHost;
 
 /// <summary>
-/// The translation model, Hy-MT2 through LLamaSharp's CPU build of llama.cpp (P3, Foundations Local inference), loaded
-/// once with one context of <see cref="ContextLength"/> tokens. A request is the whole prompt or nothing: one whose
+/// The translation model, Hy-MT2 through the build of llama.cpp <see cref="HostBuilds"/> chose (P3, Foundations Local
+/// inference), loaded once with one context of <see cref="ContextLength"/> tokens. A request is the whole prompt or nothing: one whose
 /// prompt and reply allowance exceed the context fails, and the context is cleared before each, so nothing is ever
 /// shifted out (Composition Engines). The reply is bounded and an abandon stops the model between its computations.
 /// </summary>
@@ -47,14 +47,18 @@ internal sealed class HostTranslation : IDisposable
     [return: MarshalAs(UnmanagedType.I1)]
     private delegate bool AbortCallback(IntPtr data);
 
-    /// <summary>Loads the model at <paramref name="path"/> on the CPU with its context; throws when it cannot.</summary>
+    /// <summary>
+    /// Loads the model at <paramref name="path"/> with its context, on the card when the CUDA build serves; throws when it
+    /// cannot.
+    /// </summary>
     internal static HostTranslation Load(string path)
     {
         var threads = Math.Max(1, Environment.ProcessorCount / 2);
         var parameters = new ModelParams(path)
         {
             ContextSize = ContextLength,
-            GpuLayerCount = 0,
+            // Every layer onto the card when llama.cpp's CUDA build serves; a CPU build ignores it.
+            GpuLayerCount = -1,
             Threads = threads,
             BatchThreads = threads,
         };

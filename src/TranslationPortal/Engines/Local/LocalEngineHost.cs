@@ -32,6 +32,7 @@ internal sealed class LocalEngineHost
     private readonly LocalVoiceFiles? voice;
     private readonly Action contain;
     private readonly TimeSpan abandonGrace;
+    private readonly EngineHostBuilds builds = new();
     private readonly object gate = new();
     private Task<Loaded>? loading;
     private HostProcess? current;
@@ -59,6 +60,9 @@ internal sealed class LocalEngineHost
         this.contain = contain;
         this.abandonGrace = abandonGrace ?? DefaultAbandonGrace;
     }
+
+    /// <summary>The run's memory of which builds its hosts load.</summary>
+    internal EngineHostBuilds Builds => builds;
 
     /// <summary>Ends once a host has loaded the models (null), or in the load's failure.</summary>
     internal async Task<StepFailure?> Prepare(CancellationToken abandon) => (await Load(abandon).ConfigureAwait(false)).Failure;
@@ -237,7 +241,10 @@ internal sealed class LocalEngineHost
     }
 
     // Under the gate.
-    private Task<Loaded> StartLoad()
+    private Task<Loaded> StartLoad() => StartHost() is { } host ? Task.Run(() => LoadOn(host)) : Task.FromResult(new Loaded(null, CouldNotStart));
+
+    // Under the gate. Null when the host could not start.
+    private HostProcess? StartHost()
     {
         HostProcess host;
         try
@@ -248,11 +255,11 @@ internal sealed class LocalEngineHost
                 contained = true;
             }
 
-            host = HostProcess.Start(hostPath, OnExited);
+            host = HostProcess.Start(hostPath, builds.HostArguments, builds.CardAllowed, OnExited);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
-            return Task.FromResult(new Loaded(null, CouldNotStart));
+            return null;
         }
 
         current = host;
@@ -265,8 +272,7 @@ internal sealed class LocalEngineHost
                 live.Remove(host);
             }
         }, CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
-        // Written to the host outside the gate.
-        return Task.Run(() => LoadOn(host));
+        return host;
     }
 
     private async Task<Loaded> LoadOn(HostProcess host)
@@ -276,6 +282,11 @@ internal sealed class LocalEngineHost
                 NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
                 VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices),
             CancellationToken.None).ConfigureAwait(false);
+        if (answer is not null && host.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
+        {
+            return await LoadOnCpu(host).ConfigureAwait(false);
+        }
+
         if (answer is { Cause: null })
         {
             host.Serving = true;
@@ -284,6 +295,40 @@ internal sealed class LocalEngineHost
 
         host.Kill();
         return new Loaded(null, answer is null ? StepFailure.EngineStopped : CouldNotLoad);
+    }
+
+    /// <summary>
+    /// After a load with the card allowed answered that the card did not serve: the run settles on the CPU builds, that
+    /// host ends, and a host on the CPU builds loads in its place, within the same load. A library keeps the build it
+    /// first loaded for the life of its process, so the host that tried the card is not reused. A host this process had
+    /// already ended, by a removal or <see cref="Shutdown"/>, settles nothing.
+    /// </summary>
+    private async Task<Loaded> LoadOnCpu(HostProcess tried)
+    {
+        lock (gate)
+        {
+            if (current == tried)
+            {
+                builds.SettleOnCpu();
+            }
+        }
+
+        // Ended first, so the two never hold the models, or the card's memory, at once. It stays current meanwhile, so a
+        // removal or shutdown in between, which clears current, stops the replacement too.
+        tried.Kill();
+        await Task.WhenAny(tried.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
+        HostProcess? next;
+        lock (gate)
+        {
+            if (current != tried || shutDown || removing)
+            {
+                return new Loaded(null, removing ? BeingRemoved : StepFailure.EngineStopped);
+            }
+
+            next = StartHost();
+        }
+
+        return next is null ? new Loaded(null, CouldNotStart) : await LoadOn(next).ConfigureAwait(false);
     }
 
     /// <summary>Whether <paramref name="request"/> was sent, and its answer: null once the host has exited without one.</summary>
@@ -401,6 +446,9 @@ internal sealed class LocalEngineHost
         /// <summary>Has loaded the models.</summary>
         internal volatile bool Serving;
 
+        /// <summary>Was started with the card allowed.</summary>
+        internal bool CardAllowed { get; private init; }
+
         internal bool HasExited
         {
             get
@@ -412,9 +460,9 @@ internal sealed class LocalEngineHost
             }
         }
 
-        internal static HostProcess Start(string path, Action<HostProcess> exited)
+        internal static HostProcess Start(string path, IReadOnlyList<string> arguments, bool cardAllowed, Action<HostProcess> exited)
         {
-            var start = new ProcessStartInfo(path)
+            var start = new ProcessStartInfo(path, arguments)
             {
                 UseShellExecute = false,
                 RedirectStandardInput = true,
@@ -426,7 +474,7 @@ internal sealed class LocalEngineHost
                 WorkingDirectory = Path.GetDirectoryName(path),
             };
             var process = Process.Start(start) ?? throw new InvalidOperationException("The engine host did not start.");
-            var host = new HostProcess(process, exited);
+            var host = new HostProcess(process, exited) { CardAllowed = cardAllowed };
             // Read and dropped, so a full error pipe never stops the host; nothing of it is kept (R4).
             process.ErrorDataReceived += (_, _) => { };
             process.BeginErrorReadLine();

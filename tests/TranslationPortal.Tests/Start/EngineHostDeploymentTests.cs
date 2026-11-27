@@ -272,8 +272,9 @@ public sealed class EngineHostDeploymentTests
         // The translation model loaded too, through a llama.cpp CPU build in the folder.
         var llama = Assert.Single(modules, module => string.Equals(module.ModuleName, "llama.dll", StringComparison.OrdinalIgnoreCase));
         Assert.StartsWith(Path.Combine(folder, "runtimes", "win-x64", "native") + Path.DirectorySeparatorChar, llama.FileName, StringComparison.OrdinalIgnoreCase);
-        // With the CUDA 12 builds beside them, both libraries still loaded their CPU builds, and nothing of a CUDA build or
-        // NVIDIA's: choosing the card is not yet built, and nothing would fall back to the CPU if it failed.
+        // The first host tried the card, which cannot serve here; the host serving in its place loaded only the CPU
+        // builds, nothing of a CUDA build or NVIDIA's, and the run keeps to them.
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
         Assert.DoesNotContain(modules, module =>
             module.FileName.StartsWith(Path.Combine(folder, WhisperCudaBuild) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
             || module.FileName.StartsWith(Path.Combine(folder, LlamaCudaBuild) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)

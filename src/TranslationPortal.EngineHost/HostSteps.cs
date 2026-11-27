@@ -97,7 +97,8 @@ internal sealed class HostSteps
 
     /// <summary>
     /// Loads the recognition model and, when the request names them, the translation model and the voice model with its
-    /// voices and the three languages' front ends; any failing loads none.
+    /// voices and the three languages' front ends; any failing loads none. A success names the build serving recognition
+    /// and translation each.
     /// </summary>
     private EngineHostAnswer Load(EngineHostRequest request)
     {
@@ -120,7 +121,7 @@ internal sealed class HostSteps
             translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
             voice = request.VoiceModel is { } voiceModel ? HostVoice.Load(voiceModel, request.Voices ?? new Dictionary<string, string>()) : null;
             frontEnds = voice is null ? null : FrontEnds.Load();
-            return new(request.Id);
+            return new(request.Id, RecognitionBuild: HostBuilds.Recognition(), TranslationBuild: translation is null ? null : HostBuilds.Translation());
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

@@ -39,6 +39,9 @@ public sealed class LocalEngine : IEngine
 
     public EngineName Name => EngineName.Local;
 
+    /// <summary>The run's memory of which native builds the engine hosts load.</summary>
+    internal EngineHostBuilds HostBuilds => host.Builds;
+
     /// <summary>The one store of the models this engine reads.</summary>
     internal LocalModels Models => models;
 

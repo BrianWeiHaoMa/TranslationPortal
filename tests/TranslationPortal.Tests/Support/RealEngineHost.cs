@@ -15,9 +15,10 @@ internal sealed class RealEngineHost : IDisposable
     private readonly ConcurrentDictionary<long, TaskCompletionSource<EngineHostAnswer>> answers = new();
     private long nextId;
 
-    public RealEngineHost()
+    /// <param name="arguments">The host's arguments: none tries the card first, as the app's first host does.</param>
+    public RealEngineHost(params string[] arguments)
     {
-        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName))
+        var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName), arguments)
         {
             UseShellExecute = false,
             RedirectStandardInput = true,
@@ -27,6 +28,8 @@ internal sealed class RealEngineHost : IDisposable
             StandardOutputEncoding = new UTF8Encoding(false),
             StandardInputEncoding = new UTF8Encoding(false),
         };
+        // As on a PC with the display driver and no CUDA toolkit.
+        start.Environment.Remove("CUDA_PATH");
         process = Process.Start(start)!;
         process.ErrorDataReceived += (_, _) => { };
         process.BeginErrorReadLine();

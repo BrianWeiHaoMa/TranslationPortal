@@ -16,6 +16,12 @@ internal static class EngineHostWire
 
     internal const string Marker = "\u001ETranslationPortal.EngineHost/1 ";
 
+    /// <summary>
+    /// The host's argument that keeps it on the CPU builds; without it the host tries the CUDA 12 builds on the graphics
+    /// card first (Composition Engines).
+    /// </summary>
+    internal const string CpuBuildsOnly = "--cpu-builds-only";
+
     /// <summary>Loads the models the steps need; answered once they are loaded, or with <see cref="Causes.LoadFailed"/>.</summary>
     internal const string Load = "load";
 
@@ -38,6 +44,16 @@ internal static class EngineHostWire
 
     /// <summary>Stops the step <see cref="EngineHostRequest.Id"/> names; it is answered with <see cref="Causes.Abandoned"/> once it has stopped.</summary>
     internal const string Abandon = "abandon";
+
+    /// <summary>The build a load's answer names for each model it loaded.</summary>
+    internal static class Builds
+    {
+        /// <summary>The CUDA 12 build, computing on the graphics card.</summary>
+        internal const string Card = "cuda12";
+
+        /// <summary>A CPU build.</summary>
+        internal const string Cpu = "cpu";
+    }
 
     /// <summary>Why the host answered without a result. Causes only: an answer never quotes an utterance (R4).</summary>
     internal static class Causes
@@ -134,6 +150,9 @@ internal sealed record EngineHostTurn(string Direction, string RecognizedText, s
 
 /// <summary>
 /// The host's answer to request <paramref name="Id"/>: its text, or its clip's samples (<see cref="EngineHostWire.Samples(float[])"/>)
-/// at their rate, or one of <see cref="EngineHostWire.Causes"/>; a load's success carries none.
+/// at their rate, or one of <see cref="EngineHostWire.Causes"/>; a load's success names, of
+/// <see cref="EngineHostWire.Builds"/>, the build serving recognition and, when it loaded one, translation.
 /// </summary>
-internal sealed record EngineHostAnswer(long Id, string? Text = null, string? Cause = null, string? Samples = null, int? SampleRate = null);
+internal sealed record EngineHostAnswer(
+    long Id, string? Text = null, string? Cause = null, string? Samples = null, int? SampleRate = null, string? RecognitionBuild = null,
+    string? TranslationBuild = null);
