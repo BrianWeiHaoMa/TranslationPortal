@@ -18,7 +18,12 @@
     <!-- llama.cpp through LLamaSharp, which loads the translation model (Foundations: Local inference), referenced by this
          project alone (R6); its CPU builds, one per instruction set, of which LLamaSharp loads the one the processor runs. -->
     <PackageReference Include="LLamaSharp" />
-    <PackageReference Include="LLamaSharp.Backend.Cpu" />
+    <PackageReference Include="LLamaSharp.Backend.Cpu" GeneratePathProperty="true" />
+    <!-- The CUDA 12 builds of both (Foundations: Local inference, S10): Whisper.net's lays out runtimes\cuda12\win-x64,
+         LLamaSharp's runtimes\win-x64\native\cuda12. Whisper.net's package without 12 in its name imports CUDA 13's
+         libraries and is not used. NVIDIA's libraries and the C++ runtime they need come from the app's project. -->
+    <PackageReference Include="Whisper.net.Runtime.Cuda12.Windows" />
+    <PackageReference Include="LLamaSharp.Backend.Cuda12.Windows" />
     <!-- ONNX Runtime's CPU build runs the voice model (Foundations: Local inference). The app ships the same pinned build
          beside the host, which loads that app-local copy. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
@@ -34,6 +39,12 @@
          libraries LLamaSharp brings that are not part of .NET; none of their packages carries a licence file. -->
     <Content Include="LLamaSharp.LICENSE.txt;llama.cpp.LICENSE.txt;CommunityToolkit.LICENSE.txt;System.Linq.Async.LICENSE.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- llama.cpp's CUDA 12 build ships without the ggml-cpu.dll its ggml.dll imports, and LLamaSharp loads the build by
+         full path, so Windows looks for that import in the build's folder and System32 only. The same release's CPU
+         backend goes beside it: the no-AVX one, which runs on every x64 processor, since a card that serves leaves the
+         processor little of the work. -->
+    <Content Include="$(PkgLLamaSharp_Backend_Cpu)\LLamaSharpRuntimes\win-x64\native\noavx\ggml-cpu.dll" Condition="'$(PkgLLamaSharp_Backend_Cpu)' != ''"
+             Link="runtimes\win-x64\native\cuda12\ggml-cpu.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

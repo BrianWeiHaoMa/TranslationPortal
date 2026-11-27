@@ -3,6 +3,7 @@
   <ItemGroup>
     <PackageVersion Include="LLamaSharp" Version="[0.30.0]" />
     <PackageVersion Include="LLamaSharp.Backend.Cpu" Version="[0.30.0]" />
+    <PackageVersion Include="LLamaSharp.Backend.Cuda12.Windows" Version="[0.30.0]" />
     <PackageVersion Include="Microsoft.ML.OnnxRuntime" Version="[1.24.4]" />
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="[17.14.1]" />
     <PackageVersion Include="Microsoft.Web.WebView2" Version="[1.0.4314.35]" />
@@ -10,6 +11,7 @@
     <PackageVersion Include="System.Numerics.Tensors" Version="[10.0.13]" />
     <PackageVersion Include="Whisper.net" Version="[1.9.1]" />
     <PackageVersion Include="Whisper.net.Runtime" Version="[1.9.1]" />
+    <PackageVersion Include="Whisper.net.Runtime.Cuda12.Windows" Version="[1.9.1]" />
     <PackageVersion Include="Whisper.net.Runtime.NoAvx" Version="[1.9.1]" />
     <PackageVersion Include="xunit" Version="[2.9.3]" />
     <PackageVersion Include="xunit.runner.visualstudio" Version="[3.1.4]" />

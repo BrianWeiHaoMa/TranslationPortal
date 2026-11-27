@@ -12,6 +12,9 @@
     <!-- Older builds reject a newer settings document before they can overwrite choices they cannot read. -->
     <Version>0.1.1</Version>
     <VisualCppRuntimeDirectory Condition="'$(VisualCppRuntimeDirectory)' == ''">$(MSBuildProgramFiles32)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VisualCppRuntimeDirectory>
+    <!-- A folder holding NVIDIA's two redistributable archives, extracted as NVIDIA publishes them under
+         https://developer.download.nvidia.com/compute/cuda/redist/ (CUDA 12.9.2's cuda_cudart and libcublas). -->
+    <CudaRuntimeDirectory Condition="'$(CudaRuntimeDirectory)' == ''">$(USERPROFILE)\TranslationPortal.CudaRedist</CudaRuntimeDirectory>
   </PropertyGroup>
 
   <ItemGroup>
@@ -66,6 +69,36 @@
              Link="runtimes\win-x64\native\avx512\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
              Link="runtimes\win-x64\native\noavx\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- The CUDA 12 builds of both libraries import the same C++ runtime and are loaded by full path the same way. -->
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\cuda12\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(WhisperBuildRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="runtimes\win-x64\native\cuda12\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- NVIDIA's CUDA 12 runtime libraries, which both CUDA 12 builds import, and nothing else of NVIDIA's: its licence lets
+         an application redistribute these three (S12, Attachment A). The display driver supplies nvcuda.dll. Publish
+         refuses to go on without them, or with a file differing from its pin, since a folder without them silently runs
+         on the processor on a PC with a card; a build goes on without them. -->
+    <CudaRuntimeFile Include="$(CudaRuntimeDirectory)\cuda_cudart-windows-x86_64-12.9.79-archive\bin\cudart64_12.dll" Sha256="760C38928BBE5759F7B31ED6692599EB7EC83CEDD5702E84C2B72028A89837E1" />
+    <CudaRuntimeFile Include="$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\bin\cublas64_12.dll" Sha256="52CE5BA0EC5327D39BE6021F0F9362D2ED4D64D7206F9B5AFC06398D827B8E82" />
+    <CudaRuntimeFile Include="$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\bin\cublasLt64_12.dll" Sha256="71705A7CF0923F4AB034D0D2620BBFC989FF669AC3D79F868B7A7C597CA559C5" />
+    <!-- Each archive's licence, the CUDA licence these files are redistributed under, as NVIDIA words it. -->
+    <CudaLicenceFile Include="$(CudaRuntimeDirectory)\cuda_cudart-windows-x86_64-12.9.79-archive\LICENSE" Sha256="213F2F1CC4BFECD53EB1579EDC89D6E3A024DDD2F77413B69B40E2BF3C114D84" Shipped="cuda_cudart.LICENSE.txt" />
+    <CudaLicenceFile Include="$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\LICENSE" Sha256="72C22161FC1EBF242443D45158A7DD382D68597B00EEB7A7F539BE5C6114BE33" Shipped="libcublas.LICENSE.txt" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <CudaRuntimeFound Condition="Exists('$(CudaRuntimeDirectory)\cuda_cudart-windows-x86_64-12.9.79-archive\bin\cudart64_12.dll') And Exists('$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\bin\cublas64_12.dll') And Exists('$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\bin\cublasLt64_12.dll') And Exists('$(CudaRuntimeDirectory)\cuda_cudart-windows-x86_64-12.9.79-archive\LICENSE') And Exists('$(CudaRuntimeDirectory)\libcublas-windows-x86_64-12.9.2.10-archive\LICENSE')">true</CudaRuntimeFound>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(CudaRuntimeFound)' == 'true'">
+    <!-- Beside each CUDA 12 build, which its library loads by full path: Windows looks for its imports there and in
+         System32 only, so copies elsewhere in the app folder would serve only a PC with a CUDA toolkit installed. -->
+    <Content Include="@(CudaRuntimeFile)" Link="runtimes\cuda12\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(CudaRuntimeFile)" Link="runtimes\win-x64\native\cuda12\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="@(CudaLicenceFile)" Link="%(Shipped)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <ItemGroup>
@@ -73,8 +106,8 @@
     <ProjectReference Include="..\TranslationPortal.EngineHost\TranslationPortal.EngineHost.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
-  <!-- The host's own files from its output: its executable, Whisper.net, the licences, and only the win-x64 CPU and no-AVX
-       builds of the Whisper packages, which also lay out Linux, x86 and arm64 builds no win-x64 PC loads. Under a
+  <!-- The host's own files from its output: its executable, Whisper.net, the licences, and only the win-x64 CPU, no-AVX
+       and CUDA 12 builds of the Whisper packages, which also lay out Linux, x86 and arm64 builds no win-x64 PC loads. Under a
        self-contained publish the host is built self-contained too, and its runtime files are the app's own. A package
        the host adds puts its win-x64 files and notices here. -->
   <Target Name="AddEngineHostToAppFolder" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
@@ -86,8 +119,9 @@
     </PropertyGroup>
     <ItemGroup>
       <EngineHostFile Include="$(EngineHostFolder)TranslationPortal.EngineHost.exe;$(EngineHostFolder)TranslationPortal.EngineHost.dll;$(EngineHostFolder)TranslationPortal.EngineHost.deps.json;$(EngineHostFolder)TranslationPortal.EngineHost.runtimeconfig.json;$(EngineHostFolder)Whisper.net.dll;$(EngineHostFolder)Whisper.net.LICENSE.txt;$(EngineHostFolder)whisper.cpp.LICENSE.txt" />
-      <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\*.dll;$(EngineHostFolder)runtimes\noavx\win-x64\*.dll" />
-      <!-- LLamaSharp, the libraries it brings (System.Numerics.Tensors is the app's own), its licences and its win-x64 CPU builds. -->
+      <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\*.dll;$(EngineHostFolder)runtimes\noavx\win-x64\*.dll;$(EngineHostFolder)runtimes\cuda12\win-x64\*.dll" />
+      <!-- LLamaSharp, the libraries it brings (System.Numerics.Tensors is the app's own), its licences and its win-x64 CPU
+           and CUDA 12 builds (the last glob below). -->
       <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.dll;$(EngineHostFolder)CommunityToolkit.HighPerformance.dll;$(EngineHostFolder)Microsoft.Bcl.AsyncInterfaces.dll;$(EngineHostFolder)Microsoft.Bcl.Memory.dll;$(EngineHostFolder)Microsoft.Extensions.AI.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.DependencyInjection.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.Logging.Abstractions.dll;$(EngineHostFolder)System.Interactive.Async.dll;$(EngineHostFolder)System.Linq.Async.dll" />
       <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt;$(EngineHostFolder)MisakiSharp.LICENSE.txt;$(EngineHostFolder)MisakiSharp.NOTICE.txt" />
       <!-- The licences of the sources MisakiSharp's Japanese and Mandarin code and tables derive from. -->
@@ -118,6 +152,17 @@
     </GetFileHash>
     <Error Condition="'%(VerifiedVisualCppRuntimeFile.FileHash)' != '%(VerifiedVisualCppRuntimeFile.Sha256)'"
            Text="Visual C++ runtime file %(VerifiedVisualCppRuntimeFile.Filename)%(VerifiedVisualCppRuntimeFile.Extension) differs from the pinned 14.44.35211 x64 redistributable." />
+  </Target>
+
+  <Target Name="VerifyCudaRuntimeForPublish" BeforeTargets="ComputeFilesToPublish">
+    <!-- The same condition that puts NVIDIA's files in the folder, so a publish never goes on without them. -->
+    <Error Condition="'$(CudaRuntimeFound)' != 'true'"
+           Text="Publish requires NVIDIA's CUDA 12.9.2 redistributables. Set CudaRuntimeDirectory to a folder holding NVIDIA's cuda_cudart-windows-x86_64-12.9.79-archive and libcublas-windows-x86_64-12.9.2.10-archive, extracted as published." />
+    <GetFileHash Files="@(CudaRuntimeFile);@(CudaLicenceFile)" Algorithm="SHA256">
+      <Output TaskParameter="Items" ItemName="VerifiedCudaRuntimeFile" />
+    </GetFileHash>
+    <Error Condition="'%(VerifiedCudaRuntimeFile.FileHash)' != '%(VerifiedCudaRuntimeFile.Sha256)'"
+           Text="NVIDIA file %(VerifiedCudaRuntimeFile.FullPath) differs from the pinned CUDA 12.9.2 redistributable." />
   </Target>
 
 </Project>

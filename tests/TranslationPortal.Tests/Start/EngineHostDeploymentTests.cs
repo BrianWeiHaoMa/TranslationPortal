@@ -1,20 +1,38 @@
 using System.Diagnostics;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Start;
 
 /// <summary>
-/// The folder the build makes for the app holds the engine host, Whisper's win-x64 CPU and no-AVX builds and LLamaSharp's
-/// win-x64 CPU builds, each with the C++ runtime it imports, and their licences, so the local engine prepares from the
-/// app folder alone (Foundations Runtime and Local inference, R9, S12).
+/// The folder the build makes for the app holds the engine host, Whisper's win-x64 CPU, no-AVX and CUDA 12 builds and
+/// LLamaSharp's win-x64 CPU and CUDA 12 builds, each with the C++ runtime it imports, NVIDIA's CUDA 12 runtime libraries
+/// beside the CUDA builds, and their licences, so the local engine prepares from the app folder alone (Foundations
+/// Runtime and Local inference, R9, S12).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostDeploymentTests
 {
+    /// <summary>Names a published app folder for these checks to read and start the host from as well.</summary>
+    internal const string PublishedFolderVariable = "TRANSLATIONPORTAL_PUBLISHED_FOLDER";
+
     private static readonly string[] CppRuntimeFiles =
         ["msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll", "vcomp140.dll"];
+
+    private static readonly string WhisperCudaBuild = Path.Combine("runtimes", "cuda12", "win-x64");
+    private static readonly string LlamaCudaBuild = Path.Combine("runtimes", "win-x64", "native", "cuda12");
+    private static readonly string[] WhisperCudaFiles = ["whisper.dll", "ggml-whisper.dll", "ggml-base-whisper.dll", "ggml-cpu-whisper.dll", "ggml-cuda-whisper.dll"];
+    private static readonly string[] LlamaCudaFiles = ["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll", "ggml-cuda.dll"];
+
+    // Each folder of a native build the app ships: Whisper's CPU, no-AVX and CUDA 12 builds, llama.cpp's four CPU builds
+    // and its CUDA 12 build.
+    private static readonly string[] ShippedBuildFolders =
+    [
+        Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "noavx", "win-x64"), Path.Combine("runtimes", "cuda12", "win-x64"),
+        .. new[] { "avx", "avx2", "avx512", "noavx", "cuda12" }.Select(build => Path.Combine("runtimes", "win-x64", "native", build)),
+    ];
 
     // The app project's own output for this configuration, where Program starts the host from AppContext.BaseDirectory.
     private static string AppFolder => Path.Combine(
@@ -22,12 +40,13 @@ public sealed class EngineHostDeploymentTests
         typeof(EngineHostDeploymentTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration,
         "net10.0-windows", "win-x64");
 
-    [Fact]
-    public void The_app_folder_holds_the_host_both_whisper_cpu_builds_with_their_runtime_and_licences_and_no_other_platforms_builds()
+    [Theory]
+    [MemberData(nameof(ShippedFolders))]
+    public void The_app_folder_holds_the_host_both_whisper_cpu_builds_with_their_runtime_and_licences_and_no_other_platforms_builds(string folder)
     {
         foreach (var file in new[] { EngineHostWire.HostFileName, "TranslationPortal.EngineHost.dll", "TranslationPortal.EngineHost.deps.json", "TranslationPortal.EngineHost.runtimeconfig.json", "Whisper.net.dll" })
         {
-            Assert.True(File.Exists(Path.Combine(AppFolder, file)), $"{file} is not in the app folder.");
+            Assert.True(File.Exists(Path.Combine(folder, file)), $"{file} is not in the app folder.");
         }
 
         foreach (var build in new[] { Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "noavx", "win-x64") })
@@ -35,13 +54,13 @@ public sealed class EngineHostDeploymentTests
             // The four files Whisper.net loads from a CPU build, and what they import.
             foreach (var file in CppRuntimeFiles.Concat(["whisper.dll", "ggml-whisper.dll", "ggml-base-whisper.dll", "ggml-cpu-whisper.dll"]))
             {
-                Assert.True(File.Exists(Path.Combine(AppFolder, build, file)), $"{file} is not beside the Whisper build in {build}.");
+                Assert.True(File.Exists(Path.Combine(folder, build, file)), $"{file} is not beside the Whisper build in {build}.");
             }
         }
 
         foreach (var file in new[] { "LLamaSharp.dll", "CommunityToolkit.HighPerformance.dll", "System.Linq.Async.dll", "System.Numerics.Tensors.dll" })
         {
-            Assert.True(File.Exists(Path.Combine(AppFolder, file)), $"{file} is not in the app folder.");
+            Assert.True(File.Exists(Path.Combine(folder, file)), $"{file} is not in the app folder.");
         }
 
         string[] llamaBuilds = ["avx", "avx2", "avx512", "noavx"];
@@ -50,38 +69,31 @@ public sealed class EngineHostDeploymentTests
             // The files LLamaSharp loads from a CPU build, and what they import.
             foreach (var file in CppRuntimeFiles.Concat(["llama.dll", "ggml.dll", "ggml-base.dll", "ggml-cpu.dll"]))
             {
-                Assert.True(File.Exists(Path.Combine(AppFolder, build, file)), $"{file} is not beside the llama.cpp build in {build}.");
+                Assert.True(File.Exists(Path.Combine(folder, build, file)), $"{file} is not beside the llama.cpp build in {build}.");
             }
         }
 
-        var folders = Directory.EnumerateFiles(Path.Combine(AppFolder, "runtimes"), "*", SearchOption.AllDirectories)
-            .Select(file => Path.GetRelativePath(AppFolder, Path.GetDirectoryName(file)!))
-            .Distinct()
-            .Order();
-        Assert.Equal(
-            new[] { Path.Combine("runtimes", "noavx", "win-x64"), Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "win-x64", "native") }
-                .Concat(llamaBuilds.Select(build => Path.Combine("runtimes", "win-x64", "native", build)))
-                .Order(),
-            folders);
+        AssertOnlyWinX64Builds(folder);
 
-        Assert.Contains("Copyright (c) 2024 sandrohanea", File.ReadAllText(Path.Combine(AppFolder, "Whisper.net.LICENSE.txt")), StringComparison.Ordinal);
-        Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(AppFolder, "Whisper.net.LICENSE.txt")), StringComparison.Ordinal);
+        Assert.Contains("Copyright (c) 2024 sandrohanea", File.ReadAllText(Path.Combine(folder, "Whisper.net.LICENSE.txt")), StringComparison.Ordinal);
+        Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(folder, "Whisper.net.LICENSE.txt")), StringComparison.Ordinal);
         Assert.Equal(
             File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", "whisper.cpp.LICENSE.txt")),
-            File.ReadAllText(Path.Combine(AppFolder, "whisper.cpp.LICENSE.txt")));
-        Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(AppFolder, "whisper.cpp.LICENSE.txt")), StringComparison.Ordinal);
-        Assert.Contains("vcomp140.dll", File.ReadAllText(Path.Combine(AppFolder, "msvc-runtime.NOTICE.txt")), StringComparison.Ordinal);
+            File.ReadAllText(Path.Combine(folder, "whisper.cpp.LICENSE.txt")));
+        Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(folder, "whisper.cpp.LICENSE.txt")), StringComparison.Ordinal);
+        Assert.Contains("vcomp140.dll", File.ReadAllText(Path.Combine(folder, "msvc-runtime.NOTICE.txt")), StringComparison.Ordinal);
         foreach (var notice in new[] { "LLamaSharp.LICENSE.txt", "llama.cpp.LICENSE.txt", "CommunityToolkit.LICENSE.txt", "System.Linq.Async.LICENSE.txt" })
         {
             Assert.Equal(
                 File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", notice)),
-                File.ReadAllText(Path.Combine(AppFolder, notice)));
-            Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(AppFolder, notice)), StringComparison.Ordinal);
+                File.ReadAllText(Path.Combine(folder, notice)));
+            Assert.Contains("Permission is hereby granted", File.ReadAllText(Path.Combine(folder, notice)), StringComparison.Ordinal);
         }
     }
 
-    [Fact]
-    public void The_app_folder_ships_misakisharps_three_front_ends_with_their_notices_and_nothing_r9_excludes()
+    [Theory]
+    [MemberData(nameof(ShippedFolders))]
+    public void The_app_folder_ships_misakisharps_three_front_ends_with_their_notices_and_nothing_r9_excludes(string folder)
     {
         var copied = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", "Misaki");
         // Each licence as its publisher words it, beside the host: MisakiSharp's, and those of the sources its Japanese and
@@ -96,13 +108,13 @@ public sealed class EngineHostDeploymentTests
         ];
         foreach (var (notice, says) in notices)
         {
-            Assert.Equal(File.ReadAllText(Path.Combine(copied, notice)), File.ReadAllText(Path.Combine(AppFolder, notice)));
-            Assert.Contains(says, File.ReadAllText(Path.Combine(AppFolder, notice)), StringComparison.Ordinal);
+            Assert.Equal(File.ReadAllText(Path.Combine(copied, notice)), File.ReadAllText(Path.Combine(folder, notice)));
+            Assert.Contains(says, File.ReadAllText(Path.Combine(folder, notice)), StringComparison.Ordinal);
         }
 
-        Assert.Contains("the Kokoro v1.1 Mandarin front end with its tables (zh_g2p_v2.tsv.gz", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.NOTICE.txt")), StringComparison.Ordinal);
+        Assert.Contains("the Kokoro v1.1 Mandarin front end with its tables (zh_g2p_v2.tsv.gz", File.ReadAllText(Path.Combine(folder, "MisakiSharp.NOTICE.txt")), StringComparison.Ordinal);
 
-        var files = Directory.EnumerateFiles(AppFolder, "*", SearchOption.AllDirectories).ToList();
+        var files = FilesOf(folder).ToList();
         Assert.DoesNotContain(files, file => Path.GetFileName(file).Contains("espeak", StringComparison.OrdinalIgnoreCase));
         // Nor, loose in the folder, a table MisakiSharp's front ends would otherwise read: the v1.1 Mandarin one, its
         // segmentation tables, or the ja_words list.
@@ -160,23 +172,131 @@ public sealed class EngineHostDeploymentTests
         Assert.Contains("MisakiSharp.ChineseG2P", misakiTypes);
     }
 
-    [Fact]
-    public async Task The_host_started_from_the_app_folder_prepares_with_its_cpp_runtime_from_that_folder()
+    /// <summary>
+    /// Each folder the host runs from: the app's build output, the checks' own folder, from which the rigs start the host
+    /// (<see cref="RealLocalEngine.HostPath"/>), and, when <see cref="PublishedFolderVariable"/> names one, a published
+    /// folder. Only the first and last are shipped as they are.
+    /// </summary>
+    public static TheoryData<string, bool> HostFolders()
     {
-        using var local = new RealLocalEngine(hostPath: Path.Combine(AppFolder, EngineHostWire.HostFileName));
+        var folders = new TheoryData<string, bool> { { AppFolder, true }, { AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), false } };
+        if (Environment.GetEnvironmentVariable(PublishedFolderVariable) is { Length: > 0 } published)
+        {
+            folders.Add(Path.GetFullPath(published).TrimEnd(Path.DirectorySeparatorChar), true);
+        }
+
+        return folders;
+    }
+
+    [Theory]
+    [MemberData(nameof(HostFolders))]
+    public void The_folder_holds_both_cuda_12_builds_with_nvidias_three_libraries_and_every_import_resolving_without_a_toolkit(string folder, bool shipped)
+    {
+        // whisper.cpp's CUDA 12 build where Whisper.net looks for it, and llama.cpp's where LLamaSharp does, each with the
+        // files its library loads, NVIDIA's three libraries and the C++ runtime beside them.
+        string[] nvidia = ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"];
+        foreach (var (build, files) in new[] { (WhisperCudaBuild, WhisperCudaFiles), (LlamaCudaBuild, LlamaCudaFiles) })
+        {
+            foreach (var file in files.Concat(nvidia).Concat(CppRuntimeFiles))
+            {
+                Assert.True(File.Exists(Path.Combine(folder, build, file)), $"{file} is not beside the CUDA 12 build in {build}.");
+            }
+
+            // CUDA 12's libraries, not CUDA 13's: Whisper.net's other CUDA package imports cublas64_13.dll.
+            var cuda = NativeImports.Of(Path.Combine(folder, build, files.Single(file => file.StartsWith("ggml-cuda", StringComparison.Ordinal))));
+            Assert.Contains("cudart64_12.dll", cuda, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains("cublas64_12.dll", cuda, StringComparer.OrdinalIgnoreCase);
+            Assert.Contains("cublasLt64_12.dll", NativeImports.Of(Path.Combine(folder, build, "cublas64_12.dll")), StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Every library of every build, CPU and CUDA, is built for x64 and finds each import in its own folder, in Windows,
+        // or, the one exception, in the display driver's nvcuda.dll: never in a CUDA toolkit or a runtime installed beside
+        // Windows.
+        var unresolved = Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "*.dll", SearchOption.AllDirectories)
+            .Where(library => ShippedBuildFolders.Contains(Path.GetRelativePath(folder, Path.GetDirectoryName(library)!)))
+            .SelectMany(library => NativeImports.Of(library)
+                .Where(import => !NativeImports.Resolves(import, Path.GetDirectoryName(library)!))
+                .Select(import => $"{Path.GetRelativePath(folder, library)} imports {import}")
+                .Concat(NativeImports.IsX64(library) ? [] : [$"{Path.GetRelativePath(folder, library)} is not built for x64"]))
+            .ToList();
+        Assert.Empty(unresolved);
+        Assert.DoesNotContain(
+            Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "*.dll", SearchOption.AllDirectories).SelectMany(NativeImports.Of),
+            import => import.Contains("_13", StringComparison.Ordinal));
+
+        // Of NVIDIA's files, those three beside each CUDA build and NVIDIA's licence for them, and nothing else: no other
+        // CUDA library, import library or tool, by name or by maker (S12, R9).
+        var fromNvidia = FilesOf(folder)
+            .Where(file => Regex.IsMatch(Path.GetFileName(file), @"^(cu(da|blas|dnn|fft|rand|sparse|solver|pti|file)|nv(rtc|blas|jpeg|jitlink|toolsext|ml|cuda|fatbin|ptx)|npp|libcu)", RegexOptions.IgnoreCase)
+                || (Path.GetExtension(file) is ".dll" or ".exe" && FileVersionInfo.GetVersionInfo(file).CompanyName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true))
+            .Select(file => Path.GetRelativePath(folder, file))
+            .Order(StringComparer.OrdinalIgnoreCase);
+        Assert.Equal(
+            nvidia.SelectMany(file => new[] { Path.Combine(WhisperCudaBuild, file), Path.Combine(LlamaCudaBuild, file) })
+                .Concat(["cuda_cudart.LICENSE.txt", "libcublas.LICENSE.txt"])
+                .Order(StringComparer.OrdinalIgnoreCase),
+            fromNvidia);
+        foreach (var licence in new[] { "cuda_cudart.LICENSE.txt", "libcublas.LICENSE.txt" })
+        {
+            var text = File.ReadAllText(Path.Combine(folder, licence));
+            Assert.StartsWith("End User License Agreement", text, StringComparison.Ordinal);
+            Assert.Contains("Attachment A", text, StringComparison.Ordinal);
+        }
+
+        if (shipped)
+        {
+            AssertOnlyWinX64Builds(folder);
+        }
+    }
+
+    public static TheoryData<string> HostFolderPaths() => new(HostFolders().Select(row => (string)row[0]));
+
+    /// <summary>The folders shipped as they are: the app's build output and, when one is named, a published folder.</summary>
+    public static TheoryData<string> ShippedFolders() => new(HostFolders().Where(row => (bool)row[1]).Select(row => (string)row[0]));
+
+    [Theory]
+    [MemberData(nameof(HostFolderPaths))]
+    public async Task The_host_started_from_the_folder_prepares_on_the_cpu_builds_with_its_cpp_runtime_from_that_folder(string folder)
+    {
+        using var local = new RealLocalEngine(hostPath: Path.Combine(folder, EngineHostWire.HostFileName));
 
         Assert.Null(await local.Engine.Prepare(CancellationToken.None));
 
         // A Whisper build's imports are looked for in its own folder, then System32: a copy missing there loads Windows'
         // own here and fails on a PC without the runtime installed.
         using var host = Process.GetProcessById(RealLocalEngine.Hosts().Single());
-        var runtime = host.Modules.Cast<ProcessModule>()
-            .Where(module => CppRuntimeFiles.Contains(module.ModuleName, StringComparer.OrdinalIgnoreCase))
-            .ToArray();
+        var modules = host.Modules.Cast<ProcessModule>().ToArray();
+        var runtime = modules.Where(module => CppRuntimeFiles.Contains(module.ModuleName, StringComparer.OrdinalIgnoreCase)).ToArray();
         Assert.Contains(runtime, module => string.Equals(module.ModuleName, "vcomp140.dll", StringComparison.OrdinalIgnoreCase));
-        Assert.All(runtime, module => Assert.StartsWith(AppFolder + Path.DirectorySeparatorChar, module.FileName, StringComparison.OrdinalIgnoreCase));
-        // The translation model loaded too, through a llama.cpp CPU build in the app folder.
-        var llama = Assert.Single(host.Modules.Cast<ProcessModule>(), module => string.Equals(module.ModuleName, "llama.dll", StringComparison.OrdinalIgnoreCase));
-        Assert.StartsWith(Path.Combine(AppFolder, "runtimes", "win-x64", "native") + Path.DirectorySeparatorChar, llama.FileName, StringComparison.OrdinalIgnoreCase);
+        Assert.All(runtime, module => Assert.StartsWith(folder + Path.DirectorySeparatorChar, module.FileName, StringComparison.OrdinalIgnoreCase));
+        // The translation model loaded too, through a llama.cpp CPU build in the folder.
+        var llama = Assert.Single(modules, module => string.Equals(module.ModuleName, "llama.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.StartsWith(Path.Combine(folder, "runtimes", "win-x64", "native") + Path.DirectorySeparatorChar, llama.FileName, StringComparison.OrdinalIgnoreCase);
+        // With the CUDA 12 builds beside them, both libraries still loaded their CPU builds, and nothing of a CUDA build or
+        // NVIDIA's: choosing the card is not yet built, and nothing would fall back to the CPU if it failed.
+        Assert.DoesNotContain(modules, module =>
+            module.FileName.StartsWith(Path.Combine(folder, WhisperCudaBuild) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || module.FileName.StartsWith(Path.Combine(folder, LlamaCudaBuild) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            || module.ModuleName.StartsWith("cudart", StringComparison.OrdinalIgnoreCase)
+            || module.ModuleName.StartsWith("cublas", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(module.ModuleName, NativeImports.DisplayDriverLibrary, StringComparison.OrdinalIgnoreCase));
+        var whisper = Assert.Single(modules, module => string.Equals(module.ModuleName, "whisper.dll", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(Path.GetRelativePath(folder, Path.GetDirectoryName(whisper.FileName)!), new[] { Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "noavx", "win-x64") });
+    }
+
+    // Every file of the folder. A Release publish lands inside the Release build output, in publish, and is checked as a
+    // folder of its own.
+    private static IEnumerable<string> FilesOf(string folder) =>
+        Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories)
+            .Where(file => !file.StartsWith(Path.Combine(folder, "publish") + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
+    // The folders under runtimes holding a build or its notices, and no other: no Linux, x86, arm64 or CUDA 13 build.
+    private static void AssertOnlyWinX64Builds(string folder)
+    {
+        var folders = Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "*", SearchOption.AllDirectories)
+            .Select(file => Path.GetRelativePath(folder, Path.GetDirectoryName(file)!))
+            .Distinct()
+            .Order();
+        Assert.Equal(ShippedBuildFolders.Append(Path.Combine("runtimes", "win-x64", "native")).Order(), folders);
     }
 }
