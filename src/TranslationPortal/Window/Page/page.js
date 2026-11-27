@@ -234,6 +234,9 @@
   }
 
   function showAnswer(answer) {
+    if (general.exportAnswered(answer)) {
+      return;
+    }
     if (profiles.answer(answer) || outgoingSettings.answer(answer) || general.answer(answer)) {
       if (!answer.accepted) {
         saveFeedback.scrollIntoView({ block: 'nearest' });

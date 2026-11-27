@@ -13,9 +13,11 @@ internal sealed class SettingsIntents : IDisposable
     private readonly Dictionary<string, Func<Intent, IntentAnswer>> handlers;
     private readonly BlockingCollection<RequestedSave> requests = new();
     private readonly Thread worker;
+    private readonly SettingsStore settings;
 
     public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions, IEnumerable<IEngine> engines)
     {
+        this.settings = settings;
         var catalogues = engines.ToDictionary(engine => engine.Name);
         handlers = new(StringComparer.Ordinal)
         {
@@ -44,6 +46,14 @@ internal sealed class SettingsIntents : IDisposable
             return null;
         }
 
+        return Queue(intent, handler);
+    }
+
+    /// <summary>Queues writing everything saved to <paramref name="path"/>, behind every saved change queued before it (G31).</summary>
+    public Task<IntentAnswer> QueueExport(Intent intent, string path) => Queue(intent, _ => Export(path));
+
+    private Task<IntentAnswer> Queue(Intent intent, Func<Intent, IntentAnswer> handler)
+    {
         var answer = new TaskCompletionSource<IntentAnswer>();
         lock (requests)
         {
@@ -101,6 +111,15 @@ internal sealed class SettingsIntents : IDisposable
 
         var result = save(choice);
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private IntentAnswer Export(string path)
+    {
+        var result = settings.Export(path);
+        // Only the file's name: the page is sent no path (Composition Window).
+        return result.IsSaved
+            ? new(true, $"Everything saved was exported to {Path.GetFileName(path)}. It holds no cloud key.")
+            : IntentAnswer.No(result.Reason!);
     }
 
     private static IntentAnswer ChooseEngine(Intent intent, SettingsStore settings)

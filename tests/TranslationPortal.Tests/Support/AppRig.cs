@@ -53,7 +53,7 @@ public sealed class AppRig : IDisposable
         Settings = SettingsStore.Open(folder.Path);
         Local = new ScriptedEngine(EngineName.Local);
         Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
-        Host = new WindowHost(WindowThread.Post, ColourMode);
+        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming);
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
         {
@@ -112,6 +112,9 @@ public sealed class AppRig : IDisposable
 
     /// <summary>Windows' app colour mode, light until a check says otherwise.</summary>
     public StandInColourMode ColourMode { get; } = new();
+
+    /// <summary>The user naming a file at the window's edge; a cancel until a check names a path.</summary>
+    public StandInFileNaming FileNaming { get; } = new();
 
     public WindowHost Host { get; }
 

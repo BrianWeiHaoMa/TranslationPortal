@@ -5,7 +5,7 @@ namespace TranslationPortal.Window;
 
 /// <summary>
 /// The Window part's host, between Directions and the page (Composition Window). Directions replays the view and
-/// transcript after a page loads. The host replays safe feedback for settings and key changes independently of their
+/// transcript after a page loads; an export's file is named through <see cref="IFileNaming"/>. The host replays safe feedback for settings and key changes independently of their
 /// original intent answers, the local models' state, and the hotkeys' state, ending an assignment no page is left to
 /// finish. Pending meter readings coalesce.
 /// </summary>
@@ -13,6 +13,7 @@ public sealed class WindowHost : IDirectionsListener
 {
     private readonly object gate = new();
     private readonly Action<Action> toWindowThread;
+    private readonly SettingsFileIntents settingsFiles;
     private DirectionsPart? directions;
     private SettingsIntents? saving;
     private GeminiKeyIntents? keyChanges;
@@ -40,11 +41,14 @@ public sealed class WindowHost : IDirectionsListener
     /// listener on its own thread, which must never wait for the window (a gain set late lets the user's voice through).
     /// </param>
     /// <param name="colourMode">Windows' app colour mode, which the theme follows while the user's choice is to match it (G32).</param>
-    public WindowHost(Action<Action> toWindowThread, IAppColourMode colourMode)
+    /// <param name="fileNaming">The user naming a file for an export, on the window's thread (G31).</param>
+    public WindowHost(Action<Action> toWindowThread, IAppColourMode colourMode, IFileNaming fileNaming)
     {
         ArgumentNullException.ThrowIfNull(toWindowThread);
         ArgumentNullException.ThrowIfNull(colourMode);
+        ArgumentNullException.ThrowIfNull(fileNaming);
         this.toWindowThread = toWindowThread;
+        settingsFiles = new SettingsFileIntents(fileNaming, toWindowThread);
         ColourMode = colourMode;
     }
 
@@ -256,6 +260,13 @@ public sealed class WindowHost : IDirectionsListener
             // The state goes first, so the page never sees the answer without the hotkey waiting and lets keys through.
             SendHotkeysState();
             SendAnswer(id, answer, generation);
+            return;
+        }
+
+        if (SettingsFileIntents.Handles(intent.Name) && settingsIntents is not null)
+        {
+            var export = settingsFiles.Ask(intent, settingsIntents, () => !awaitingLoad && send is not null && generation == pageGeneration);
+            WhenAnswered(export, answer => SendAnswer(id, answer, generation));
             return;
         }
 

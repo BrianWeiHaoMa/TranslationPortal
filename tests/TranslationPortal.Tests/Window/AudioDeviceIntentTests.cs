@@ -69,7 +69,7 @@ public sealed class AudioDeviceIntentTests
             return (device, chosen, returned);
         }).ToArray();
         using var windowThread = new StandInWindowThread();
-        var host = new WindowHost(windowThread.Post, new StandInColourMode());
+        var host = new WindowHost(windowThread.Post, new StandInColourMode(), new StandInFileNaming());
         var views = new List<JsonObject>();
         windowThread.Run(() => host.ConnectPage(json =>
         {

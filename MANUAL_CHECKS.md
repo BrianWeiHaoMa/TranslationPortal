@@ -409,3 +409,16 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** step 3 pastes that entry alone: a first line `Outgoing`, then `Recognized:` and `Translated:` lines with the words the window shows, the translated words exactly as heard, and `Voiced · ` with the delay the window shows. Step 4 pastes every entry the window shows, in its order, separated by blank lines: the test's first line says `Outgoing · Test`, the silent hold has no `Translated:` line and ends with the cause and result the window shows. Each copy says *Entry copied.* or *Transcript copied.* beside the button. Step 5 pastes the same text as step 4. Nothing new appears in `%LOCALAPPDATA%\TranslationPortal` (compare the folder's listing before and after).
 - **Failure:** the paste is empty or older than the window, or the window says nothing was copied: Windows refused the clipboard to the window (G18); write down the message. A pasted entry lacks a line the window shows, holds a line it does not, or its translated text differs from what was heard (G18). A new file holding transcript words appears (N3).
 - **Settles:** G18 ("copy it, or any one entry, to the clipboard as text"), N3, R4.
+
+## Exporting and importing everything saved (product check 12)
+
+- **Needs:** a signed-in Windows 11 desktop; the app with at least two profiles, one of them selected, and a Gemini API key stored and shown in **Engines** (as in *Fresh setup, Gemini translation in a call, and provider failure*); Notepad.
+- **Do:**
+  1. Start `TranslationPortal.exe`. In **General**, press **Export…**. In the dialog, choose your Documents folder, keep the suggested name, and press **Cancel**.
+  2. Press **Export…** again and this time press **Save**.
+  3. Press **Export…** again, browse to `%LOCALAPPDATA%\TranslationPortal`, pick `settings.json` and press **Save** (confirm replacing it if Windows asks).
+  4. Open the saved `TranslationPortal settings.tpsettings` in Notepad. Use Notepad's **Find** to search for the key's first eight characters, then its last four.
+- **Pass:** step 1 writes no file and the window shows nothing beside the button. Step 2 says beside the button that everything saved was exported, naming the file, and the file is in Documents. Step 3 says the file was not exported and asks for another place; the app's profiles are all still there after closing and starting it again. In step 4 the file shows the profiles, hotkeys, devices, engine, voices and theme as text, ends with one line of 64 letters and digits, and neither search finds anything.
+- **Failure:** a cancel writes a file or reports an error, or step 2 reports success with no file there (G31): write down what the window said. Step 3 replaces `settings.json` or loses a profile (R5, G23). Either search finds part of the key (G3).
+- **Settles:** product check 12 (its export and the key's absence), G31, G3, R5, the State *Export and import* file form.
+- **Waiting:** the import half of product check 12 (deleting a profile, changing a hotkey and the theme, importing this file and confirming, and the copy cut short) needs the Import control.

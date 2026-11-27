@@ -3,6 +3,9 @@
 function makeGeneralView(postIntent) {
   const length = document.getElementById('recent-conversation-length');
   const theme = document.getElementById('theme-choice');
+  const exportButton = document.getElementById('export-settings');
+  const exportFeedback = document.getElementById('export-feedback');
+  let pendingExport = null;
   let confirmed = null;
   let pending = null;
   let confirmedTheme = null;
@@ -24,7 +27,27 @@ function makeGeneralView(postIntent) {
     pendingTheme = postIntent('choose-theme', { theme: proposed });
   });
 
+  exportButton.addEventListener('click', () => {
+    // The host asks Windows for the file; the page sends no path and is sent none.
+    exportButton.disabled = true;
+    exportFeedback.hidden = true;
+    exportFeedback.textContent = '';
+    pendingExport = postIntent('export-settings', {});
+  });
+
   return {
+    // The export's own answer: the file written, why nothing was, or nothing after a cancel.
+    exportAnswered(answer) {
+      if (answer.id !== pendingExport) {
+        return false;
+      }
+      pendingExport = null;
+      exportButton.disabled = false;
+      exportFeedback.hidden = !answer.reason;
+      exportFeedback.textContent = answer.reason ?? '';
+      exportFeedback.classList.toggle('is-error', !answer.accepted);
+      return true;
+    },
     show(view) {
       if (view.theme) {
         confirmedTheme = view.theme.choice;

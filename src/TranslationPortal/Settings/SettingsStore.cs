@@ -14,6 +14,8 @@ public sealed class SettingsStore
 
     private const string ReplacementFileName = "settings.json.new";
     private const string NotSavedReason = "The change could not be saved.";
+    private const string OwnFolderReason = "That folder holds TranslationPortal's own files, so the file was not exported. Choose another place.";
+    private const string NotExportedReason = "The file was not exported: TranslationPortal could not write it there. Choose another place.";
 
     private readonly object gate = new();
     private readonly List<Action<SettingsDocument>> subscribers = [];
@@ -188,7 +190,92 @@ public sealed class SettingsStore
     public SettingsResult ChooseTheme(ThemeChoice theme) =>
         Change(document => Enum.IsDefined(theme) ? document with { Theme = theme } : Refuse("That is not a theme."));
 
+    /// <summary>
+    /// Writes everything saved to <paramref name="path"/> as an export file (G31, State Export and import), stamped with
+    /// this build's version, which is the build that wrote it. Refuses a path in Settings' own folder, so an export never
+    /// replaces <c>settings.json</c>, the file about to replace it, or the cloud key file (R5). Changes nothing saved.
+    /// </summary>
+    public SettingsResult Export(string path)
+    {
+        string target;
+        try
+        {
+            target = Path.GetFullPath(path);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
+        }
+
+        // A device or verbatim path skips the normalization the folder check below relies on.
+        if (target.StartsWith(@"\\?\", StringComparison.Ordinal) || target.StartsWith(@"\\.\", StringComparison.Ordinal))
+        {
+            return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
+        }
+
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder));
+        if (string.Equals(target, folder, StringComparison.OrdinalIgnoreCase)
+            || target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        {
+            return new SettingsResult(SettingsOutcome.Refused, OwnFolderReason);
+        }
+
+        byte[] bytes;
+        lock (gate)
+        {
+            bytes = SettingsExportFile.Encode(current with { Version = BuildVersion });
+        }
+
+        return WriteExport(target, bytes);
+    }
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
+
+    /// <summary>
+    /// Writes a new file of its own beside the target and moves it over the target, so a kill or a failed write never
+    /// leaves an earlier export cut short, and a name linked to another file replaces the name, not that file's bytes.
+    /// </summary>
+    private SettingsResult WriteExport(string target, byte[] bytes)
+    {
+        if (Path.GetDirectoryName(target) is not { Length: > 0 } directory)
+        {
+            return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
+        }
+
+        // A short name of its own, so a target name near Windows' limit still has room beside it.
+        var name = $"{Guid.NewGuid():N}.partial";
+        var partial = Path.Combine(directory, name);
+        try
+        {
+            using (var file = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            {
+                file.Write(bytes);
+            }
+
+            // The new file seen in Settings' own folder: the target's folder is that folder under another name (a junction).
+            if (File.Exists(Path.Combine(Folder, name)))
+            {
+                File.Delete(partial);
+                return new SettingsResult(SettingsOutcome.Refused, OwnFolderReason);
+            }
+
+            File.Move(partial, target, overwrite: true);
+            return new SettingsResult(SettingsOutcome.Saved);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            try
+            {
+                File.Delete(partial);
+            }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                // Its own name: nothing reads it, and it replaces nothing.
+            }
+
+            return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
+        }
+    }
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);
 
