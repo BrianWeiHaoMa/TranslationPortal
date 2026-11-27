@@ -1,0 +1,24 @@
+
+Model: Whisper large-v3-turbo, q5_0
+What: the local engine's speech recognizer
+Licence: MIT
+From: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/
+Files: ggml-large-v3-turbo-q5_0.bin
+
+Model: Tencent Hy-MT2-7B, Q4_K_M
+What: the local engine's translator
+Licence: Apache-2.0
+From: https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/
+Files: Hy-MT2-7B-Q4_K_M.gguf
+
+Model: Kokoro-82M v1.0
+What: the local engine's voice model, at full precision
+Licence: Apache-2.0
+From: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/onnx/
+Files: model.onnx
+
+Model: Kokoro-82M v1.0 voices
+What: the local engine's stock voices
+Licence: Apache-2.0
+From: https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231/voices/
+Files: af_heart.bin, af_alloy.bin, af_aoede.bin, af_bella.bin, af_jessica.bin, af_kore.bin, af_nicole.bin, af_nova.bin, af_river.bin, af_sarah.bin, af_sky.bin, am_adam.bin, am_echo.bin, am_eric.bin, am_fenrir.bin, am_liam.bin, am_michael.bin, am_onyx.bin, am_puck.bin, am_santa.bin, bf_alice.bin, bf_emma.bin, bf_isabella.bin, bf_lily.bin, bm_daniel.bin, bm_fable.bin, bm_george.bin, bm_lewis.bin, jf_alpha.bin, jf_gongitsune.bin, jf_nezumi.bin, jf_tebukuro.bin, jm_kumo.bin, zf_xiaobei.bin, zf_xiaoni.bin, zf_xiaoxiao.bin, zf_xiaoyi.bin, zm_yunjian.bin, zm_yunxi.bin, zm_yunxia.bin, zm_yunyang.bin

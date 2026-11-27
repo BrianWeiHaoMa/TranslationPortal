@@ -1,0 +1,7 @@
+
+Component: NVIDIA CUDA 12 runtime
+What: NVIDIA's cudart 12.9.79 and cuBLAS 12.9.2.10 libraries, unmodified, beside each CUDA 12 build
+Version: CUDA 12.9.2
+Licence: NVIDIA's CUDA licence, whose Attachment A lets an application redistribute these files
+Text: cuda_cudart.LICENSE.txt, libcublas.LICENSE.txt
+Files: runtimes/**/cudart64_12.dll, runtimes/**/cublas64_12.dll, runtimes/**/cublasLt64_12.dll

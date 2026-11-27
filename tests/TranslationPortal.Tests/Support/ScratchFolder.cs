@@ -7,8 +7,14 @@ namespace TranslationPortal.Tests.Support;
 public sealed class ScratchFolder : IDisposable
 {
     public ScratchFolder()
+        : this(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TranslationPortal.Tests"))
     {
-        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TranslationPortal.Tests", Guid.NewGuid().ToString("N"));
+    }
+
+    /// <summary>A scratch folder inside <paramref name="parent"/>, as on the volume of files to be hard-linked into it.</summary>
+    public ScratchFolder(string parent)
+    {
+        Path = System.IO.Path.Combine(parent, Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path);
     }
 

@@ -36,8 +36,18 @@
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="whisper.cpp.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <!-- LLamaSharp's licence (v0.30.0), llama.cpp's at the commit LLamaSharp 0.30.0 builds (815a2a5), and those of the
-         libraries LLamaSharp brings that are not part of .NET; none of their packages carries a licence file. -->
-    <Content Include="LLamaSharp.LICENSE.txt;llama.cpp.LICENSE.txt;CommunityToolkit.LICENSE.txt;System.Linq.Async.LICENSE.txt"
+         libraries LLamaSharp brings from outside dotnet/runtime (whose licence is the app's dotnet.LICENSE.txt). Of their
+         packages only CommunityToolkit.HighPerformance's carries a licence, whose text its copy here repeats under a line
+         naming it. -->
+    <Content Include="LLamaSharp.LICENSE.txt;llama.cpp.LICENSE.txt;CommunityToolkit.LICENSE.txt;System.Linq.Async.LICENSE.txt;Microsoft.Extensions.AI.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- The notices of code the native builds compile in: llamafile's sgemm in every ggml-cpu library, and stb_image and
+         miniaudio in llama.cpp's mtmd, each as its source file words it at the commit its build pins. -->
+    <Content Include="llamafile.LICENSE.txt;stb_image.LICENSE.txt;miniaudio.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- The notices CommunityToolkit.HighPerformance's package ships, by its path, at the version LLamaSharp brings: a change
+         of that version fails the build here rather than ship another version's notices. -->
+    <Content Include="$(NuGetPackageRoot)communitytoolkit.highperformance\8.4.2\ThirdPartyNotices.txt" Link="CommunityToolkit.ThirdPartyNotices.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <!-- llama.cpp's CUDA 12 build ships without the ggml-cpu.dll its ggml.dll imports, and LLamaSharp loads the build by
          full path, so Windows looks for that import in the build's folder and System32 only. The same release's CPU

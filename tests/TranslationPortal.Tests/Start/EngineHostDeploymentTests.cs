@@ -35,7 +35,7 @@ public sealed class EngineHostDeploymentTests
     ];
 
     // The app project's own output for this configuration, where Program starts the host from AppContext.BaseDirectory.
-    private static string AppFolder => Path.Combine(
+    internal static string AppFolder => Path.Combine(
         RepositoryRoot.Path, "src", "TranslationPortal", "bin",
         typeof(EngineHostDeploymentTests).Assembly.GetCustomAttribute<AssemblyConfigurationAttribute>()!.Configuration,
         "net10.0-windows", "win-x64");
@@ -180,9 +180,9 @@ public sealed class EngineHostDeploymentTests
     public static TheoryData<string, bool> HostFolders()
     {
         var folders = new TheoryData<string, bool> { { AppFolder, true }, { AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar), false } };
-        if (Environment.GetEnvironmentVariable(PublishedFolderVariable) is { Length: > 0 } published)
+        if (PublishedFolderFactAttribute.Folder is { } published)
         {
-            folders.Add(Path.GetFullPath(published).TrimEnd(Path.DirectorySeparatorChar), true);
+            folders.Add(published, true);
         }
 
         return folders;

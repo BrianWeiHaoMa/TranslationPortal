@@ -1,0 +1,175 @@
+Third-party notices for TranslationPortal
+
+This folder holds TranslationPortal and the third-party components named below. Every file in it that is not
+TranslationPortal's own belongs to one of these components, and each component's licence, with the notices its publisher
+ships, is in this folder in the files named under "Text". Under "Files", * stands for any part of a name and ** for any
+folders; a file built from a component's code or data is named under that component too. After the components come the
+models TranslationPortal downloads when the local engine is chosen; they are not in this folder.
+
+Component: .NET application host
+What: the program in TranslationPortal.exe and TranslationPortal.EngineHost.exe that starts .NET and then TranslationPortal
+Version: .NET 10.0.13
+Licence: MIT
+Text: dotnet.LICENSE.txt, dotnet.THIRD-PARTY-NOTICES.txt
+Files: TranslationPortal.exe, TranslationPortal.EngineHost.exe
+
+Component: .NET libraries
+What: libraries from .NET that ONNX Runtime and LLamaSharp use
+Package: System.Numerics.Tensors 10.0.13, Microsoft.Bcl.AsyncInterfaces 10.0.13, Microsoft.Bcl.Memory 10.0.13, Microsoft.Extensions.DependencyInjection.Abstractions 10.0.13, Microsoft.Extensions.Logging.Abstractions 10.0.13
+Licence: MIT
+Text: dotnet.LICENSE.txt, dotnet.THIRD-PARTY-NOTICES.txt
+Files: System.Numerics.Tensors.dll, Microsoft.Bcl.AsyncInterfaces.dll, Microsoft.Bcl.Memory.dll, Microsoft.Extensions.DependencyInjection.Abstractions.dll, Microsoft.Extensions.Logging.Abstractions.dll
+
+Component: Microsoft.Extensions.AI.Abstractions
+What: a library from .NET's extensions that LLamaSharp uses
+Package: Microsoft.Extensions.AI.Abstractions 10.11.0
+Licence: MIT
+Text: Microsoft.Extensions.AI.LICENSE.txt
+Files: Microsoft.Extensions.AI.Abstractions.dll
+
+Component: NAudio
+What: the library through which TranslationPortal opens Windows' audio devices
+Package: NAudio.Wasapi 3.3.0, NAudio.Core 3.3.0
+Licence: MIT
+Text: NAudio.LICENSE.txt
+Files: NAudio.Wasapi.dll, NAudio.Core.dll
+
+Component: WebView2 SDK
+What: the library through which TranslationPortal's window shows its page in Windows' WebView2 runtime
+Package: Microsoft.Web.WebView2 1.0.4314.35
+Licence: BSD-3-Clause, with Microsoft's notices for the third-party code it incorporates
+Text: Microsoft.Web.WebView2.LICENSE.txt, Microsoft.Web.WebView2.NOTICE.txt
+Files: Microsoft.Web.WebView2.Core.dll, Microsoft.Web.WebView2.Core.xml, Microsoft.Web.WebView2.WinForms.dll, Microsoft.Web.WebView2.WinForms.xml, WebView2Loader.dll, runtimes/win-x64/native/WebView2Loader.dll
+
+Component: ONNX Runtime
+What: Microsoft's unmodified CPU build, which runs the speech detector and the voice model; it contains code from Eigen under the Mozilla Public License 2.0, and onnxruntime.SOURCES.txt says how to obtain that code's source
+Package: Microsoft.ML.OnnxRuntime 1.24.4, Microsoft.ML.OnnxRuntime.Managed 1.24.4
+Licence: MIT; the Eigen code in it, MPL-2.0
+Text: onnxruntime.LICENSE.txt, onnxruntime.ThirdPartyNotices.txt, onnxruntime.SOURCES.txt
+Files: Microsoft.ML.OnnxRuntime.dll, onnxruntime.dll, onnxruntime.lib, onnxruntime_providers_shared.dll, onnxruntime_providers_shared.lib
+
+Component: Silero VAD
+What: the speech detector's model
+Version: v6.2.3
+Licence: MIT
+Text: SpeechDetector/silero_vad.LICENSE.txt
+Files: SpeechDetector/silero_vad.onnx
+
+Component: Whisper.net
+What: the library through which the engine host runs whisper.cpp
+Package: Whisper.net 1.9.1
+Licence: MIT
+Text: Whisper.net.LICENSE.txt
+Files: Whisper.net.dll
+
+Component: whisper.cpp
+What: the speech recognizer's CPU, no-AVX and CUDA 12 builds, as Whisper.net's runtime packages carry them
+Package: Whisper.net.Runtime 1.9.1, Whisper.net.Runtime.NoAvx 1.9.1, Whisper.net.Runtime.Cuda12.Windows 1.9.1
+Licence: MIT
+Text: whisper.cpp.LICENSE.txt
+Files: runtimes/win-x64/*whisper*.dll, runtimes/noavx/win-x64/*whisper*.dll, runtimes/cuda12/win-x64/*whisper*.dll
+
+Component: LLamaSharp
+What: the library through which the engine host runs llama.cpp
+Package: LLamaSharp 0.30.0
+Licence: MIT
+Text: LLamaSharp.LICENSE.txt
+Files: LLamaSharp.dll
+
+Component: llama.cpp
+What: the translator's CPU and CUDA 12 builds, as LLamaSharp's backend packages carry them
+Package: LLamaSharp.Backend.Cpu 0.30.0, LLamaSharp.Backend.Cuda12.Windows 0.30.0
+Licence: MIT
+Text: llama.cpp.LICENSE.txt
+Files: runtimes/win-x64/native/*/llama.dll, runtimes/win-x64/native/*/ggml*.dll, runtimes/win-x64/native/*/mtmd.dll
+
+Component: llamafile's sgemm
+What: the matrix multiplication from Mozilla's llamafile that every ggml-cpu library of whisper.cpp and llama.cpp compiles in
+Version: as whisper.cpp f24588a and llama.cpp 815a2a5 carry it
+Licence: MIT
+Text: llamafile.LICENSE.txt
+Files: runtimes/**/ggml-cpu*.dll
+
+Component: stb_image
+What: the image decoder llama.cpp's mtmd library compiles in
+Version: as llama.cpp 815a2a5 vendors it
+Licence: MIT, or public domain, at the recipient's choice
+Text: stb_image.LICENSE.txt
+Files: runtimes/win-x64/native/*/mtmd.dll
+
+Component: miniaudio
+What: the audio decoders llama.cpp's mtmd library compiles in
+Version: as llama.cpp 815a2a5 vendors it
+Licence: public domain, or MIT No Attribution, at the recipient's choice
+Text: miniaudio.LICENSE.txt
+Files: runtimes/win-x64/native/*/mtmd.dll
+
+Component: CommunityToolkit.HighPerformance
+What: a library LLamaSharp uses
+Package: CommunityToolkit.HighPerformance 8.4.2
+Licence: MIT
+Text: CommunityToolkit.LICENSE.txt, CommunityToolkit.ThirdPartyNotices.txt
+Files: CommunityToolkit.HighPerformance.dll
+
+Component: System.Linq.Async and System.Interactive.Async
+What: libraries LLamaSharp uses
+Package: System.Linq.Async 7.0.1, System.Interactive.Async 7.0.1
+Licence: MIT
+Text: System.Linq.Async.LICENSE.txt
+Files: System.Linq.Async.dll, System.Interactive.Async.dll
+
+Component: MisakiSharp
+What: the voice model's English, Japanese and Mandarin text front ends, a port of misaki (Apache-2.0), built into the engine host from MisakiSharp's source with the parts its notice lists removed; its Japanese tagger reimplements MeCab's lattice algorithm from its documented behaviour
+Version: commit beb91a9
+Licence: Apache-2.0
+Text: MisakiSharp.LICENSE.txt, MisakiSharp.NOTICE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: spaCy
+What: the English tokenizer rules MisakiSharp's English front end carries
+Version: not recorded by MisakiSharp
+Licence: MIT
+Text: spaCy.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: UniDic
+What: the Japanese lexicon and character tables MisakiSharp's Japanese front end carries, converted
+Version: 3.1.0
+Licence: BSD-3-Clause
+Text: UniDic.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: cutlet
+What: the kana-to-romaji conversion MisakiSharp's Japanese front end derives from
+Version: as misaki adapted it
+Licence: MIT
+Text: cutlet.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: Convert-Numbers-to-Japanese
+What: the Japanese number reading MisakiSharp's Japanese front end derives from
+Version: as misaki adapted it
+Licence: MIT
+Text: Convert-Numbers-to-Japanese.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: jieba
+What: the Chinese word segmentation and dictionary MisakiSharp's Mandarin front end carries
+Version: as misaki used it
+Licence: MIT
+Text: jieba.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: pypinyin, pinyin-data and phrase-pinyin-data
+What: the hanzi-to-pinyin data MisakiSharp's Mandarin front end carries
+Version: as misaki used them
+Licence: MIT
+Text: pypinyin.LICENSE.txt, pinyin-data.LICENSE.txt, phrase-pinyin-data.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll
+
+Component: Unihan database
+What: the readings pinyin-data takes from Unicode's Unihan database
+Version: as pinyin-data used it
+Licence: Unicode License v3
+Text: Unicode.LICENSE.txt
+Files: TranslationPortal.EngineHost.dll

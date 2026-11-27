@@ -21,10 +21,10 @@
     <!-- WASAPI in shared mode (Foundations: Audio); only Audio/Edge/ names it. -->
     <PackageReference Include="NAudio.Wasapi" />
     <!-- The one WebView2 control (Foundations: Window); only Window/MainWindow.cs names it. -->
-    <PackageReference Include="Microsoft.Web.WebView2" />
+    <PackageReference Include="Microsoft.Web.WebView2" GeneratePathProperty="true" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime" GeneratePathProperty="true" />
     <!-- ONNX Runtime asks for 9.0 or later and the engine host's LLamaSharp for 10.0.13; they share this app folder's one copy. -->
-    <PackageReference Include="System.Numerics.Tensors" />
+    <PackageReference Include="System.Numerics.Tensors" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,6 +40,51 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Each licence and notices file as its package ships it, taken by its path (R9, F4); where a package ships no licence,
+         the one at the commit it records, kept in Notices with that address at its head. The engine host's own packages put
+         theirs in its project and in AddEngineHostToAppFolder's list. -->
+    <Content Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt;$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Condition="'$(PkgMicrosoft_Web_WebView2)' != ''"
+             Link="Microsoft.Web.WebView2.%(Filename).txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="$(PkgSystem_Numerics_Tensors)\THIRD-PARTY-NOTICES.TXT" Condition="'$(PkgSystem_Numerics_Tensors)' != ''"
+             Link="dotnet.THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="Notices\NAudio.LICENSE.txt;Notices\dotnet.LICENSE.txt" Link="%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+
+  <!-- The one index of the folder's third-party components and of the downloaded models. It cites no file the folder lacks:
+       the C++ runtime's and NVIDIA's parts only where their files are, and the runtimes' part, with their texts from their
+       runtime packs, only in a self-contained folder (a publish, or the build it makes), where the runtimes' own files are. -->
+  <Target Name="AddThirdPartyNoticesToAppFolder" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveFrameworkReferences">
+    <PropertyGroup>
+      <ThirdPartyNoticesIndex>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.txt'))</ThirdPartyNoticesIndex>
+      <ThirdPartyNoticesIndex Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.msvc.txt'))</ThirdPartyNoticesIndex>
+      <ThirdPartyNoticesIndex Condition="'$(CudaRuntimeFound)' == 'true'">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.cuda.txt'))</ThirdPartyNoticesIndex>
+      <ThirdPartyNoticesIndex Condition="'$(SelfContained)' == 'true'">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.self-contained.txt'))</ThirdPartyNoticesIndex>
+      <ThirdPartyNoticesIndex>$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.models.txt'))</ThirdPartyNoticesIndex>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" Lines="$([MSBuild]::Escape($(ThirdPartyNoticesIndex.TrimEnd())))"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <FileWrites Include="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" />
+      <Content Include="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+      <NoticedRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
+      <NoticedDesktopRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
+      <Content Include="@(NoticedRuntimePack->'%(PackageDirectory)\LICENSE.TXT')" Link="dotnet-runtime.LICENSE.txt"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+      <Content Include="@(NoticedRuntimePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" Link="dotnet-runtime.THIRD-PARTY-NOTICES.txt"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+      <Content Include="@(NoticedDesktopRuntimePack->'%(PackageDirectory)\LICENSE')" Link="windowsdesktop-runtime.LICENSE.txt"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+      <!-- No runtime pack carries the .NET Library License, under which two of the runtime's files are. -->
+      <Content Include="Notices\dotnet-library-license.txt" Condition="'$(SelfContained)' == 'true'" Link="dotnet-library-license.txt"
+               CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    </ItemGroup>
+    <Error Condition="'$(SelfContained)' == 'true' And ('@(NoticedRuntimePack)' == '' Or '@(NoticedDesktopRuntimePack)' == '')"
+           Text="A self-contained folder needs its runtime packs' licences, and no runtime pack was resolved." />
+  </Target>
+
+  <ItemGroup>
     <!-- ONNX Runtime imports these DLLs. Publish deploys the official x64 CRT app-locally (Foundations: Runtime). -->
     <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\msvcp140.dll" Sha256="0F885B509A685D2BBFA652FED26B5FB31D88FBDAB0A978C641D1C7B8AA460AA9" />
     <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\msvcp140_1.dll" Sha256="BFAD5AEF4C63A669E3C140655CDFDF395B6C979B400A447BD5DCB65ED8826C3D" />
@@ -47,8 +92,8 @@
     <VisualCppRuntimeFile Include="$(VisualCppRuntimeDirectory)\vcruntime140_1.dll" Sha256="1F2D41C4AA5DB0BC33EBF7B66D72943A817D7CE6CBE880502A9403823633093F" />
     <Content Include="@(VisualCppRuntimeFile)" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
              Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
-    <Content Include="Directions\SpeechDetector\msvc-runtime.NOTICE.txt" Link="msvc-runtime.NOTICE.txt"
-             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="Directions\SpeechDetector\msvc-runtime.NOTICE.txt" Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')"
+             Link="msvc-runtime.NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <!-- Both Whisper CPU builds import vcomp140.dll and the C++ runtime. Whisper.net loads them by full path with
          LOAD_WITH_ALTERED_SEARCH_PATH, so Windows looks for their imports in their own folder and System32, never the app
          folder: each build gets its own copy, or a PC without the runtime installed cannot load it. -->
@@ -123,9 +168,9 @@
       <!-- LLamaSharp, the libraries it brings (System.Numerics.Tensors is the app's own), its licences and its win-x64 CPU
            and CUDA 12 builds (the last glob below). -->
       <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.dll;$(EngineHostFolder)CommunityToolkit.HighPerformance.dll;$(EngineHostFolder)Microsoft.Bcl.AsyncInterfaces.dll;$(EngineHostFolder)Microsoft.Bcl.Memory.dll;$(EngineHostFolder)Microsoft.Extensions.AI.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.DependencyInjection.Abstractions.dll;$(EngineHostFolder)Microsoft.Extensions.Logging.Abstractions.dll;$(EngineHostFolder)System.Interactive.Async.dll;$(EngineHostFolder)System.Linq.Async.dll" />
-      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt;$(EngineHostFolder)MisakiSharp.LICENSE.txt;$(EngineHostFolder)MisakiSharp.NOTICE.txt" />
-      <!-- The licences of the sources MisakiSharp's Japanese and Mandarin code and tables derive from. -->
-      <EngineHostFile Include="$(EngineHostFolder)UniDic.LICENSE.txt;$(EngineHostFolder)cutlet.LICENSE.txt;$(EngineHostFolder)Convert-Numbers-to-Japanese.LICENSE.txt;$(EngineHostFolder)jieba.LICENSE.txt;$(EngineHostFolder)pypinyin.LICENSE.txt;$(EngineHostFolder)pinyin-data.LICENSE.txt;$(EngineHostFolder)phrase-pinyin-data.LICENSE.txt;$(EngineHostFolder)Unicode.LICENSE.txt" />
+      <EngineHostFile Include="$(EngineHostFolder)LLamaSharp.LICENSE.txt;$(EngineHostFolder)llama.cpp.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.LICENSE.txt;$(EngineHostFolder)System.Linq.Async.LICENSE.txt;$(EngineHostFolder)Microsoft.Extensions.AI.LICENSE.txt;$(EngineHostFolder)CommunityToolkit.ThirdPartyNotices.txt;$(EngineHostFolder)llamafile.LICENSE.txt;$(EngineHostFolder)stb_image.LICENSE.txt;$(EngineHostFolder)miniaudio.LICENSE.txt;$(EngineHostFolder)MisakiSharp.LICENSE.txt;$(EngineHostFolder)MisakiSharp.NOTICE.txt" />
+      <!-- The licences of the sources MisakiSharp's code and tables derive from. -->
+      <EngineHostFile Include="$(EngineHostFolder)UniDic.LICENSE.txt;$(EngineHostFolder)cutlet.LICENSE.txt;$(EngineHostFolder)Convert-Numbers-to-Japanese.LICENSE.txt;$(EngineHostFolder)jieba.LICENSE.txt;$(EngineHostFolder)pypinyin.LICENSE.txt;$(EngineHostFolder)pinyin-data.LICENSE.txt;$(EngineHostFolder)phrase-pinyin-data.LICENSE.txt;$(EngineHostFolder)Unicode.LICENSE.txt;$(EngineHostFolder)spaCy.LICENSE.txt" />
       <EngineHostFile Include="$(EngineHostFolder)runtimes\win-x64\native\*\*.dll" />
       <Content Include="@(EngineHostFile)" Link="$([MSBuild]::MakeRelative('$(EngineHostFolder)', '%(FullPath)'))"
                CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />

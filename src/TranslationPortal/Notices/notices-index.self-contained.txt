@@ -1,0 +1,14 @@
+
+Component: .NET runtime
+What: the .NET runtime TranslationPortal runs on, in this folder
+Package: Microsoft.NETCore.App.Runtime.win-x64 10.0.13
+Licence: MIT, except coreclr.dll and Microsoft.DiaSymReader.Native.amd64.dll, which are under the .NET Library License
+Text: dotnet-runtime.LICENSE.txt, dotnet-runtime.THIRD-PARTY-NOTICES.txt, dotnet-library-license.txt
+Files: those TranslationPortal.deps.json and TranslationPortal.EngineHost.deps.json list for this package
+
+Component: Windows Desktop runtime
+What: .NET's Windows Forms, on which TranslationPortal's window is built, in this folder
+Package: Microsoft.WindowsDesktop.App.Runtime.win-x64 10.0.13
+Licence: MIT
+Text: windowsdesktop-runtime.LICENSE.txt
+Files: those TranslationPortal.deps.json lists for this package, */Microsoft.VisualBasic.Forms.resources.dll, */System.Windows.Forms*.resources.dll
