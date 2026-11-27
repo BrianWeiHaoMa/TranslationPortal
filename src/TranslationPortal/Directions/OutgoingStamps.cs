@@ -23,6 +23,10 @@ internal sealed class OutgoingStamps
         return index < 0 ? null : history[index].Stamp;
     }
 
+    /// <summary>Each remembered stamp, oldest first, with the instant the next one took over, or null for the latest.</summary>
+    public IEnumerable<(OutgoingStamp Stamp, Instant? Until)> Intervals() =>
+        history.Select((choice, index) => (choice.Stamp, index + 1 < history.Count ? history[index + 1].Since : (Instant?)null));
+
     public void ForgetBefore(Instant oldest)
     {
         var index = history.FindLastIndex(choice => choice.Since <= oldest);

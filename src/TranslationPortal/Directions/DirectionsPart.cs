@@ -21,7 +21,8 @@ public sealed partial class DirectionsPart : IDisposable
     private readonly Func<IAudioListener, AudioRouter> startAudio;
     private readonly IReadOnlyDictionary<EngineName, IEngine> engines;
     private readonly IDirectionsListener listener;
-    private readonly DirectionsThread thread = new();
+    private readonly DirectionsThread thread;
+    private readonly Action<EngineName>? release;
     private readonly Action engineChanged;
     private readonly Transcript transcript;
     private readonly OutgoingUtterances outgoing;
@@ -50,13 +51,16 @@ public sealed partial class DirectionsPart : IDisposable
     private Instant? capturedThrough;
 
     private DirectionsPart(
-        IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener)
+        IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener,
+        Action<EngineName>? release = null)
     {
         this.clock = clock;
         this.settings = settings;
         this.startAudio = startAudio;
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
+        this.release = release;
+        thread = new DirectionsThread(ReleaseUnusedEngines);
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(
@@ -67,17 +71,19 @@ public sealed partial class DirectionsPart : IDisposable
     /// <summary>
     /// Starts Directions: Audio is started with Directions as its listener, the microphone's capture is kept open, and
     /// Settings hands it each document from the current one on. <paramref name="engines"/> are the engines there are,
-    /// at most one per name; a selected engine not among them counts as not ready.
+    /// at most one per name; a selected engine not among them counts as not ready. <paramref name="release"/> is handed,
+    /// on Directions' thread, each engine once no selection, preparation, utterance or stamp still names it.
     /// </summary>
     public static DirectionsPart Start(
-        IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener)
+        IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener,
+        Action<EngineName>? release = null)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(startAudio);
         ArgumentNullException.ThrowIfNull(engines);
         ArgumentNullException.ThrowIfNull(listener);
-        var part = new DirectionsPart(clock, settings, startAudio, engines, listener);
+        var part = new DirectionsPart(clock, settings, startAudio, engines, listener, release);
         part.thread.Post(part.Begin);
         part.thread.Drained().GetAwaiter().GetResult();
         return part;
@@ -129,6 +135,7 @@ public sealed partial class DirectionsPart : IDisposable
             speechDetector?.Dispose();
             capture?.Dispose();
             outgoing.AbandonAll();
+            engineUseWake?.Dispose();
             foreach (var engine in engines.Values)
             {
                 engine.ReadinessChanged -= engineChanged;

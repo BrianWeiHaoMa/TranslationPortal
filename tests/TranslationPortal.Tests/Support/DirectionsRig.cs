@@ -23,6 +23,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     private readonly ScratchFolder? ownFolder;
     private readonly List<DirectionsView> views = [];
     private readonly List<TranscriptEntry> entries = [];
+    private readonly List<EngineName> released = [];
 
     /// <param name="folder">The settings folder; a scratch folder of the rig's own when null.</param>
     /// <param name="withCable">Whether VB-CABLE is installed.</param>
@@ -47,12 +48,31 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             Settings,
             listener => AudioRouter.Start(Edge, listener),
             all.Where(engine => engines is null || engines.Contains(engine.Name)),
-            this);
+            this,
+            name =>
+            {
+                lock (released)
+                {
+                    released.Add(name);
+                }
+            });
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         Settle();
     }
 
     public string Folder { get; }
+
+    /// <summary>Each engine Directions released, in order: none of its selection, preparation, utterances or stamps remained.</summary>
+    public List<EngineName> Released
+    {
+        get
+        {
+            lock (released)
+            {
+                return [.. released];
+            }
+        }
+    }
 
     public StandInClock Clock { get; } = new();
 

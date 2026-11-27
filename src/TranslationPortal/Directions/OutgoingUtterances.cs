@@ -40,6 +40,11 @@ internal sealed class OutgoingUtterances(
     public bool HasActiveTest => inOrder.Any(utterance => utterance.IsTest)
         || voicing is { Utterance.IsTest: true, Stopping: false };
 
+    /// <summary>The engines stamped on the utterances that remain: captured, in steps, waiting, or being voiced.</summary>
+    public IEnumerable<EngineName> StampedEngines() =>
+        inOrder.Select(utterance => utterance.Stamp.Engine.Name)
+            .Concat(voicing is { } current ? [current.Utterance.Stamp.Engine.Name] : []);
+
     /// <summary>Begins a hold from <paramref name="begun"/>, stamped with <paramref name="stamp"/>; its entry is published at once.</summary>
     public void BeginHold(Instant begun, UtteranceStamp stamp, bool isTest) =>
         Held = Open(begun, stamp, isTest, detected: false);

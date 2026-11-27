@@ -5,17 +5,20 @@ namespace TranslationPortal.Directions;
 /// <summary>
 /// The one thread Directions' state lives on (R1): every other part hands it events, which it handles one at a time in
 /// the order they were handed. Each event carries its place in that order, so a handler can tell what was handed before
-/// a given moment. If a handler throws, the thread handles nothing more and <see cref="Drained"/> reports the failure.
+/// a given moment. After each event it runs the handler it was given for that, if any. If a handler throws, the thread
+/// handles nothing more and <see cref="Drained"/> reports the failure.
 /// </summary>
 internal sealed class DirectionsThread : IDisposable
 {
     private readonly BlockingCollection<Handed> queue = new();
     private readonly Thread thread;
+    private readonly Action? afterEach;
     private long handed;
     private Exception? fault;
 
-    public DirectionsThread()
+    public DirectionsThread(Action? afterEach = null)
     {
+        this.afterEach = afterEach;
         thread = new Thread(Run) { IsBackground = true, Name = "Directions" };
         thread.Start();
     }
@@ -107,6 +110,7 @@ internal sealed class DirectionsThread : IDisposable
                 try
                 {
                     item.Handle!(item.Place);
+                    afterEach?.Invoke();
                 }
                 catch (Exception failure)
                 {
