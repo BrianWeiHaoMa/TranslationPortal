@@ -119,6 +119,12 @@ public sealed class LocalEngine : IEngine
         }
     }
 
+    /// <summary>
+    /// Releases the models once Directions no longer needs this engine: the engine host ends without a wait, and the
+    /// next preparation or step loads them in a new one.
+    /// </summary>
+    internal void Release() => host.Release();
+
     /// <summary>Ends the engine host and lets none start; readiness is no longer followed. A second call does nothing.</summary>
     public void Shutdown()
     {

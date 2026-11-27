@@ -9,7 +9,7 @@ namespace TranslationPortal.Engines;
 /// <see cref="Prepare"/>. Its exit fails every step it held, and a host that was serving is replaced and loaded at once;
 /// a step that arrives during a load waits for it and fails with its cause. After <see cref="Shutdown"/> none starts.
 /// </summary>
-internal sealed class LocalEngineHost
+internal sealed partial class LocalEngineHost
 {
     internal static readonly StepFailure CouldNotStart = new(FailureCause.EngineError, "The local engine could not start.");
     internal static readonly StepFailure CouldNotLoad = new(FailureCause.EngineError, "The local engine could not load its models.");
@@ -165,9 +165,7 @@ internal sealed class LocalEngineHost
         lock (gate)
         {
             shutDown = true;
-            ending = current;
-            current = null;
-            loading = null;
+            ending = Detach();
         }
 
         // Loaded or still loading, it is killed; its exit fails every step it held.
@@ -186,8 +184,7 @@ internal sealed class LocalEngineHost
         {
             removing = true;
             ending = [.. live];
-            current = null;
-            loading = null;
+            Detach();
         }
 
         foreach (var host in ending)
@@ -205,6 +202,15 @@ internal sealed class LocalEngineHost
         {
             removing = false;
         }
+    }
+
+    // Under the gate. The current host stops being current, so its exit starts no replacement and the next load starts anew.
+    private HostProcess? Detach()
+    {
+        var host = current;
+        current = null;
+        loading = null;
+        return host;
     }
 
     private long NextId() => Interlocked.Increment(ref nextId);
@@ -226,6 +232,12 @@ internal sealed class LocalEngineHost
             if (removing)
             {
                 return Task.FromResult(new Loaded(null, BeingRemoved));
+            }
+
+            // An abandoned call reaching here after a release would otherwise start a host nobody needs.
+            if (abandon.IsCancellationRequested)
+            {
+                return Task.FromCanceled<Loaded>(abandon);
             }
 
             if (loading is null ||

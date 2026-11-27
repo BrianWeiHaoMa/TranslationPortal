@@ -188,6 +188,45 @@ public sealed class EngineHostBuildsTests
         Assert.Empty(RealLocalEngine.Hosts());
     }
 
+    [Fact]
+    public async Task A_release_that_ends_a_held_card_load_settles_nothing_and_starts_no_host()
+    {
+        using var local = new RealLocalEngine();
+        Task<StepFailure?> preparing;
+        using (var held = new HeldModelFile(local.Models.RecognitionModelPath!))
+        {
+            preparing = local.Engine.Prepare(CancellationToken.None);
+            Assert.True(held.Opened(Generous));
+            var tried = RealLocalEngine.OneHost();
+
+            local.Engine.Release();
+
+            Assert.True(RealLocalEngine.Ends(tried, Generous));
+        }
+
+        Assert.NotNull(await preparing.WaitAsync(Generous));
+        Assert.True(local.Engine.HostBuilds.CardAllowed);
+        // Neither the CPU builds' load nor a replacement follows the release.
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public async Task A_host_loaded_after_a_release_is_told_the_cpu_builds_the_run_committed_to()
+    {
+        using var local = new RealLocalEngine();
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
+        var first = RealLocalEngine.OneHost();
+
+        local.Engine.Release();
+        Assert.True(RealLocalEngine.Ends(first, Generous));
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+
+        AssertUntried(RealLocalEngine.OneHost(not: first));
+        await AssertServes(local);
+        Assert.False(local.Engine.HostBuilds.CardAllowed);
+    }
+
     private static async Task AssertServes(RealLocalEngine local)
     {
         var heard = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);

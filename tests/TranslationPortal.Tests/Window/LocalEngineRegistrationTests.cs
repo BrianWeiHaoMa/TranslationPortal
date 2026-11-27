@@ -99,6 +99,117 @@ public sealed class LocalEngineRegistrationTests
         Assert.Equal("no speech", (string?)app.Entry(2)["failure"]!["cause"]);
     }
 
+    [Fact]
+    public void A_local_utterance_under_way_when_the_cloud_engine_is_selected_is_served_by_its_host_which_then_ends_and_local_again_loads_first()
+    {
+        using var storage = new ScratchFolder();
+        using var app = new AppRig(storage: storage, openLocalModels: path => RealLocalEngine.OpenModels(path), scriptedCloud: true);
+        var microphone = app.MakeEverythingPresent();
+        app.Gemini.SetReady(true);
+        app.Settle();
+        app.PageLoaded();
+        WaitForEngine(app, "local");
+        Assert.True((bool)app.PageAsks("translating", 94)["accepted"]!);
+        WaitForTranslating(app);
+        var first = RealLocalEngine.OneHost();
+        var idle = RealLocalEngine.ComputedBy(first);
+
+        // Two of Whisper's 30-second windows: the recognition is under way when the cloud engine is selected.
+        microphone.Sound = _ => 0.25f;
+        app.Keyboard.Down(KeyboardKey.F8);
+        app.Settle();
+        app.Advance(TimeSpan.FromSeconds(40));
+        app.Keyboard.Up(KeyboardKey.F8);
+        app.Settle();
+        app.Advance(TimeSpan.FromMilliseconds(50));
+        microphone.Sound = null;
+        RealLocalEngine.WaitUntilComputing(first, idle);
+        app.PageChoosesEngine(EngineName.Gemini, 95);
+        WaitForEngine(app, "gemini");
+        // Past the time a late press could still bring the earlier stamp: only the utterance keeps the engine.
+        app.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal([first], RealLocalEngine.Hosts());
+
+        // Its recognition is answered by the host that held it, not failed by a release: the test model hears no words in
+        // the tone.
+        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 1) is not null, Generous), Told(app));
+        Assert.Equal("no speech", (string?)app.Entry(1)["failure"]?["cause"]);
+        Assert.Empty(app.Steps.Given<RecognizeGiven>());
+
+        // Then, once a press can no longer bring the earlier stamp, no host remains, and none starts while a cloud
+        // utterance runs.
+        app.Advance(TimeSpan.FromSeconds(2));
+        Assert.True(RealLocalEngine.Ends(first, Generous), "The released host is still running.");
+        Assert.False(SpinWait.SpinUntil(() => RealLocalEngine.Hosts().Count > 0, TimeSpan.FromSeconds(2)), "A host started after the release.");
+        app.Hold();
+        app.Steps.EndRecognize("Hello");
+        app.Steps.FailStep<TranslateGiven>(FailureCause.ProviderUnreachable, "The provider could not be reached.");
+        app.Advance(TimeSpan.FromSeconds(2));
+        Assert.Equal("failed", Outcome(app, 2));
+        Assert.Empty(RealLocalEngine.Hosts());
+
+        // The local engine selected again shows as selected only once a new host has loaded.
+        using (var held = new HeldModelFile(Directory.GetFiles(Path.Combine(storage.Path, "models"), "*-recognition.bin").Single()))
+        {
+            app.PageChoosesEngine(EngineName.Local, 96);
+            Assert.True(held.Opened(Generous));
+            RealLocalEngine.OneHost(not: first);
+            app.Settle();
+            Assert.Equal("gemini", (string?)app.View["engine"]!["name"]);
+        }
+
+        WaitForEngine(app, "local");
+        var second = RealLocalEngine.OneHost(not: first);
+        app.Hold();
+        // Answered by the new host, which has loaded the model: silence holds no words.
+        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 3) == "failed", Generous), Told(app));
+        Assert.Equal("no speech", (string?)app.Entry(3)["failure"]!["cause"]);
+        Assert.Equal([second], RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public void Cloud_then_local_again_while_a_local_utterance_is_under_way_fails_no_step_and_ends_no_host()
+    {
+        using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path), scriptedCloud: true);
+        var microphone = app.MakeEverythingPresent();
+        app.Gemini.SetReady(true);
+        app.Settle();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", 97)["accepted"]!);
+        WaitForTranslating(app);
+        var first = RealLocalEngine.OneHost();
+        var idle = RealLocalEngine.ComputedBy(first);
+
+        microphone.Sound = _ => 0.25f;
+        app.Keyboard.Down(KeyboardKey.F8);
+        app.Settle();
+        app.Advance(TimeSpan.FromSeconds(40));
+        app.Keyboard.Up(KeyboardKey.F8);
+        app.Settle();
+        app.Advance(TimeSpan.FromMilliseconds(50));
+        microphone.Sound = null;
+        RealLocalEngine.WaitUntilComputing(first, idle);
+        app.PageChoosesEngine(EngineName.Gemini, 98);
+        WaitForEngine(app, "gemini");
+        app.PageChoosesEngine(EngineName.Local, 99);
+        WaitForEngine(app, "local");
+
+        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 1) is not null, Generous), Told(app));
+        Assert.Equal("no speech", (string?)app.Entry(1)["failure"]?["cause"]);
+        app.Advance(TimeSpan.FromSeconds(2));
+        app.Hold();
+        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 2) == "failed", Generous), Told(app));
+        Assert.Equal("no speech", (string?)app.Entry(2)["failure"]!["cause"]);
+        Assert.Equal([first], RealLocalEngine.Hosts());
+    }
+
+    private static void WaitForEngine(AppRig app, string engine) =>
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            app.Settle();
+            return (string?)app.View["engine"]!["name"] == engine;
+        }, Generous), Told(app));
+
     // The switch takes effect once the real host has loaded the model, which can take seconds while other checks run.
     private static void WaitForTranslating(AppRig app) =>
         Assert.True(SpinWait.SpinUntil(() =>

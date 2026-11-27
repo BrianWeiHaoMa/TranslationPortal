@@ -39,10 +39,11 @@ public sealed class AppRig : IDisposable
     /// Starts the executable's real registration of both engines with this store of the models, the real engine host
     /// built beside the checks, and a key owner whose sending fails unless <paramref name="openProductionKeys"/> is given.
     /// </param>
+    /// <param name="scriptedCloud">With <paramref name="openLocalModels"/>, the scripted <see cref="Gemini"/> is the cloud engine beside the real local one.</param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
         ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
-        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null)
+        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
@@ -70,9 +71,11 @@ public sealed class AppRig : IDisposable
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
             Parts = openProductionKeys is null && openLocalModels is null
                 ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host)
-                : RunningParts.StartWithEngines(
-                    Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
-                    (openProductionKeys ?? OfflineKeys)(folder.Path), Host);
+                : scriptedCloud && openLocalModels is not null
+                    ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, openLocalModels(folder.Path), RealLocalEngine.HostPath, Gemini, Host)
+                    : RunningParts.StartWithEngines(
+                        Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
+                        (openProductionKeys ?? OfflineKeys)(folder.Path), Host);
         }
         catch
         {

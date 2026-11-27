@@ -52,12 +52,18 @@ public sealed class RunningParts
     /// </summary>
     internal static RunningParts StartWithEngines(
         IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
-        GeminiKeys keys, WindowHost host)
+        GeminiKeys keys, WindowHost host) =>
+        StartWithEngines(clock, settings, startAudio, startHotkeys, localModels, hostPath, new GeminiEngine(keys), host);
+
+    /// <summary>As the other overload, with <paramref name="cloud"/> as the cloud engine beside the local one.</summary>
+    internal static RunningParts StartWithEngines(
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
+        IEngine cloud, WindowHost host)
     {
         var local = new LocalEngine(localModels, hostPath, EngineHostContainment.Contain);
         try
         {
-            var parts = Start(clock, settings, startAudio, startHotkeys, [local, new GeminiEngine(keys)], host);
+            var parts = Start(clock, settings, startAudio, startHotkeys, [local, cloud], host);
             parts.local = local;
             parts.models = localModels;
             return parts;
@@ -91,12 +97,20 @@ public sealed class RunningParts
         try
         {
             var registered = engines.ToArray();
-            directions = DirectionsPart.Start(clock, settings, listener => audio = startAudio(clock, listener), registered, host);
+            var localEngine = registered.OfType<LocalEngine>().SingleOrDefault();
+            directions = DirectionsPart.Start(
+                clock, settings, listener => audio = startAudio(clock, listener), registered, host,
+                localEngine is null ? null : name =>
+                {
+                    if (name == EngineName.Local)
+                    {
+                        localEngine.Release();
+                    }
+                });
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!, directions);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
-            var localEngine = registered.OfType<LocalEngine>().SingleOrDefault();
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             host.Attach(directions, saving, keyChanges, modelChanges);
             return new RunningParts(hotkeys, directions, audio!, saving, keyChanges, modelChanges);
