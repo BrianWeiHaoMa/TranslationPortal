@@ -1,0 +1,113 @@
+using TranslationPortal.Engines;
+using TranslationPortal.Settings;
+using TranslationPortal.Tests.Settings;
+using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
+
+namespace TranslationPortal.Tests.Window;
+
+/// <summary>What an import shows it will replace (G31): every part of the saved document that differs is said, and nothing when nothing differs.</summary>
+public sealed class SettingsComparisonTests
+{
+    [Fact]
+    public void Each_saved_part_that_differs_is_said_on_its_own_line()
+    {
+        using var data = new ScratchFolder();
+        var changed = SettingsExportTests.ChangeEveryField(SettingsStore.Open(data.Path));
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        Assert.Empty(SettingsComparison.Differences(defaults, defaults with { }, Say));
+
+        // A field added later is compared, or this fails: each property alone differing gives a line naming it.
+        foreach (var property in typeof(SettingsDocument).GetProperties().Where(property => property.CanWrite && property.Name != nameof(SettingsDocument.Version)))
+        {
+            // A selection is compared between documents that both hold the profile it names, as an importable one does.
+            var saved = property.Name == nameof(SettingsDocument.SelectedProfileId) ? defaults with { Profiles = changed.Profiles } : defaults;
+            var file = saved with { };
+            property.SetValue(file, property.GetValue(changed));
+            var lines = SettingsComparison.Differences(saved, file, Say);
+            Assert.True(lines.Count > 0, $"{property.Name} differs and nothing says so.");
+            Assert.DoesNotContain(lines, line => line.StartsWith("Other saved details", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void Profiles_only_reordered_are_still_said_to_differ()
+    {
+        using var data = new ScratchFolder();
+        var settings = SettingsStore.Open(data.Path);
+        var changed = SettingsExportTests.ChangeEveryField(settings);
+        var reordered = changed with { Profiles = [.. changed.Profiles.Reverse()] };
+
+        Assert.Equal([ProfileOrder], SettingsComparison.Differences(changed, reordered, Say));
+        Assert.Equal([ProfileOrder, "Theme: Light → Dark"], SettingsComparison.Differences(
+            changed with { Theme = ThemeChoice.Light }, reordered with { Theme = ThemeChoice.Dark }, Say));
+    }
+
+    [Fact]
+    public void A_hotkey_said_in_the_same_words_as_another_is_still_said_to_differ()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var file = defaults with { Hotkeys = defaults.Hotkeys.SetItem(HotkeyAction.PushToTalk, Hotkey.FromVirtualKey(0x77, HotkeyModifiers.None)) };
+
+        var lines = SettingsComparison.Differences(defaults, file, _ => "F8");
+
+        Assert.Equal(["Push-to-talk hotkey: F8 → another key also shown as F8"], lines);
+    }
+
+    [Fact]
+    public void A_deleted_profile_is_said_with_its_languages_so_one_of_two_alike_named_can_be_told()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var saved = defaults with
+        {
+            Profiles = [new("a", "Work", Language.Japanese, Language.English, ""), new("b", "Work", Language.MandarinChinese, Language.English, "")],
+            SelectedProfileId = "a",
+        };
+
+        var lines = SettingsComparison.Differences(saved, saved with { Profiles = [saved.Profiles[0]] }, Say);
+
+        Assert.Equal(["Profile “Work” is deleted (Mandarin Chinese → English)."], lines);
+    }
+
+    [Fact]
+    public void A_volume_above_nothing_is_never_said_as_nothing()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion) with { OutgoingOriginalVolume = 0.00012 };
+
+        var line = Assert.Single(SettingsComparison.Differences(defaults, defaults with { OutgoingOriginalVolume = 0.00004 }, Say));
+
+        Assert.StartsWith("Your own voice: 0.01", line, StringComparison.Ordinal);
+        Assert.Contains("→ 0.004", line, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_selection_moving_between_two_profiles_of_one_name_is_said()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var saved = defaults with
+        {
+            Profiles = [new("a", "Game", Language.Japanese, Language.English, ""), new("b", "Game", Language.MandarinChinese, Language.English, "")],
+            SelectedProfileId = "a",
+        };
+
+        var lines = SettingsComparison.Differences(saved, saved with { SelectedProfileId = "b" }, Say);
+
+        Assert.Equal(["Selected profile: Game (Japanese → English) → Game (Mandarin Chinese → English)"], lines);
+    }
+
+    [Fact]
+    public void A_volume_finer_than_the_views_show_and_another_device_of_the_same_name_are_said()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion) with { Microphone = new("mic-1", "Headset Microphone") };
+
+        var lines = SettingsComparison.Differences(
+            defaults, defaults with { OutgoingOriginalVolume = 0.00004, Microphone = new("mic-2", "Headset Microphone") }, Say);
+
+        Assert.Contains("Microphone: Headset Microphone → another device named Headset Microphone", lines);
+        Assert.Contains(lines, line => line.StartsWith("Your own voice: 0 % → 0.004", StringComparison.Ordinal));
+    }
+
+    private const string ProfileOrder = "The order of the profiles changes.";
+
+    private static string Say(Hotkey hotkey) => $"key {hotkey.ScanCode}/{hotkey.VirtualKey}/{hotkey.Modifiers}";
+}

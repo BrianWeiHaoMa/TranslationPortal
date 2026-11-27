@@ -22,3 +22,7 @@
 }
 .general-setting select:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .general-hint { color: var(--text-2); font-size: 13px; }
+.import-pending { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; }
+.import-pending h3 { margin: 0; font-size: 14px; }
+.import-pending p { margin: 0; }
+.import-differences { margin: 0; padding-left: 18px; max-height: 14rem; overflow-y: auto; font-size: 13px; }

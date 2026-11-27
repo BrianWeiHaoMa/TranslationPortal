@@ -52,6 +52,9 @@ internal sealed class SettingsIntents : IDisposable
     /// <summary>Queues writing everything saved to <paramref name="path"/>, behind every saved change queued before it (G31).</summary>
     public Task<IntentAnswer> QueueExport(Intent intent, string path) => Queue(intent, _ => Export(path));
 
+    /// <summary>Queues <paramref name="work"/> on the saves thread, behind every saved change queued before it.</summary>
+    public Task<IntentAnswer> QueueInOrder(Intent intent, Func<IntentAnswer> work) => Queue(intent, _ => work());
+
     private Task<IntentAnswer> Queue(Intent intent, Func<Intent, IntentAnswer> handler)
     {
         var answer = new TaskCompletionSource<IntentAnswer>();

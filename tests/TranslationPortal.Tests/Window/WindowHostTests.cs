@@ -1,7 +1,9 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -64,8 +66,8 @@ public sealed class WindowHostTests
 
         rig.PageLoaded();
 
-        // The whole state again: the hotkeys' state and the view, each as last sent, and nothing else.
-        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before[^1]], rig.Sent.Skip(before.Count));
+        // The whole state again: the hotkeys' state, the import's, and the view, each as last sent, and nothing else.
+        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before.Last(IsImport), before[^1]], rig.Sent.Skip(before.Count));
     }
 
     [Fact]
@@ -132,4 +134,6 @@ public sealed class WindowHostTests
         Assert.Equal("Gemini", (string)rig.View["engine"]!["label"]!);
         Assert.False((bool)rig.View["engine"]!["isLocal"]!);
     }
+
+    private static bool IsImport(string text) => (string?)JsonNode.Parse(text)!["type"] == SettingsImportMessages.ImportType;
 }

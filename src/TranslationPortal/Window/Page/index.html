@@ -311,8 +311,20 @@
           <p class="general-hint">One file with your profiles, hotkeys, device and engine choices, voices and settings, to move to another PC or keep as a backup. It never holds your cloud key or anything said in a call.</p>
           <div class="general-setting">
             <button type="button" class="button" id="export-settings">Export…</button>
+            <button type="button" class="button" id="import-settings">Import…</button>
           </div>
           <p class="note" id="export-feedback" role="status" hidden></p>
+          <section class="import-pending" id="import-pending" aria-labelledby="import-pending-title" hidden>
+            <h3 id="import-pending-title"></h3>
+            <p class="general-hint">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
+            <ul class="import-differences" id="import-differences"></ul>
+            <p class="general-hint" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
+            <div class="general-setting">
+              <button type="button" class="button" id="confirm-import">Replace everything</button>
+              <button type="button" class="button" id="cancel-import">Cancel</button>
+            </div>
+          </section>
+          <p class="note" id="import-feedback" role="status" hidden></p>
         </section>
       </section>
       <aside class="side">

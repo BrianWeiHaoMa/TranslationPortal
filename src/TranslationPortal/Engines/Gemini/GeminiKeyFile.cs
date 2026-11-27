@@ -3,8 +3,11 @@ namespace TranslationPortal.Engines;
 /// <summary>Stores the protected key as a whole file in the app's data directory.</summary>
 internal sealed class GeminiKeyFile(string folder)
 {
-    private readonly string path = Path.Combine(folder, "gemini.key");
-    private readonly string replacementPath = Path.Combine(folder, "gemini.key.new");
+    /// <summary>The key file's name in the data folder, and the name of the file about to replace it.</summary>
+    internal static readonly string[] Names = ["gemini.key", "gemini.key.new"];
+
+    private readonly string path = Path.Combine(folder, Names[0]);
+    private readonly string replacementPath = Path.Combine(folder, Names[1]);
 
     internal byte[]? Read()
     {

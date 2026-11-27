@@ -52,8 +52,9 @@ public sealed class PageRecoveryTests
 
         rig.PageLoaded();
 
-        // The hotkeys' state is replayed beside Directions' view and entries; this check follows those.
-        var resent = rig.Sent.Skip(sentBeforeLoad).Where(text => !HotkeysPage.IsHotkeys(text)).Select(text => JsonNode.Parse(text)!).ToList();
+        // The hotkeys' and the import's states are replayed beside Directions' view and entries; this check follows those.
+        var resent = rig.Sent.Skip(sentBeforeLoad).Select(text => JsonNode.Parse(text)!)
+            .Where(message => (string?)message["type"] is not (HotkeyMessages.HotkeysType or SettingsImportMessages.ImportType)).ToList();
         Assert.Equal(WindowMessages.ViewType, (string)resent[0]["type"]!);
         Assert.Equal("translating", (string)resent[0]["outgoing"]!["mode"]!);
         var entries = resent.Where(message => (string)message["type"]! == WindowMessages.EntryType).ToList();

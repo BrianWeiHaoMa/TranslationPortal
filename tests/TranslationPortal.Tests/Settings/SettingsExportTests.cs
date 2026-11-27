@@ -228,7 +228,7 @@ public sealed class SettingsExportTests : IDisposable
         return (bytes[..lineFeed], bytes[(lineFeed + 1)..]);
     }
 
-    private static SettingsDocument ChangeEveryField(SettingsStore settings)
+    internal static SettingsDocument ChangeEveryField(SettingsStore settings)
     {
         var apex = settings.CreateProfile("Apex", Language.Japanese, Language.English, "We are playing Apex Legends.").ProfileId!;
         Assert.True(settings.CreateProfile("Chat", Language.MandarinChinese, Language.English, "A chat.").IsSaved);

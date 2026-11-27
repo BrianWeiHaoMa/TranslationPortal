@@ -234,7 +234,7 @@
   }
 
   function showAnswer(answer) {
-    if (general.exportAnswered(answer)) {
+    if (general.exportAnswered(answer) || general.importAnswered(answer)) {
       return;
     }
     if (profiles.answer(answer) || outgoingSettings.answer(answer) || general.answer(answer)) {
@@ -390,6 +390,8 @@
       engines.showModels(message);
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
+    } else if (message.type === 'settings-import') {
+      general.showImport(message);
     } else if (message.type === 'entry') {
       showEntry(message);
     } else if (message.type === 'microphone-level') {

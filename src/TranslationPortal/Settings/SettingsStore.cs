@@ -16,6 +16,13 @@ public sealed class SettingsStore
     private const string NotSavedReason = "The change could not be saved.";
     private const string OwnFolderReason = "That folder holds TranslationPortal's own files, so the file was not exported. Choose another place.";
     private const string NotExportedReason = "The file was not exported: TranslationPortal could not write it there. Choose another place.";
+    private const string OwnFolderImportReason = "That is one of TranslationPortal's own files, not an exported file, so nothing was imported.";
+    private const string NotReadReason = "TranslationPortal could not read that file, so nothing was imported.";
+    private const string ChangedSinceReason = "Your settings changed after the file was compared with them, so nothing was imported. Import the file again.";
+    private const string NotImportedReason = "The file was not imported: the change could not be saved. Everything is as it was.";
+
+    // Far beyond any document the window can build; a larger file is not one, and is not read into memory.
+    private const long MaxImportBytes = 64L * 1024 * 1024;
 
     private readonly object gate = new();
     private readonly List<Action<SettingsDocument>> subscribers = [];
@@ -68,7 +75,7 @@ public sealed class SettingsStore
         }
 
         var document = SettingsJson.Read(bytes, defaults);
-        if (Normalize(document.Version) > BuildVersion)
+        if (IsLater(document.Version, BuildVersion))
         {
             throw new SettingsUnreadableException($"settings.json was written by a later version ({document.Version}).");
         }
@@ -207,15 +214,12 @@ public sealed class SettingsStore
             return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
         }
 
-        // A device or verbatim path skips the normalization the folder check below relies on.
-        if (target.StartsWith(@"\\?\", StringComparison.Ordinal) || target.StartsWith(@"\\.\", StringComparison.Ordinal))
+        if (IsDeviceOrVerbatim(target))
         {
             return new SettingsResult(SettingsOutcome.NotSaved, NotExportedReason);
         }
 
-        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder));
-        if (string.Equals(target, folder, StringComparison.OrdinalIgnoreCase)
-            || target.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+        if (IsInOwnFolder(target))
         {
             return new SettingsResult(SettingsOutcome.Refused, OwnFolderReason);
         }
@@ -229,7 +233,91 @@ public sealed class SettingsStore
         return WriteExport(target, bytes);
     }
 
+    /// <summary>
+    /// Reads and checks the export file at <paramref name="path"/> once (G31, State Export and import) and pairs its
+    /// document with the saved one it would replace. Changes nothing saved, and opens nothing in Settings' own folder.
+    /// </summary>
+    public SettingsImportReading ReadImport(string path)
+    {
+        string source;
+        try
+        {
+            source = Path.GetFullPath(path);
+        }
+        catch (Exception e) when (e is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return new SettingsImportReading(null, NotReadReason);
+        }
+
+        // settings.json, the file about to replace it, and the cloud key file are never opened as an export file (R5);
+        // any other file, wherever it is, is judged by its bytes.
+        if (IsDeviceOrVerbatim(source) || IsOwnFile(source))
+        {
+            return new SettingsImportReading(null, OwnFolderImportReason);
+        }
+
+        byte[] bytes;
+        try
+        {
+            using var file = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read);
+            if (file.Length > MaxImportBytes)
+            {
+                return new SettingsImportReading(null, "The file is far larger than any settings file, so nothing was imported.");
+            }
+
+            bytes = new byte[file.Length];
+            file.ReadExactly(bytes);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return new SettingsImportReading(null, NotReadReason);
+        }
+
+        SettingsDocument document;
+        try
+        {
+            document = SettingsExportFile.Decode(bytes, BuildVersion);
+        }
+        catch (ImportRefusedException refused)
+        {
+            return new SettingsImportReading(null, refused.Message);
+        }
+
+        return new SettingsImportReading(new SettingsImport(document, Current), null);
+    }
+
+    /// <summary>
+    /// Replaces everything saved with the import's document, exactly, by the one move every change makes (G31): a failure
+    /// or a kill leaves the whole document before it. Refused when another document was saved after the import was read.
+    /// </summary>
+    public SettingsResult Import(SettingsImport import)
+    {
+        ArgumentNullException.ThrowIfNull(import);
+        var result = Change(document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason));
+        return result.Outcome == SettingsOutcome.NotSaved ? result with { Reason = NotImportedReason } : result;
+    }
+
+    /// <summary>Whether a document carrying <paramref name="version"/> was written by a build later than <paramref name="build"/>.</summary>
+    internal static bool IsLater(Version version, Version build) =>
+        new Version(version.Major, version.Minor, Math.Max(version.Build, 0), Math.Max(version.Revision, 0))
+            > new Version(build.Major, build.Minor, Math.Max(build.Build, 0), Math.Max(build.Revision, 0));
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
+
+    // A device or verbatim path skips the normalization the folder check relies on.
+    private static bool IsDeviceOrVerbatim(string fullPath) =>
+        fullPath.StartsWith(@"\\?\", StringComparison.Ordinal) || fullPath.StartsWith(@"\\.\", StringComparison.Ordinal);
+
+    private bool IsOwnFile(string fullPath) =>
+        string.Equals(Path.GetDirectoryName(fullPath), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder)), StringComparison.OrdinalIgnoreCase)
+        && ((string[])[FileName, ReplacementFileName, .. GeminiKeyFile.Names]).Contains(Path.GetFileName(fullPath), StringComparer.OrdinalIgnoreCase);
+
+    private bool IsInOwnFolder(string fullPath)
+    {
+        var folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder));
+        return string.Equals(fullPath, folder, StringComparison.OrdinalIgnoreCase)
+            || fullPath.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
 
     /// <summary>
     /// Writes a new file of its own beside the target and moves it over the target, so a kill or a failed write never

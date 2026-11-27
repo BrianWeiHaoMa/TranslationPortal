@@ -164,6 +164,11 @@ function makeProfilesView(postIntent) {
         return;
       }
       stateKey = key;
+      // A profile replaced or gone behind an open form (an import): its fields would save over what replaced it.
+      const now = (profile) => state.items.find(item => item.id === profile.id);
+      if ((editing && JSON.stringify(now(editing.profile)) !== JSON.stringify(editing.profile)) || (deleting && !now(deleting))) {
+        closeForms();
+      }
       const nextCatalogue = JSON.stringify(state.languages);
       if (catalogueKey !== nextCatalogue) {
         catalogueKey = nextCatalogue;

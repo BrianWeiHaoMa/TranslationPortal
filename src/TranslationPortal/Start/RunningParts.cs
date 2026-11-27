@@ -29,13 +29,14 @@ public sealed class RunningParts
     private readonly GeminiKeyIntents? keyChanges;
     private readonly LocalModelIntents? modelChanges;
     private readonly WindowTheme theme;
+    private readonly SettingsImportIntents imports;
     private LocalEngine? local;
     private LocalModels? models;
     private bool shutDown;
 
     private RunningParts(
         HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, HotkeyIntents hotkeyChanges,
-        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges, WindowTheme theme)
+        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges, WindowTheme theme, SettingsImportIntents imports)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
@@ -45,6 +46,7 @@ public sealed class RunningParts
         this.keyChanges = keyChanges;
         this.modelChanges = modelChanges;
         this.theme = theme;
+        this.imports = imports;
     }
 
     public DirectionsPart Directions => directions;
@@ -100,6 +102,7 @@ public sealed class RunningParts
         SettingsIntents? saving = null;
         HotkeyIntents? hotkeyChanges = null;
         WindowTheme? theme = null;
+        SettingsImportIntents? imports = null;
         try
         {
             var registered = engines.ToArray();
@@ -120,13 +123,15 @@ public sealed class RunningParts
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             theme = new WindowTheme(settings, host.ColourMode);
-            host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges, theme);
-            return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges, theme);
+            imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);
+            host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges, theme, imports);
+            return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges, theme, imports);
         }
         catch
         {
             theme?.Dispose();
             saving?.Dispose();
+            imports?.Dispose();
             hotkeys?.Shutdown();
             hotkeyChanges?.Dispose();
             directions?.Dispose();
@@ -157,6 +162,8 @@ public sealed class RunningParts
         hotkeyChanges.Dispose();
         // The queued saves still need the Directions catalogue and must hand over their committed documents.
         saving.Dispose();
+        // After the saves: a confirmed import in the queue still answers.
+        imports.Dispose();
         // The host ends first, so no step Directions still holds waits on it; none starts afterwards.
         local?.Shutdown();
         directions.Dispose();

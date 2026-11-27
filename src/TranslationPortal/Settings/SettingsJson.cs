@@ -106,6 +106,23 @@ internal static class SettingsJson
         return buffer.ToArray();
     }
 
+    /// <summary>
+    /// Reads only the version of the build that wrote the document, so a later build's document can be judged before
+    /// anything else of it is read; throws <see cref="SettingsUnreadableException"/> when there is none to read.
+    /// </summary>
+    public static Version ReadVersion(byte[] bytes)
+    {
+        try
+        {
+            using var parsed = JsonDocument.Parse(bytes, new JsonDocumentOptions { AllowDuplicateProperties = false });
+            return Version.Parse(RequiredString(Expect(parsed.RootElement, JsonValueKind.Object), "version"));
+        }
+        catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)
+        {
+            throw new SettingsUnreadableException("The document carries no version this build can read.", e);
+        }
+    }
+
     /// <summary>Reads a whole document, or throws <see cref="SettingsUnreadableException"/>. Rules are not checked here.</summary>
     public static SettingsDocument Read(byte[] bytes, SettingsDocument defaults)
     {

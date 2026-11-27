@@ -5,9 +5,9 @@ namespace TranslationPortal.Window;
 
 /// <summary>
 /// The Window part's host, between Directions and the page (Composition Window). Directions replays the view and
-/// transcript after a page loads; an export's file is named through <see cref="IFileNaming"/>. The host replays safe feedback for settings and key changes independently of their
-/// original intent answers, the local models' state, and the hotkeys' state, ending an assignment no page is left to
-/// finish. Pending meter readings coalesce.
+/// transcript after a page loads; an export's or import's file is named through <see cref="IFileNaming"/>. The host replays safe feedback for settings and key changes independently of their
+/// original intent answers, the local models' state, and the hotkeys' state, ending an assignment or an import no page is
+/// left to finish. Pending meter readings coalesce.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -19,6 +19,7 @@ public sealed class WindowHost : IDirectionsListener
     private GeminiKeyIntents? keyChanges;
     private LocalModelIntents? modelChanges;
     private HotkeyIntents? hotkeyChanges;
+    private SettingsImportIntents? imports;
     private WindowTheme? theme;
     private long? loadedBeforeDirections;
 
@@ -57,7 +58,7 @@ public sealed class WindowHost : IDirectionsListener
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
     internal void Attach(
         DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents,
-        HotkeyIntents hotkeyIntents, WindowTheme windowTheme)
+        HotkeyIntents hotkeyIntents, WindowTheme windowTheme, SettingsImportIntents importIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
         lock (gate)
@@ -67,11 +68,14 @@ public sealed class WindowHost : IDirectionsListener
             keyChanges = geminiKeyIntents;
             modelChanges = localModelIntents;
             hotkeyChanges = hotkeyIntents;
+            imports = importIntents;
             theme = windowTheme;
             // A saved choice or a reported change of Windows' mode: the view last sent goes again with the theme now in effect.
             windowTheme.Changed += () => toWindowThread(SendViewAgain);
             // A saved document, or an assignment beginning or ending: the page is sent the state read on the window thread.
             hotkeyIntents.Changed += () => toWindowThread(SendHotkeysState);
+            // An import read, answered, or ended: queued before its answer, so the page has the comparison when told.
+            importIntents.Changed += () => toWindowThread(SendImportState);
             if (localModelIntents is not null)
             {
                 // The page is sent the latest state, read on the window thread; a download goes on while no page listens.
@@ -85,6 +89,7 @@ public sealed class WindowHost : IDirectionsListener
                 toWindowThread(SendKeyState);
                 toWindowThread(SendModelsState);
                 toWindowThread(SendHotkeysState);
+                toWindowThread(SendImportState);
             }
         }
     }
@@ -192,6 +197,9 @@ public sealed class WindowHost : IDirectionsListener
         // An assignment the earlier page started has no one left to finish it: every hotkey acts again.
         Hotkeys()?.StopWaiting();
         SendHotkeysState();
+        // An import the earlier page showed has no comparison on screen any more: it ends unanswered.
+        Imports()?.EndForPage();
+        SendImportState();
         SendModelsState();
         lock (gate)
         {
@@ -210,15 +218,18 @@ public sealed class WindowHost : IDirectionsListener
     {
         pageGeneration++;
         HotkeyIntents? hotkeys;
+        SettingsImportIntents? import;
         lock (gate)
         {
             loadedBeforeDirections = null;
             directions?.HandPageUnavailable(pageGeneration);
             hotkeys = hotkeyChanges;
+            import = imports;
         }
 
         // No page is left to finish an assignment or stop it: every hotkey acts again.
         hotkeys?.StopWaiting();
+        import?.EndForPage();
     }
 
     private void Ask(long id, Intent intent)
@@ -263,10 +274,17 @@ public sealed class WindowHost : IDirectionsListener
             return;
         }
 
-        if (SettingsFileIntents.Handles(intent.Name) && settingsIntents is not null)
+        if (SettingsFileIntents.Handles(intent.Name) && settingsIntents is not null && Imports() is { } fileImports)
         {
-            var export = settingsFiles.Ask(intent, settingsIntents, () => !awaitingLoad && send is not null && generation == pageGeneration);
-            WhenAnswered(export, answer => SendAnswer(id, answer, generation));
+            var named = settingsFiles.Ask(
+                intent, settingsIntents, fileImports, () => !awaitingLoad && send is not null && generation == pageGeneration);
+            WhenAnswered(named, answer => SendAnswer(id, answer, generation));
+            return;
+        }
+
+        if (SettingsImportIntents.Handles(intent.Name) && settingsIntents is not null && Imports() is { } pendingImport)
+        {
+            WhenAnswered(pendingImport.Ask(intent, settingsIntents), answer => SendAnswer(id, answer, generation));
             return;
         }
 
@@ -400,6 +418,22 @@ public sealed class WindowHost : IDirectionsListener
         if (Hotkeys() is { } hotkeys)
         {
             SendIfLoaded(HotkeyMessages.Hotkeys(hotkeys.State, hotkeys.Say));
+        }
+    }
+
+    private void SendImportState()
+    {
+        if (Imports() is { } import)
+        {
+            SendIfLoaded(SettingsImportMessages.State(import.State));
+        }
+    }
+
+    private SettingsImportIntents? Imports()
+    {
+        lock (gate)
+        {
+            return imports;
         }
     }
 
