@@ -116,6 +116,27 @@ public sealed class EngineHostTranslationTests
         Assert.Equal(frontEnd.Phonemes(words, "af_heart"), frontEnd.Phonemes(ReplyText.Plain(reply, "ja"), "af_heart"));
     }
 
+    // The Japanese and Mandarin front ends read misaki's inline form in a Latin-script run, through the English front end;
+    // what the reply code returns holds none, in either script's brackets, and each front end says exactly its words.
+    [Theory]
+    [InlineData("［Apex］（/ˈeɪpɛks/）で3人倒した。", "ja", "Apexで3人倒した。")]
+    [InlineData("[敵](/x/)が［二人］⑴いる。", "ja", "敵が二人いる。")]
+    [InlineData("我用[Apex](/x/)打倒了［3］（+1）个人。", "zh", "我用Apex打倒了3个人。")]
+    [InlineData("［小心］（左边）。", "zh", "小心 (左边)。")]
+    public void The_japanese_and_mandarin_front_ends_say_the_words_of_what_the_reply_code_returns_and_no_control(string reply, string to, string words)
+    {
+        var english = FrontEnd.Value;
+        Func<string, string?> phonemes = to == "ja"
+            ? text => JapaneseFrontEnd.Load(english).Phonemes(text, "jf_alpha")
+            : text => MandarinFrontEnd.Load(english).Phonemes(text, "zf_xiaobei");
+
+        var plain = ReplyText.Plain(reply, "en");
+
+        Assert.Equal(words, plain);
+        Assert.NotNull(phonemes(plain));
+        Assert.Equal(phonemes(words), phonemes(plain));
+    }
+
     // "¥" is yen in Japanese and yuan in Mandarin; the voice is not told the source language, so the text says which.
     [Theory]
     [InlineData("It costs ¥500 or ￥20.", "zh", "It costs CN¥500 or CN¥20.")]

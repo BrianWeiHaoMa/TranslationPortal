@@ -1,4 +1,4 @@
 # MisakiSharp's source as copied, kept in its own style so it can be compared with the original; dotnet format and the
 # analyzers leave generated code alone. EnglishG2P.Spelling.cs is the app's own and follows the repository's style.
-[{EnglishG2P.cs,EnglishG2P.Lexicon.cs,EnglishTokenizer.cs,EnglishTagger.cs}]
+[{EnglishG2P.cs,EnglishG2P.Lexicon.cs,EnglishTokenizer.cs,EnglishTagger.cs,JapaneseG2P.cs,JapaneseTagger.cs,ChineseG2P.cs}]
 generated_code = true

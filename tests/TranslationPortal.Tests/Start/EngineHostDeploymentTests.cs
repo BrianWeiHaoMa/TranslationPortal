@@ -81,26 +81,42 @@ public sealed class EngineHostDeploymentTests
     }
 
     [Fact]
-    public void The_app_folder_ships_misakisharps_english_front_end_with_its_notices_and_nothing_r9_excludes()
+    public void The_app_folder_ships_misakisharps_three_front_ends_with_their_notices_and_nothing_r9_excludes()
     {
         var copied = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal.EngineHost", "Misaki");
-        foreach (var notice in new[] { "MisakiSharp.LICENSE.txt", "MisakiSharp.NOTICE.txt" })
+        // Each licence as its publisher words it, beside the host: MisakiSharp's, and those of the sources its Japanese and
+        // Mandarin code and tables derive from.
+        (string File, string Says)[] notices =
+        [
+            ("MisakiSharp.LICENSE.txt", "Apache License"), ("MisakiSharp.NOTICE.txt", "removed are the English number verbalization"),
+            ("UniDic.LICENSE.txt", "The UniDic Consortium"), ("cutlet.LICENSE.txt", "MIT License"),
+            ("Convert-Numbers-to-Japanese.LICENSE.txt", "The MIT License"), ("jieba.LICENSE.txt", "The MIT License"),
+            ("pypinyin.LICENSE.txt", "The MIT License"), ("pinyin-data.LICENSE.txt", "The MIT License"), ("phrase-pinyin-data.LICENSE.txt", "MIT License"),
+            ("Unicode.LICENSE.txt", "UNICODE LICENSE V3"),
+        ];
+        foreach (var (notice, says) in notices)
         {
             Assert.Equal(File.ReadAllText(Path.Combine(copied, notice)), File.ReadAllText(Path.Combine(AppFolder, notice)));
+            Assert.Contains(says, File.ReadAllText(Path.Combine(AppFolder, notice)), StringComparison.Ordinal);
         }
 
-        Assert.Contains("Apache License", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.LICENSE.txt")), StringComparison.Ordinal);
-        Assert.Contains("removed are the English number verbalization", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.NOTICE.txt")), StringComparison.Ordinal);
+        Assert.Contains("the Kokoro v1.1 Mandarin front end with its tables (zh_g2p_v2.tsv.gz", File.ReadAllText(Path.Combine(AppFolder, "MisakiSharp.NOTICE.txt")), StringComparison.Ordinal);
 
         var files = Directory.EnumerateFiles(AppFolder, "*", SearchOption.AllDirectories).ToList();
         Assert.DoesNotContain(files, file => Path.GetFileName(file).Contains("espeak", StringComparison.OrdinalIgnoreCase));
+        // Nor, loose in the folder, a table MisakiSharp's front ends would otherwise read: the v1.1 Mandarin one, its
+        // segmentation tables, or the ja_words list.
+        Assert.DoesNotContain(files, file => new[] { "zh_", "ja_", "posseg", "finalseg" }.Any(Path.GetFileName(file).Contains));
         Assert.DoesNotContain(files, file => Path.GetFileName(file).StartsWith("MisakiSharp", StringComparison.OrdinalIgnoreCase) && !file.EndsWith(".txt", StringComparison.Ordinal));
 
-        // Every assembly in the folder: of MisakiSharp's resources only the English tables and the lexicons' GOLD sections,
-        // and of its code only the English front end, with neither the espeak fallback nor the number verbalization.
-        string[] englishTables =
+        // Every assembly in the folder: of MisakiSharp's resources only the English tables with the lexicons' GOLD sections,
+        // UniDic's tables, and the Kokoro v1.0 Mandarin table, never the v1.1 one built from CC-CEDICT nor the ja_words list;
+        // of its code only the three front ends, with neither the espeak fallback, the number verbalization, nor the v1.1
+        // Mandarin front end.
+        string[] tables =
         [
             "MisakiSharp.en_lexicon_gb_gold.tsv.gz", "MisakiSharp.en_lexicon_us_gold.tsv.gz", "MisakiSharp.en_tagger.bin.gz", "MisakiSharp.en_tokenizer.tsv.gz",
+            "MisakiSharp.ja_char_unk.tsv.gz", "MisakiSharp.ja_lexicon.tsv.gz", "MisakiSharp.ja_matrix_compact.bin.gz", "MisakiSharp.zh_g2p.tsv.gz",
         ];
         List<string> misakiResources = [];
         List<string> misakiTypes = [];
@@ -121,16 +137,27 @@ public sealed class EngineHostDeploymentTests
                 Assert.StartsWith("# Changed by TranslationPortal", lines[1], StringComparison.Ordinal);
             }
 
+            if (assembly.Resources.Contains("MisakiSharp.zh_g2p.tsv.gz"))
+            {
+                // The v1.0 table at beb91a9: pypinyin's own phrases (47,111), not the v1.1 table's, with its pinyin-to-IPA
+                // lines and jieba's word frequencies.
+                var lines = assembly.GzipLines("MisakiSharp.zh_g2p.tsv.gz").ToList();
+                Assert.Equal(418_430, lines.Count);
+                Assert.Equal(47_111, lines.Count(line => line[0] is not ('#' or '@') && line.IndexOf('\t', StringComparison.Ordinal) > 1));
+            }
+
             if (Path.GetFileName(file) == "TranslationPortal.EngineHost.dll")
             {
-                // The host holds no data but the English front end's, whatever it is named.
-                Assert.Equal(englishTables, assembly.Resources.Order(StringComparer.Ordinal));
+                // The host holds no data but the three front ends', whatever it is named.
+                Assert.Equal(tables, assembly.Resources.Order(StringComparer.Ordinal));
             }
         }
 
-        Assert.Equal(englishTables, misakiResources.Order(StringComparer.Ordinal));
-        Assert.All(misakiTypes, type => Assert.Matches(@"^MisakiSharp\.English(G2P|Tokenizer|Tagger)(/|$)", type));
+        Assert.Equal(tables, misakiResources.Order(StringComparer.Ordinal));
+        Assert.All(misakiTypes, type => Assert.Matches(@"^MisakiSharp\.(English(G2P|Tokenizer|Tagger)|JapaneseG2P|JapaneseTagger|ChineseG2P)(/|$)", type));
         Assert.Contains("MisakiSharp.EnglishG2P", misakiTypes);
+        Assert.Contains("MisakiSharp.JapaneseG2P", misakiTypes);
+        Assert.Contains("MisakiSharp.ChineseG2P", misakiTypes);
     }
 
     [Fact]

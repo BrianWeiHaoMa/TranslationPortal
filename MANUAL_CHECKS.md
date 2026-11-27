@@ -186,7 +186,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** the window names the call input and the device checks work. The online key is Checked, survives restart with a masked ending, and stays stored after the invalid candidate is rejected. The offline entry is Unchecked and retains that mark after restart. The header shows Gemini · Cloud. F9 switches to Translating with its headphone cue. The call hears a single English clip after F8 release, hears neither the original speech nor the unheld speech, and hears the same translated words the transcript shows. The first profile produces “Captain M”, the second does without it, and the first profile works again after restart. The spoken test appears as Test and plays only in the headphones. The other pairs recognize their chosen languages and voice the translated text in the call language, in a stock voice. The disconnected utterance appears as Failed with the cause, plays the failure cue in the headphones and stays silent on the cable. After reconnect, the next hold voices once and the failed one never voices. Key removal sends outgoing to Off with the warning and the next switch is refused with the key remedy. The key stays absent on restart.
 - **Failure:** report the step and the observed verdict, mode, transcript status or routing behavior. Keep the key, masked ending and any private speech out of the report. If the provider refuses the valid candidate, resolve its access or quota before continuing with speech checks.
 - **Settles:** G1, G3, G4, G6–G8, G11, G16–G19, G21, G23, G29, G30, G33, P4 and the profile/context and cloud-failure checks in product Done when 3 and 5.
-- **Waiting:** the offline local-engine checks need the local models. Product check 9 needs the separate incoming profile control and incoming direction.
+- **Waiting:** product check 9 needs the separate incoming profile control and incoming direction.
 
 ## Push-to-talk ignores the Open mic limits
 
@@ -278,3 +278,31 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** step 1 shows `Not downloaded · <size> download` and names the GeForce RTX 4080 (16 GB), the Ryzen 9 9950X3D, 96 GB of memory and NVIDIA's display driver, and says a graphics card is not required. In step 2 the arrived size grows and, after the cancel, the card offers Download models again without a failure. In step 3 the Properties size matches the size written down in step 1 to its one decimal (both count 1024 bytes to a KB), and no file there ends in `.download`. In step 4 the card says `Not downloaded`, the models folder is empty, Task Manager shows no `TranslationPortal.EngineHost.exe`, and the Session view shows the outgoing direction off, naming the local models as missing.
 - **Failure:** the sizes differ: the shown size is not the downloaded files' sum (G2). The download fails: write down the card's sentence; a network failure with a working connection points at the model addresses in `src/TranslationPortal/Engines/Local/LocalModelManifest.cs`, a disk failure at the free space or the folder's permissions. The removal says Windows refused, or the engine host keeps running: write down which, and whether another program had the folder open (State *Models*).
 - **Settles:** G2 (size shown before the download, cancel, removal), L5 and P5 (the reference hardware beside the size), State *Models* (removal ends the engine host and deletes the files), G21 for the local engine.
+
+## The local engine offline, recorded from the virtual microphone (product check 4)
+
+- **Needs:** a signed-in desktop; VB-CABLE installed; a microphone and headphones; the local models downloaded in Engines (the entry above) and the local engine selected; a Japanese-to-English profile selected; push-to-talk with its hotkey assigned; the outgoing original volume at silent; a second program that records from a recording device, such as Windows' Sound Recorder or Audacity, set to record `CABLE Output (VB-Audio Virtual Cable)`.
+- **Do:**
+  1. Disconnect the PC from every network (unplug the cable, turn off Wi-Fi) and check in Windows' network settings that it shows no connection.
+  2. Start recording `CABLE Output` in the second program.
+  3. In TranslationPortal switch the outgoing direction to translating. Hold the push-to-talk hotkey, say a short Japanese sentence such as 「右に敵が二人いる、気をつけて」, and release. Wait until the transcript marks it voiced; on this hardware recognition and translation can take a minute or more.
+  4. Repeat step 3 with a sentence holding a number and an English name, such as 「Apexで3人倒した」.
+  5. Stop the recording and play it back on the headphones.
+- **Pass:** each sentence appears in the transcript with its Japanese as recognized, an English translation, and is marked voiced. The recording holds an English voice saying exactly each translation the transcript shows, the number and the name included, and nothing of your own voice, before or during either hold. The PC stayed disconnected throughout.
+- **Failure:** an utterance marked failed: write down the cause the transcript gives (an engine error names no words of the utterance); a failure only while disconnected means the local engine reached for the network (G2). Your own voice in the recording: the outgoing original volume was not silent, or the microphone reached the virtual microphone in translating (G6). A word shown but not heard, or heard but not shown: write down both (G18).
+- **Settles:** product Done when 4; G2 (works with the network disconnected), G6, G7, G18 for the local engine, P3.
+
+## The real local engine's separate check on a PC with the models
+
+- **Needs:** the .NET 10 SDK and this repository built with `dotnet build`; the local models downloaded by the app, so `%LOCALAPPDATA%\TranslationPortal\models` holds every file the app's manifest names; about 10 GB of free memory. No network or audio device is needed.
+- **Do:** from the repository root in PowerShell, with TranslationPortal closed:
+  ```
+  [Console]::OutputEncoding = [Text.Encoding]::UTF8
+  $env:TRANSLATIONPORTAL_REAL_MODELS = "$env:LOCALAPPDATA\TranslationPortal"
+  dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines.RealEngineCheck --logger "console;verbosity=detailed"
+  Remove-Item Env:TRANSLATIONPORTAL_REAL_MODELS
+  ```
+  The first line lets the terminal show the Japanese and Mandarin text. Without the variable the check is reported skipped, as in every other `dotnet test` run.
+- **Pass:** one check passes. Its printed lines give, for an English, a Japanese and a Mandarin sentence spoken by the engine's own voice, the text recognized, its translation into Mandarin, English and Japanese, and the length of the voiced translation, each step with the seconds it took. Read the printed text for sense: each recognition is close to the sentence spoken, and each translation means the same in its language.
+- **Failure:** "do not match the built-in manifest": download the models again in Engines. A step that failed prints its cause. A step that returns text in the wrong language, or text that reads as nonsense, names the model at fault: recognition (Whisper), translation (Hy-MT2) or voicing (Kokoro and its front ends).
+- **Settles:** R8's separate check; G4 and P3 for the local engine on the CPU.

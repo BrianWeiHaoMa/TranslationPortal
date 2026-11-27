@@ -20,7 +20,7 @@ internal sealed class HostSteps
     private WhisperFactory? recognition;
     private HostTranslation? translation;
     private HostVoice? voice;
-    private EnglishFrontEnd? english;
+    private FrontEnds? frontEnds;
 
     internal HostSteps(Action<EngineHostAnswer> answer)
     {
@@ -97,7 +97,7 @@ internal sealed class HostSteps
 
     /// <summary>
     /// Loads the recognition model and, when the request names them, the translation model and the voice model with its
-    /// voices and front end; any failing loads none.
+    /// voices and the three languages' front ends; any failing loads none.
     /// </summary>
     private EngineHostAnswer Load(EngineHostRequest request)
     {
@@ -119,7 +119,7 @@ internal sealed class HostSteps
             recognition = loaded;
             translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
             voice = request.VoiceModel is { } voiceModel ? HostVoice.Load(voiceModel, request.Voices ?? new Dictionary<string, string>()) : null;
-            english = voice is null ? null : EnglishFrontEnd.Load();
+            frontEnds = voice is null ? null : FrontEnds.Load();
             return new(request.Id);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
@@ -137,12 +137,12 @@ internal sealed class HostSteps
         translation = null;
         voice?.Dispose();
         voice = null;
-        english = null;
+        frontEnds = null;
     }
 
     /// <summary>
-    /// The text spoken in the voice as one whole clip; a language whose front end is not here, or a voice not loaded or not
-    /// of that language, fails the step.
+    /// The text spoken in the voice as one whole clip; a language without a front end, a text its front end cannot say, or
+    /// a voice not loaded or not of that language, fails the step.
     /// </summary>
     private EngineHostAnswer Synthesize(EngineHostRequest request, CancellationToken abandon)
     {
@@ -154,11 +154,7 @@ internal sealed class HostSteps
         try
         {
             // Each language's front end turns text into the phonemes the one voice model speaks.
-            var phonemes = request.Language switch
-            {
-                "en" => english?.Phonemes(request.Text, request.Voice),
-                _ => null,
-            };
+            var phonemes = request.Language is { } language ? frontEnds?.Phonemes(request.Text, language, request.Voice) : null;
             var clip = phonemes is null ? null : voice.Speak(phonemes, request.Voice, abandon);
             return abandon.IsCancellationRequested ? new(request.Id, Cause: EngineHostWire.Causes.Abandoned)
                 : clip is null ? new(request.Id, Cause: EngineHostWire.Causes.StepFailed)
@@ -179,7 +175,11 @@ internal sealed class HostSteps
 
         try
         {
-            return translation.Translate(request, abandon);
+            var translated = translation.Translate(request, abandon);
+            // A reply the target language's voice cannot say whole fails here, not after it is shown (Composition Engines).
+            return translated.Text is { } text && request.To is { } to && frontEnds is { } said && !said.CanSay(text, to)
+                ? new(request.Id, Cause: EngineHostWire.Causes.StepFailed)
+                : translated;
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {

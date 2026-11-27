@@ -16,9 +16,19 @@ Portions derive from:
 - UniDic 3.1.0 (https://clrd.ninjal.ac.jp/unidic/, BSD-3-Clause) -- the Japanese lexicon and character tables, redistributed in converted form; the connection matrix is fetched separately.
 - misaki's English lexicons (us/gb gold+silver) and ja_words list, redistributed in converted form.
 
-TranslationPortal ships only MisakiSharp's English front end, built from its source at commit beb91a9 (EnglishG2P.cs,
-EnglishG2P.Lexicon.cs, EnglishTokenizer.cs, EnglishTagger.cs, en_tokenizer.tsv.gz, en_tagger.bin.gz), changed by
-TranslationPortal: removed are the English number verbalization ported from num2words, the espeak fallback
-(EspeakG2P, EspeakFallback, EspeakReplay and every espeak table), the SILVER sections of the English lexicons (only their
-GOLD sections ship, as en_lexicon_us_gold.tsv.gz and en_lexicon_gb_gold.tsv.gz), and every other language. In their
-place, TranslationPortal reads numbers with its own routine and spells a word its lexicons lack letter by letter.
+TranslationPortal ships only MisakiSharp's English, Japanese and Mandarin front ends, built from its source at commit
+beb91a9 (EnglishG2P.cs, EnglishG2P.Lexicon.cs, EnglishTokenizer.cs, EnglishTagger.cs, en_tokenizer.tsv.gz,
+en_tagger.bin.gz; JapaneseG2P.cs, JapaneseTagger.cs, ja_lexicon.tsv.gz, ja_char_unk.tsv.gz, ja_matrix_compact.bin.gz;
+ChineseG2P.cs, zh_g2p.tsv.gz), changed by TranslationPortal: removed are the English number verbalization ported from
+num2words, the espeak fallback (EspeakG2P, EspeakFallback, EspeakReplay and every espeak table), the SILVER sections of
+the English lexicons (only their GOLD sections ship, as en_lexicon_us_gold.tsv.gz and en_lexicon_gb_gold.tsv.gz), the
+ja_words list and the Japanese word merge over it, the Kokoro v1.1 Mandarin front end with its tables (zh_g2p_v2.tsv.gz,
+zh_posseg_hmm.tsv.gz, zh_finalseg_hmm.tsv.gz, PossegTagger, ZhFrontend, ToneSandhi), and every other language. In their
+place, TranslationPortal reads numbers with its own routines and spells a word its lexicons lack letter by letter.
+
+The licences of the sources the shipped Japanese and Mandarin parts derive from ship beside this notice: UniDic 3.1.0
+(UniDic.LICENSE.txt, BSD-3-Clause, the licence under which the UniDic Consortium offers it among three), cutlet
+(cutlet.LICENSE.txt), Convert-Numbers-to-Japanese (Convert-Numbers-to-Japanese.LICENSE.txt), jieba (jieba.LICENSE.txt),
+pypinyin (pypinyin.LICENSE.txt) and the pinyin-data and phrase-pinyin-data it reads (pinyin-data.LICENSE.txt,
+phrase-pinyin-data.LICENSE.txt), each MIT; and the Unihan database, from which pinyin-data takes its readings
+(Unicode.LICENSE.txt, the Unicode License v3).

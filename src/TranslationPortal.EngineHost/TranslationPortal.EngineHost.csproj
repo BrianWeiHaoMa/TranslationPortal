@@ -43,8 +43,16 @@
     <EmbeddedResource Include="Misaki\en_lexicon_gb_gold.tsv.gz" LogicalName="MisakiSharp.en_lexicon_gb_gold.tsv.gz" />
     <EmbeddedResource Include="Misaki\en_tokenizer.tsv.gz" LogicalName="MisakiSharp.en_tokenizer.tsv.gz" />
     <EmbeddedResource Include="Misaki\en_tagger.bin.gz" LogicalName="MisakiSharp.en_tagger.bin.gz" WithCulture="false" />
-    <!-- Its Apache-2.0 licence and its notice, with the line saying what was removed, beside the host (Apache-2.0 section 4). -->
-    <Content Include="Misaki\MisakiSharp.LICENSE.txt;Misaki\MisakiSharp.NOTICE.txt" Link="%(Filename)%(Extension)"
+    <!-- Its Japanese front end's UniDic 3.1.0 tables (BSD-3-Clause), without misaki's ja_words list, whose source its
+         publisher does not state; and its Kokoro v1.0 Mandarin table, from jieba's and pypinyin's data (MIT), never the
+         v1.1 table built from CC-CEDICT (R9, S12). -->
+    <EmbeddedResource Include="Misaki\ja_lexicon.tsv.gz" LogicalName="MisakiSharp.ja_lexicon.tsv.gz" />
+    <EmbeddedResource Include="Misaki\ja_char_unk.tsv.gz" LogicalName="MisakiSharp.ja_char_unk.tsv.gz" />
+    <EmbeddedResource Include="Misaki\ja_matrix_compact.bin.gz" LogicalName="MisakiSharp.ja_matrix_compact.bin.gz" WithCulture="false" />
+    <EmbeddedResource Include="Misaki\zh_g2p.tsv.gz" LogicalName="MisakiSharp.zh_g2p.tsv.gz" />
+    <!-- Its Apache-2.0 licence and its notice, with the line saying what was removed, beside the host (Apache-2.0 section 4);
+         and the licence of each source its Japanese and Mandarin code and tables derive from, as each publishes it. -->
+    <Content Include="Misaki\*.LICENSE.txt;Misaki\MisakiSharp.NOTICE.txt" Link="%(Filename)%(Extension)"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
