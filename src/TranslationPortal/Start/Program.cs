@@ -57,7 +57,8 @@ public static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         MainWindow? window = null;
-        var host = new WindowHost(action => window!.Post(action));
+        var colourMode = WindowsAppColourMode.Open();
+        var host = new WindowHost(action => window!.Post(action), colourMode);
         window = new MainWindow(host, Path.Combine(AppContext.BaseDirectory, "Page"), Path.Combine(folder, "WebView2"));
         // Made now, so messages can be queued to the window's thread before it is shown.
         _ = window.Handle;
@@ -91,6 +92,7 @@ public static class Program
         finally
         {
             parts.Shutdown();
+            (colourMode as IDisposable)?.Dispose();
         }
 
         return exitCode;

@@ -60,6 +60,9 @@ public sealed record SettingsDocument
     /// </summary>
     public int? OutgoingLagLimitMilliseconds { get; init; }
 
+    /// <summary>The theme the user chose; matching Windows until they choose light or dark (G32).</summary>
+    public ThemeChoice Theme { get; init; } = ThemeChoice.MatchWindows;
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);

@@ -28,13 +28,14 @@ public sealed class RunningParts
     private readonly HotkeyIntents hotkeyChanges;
     private readonly GeminiKeyIntents? keyChanges;
     private readonly LocalModelIntents? modelChanges;
+    private readonly WindowTheme theme;
     private LocalEngine? local;
     private LocalModels? models;
     private bool shutDown;
 
     private RunningParts(
         HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, HotkeyIntents hotkeyChanges,
-        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges)
+        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges, WindowTheme theme)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
@@ -43,6 +44,7 @@ public sealed class RunningParts
         this.hotkeyChanges = hotkeyChanges;
         this.keyChanges = keyChanges;
         this.modelChanges = modelChanges;
+        this.theme = theme;
     }
 
     public DirectionsPart Directions => directions;
@@ -97,6 +99,7 @@ public sealed class RunningParts
         HotkeysPart? hotkeys = null;
         SettingsIntents? saving = null;
         HotkeyIntents? hotkeyChanges = null;
+        WindowTheme? theme = null;
         try
         {
             var registered = engines.ToArray();
@@ -116,11 +119,13 @@ public sealed class RunningParts
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
-            host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges);
-            return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges);
+            theme = new WindowTheme(settings, host.ColourMode);
+            host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges, theme);
+            return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges, theme);
         }
         catch
         {
+            theme?.Dispose();
             saving?.Dispose();
             hotkeys?.Shutdown();
             hotkeyChanges?.Dispose();
@@ -145,6 +150,8 @@ public sealed class RunningParts
         shutDown = true;
         // Unsubscribing from Settings can wait for a write already in progress.
         audio.Shutdown();
+        // Windows' reports of its colour mode reach the window no more; unsubscribing can wait for a save, so after Audio.
+        theme.Dispose();
         hotkeys.Shutdown();
         // Hotkeys' shutdown withdrew any assignment waiting; this waits for one being saved.
         hotkeyChanges.Dispose();

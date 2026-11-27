@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 
 namespace TranslationPortal.Window;
@@ -17,6 +18,7 @@ public sealed class WindowHost : IDirectionsListener
     private GeminiKeyIntents? keyChanges;
     private LocalModelIntents? modelChanges;
     private HotkeyIntents? hotkeyChanges;
+    private WindowTheme? theme;
     private long? loadedBeforeDirections;
 
     // Directions owns the slot reference. The window only takes the reading inside a queued slot.
@@ -26,6 +28,7 @@ public sealed class WindowHost : IDirectionsListener
     // Read and written on the window's thread only. After the page's process failed, a page connected still gets nothing
     // until it says it has loaded: until then it is the failed page or one loading, which would only lose it.
     private Action<string>? send;
+    private DirectionsView? viewSent;
     private bool awaitingLoad;
     private long pageGeneration;
     private readonly Dictionary<string, string> saveRefusals = new(StringComparer.Ordinal);
@@ -36,16 +39,21 @@ public sealed class WindowHost : IDirectionsListener
     /// Queues an action to the window's thread and returns at once, whatever that thread is doing: Directions calls the
     /// listener on its own thread, which must never wait for the window (a gain set late lets the user's voice through).
     /// </param>
-    public WindowHost(Action<Action> toWindowThread)
+    /// <param name="colourMode">Windows' app colour mode, which the theme follows while the user's choice is to match it (G32).</param>
+    public WindowHost(Action<Action> toWindowThread, IAppColourMode colourMode)
     {
         ArgumentNullException.ThrowIfNull(toWindowThread);
+        ArgumentNullException.ThrowIfNull(colourMode);
         this.toWindowThread = toWindowThread;
+        ColourMode = colourMode;
     }
+
+    internal IAppColourMode ColourMode { get; }
 
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
     internal void Attach(
         DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents,
-        HotkeyIntents hotkeyIntents)
+        HotkeyIntents hotkeyIntents, WindowTheme windowTheme)
     {
         ArgumentNullException.ThrowIfNull(started);
         lock (gate)
@@ -55,6 +63,9 @@ public sealed class WindowHost : IDirectionsListener
             keyChanges = geminiKeyIntents;
             modelChanges = localModelIntents;
             hotkeyChanges = hotkeyIntents;
+            theme = windowTheme;
+            // A saved choice or a reported change of Windows' mode: the view last sent goes again with the theme now in effect.
+            windowTheme.Changed += () => toWindowThread(SendViewAgain);
             // A saved document, or an assignment beginning or ending: the page is sent the state read on the window thread.
             hotkeyIntents.Changed += () => toWindowThread(SendHotkeysState);
             if (localModelIntents is not null)
@@ -136,7 +147,12 @@ public sealed class WindowHost : IDirectionsListener
             pendingLevel = null;
         }
 
-        ToPage(WindowMessages.View(view));
+        // Read on the window thread, so each view carries the theme in effect when it reaches the page (the G32 entry).
+        toWindowThread(() =>
+        {
+            viewSent = view;
+            SendIfLoaded(ViewMessage(view));
+        });
     }
 
     public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
@@ -374,6 +390,31 @@ public sealed class WindowHost : IDirectionsListener
         {
             SendIfLoaded(HotkeyMessages.Hotkeys(hotkeys.State, hotkeys.Say));
         }
+    }
+
+    private void SendViewAgain()
+    {
+        if (viewSent is { } view)
+        {
+            SendIfLoaded(ViewMessage(view));
+        }
+    }
+
+    private string ViewMessage(DirectionsView view)
+    {
+        WindowTheme? current;
+        lock (gate)
+        {
+            current = theme;
+        }
+
+        var message = JsonNode.Parse(WindowMessages.View(view))!.AsObject();
+        if (current is not null)
+        {
+            message["theme"] = WindowTheme.Describe(current.State);
+        }
+
+        return message.ToJsonString();
     }
 
     private HotkeyIntents? Hotkeys()

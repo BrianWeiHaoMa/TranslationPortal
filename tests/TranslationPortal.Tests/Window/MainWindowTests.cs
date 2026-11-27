@@ -52,7 +52,7 @@ public sealed class MainWindowTests
         {
             Interlocked.Increment(ref queued);
             window!.Post(action);
-        });
+        }, new StandInColourMode());
         window = new MainWindow(host, HeadlessPage.PageFolder, Path.Combine(folder.Path, "WebView2"));
         _ = window.Handle;
         var parts = RunningParts.Start(

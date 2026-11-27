@@ -98,6 +98,8 @@ internal static class SettingsJson
             {
                 json.WriteNullValue();
             }
+
+            json.WriteString("theme", document.Theme.Name());
             json.WriteEndObject();
         }
 
@@ -146,6 +148,7 @@ internal static class SettingsJson
                 OutgoingLagLimitMilliseconds = Optional(root, "outgoingLagLimitMilliseconds") is { } lagLimit
                     ? NullableInt(lagLimit)
                     : defaults.OutgoingLagLimitMilliseconds,
+                Theme = Optional(root, "theme") is { } theme ? ParseTheme(theme) : defaults.Theme,
             };
         }
         catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)
@@ -309,6 +312,11 @@ internal static class SettingsJson
         OutgoingCaptureStyleNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var style)
             ? style
             : throw new FormatException("Not an outgoing capture style.");
+
+    private static ThemeChoice ParseTheme(JsonElement element) =>
+        ThemeChoiceNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var theme)
+            ? theme
+            : throw new FormatException("Not a theme.");
 
     private static string? NullableString(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.String).GetString();

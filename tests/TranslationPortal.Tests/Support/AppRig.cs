@@ -53,7 +53,7 @@ public sealed class AppRig : IDisposable
         Settings = SettingsStore.Open(folder.Path);
         Local = new ScriptedEngine(EngineName.Local);
         Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
-        Host = new WindowHost(WindowThread.Post);
+        Host = new WindowHost(WindowThread.Post, ColourMode);
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
         {
@@ -109,6 +109,9 @@ public sealed class AppRig : IDisposable
     public ScriptedEngine Gemini { get; }
 
     public StandInWindowThread WindowThread { get; } = new();
+
+    /// <summary>Windows' app colour mode, light until a check says otherwise.</summary>
+    public StandInColourMode ColourMode { get; } = new();
 
     public WindowHost Host { get; }
 

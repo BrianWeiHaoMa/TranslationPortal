@@ -185,6 +185,9 @@ public sealed class SettingsStore
     public SettingsResult SetOutgoingLagLimitMilliseconds(int? milliseconds) =>
         Change(document => document with { OutgoingLagLimitMilliseconds = milliseconds });
 
+    public SettingsResult ChooseTheme(ThemeChoice theme) =>
+        Change(document => Enum.IsDefined(theme) ? document with { Theme = theme } : Refuse("That is not a theme."));
+
     private static Version Normalize(Version version) => new(version.Major, version.Minor, Math.Max(version.Build, 0));
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);

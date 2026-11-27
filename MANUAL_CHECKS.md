@@ -382,3 +382,18 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** in step 1 the mode changes to translating, pass-through and off with no sound in the headphones. In step 2 the warning plays in the headphones and the mode stays off. In step 3 the warning plays again; nothing reaches the call in any step.
 - **Failure:** a mode sound plays while silenced (G30), the warning does not play in step 2, or the mode leaves off. Write down which sound played or was missing.
 - **Settles:** product check 10's last sentence, G11, G21, G30.
+
+## The theme follows Windows until chosen (product check 13)
+
+- **Needs:** a signed-in Windows 11 desktop. No `settings.json` in `%LOCALAPPDATA%\TranslationPortal` (rename it aside first, and back afterwards), so the app starts as if for the first time. Windows' **Settings > Personalization > Colors > Choose your mode** at **Light**.
+- **Do:**
+  1. Start `TranslationPortal.exe`. Look at the window.
+  2. While it runs, set Windows' mode to **Dark**, then back to **Light**, then to **Dark** again.
+  3. In **General** choose **Light**. Set Windows' mode to **Light**, then **Dark**.
+  4. In **General** choose **Dark**. Set Windows' mode to **Light**.
+  5. In **General** choose **Match Windows**. Set Windows' mode to **Dark**, then **Light**.
+  6. Close the app and look in `%LOCALAPPDATA%\TranslationPortal\settings.json` for `"theme"`.
+- **Pass:** in step 1 the window is light. In step 2 it turns dark, light and dark with each change, within a moment, with no restart. In step 3 it is light and stays light. In step 4 it is dark and stays dark. In step 5 it is light at once, as Windows is, then follows each change. In every theme each view's text is readable on its background, and the lists, number fields, scrollbars and the microphone meter take the window's theme. `settings.json` says `"theme": "match-windows"`; before step 3 no `settings.json` was written by the start or by Windows' changes.
+- **Failure:** the first window does not match Windows' mode, or a change of Windows' mode while matching leaves the window as it was (G32, S8): write down the mode Windows showed and the window's theme. A chosen light or dark theme moves with Windows, or some text or control keeps the other theme's colours: write down the view and the control.
+- **Waiting:** every step until the General view has its theme control and the page shows the light theme. Until then the window keeps its dark look whatever is chosen.
+- **Settles:** product check 13, G32, G23, the technical specification's G32 entry, S8.

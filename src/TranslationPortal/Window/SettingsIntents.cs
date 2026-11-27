@@ -27,6 +27,7 @@ internal sealed class SettingsIntents : IDisposable
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
+            ["choose-theme"] = intent => ChooseTheme(intent, settings),
             [VoiceMessages.ChooseVoiceName] = intent => ChooseVoice(intent, settings, catalogues, directions),
         };
         RegisterSettingsAppliedByDirections(settings, directions);
@@ -139,6 +140,18 @@ internal sealed class SettingsIntents : IDisposable
         directions.Drained().GetAwaiter().GetResult();
         // The view marks the voice in use; a success banner could move another control while the user clicks it.
         return IntentAnswer.Yes;
+    }
+
+    private static IntentAnswer ChooseTheme(Intent intent, SettingsStore settings)
+    {
+        if (intent.Arguments.Count != 1 || !ThemeChoiceNames.TryParse(intent.Arguments.GetValueOrDefault("theme"), out var theme))
+        {
+            return IntentAnswer.No("Choose light, dark or matching Windows in the General view. The change was not saved.");
+        }
+
+        // The theme message confirms the choice; nothing in Directions depends on it.
+        var result = settings.ChooseTheme(theme);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
     }
 
     private static IntentAnswer ClearHotkey(Intent intent, SettingsStore settings)
