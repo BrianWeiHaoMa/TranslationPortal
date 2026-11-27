@@ -62,6 +62,8 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
         }
     }
 
+    public string? KeyName(int scanCode, bool extended, int virtualKey) => KeyboardLayout.KeyName(scanCode, extended, virtualKey);
+
     /// <summary>Ends the registration and the thread; called once <see cref="Start"/> has returned, never from a stroke.</summary>
     public void Dispose()
     {

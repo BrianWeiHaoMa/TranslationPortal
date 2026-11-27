@@ -119,4 +119,37 @@ public sealed class HotkeyTests : IDisposable
         Assert.Throws<ArgumentOutOfRangeException>(() => Hotkey.FromVirtualKey(0, HotkeyModifiers.None));
         Assert.Throws<ArgumentOutOfRangeException>(() => Hotkey.FromVirtualKey(0x21, (HotkeyModifiers)16));
     }
+
+    [Theory]
+    [InlineData(HotkeyAction.Off)]
+    [InlineData(HotkeyAction.Cancel)]
+    public void Off_and_cancel_return_to_unassigned_and_stay_so_after_a_restart(HotkeyAction action)
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var key = Hotkey.FromScanCode(0x41, false, HotkeyModifiers.Alt);
+        Assert.True(settings.AssignHotkey(action, key).IsSaved);
+
+        Assert.True(settings.ClearHotkey(action).IsSaved);
+
+        Assert.Null(settings.Current.HotkeyFor(action));
+        Assert.Null(SettingsStore.Open(folder.Path).Current.HotkeyFor(action));
+        // The cleared combination is free for another hotkey.
+        Assert.True(settings.AssignHotkey(action == HotkeyAction.Off ? HotkeyAction.Cancel : HotkeyAction.Off, key).IsSaved);
+    }
+
+    [Theory]
+    [InlineData(HotkeyAction.PushToTalk)]
+    [InlineData(HotkeyAction.PassThrough)]
+    public void Push_to_talk_and_pass_through_cannot_be_cleared_and_keep_their_key(HotkeyAction action)
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var before = settings.Current.HotkeyFor(action);
+
+        var result = settings.ClearHotkey(action);
+
+        Assert.Equal(SettingsOutcome.Refused, result.Outcome);
+        Assert.NotNull(result.Reason);
+        Assert.Equal(before, settings.Current.HotkeyFor(action));
+        Assert.False(File.Exists(folder.File(SettingsStore.FileName)));
+    }
 }

@@ -39,6 +39,20 @@ public sealed class StandInKeyboardEdge : IKeyboardEdge
         Up(key);
     }
 
+    /// <summary>The names the stand-in's layout gives, by scan code and extended-key flag, or by virtual-key code with no scan code.</summary>
+    public Dictionary<(int ScanCode, bool Extended, int VirtualKey), string> KeyNames { get; } = new()
+    {
+        [(0x1D, false, 0)] = "Strg",
+        [(0x38, false, 0)] = "Alt",
+        [(0x2A, false, 0)] = "Umschalt",
+        [(0x42, false, 0)] = "F8",
+        [(0x1C, true, 0)] = "Num Enter",
+        [(0, false, 0xAF)] = "Volume Up",
+    };
+
+    public string? KeyName(int scanCode, bool extended, int virtualKey) =>
+        KeyNames.GetValueOrDefault((scanCode, scanCode == 0 ? false : extended, scanCode == 0 ? virtualKey : 0));
+
     public void Dispose()
     {
         Disposed = true;

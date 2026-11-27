@@ -62,6 +62,9 @@ public sealed class HotkeysPart
         }
     }
 
+    /// <summary>The words for <paramref name="hotkey"/>, as the user's keyboard names its modifiers and key. Callable from any thread.</summary>
+    public string Say(Hotkey hotkey) => HotkeyWords.Say(hotkey, edge);
+
     /// <summary>
     /// Reports the next combination pressed, instead of acting on it: a hotkey held now is released first, and the
     /// keys of the combination start nothing until pressed again. A later ask, a cancellation, or the shutdown cancels

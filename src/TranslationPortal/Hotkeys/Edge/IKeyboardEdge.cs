@@ -24,6 +24,13 @@ public interface IKeyboardEdge : IDisposable
     /// </summary>
     void Start(Action<KeyStroke> strokes);
 
+    /// <summary>
+    /// The name the user's keyboard layout gives the key with <paramref name="scanCode"/> and <paramref name="extended"/>,
+    /// or, when <paramref name="scanCode"/> is 0, the key with <paramref name="virtualKey"/>; null when the layout names
+    /// none. Callable from any thread, before <see cref="Start"/> and after disposal.
+    /// </summary>
+    string? KeyName(int scanCode, bool extended, int virtualKey);
+
     // Dispose: ends the registration and the thread, returning once a stroke being handed over has returned; nothing
     // is handed over after. Never called from inside the strokes callback.
 }

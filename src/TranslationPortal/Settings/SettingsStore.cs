@@ -135,6 +135,12 @@ public sealed class SettingsStore
     public SettingsResult AssignHotkey(HotkeyAction action, Hotkey hotkey) =>
         Change(document => document with { Hotkeys = document.Hotkeys.SetItem(action, hotkey) });
 
+    /// <summary>Returns the off or cancel hotkey to unassigned; push-to-talk and pass-through always keep one (G8, G11).</summary>
+    public SettingsResult ClearHotkey(HotkeyAction action) =>
+        Change(document => action is HotkeyAction.Off or HotkeyAction.Cancel
+            ? document with { Hotkeys = document.Hotkeys.Remove(action) }
+            : Refuse("Push-to-talk and pass-through always have a hotkey; give it another key instead."));
+
     public SettingsResult ChooseMicrophone(DeviceChoice microphone) =>
         Change(document => document with { Microphone = microphone });
 
