@@ -64,7 +64,7 @@ public sealed class EngineHostBuildsTests
         Assert.False(local.Engine.HostBuilds.CardAllowed);
         var first = RealLocalEngine.OneHost();
         AssertUntried(first);
-        await AssertServes(local);
+        await local.AssertServes();
 
         // A serving host that is killed is replaced by one on the CPU builds, the card untried.
         using (var killed = Process.GetProcessById(first))
@@ -75,7 +75,7 @@ public sealed class EngineHostBuildsTests
         Assert.True(RealLocalEngine.Ends(first, Generous));
         var replacement = RealLocalEngine.OneHost(not: first);
         // Served once it has loaded.
-        await AssertServes(local);
+        await local.AssertServes();
         AssertUntried(replacement);
 
         // So is the host loaded once the removed models are present again.
@@ -84,7 +84,7 @@ public sealed class EngineHostBuildsTests
         Assert.True(SpinWait.SpinUntil(() => local.Engine.IsReady, Generous));
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         AssertUntried(RealLocalEngine.OneHost(not: replacement));
-        await AssertServes(local);
+        await local.AssertServes();
         Assert.False(local.Engine.HostBuilds.CardAllowed);
     }
 
@@ -132,7 +132,7 @@ public sealed class EngineHostBuildsTests
 
         Assert.Equal(StepFailure.EngineStopped, (await holding.WaitAsync(Generous)).Failure);
         var replacement = RealLocalEngine.OneHost(not: serving);
-        await AssertServes(local);
+        await local.AssertServes();
         AssertUntried(replacement);
 
         // For the rest of the run: the host loaded once removed models are present again stays on the CPU builds too.
@@ -223,19 +223,8 @@ public sealed class EngineHostBuildsTests
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
 
         AssertUntried(RealLocalEngine.OneHost(not: first));
-        await AssertServes(local);
+        await local.AssertServes();
         Assert.False(local.Engine.HostBuilds.CardAllowed);
-    }
-
-    private static async Task AssertServes(RealLocalEngine local)
-    {
-        var heard = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
-        var translated = await local.Engine.Translate("hello", Language.English, Language.Japanese, "", [], CancellationToken.None).WaitAsync(Generous);
-
-        Assert.Equal(FailureCause.NoSpeech, heard.Failure?.Cause);
-        // stories260K's reply is not Japanese, so the host refuses it at translate; what matters is that the host answered.
-        Assert.NotEqual(StepFailure.EngineStopped, translated.Failure);
-        Assert.NotEqual(LocalEngineHost.CouldNotLoad, translated.Failure);
     }
 
     // Nothing of a CUDA build or NVIDIA's, and the CPU builds' whisper.cpp and llama.cpp.

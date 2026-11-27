@@ -182,6 +182,19 @@ internal sealed class RealLocalEngine : IDisposable
         return found!.Value;
     }
 
+    /// <summary>The engine answers a recognition and a translation through its host.</summary>
+    public async Task AssertServes()
+    {
+        var heard = await Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+        var translated = await Engine.Translate("hello", Language.English, Language.Japanese, "", [], CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(60));
+
+        Assert.Equal(FailureCause.NoSpeech, heard.Failure?.Cause);
+        // stories260K's reply is not Japanese, so the host refuses it at translate; what matters is that the host answered.
+        Assert.NotEqual(StepFailure.EngineStopped, translated.Failure);
+        Assert.NotEqual(LocalEngineHost.CouldNotLoad, translated.Failure);
+        Assert.NotEqual(LocalEngineHost.CouldNotStart, translated.Failure);
+    }
+
     public void Dispose()
     {
         Engine.Shutdown();

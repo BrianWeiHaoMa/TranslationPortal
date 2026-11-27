@@ -256,7 +256,7 @@ public sealed class EngineHostDeploymentTests
 
     [Theory]
     [MemberData(nameof(HostFolderPaths))]
-    public async Task The_host_started_from_the_folder_prepares_on_the_cpu_builds_with_its_cpp_runtime_from_that_folder(string folder)
+    public async Task The_host_started_from_the_folder_prepares_and_answers_on_the_cpu_builds_with_its_cpp_runtime_from_that_folder(string folder)
     {
         using var local = new RealLocalEngine(hostPath: Path.Combine(folder, EngineHostWire.HostFileName));
 
@@ -283,6 +283,7 @@ public sealed class EngineHostDeploymentTests
             || string.Equals(module.ModuleName, NativeImports.DisplayDriverLibrary, StringComparison.OrdinalIgnoreCase));
         var whisper = Assert.Single(modules, module => string.Equals(module.ModuleName, "whisper.dll", StringComparison.OrdinalIgnoreCase));
         Assert.Contains(Path.GetRelativePath(folder, Path.GetDirectoryName(whisper.FileName)!), new[] { Path.Combine("runtimes", "win-x64"), Path.Combine("runtimes", "noavx", "win-x64") });
+        await local.AssertServes();
     }
 
     // Every file of the folder. A Release publish lands inside the Release build output, in publish, and is checked as a
