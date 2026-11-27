@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="profiles.css">
 <link rel="stylesheet" href="outgoing.css">
 <link rel="stylesheet" href="general.css">
+<link rel="stylesheet" href="hotkeys.css">
 </head>
 <body>
 <div class="window">
@@ -42,6 +43,7 @@
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
+      <button type="button" class="button" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view">Hotkeys &amp; sounds</button>
       <button type="button" class="button" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
     </nav>
     <p class="waiting" id="waiting">Starting…</p>
@@ -217,6 +219,55 @@
           </div>
         </section>
       </section>
+      <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="hotkeys-title" hidden>
+        <h1 id="hotkeys-title">Hotkeys &amp; sounds</h1>
+        <section class="hotkeys-card" aria-labelledby="hotkey-list-title">
+          <h2 id="hotkey-list-title">Hotkeys</h2>
+          <p class="hotkeys-hint">Each hotkey works whichever program has keyboard focus. Choose Assign, then press the key or combination.</p>
+          <ul class="hotkey-list">
+          <li class="hotkey-row">
+            <div class="hotkey-text"><span class="hotkey-title">Push-to-talk</span><span class="hotkeys-hint">Hold to speak while translating.</span></div>
+            <div class="hotkey-keys">
+              <span class="hotkey-words" id="push-to-talk-hotkey-words"></span>
+              <button type="button" class="button" id="assign-push-to-talk-hotkey" data-hotkey="push-to-talk" aria-label="Assign the push-to-talk hotkey" disabled>Assign</button>
+            </div>
+          </li>
+          <li class="hotkey-row">
+            <div class="hotkey-text"><span class="hotkey-title">Pass-through</span><span class="hotkeys-hint">Switches translating to pass-through, and any other mode to translating.</span></div>
+            <div class="hotkey-keys">
+              <span class="hotkey-words" id="pass-through-hotkey-words"></span>
+              <button type="button" class="button" id="assign-pass-through-hotkey" data-hotkey="pass-through" aria-label="Assign the pass-through hotkey" disabled>Assign</button>
+            </div>
+          </li>
+          <li class="hotkey-row">
+            <div class="hotkey-text"><span class="hotkey-title">Off</span><span class="hotkeys-hint">Switches the outgoing direction to off.</span></div>
+            <div class="hotkey-keys">
+              <span class="hotkey-words" id="off-hotkey-words"></span>
+              <button type="button" class="button" id="assign-off-hotkey" data-hotkey="off" aria-label="Assign the off hotkey" disabled>Assign</button>
+              <button type="button" class="button" id="clear-off-hotkey" aria-label="Clear the off hotkey" hidden disabled>Clear</button>
+            </div>
+          </li>
+          <li class="hotkey-row">
+            <div class="hotkey-text"><span class="hotkey-title">Cancel</span><span class="hotkeys-hint">Drops what is still waiting to be voiced, and stays translating.</span></div>
+            <div class="hotkey-keys">
+              <span class="hotkey-words" id="cancel-hotkey-words"></span>
+              <button type="button" class="button" id="assign-cancel-hotkey" data-hotkey="cancel" aria-label="Assign the cancel hotkey" disabled>Assign</button>
+              <button type="button" class="button" id="clear-cancel-hotkey" aria-label="Clear the cancel hotkey" hidden disabled>Clear</button>
+            </div>
+          </li>
+          </ul>
+          <div class="hotkey-waiting" id="hotkey-waiting" hidden>
+            <p id="hotkey-waiting-text" role="status"></p>
+            <button type="button" class="button" id="stop-assigning-hotkey">Stop</button>
+          </div>
+          <p class="hotkeys-feedback" id="hotkey-feedback" role="status" hidden></p>
+        </section>
+        <section class="hotkeys-card" aria-labelledby="mode-sounds-title">
+          <h2 id="mode-sounds-title">Mode sounds</h2>
+          <label class="hotkeys-setting" for="mode-sounds-silenced"><input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" disabled> Silence the mode sounds</label>
+          <p class="hotkeys-hint" id="mode-sounds-hint">The sounds for entering translating, pass-through and off. The warning and the failure sound always play.</p>
+        </section>
+      </section>
       <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
         <h1 id="general-title">General</h1>
         <section class="general-card" aria-labelledby="recent-conversation-title">
@@ -253,6 +304,7 @@
 <script src="profiles.js"></script>
 <script src="outgoing.js"></script>
 <script src="general.js"></script>
+<script src="hotkeys.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

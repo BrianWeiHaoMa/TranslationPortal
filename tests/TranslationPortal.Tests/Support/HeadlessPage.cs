@@ -56,6 +56,13 @@ public static class HeadlessPage
 
     public static PageStep TextInView(string id) => new("text-in-view", id);
 
+    /// <summary>
+    /// Presses and lets go of <paramref name="key"/> (a <c>KeyboardEvent.key</c>) with the element focused. Space or
+    /// Enter on an enabled button then clicks it, as the browser does, unless the page cancelled the press; a press the
+    /// page did not cancel is posted as <c>stand-in-key-passed</c>.
+    /// </summary>
+    public static PageStep PressKey(string id, string key) => new("press-key", JsonSerializer.Serialize(new[] { id, key }));
+
     public static PageRun Run(params PageStep[] steps) => Run(null, steps);
 
     public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), steps);
@@ -222,6 +229,19 @@ public static class HeadlessPage
             if (box.width <= 0 || box.height <= 0 || box.left < 0 || box.top < 0 || box.right > innerWidth || box.bottom > innerHeight) {
               throw new Error('#' + value + ' does not fit in the viewport');
             }
+          } else if (kind === 'press-key') {
+            const [id, key] = JSON.parse(value);
+            const target = document.getElementById(id);
+            target.focus();
+            const down = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+            target.dispatchEvent(down);
+            if (!down.defaultPrevented) {
+              window.chrome.webview.postMessage({ type: 'stand-in-key-passed', key });
+              if ((key === ' ' || key === 'Enter') && target.tagName === 'BUTTON' && !target.disabled) {
+                target.click();
+              }
+            }
+            target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
           } else if (kind === 'text-in-view') {
             if (!window.standInTextVisible(document.getElementById(value))) {
               throw new Error('Text clipped in #' + value);
@@ -238,7 +258,7 @@ public static class HeadlessPage
         controls.textContent = JSON.stringify({
           VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
           SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
-          FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'password' && item.value ? 'nonempty' : item.value])),
+          FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'checkbox' ? String(item.checked) : item.type === 'password' && item.value ? 'nonempty' : item.value])),
         });
         const posted = document.createElement('pre');
         posted.id = 'stand-in-posted';

@@ -25,6 +25,7 @@ public sealed class RunningParts
     private readonly DirectionsPart directions;
     private readonly AudioRouter audio;
     private readonly SettingsIntents saving;
+    private readonly HotkeyIntents hotkeyChanges;
     private readonly GeminiKeyIntents? keyChanges;
     private readonly LocalModelIntents? modelChanges;
     private LocalEngine? local;
@@ -32,13 +33,14 @@ public sealed class RunningParts
     private bool shutDown;
 
     private RunningParts(
-        HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, GeminiKeyIntents? keyChanges,
-        LocalModelIntents? modelChanges)
+        HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, HotkeyIntents hotkeyChanges,
+        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
         this.audio = audio;
         this.saving = saving;
+        this.hotkeyChanges = hotkeyChanges;
         this.keyChanges = keyChanges;
         this.modelChanges = modelChanges;
     }
@@ -94,6 +96,7 @@ public sealed class RunningParts
         DirectionsPart? directions = null;
         HotkeysPart? hotkeys = null;
         SettingsIntents? saving = null;
+        HotkeyIntents? hotkeyChanges = null;
         try
         {
             var registered = engines.ToArray();
@@ -109,16 +112,18 @@ public sealed class RunningParts
                 });
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!, directions);
+            hotkeyChanges = new HotkeyIntents(hotkeys, settings);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
             var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
-            host.Attach(directions, saving, keyChanges, modelChanges);
-            return new RunningParts(hotkeys, directions, audio!, saving, keyChanges, modelChanges);
+            host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges);
+            return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges);
         }
         catch
         {
             saving?.Dispose();
             hotkeys?.Shutdown();
+            hotkeyChanges?.Dispose();
             directions?.Dispose();
             audio?.Shutdown();
             throw;
@@ -141,6 +146,8 @@ public sealed class RunningParts
         // Unsubscribing from Settings can wait for a write already in progress.
         audio.Shutdown();
         hotkeys.Shutdown();
+        // Hotkeys' shutdown withdrew any assignment waiting; this waits for one being saved.
+        hotkeyChanges.Dispose();
         // The queued saves still need the Directions catalogue and must hand over their committed documents.
         saving.Dispose();
         // The host ends first, so no step Directions still holds waits on it; none starts afterwards.

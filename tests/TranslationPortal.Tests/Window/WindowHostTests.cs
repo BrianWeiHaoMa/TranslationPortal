@@ -64,9 +64,8 @@ public sealed class WindowHostTests
 
         rig.PageLoaded();
 
-        var after = rig.Sent;
-        Assert.Equal(before.Count + 1, after.Count);
-        Assert.Equal(before[^1], after[^1]);
+        // The whole state again: the hotkeys' state and the view, each as last sent, and nothing else.
+        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before[^1]], rig.Sent.Skip(before.Count));
     }
 
     [Fact]

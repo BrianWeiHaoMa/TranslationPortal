@@ -135,9 +135,12 @@ public sealed class SettingsStore
     public SettingsResult AssignHotkey(HotkeyAction action, Hotkey hotkey) =>
         Change(document => document with { Hotkeys = document.Hotkeys.SetItem(action, hotkey) });
 
+    /// <summary>Whether <paramref name="action"/> can return to unassigned: off and cancel can; push-to-talk and pass-through always keep a hotkey (G8, G11).</summary>
+    public static bool CanClearHotkey(HotkeyAction action) => action is HotkeyAction.Off or HotkeyAction.Cancel;
+
     /// <summary>Returns the off or cancel hotkey to unassigned; push-to-talk and pass-through always keep one (G8, G11).</summary>
     public SettingsResult ClearHotkey(HotkeyAction action) =>
-        Change(document => action is HotkeyAction.Off or HotkeyAction.Cancel
+        Change(document => CanClearHotkey(action)
             ? document with { Hotkeys = document.Hotkeys.Remove(action) }
             : Refuse("Push-to-talk and pass-through always have a hotkey; give it another key instead."));
 

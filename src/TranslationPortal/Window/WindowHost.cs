@@ -5,7 +5,8 @@ namespace TranslationPortal.Window;
 /// <summary>
 /// The Window part's host, between Directions and the page (Composition Window). Directions replays the view and
 /// transcript after a page loads. The host replays safe feedback for settings and key changes independently of their
-/// original intent answers, and the local models' state. Pending meter readings coalesce.
+/// original intent answers, the local models' state, and the hotkeys' state, ending an assignment no page is left to
+/// finish. Pending meter readings coalesce.
 /// </summary>
 public sealed class WindowHost : IDirectionsListener
 {
@@ -15,6 +16,7 @@ public sealed class WindowHost : IDirectionsListener
     private SettingsIntents? saving;
     private GeminiKeyIntents? keyChanges;
     private LocalModelIntents? modelChanges;
+    private HotkeyIntents? hotkeyChanges;
     private long? loadedBeforeDirections;
 
     // Directions owns the slot reference. The window only takes the reading inside a queued slot.
@@ -42,7 +44,8 @@ public sealed class WindowHost : IDirectionsListener
 
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
     internal void Attach(
-        DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents)
+        DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents,
+        HotkeyIntents hotkeyIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
         lock (gate)
@@ -51,6 +54,9 @@ public sealed class WindowHost : IDirectionsListener
             saving = settingsIntents;
             keyChanges = geminiKeyIntents;
             modelChanges = localModelIntents;
+            hotkeyChanges = hotkeyIntents;
+            // A saved document, or an assignment beginning or ending: the page is sent the state read on the window thread.
+            hotkeyIntents.Changed += () => toWindowThread(SendHotkeysState);
             if (localModelIntents is not null)
             {
                 // The page is sent the latest state, read on the window thread; a download goes on while no page listens.
@@ -63,6 +69,7 @@ public sealed class WindowHost : IDirectionsListener
                 loadedBeforeDirections = null;
                 toWindowThread(SendKeyState);
                 toWindowThread(SendModelsState);
+                toWindowThread(SendHotkeysState);
             }
         }
     }
@@ -162,6 +169,9 @@ public sealed class WindowHost : IDirectionsListener
             SendSaveFeedback();
         }
         SendKeyState();
+        // An assignment the earlier page started has no one left to finish it: every hotkey acts again.
+        Hotkeys()?.StopWaiting();
+        SendHotkeysState();
         SendModelsState();
         lock (gate)
         {
@@ -179,11 +189,16 @@ public sealed class WindowHost : IDirectionsListener
     private void PageUnavailable()
     {
         pageGeneration++;
+        HotkeyIntents? hotkeys;
         lock (gate)
         {
             loadedBeforeDirections = null;
             directions?.HandPageUnavailable(pageGeneration);
+            hotkeys = hotkeyChanges;
         }
+
+        // No page is left to finish an assignment or stop it: every hotkey acts again.
+        hotkeys?.StopWaiting();
     }
 
     private void Ask(long id, Intent intent)
@@ -216,6 +231,15 @@ public sealed class WindowHost : IDirectionsListener
         if (LocalModelIntents.Handles(intent.Name))
         {
             AskForModelChange(id, intent, generation, models);
+            return;
+        }
+
+        if (HotkeyIntents.Handles(intent.Name) && Hotkeys() is { } hotkeys)
+        {
+            var answer = hotkeys.Ask(intent);
+            // The state goes first, so the page never sees the answer without the hotkey waiting and lets keys through.
+            SendHotkeysState();
+            SendAnswer(id, answer, generation);
             return;
         }
 
@@ -341,6 +365,22 @@ public sealed class WindowHost : IDirectionsListener
         if (gemini is not null)
         {
             SendIfLoaded(WindowMessages.GeminiKey(gemini.Status, gemini.IsBusy, keyFeedback));
+        }
+    }
+
+    private void SendHotkeysState()
+    {
+        if (Hotkeys() is { } hotkeys)
+        {
+            SendIfLoaded(HotkeyMessages.Hotkeys(hotkeys.State, hotkeys.Say));
+        }
+    }
+
+    private HotkeyIntents? Hotkeys()
+    {
+        lock (gate)
+        {
+            return hotkeyChanges;
         }
     }
 

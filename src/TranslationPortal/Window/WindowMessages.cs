@@ -7,8 +7,8 @@ using TranslationPortal.Settings;
 namespace TranslationPortal.Window;
 
 /// <summary>
-/// The one definition of every message between the host and the page (Composition Window: "The host defines every
-/// message's shape"). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
+/// The definition of the messages between the host and the page (Composition Window: "The host defines every
+/// message's shape"), beside its sibling families (<see cref="HotkeyMessages"/>). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
 /// <c>answer</c>, an intent accepted or refused with its reason; <c>entry</c>, one transcript entry at one revision;
 /// <c>gemini-key</c>, <c>local-models</c> and <c>save-feedback</c>, safe operation state; and <c>microphone-level</c>, a peak for the view's
 /// meter revision. From the page: <c>loaded</c>, once it listens;

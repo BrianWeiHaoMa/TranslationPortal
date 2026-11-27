@@ -202,6 +202,14 @@ public sealed class AppRig : IDisposable
         }
     }
 
+    /// <summary>No page listens any more, as when the window closes; <see cref="ConnectPage"/> connects one again.</summary>
+    public void DisconnectPage()
+    {
+        WindowThread.Run(Host.DisconnectPage);
+        connected = false;
+        Settle();
+    }
+
     /// <summary>The page sends <paramref name="json"/>, as the control hands it to the host on the window's thread.</summary>
     public void PageSays(string json)
     {

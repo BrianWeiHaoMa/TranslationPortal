@@ -25,6 +25,7 @@ internal sealed class SettingsIntents : IDisposable
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
+            ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
         };
         RegisterSettingsAppliedByDirections(settings, directions);
         // File writes and their answers must make progress even when thread-pool work is backed up.
@@ -110,6 +111,18 @@ internal sealed class SettingsIntents : IDisposable
         return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
     }
 
+    private static IntentAnswer ClearHotkey(Intent intent, SettingsStore settings)
+    {
+        if (intent.Arguments.Count != 1 || !HotkeyMessages.TryParseAction(intent.Arguments.GetValueOrDefault("hotkey"), out var action))
+        {
+            return IntentAnswer.No("Choose a hotkey from the Hotkeys & sounds view. The change was not saved.");
+        }
+
+        // Settings refuses clearing push-to-talk or pass-through and leaves the document as it was.
+        var result = settings.ClearHotkey(action);
+        return result.IsSaved ? new(true, $"The {HotkeyMessages.Label(action)} hotkey is no longer assigned.") : IntentAnswer.No(result.Reason!);
+    }
+
     private void RegisterSettingsAppliedByDirections(SettingsStore settings, DirectionsPart directions)
     {
         Register<OutgoingCaptureStyle>("set-outgoing-capture-style", "Capture style", OutgoingCaptureStyleNames.TryParse,
@@ -121,6 +134,7 @@ internal sealed class SettingsIntents : IDisposable
         Register<double>("set-monitor-volume", "Monitor volume", TryVolume, settings.SetMonitorVolume);
         Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);
         Register<int>("set-recent-conversation-length", "Recent conversation length", TryNonNegativeInteger, settings.SetRecentConversationLength);
+        Register<bool>("set-mode-sounds-silenced", "Silencing the mode sounds", TryBoolean, settings.SetModeSoundsSilenced);
 
         void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
             handlers.Add(name, intent => SaveAndApplySetting(intent, label, parse, save, directions));
@@ -165,6 +179,12 @@ internal sealed class SettingsIntents : IDisposable
 
         parsed = milliseconds;
         return true;
+    }
+
+    private static bool TryBoolean(string value, out bool parsed)
+    {
+        parsed = value == "true";
+        return parsed || value == "false";
     }
 
     private static bool TryVolume(string value, out double parsed) =>
