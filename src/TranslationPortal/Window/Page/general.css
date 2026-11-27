@@ -8,6 +8,7 @@
   border-radius: 12px;
   background: var(--surface);
 }
+.general-card + .general-card { margin-top: 12px; }
 .general-card h2 { margin: 0; font-size: 15px; }
 .general-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .general-setting select {

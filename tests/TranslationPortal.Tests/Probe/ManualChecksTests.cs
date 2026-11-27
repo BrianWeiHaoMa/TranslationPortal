@@ -28,6 +28,8 @@ public sealed class ManualChecksTests
     [InlineData("Fresh setup, Gemini translation in a call, and provider failure")]
     [InlineData("Gemini key storage under the signed-in Windows account")]
     [InlineData("When the local models load and leave graphics memory (T2)")]
+    [InlineData("The theme follows Windows until chosen (product check 13)")]
+    [InlineData("Copying the transcript and one entry into another program")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);

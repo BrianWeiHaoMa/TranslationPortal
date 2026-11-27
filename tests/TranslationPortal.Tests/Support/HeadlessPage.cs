@@ -63,11 +63,21 @@ public static class HeadlessPage
     /// </summary>
     public static PageStep PressKey(string id, string key) => new("press-key", JsonSerializer.Serialize(new[] { id, key }));
 
-    public static PageRun Run(params PageStep[] steps) => Run(null, steps);
+    /// <summary>Reads <paramref name="property"/> of the first element matching <paramref name="selector"/> as computed; see <see cref="PageRun.Styles"/>.</summary>
+    public static PageStep ReadStyle(string selector, string property) =>
+        new("read-style", JsonSerializer.Serialize(new[] { selector, property }));
 
-    public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), steps);
+    /// <summary>From here on the stand-in clipboard refuses every write, as Windows can.</summary>
+    public static PageStep RefuseClipboard() => new("refuse-clipboard", "");
 
-    private static PageRun Run((int Width, int Height)? size, PageStep[] steps)
+    public static PageRun Run(params PageStep[] steps) => Run(null, null, steps);
+
+    public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), null, steps);
+
+    /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
+    public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
+
+    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
@@ -86,7 +96,7 @@ public static class HeadlessPage
         File.WriteAllText(Path.Combine(page, "host-stand-in.js"), HostStandIn);
         File.WriteAllText(Path.Combine(page, "steps.js"), $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\n{TakeSteps}");
 
-        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"), size);
+        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"), size, systemDark);
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
@@ -95,14 +105,27 @@ public static class HeadlessPage
         var controls = Regex.Match(dom, "<pre id=\"stand-in-controls\">(.*?)</pre>", RegexOptions.Singleline);
         var state = JsonSerializer.Deserialize<ControlState>(WebUtility.HtmlDecode(controls.Groups[1].Value))!;
         return new PageRun(dom[..posted.Index], messages, displayWhenPosted.Select(post => post.Text).ToArray(),
-            displayWhenPosted.Select(post => post.TranslationVisible).ToArray(), state.VisibleIds, state.SelectedValues, state.FieldValues);
+            displayWhenPosted.Select(post => post.TranslationVisible).ToArray(), state.VisibleIds, state.SelectedValues, state.FieldValues)
+        {
+            Styles = state.Styles,
+            Clipboard = state.Clipboard,
+            SystemPrefersDark = state.SystemPrefersDark,
+            FocusedId = state.FocusedId,
+        };
     }
 
     private sealed record PostDisplay(string Text, bool TranslationVisible);
 
-    private sealed record ControlState(string[] VisibleIds, Dictionary<string, string> SelectedValues, Dictionary<string, string> FieldValues);
+    private sealed record ControlState(
+        string[] VisibleIds,
+        Dictionary<string, string> SelectedValues,
+        Dictionary<string, string> FieldValues,
+        Dictionary<string, string> Styles,
+        string[] Clipboard,
+        bool SystemPrefersDark,
+        string FocusedId);
 
-    private static string DumpDom(string index, string profile, (int Width, int Height)? size)
+    private static string DumpDom(string index, string profile, (int Width, int Height)? size, bool? systemDark)
     {
         var start = new ProcessStartInfo(EdgePath)
         {
@@ -115,6 +138,12 @@ public static class HeadlessPage
         if (size is { } window)
         {
             start.ArgumentList.Add($"--window-size={window.Width},{window.Height}");
+        }
+
+        if (systemDark is { } dark)
+        {
+            // Blink's preferredColorScheme: 0 is dark and 1 is light (Edge 158 here); the run reports what the page saw.
+            start.ArgumentList.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
         }
 
         foreach (var argument in new[] { "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri })
@@ -136,11 +165,24 @@ public static class HeadlessPage
     }
 
     // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the
-    // document's rendered text as it was when the page posted it.
+    // document's rendered text as it was when the page posted it. Text written to the clipboard is kept in order.
     private const string HostStandIn = """
         'use strict';
         window.standInPosted = [];
         window.standInShown = [];
+        window.standInClipboard = [];
+        window.standInClipboardRefuses = false;
+        Object.defineProperty(navigator, 'clipboard', {
+          value: {
+            writeText(text) {
+              if (window.standInClipboardRefuses) {
+                return Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
+              }
+              window.standInClipboard.push(text);
+              return Promise.resolve();
+            },
+          },
+        });
         (() => {
           function textVisible(line) {
             if (!line) {
@@ -170,6 +212,7 @@ public static class HeadlessPage
         """;
 
     private const string TakeSteps = """
+        window.standInStyles = {};
         for (const [kind, value] of steps) {
           if (kind === 'deliver') {
             window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: JSON.parse(value) }));
@@ -242,6 +285,15 @@ public static class HeadlessPage
               }
             }
             target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+          } else if (kind === 'read-style') {
+            const [selector, property] = JSON.parse(value);
+            const target = document.querySelector(selector);
+            if (!target) {
+              throw new Error('No element matches ' + selector);
+            }
+            window.standInStyles[selector + ' ' + property] = getComputedStyle(target).getPropertyValue(property);
+          } else if (kind === 'refuse-clipboard') {
+            window.standInClipboardRefuses = true;
           } else if (kind === 'text-in-view') {
             if (!window.standInTextVisible(document.getElementById(value))) {
               throw new Error('Text clipped in #' + value);
@@ -259,6 +311,10 @@ public static class HeadlessPage
           VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
           SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
           FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'checkbox' ? String(item.checked) : item.type === 'password' && item.value ? 'nonempty' : item.value])),
+          Styles: window.standInStyles,
+          Clipboard: window.standInClipboard,
+          SystemPrefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
+          FocusedId: document.activeElement ? document.activeElement.id : '',
         });
         const posted = document.createElement('pre');
         posted.id = 'stand-in-posted';
@@ -286,6 +342,18 @@ public sealed record PageRun(
     IReadOnlyDictionary<string, string> SelectedValues,
     IReadOnlyDictionary<string, string> FieldValues)
 {
+    /// <summary>Each <see cref="HeadlessPage.ReadStyle"/> value, keyed by its selector, a space, and its property.</summary>
+    public IReadOnlyDictionary<string, string> Styles { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>Every text the page wrote to the clipboard, in order, by the end of the run's steps.</summary>
+    public IReadOnlyList<string> Clipboard { get; init; } = [];
+
+    /// <summary>Whether the page's own colour-scheme query said dark.</summary>
+    public bool SystemPrefersDark { get; init; }
+
+    /// <summary>The id of the element holding focus once the steps ended, empty when it has none.</summary>
+    public string FocusedId { get; init; } = "";
+
     public int AcknowledgmentIndex(int number, int revision) => Enumerable.Range(0, Posted.Count).Single(index =>
         JsonNode.Parse(Posted[index]) is JsonObject message
         && (string?)message["type"] == "acknowledged"

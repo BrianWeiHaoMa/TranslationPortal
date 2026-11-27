@@ -395,5 +395,17 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   6. Close the app and look in `%LOCALAPPDATA%\TranslationPortal\settings.json` for `"theme"`.
 - **Pass:** in step 1 the window is light. In step 2 it turns dark, light and dark with each change, within a moment, with no restart. In step 3 it is light and stays light. In step 4 it is dark and stays dark. In step 5 it is light at once, as Windows is, then follows each change. In every theme each view's text is readable on its background, and the lists, number fields, scrollbars and the microphone meter take the window's theme. `settings.json` says `"theme": "match-windows"`; before step 3 no `settings.json` was written by the start or by Windows' changes.
 - **Failure:** the first window does not match Windows' mode, or a change of Windows' mode while matching leaves the window as it was (G32, S8): write down the mode Windows showed and the window's theme. A chosen light or dark theme moves with Windows, or some text or control keeps the other theme's colours: write down the view and the control.
-- **Waiting:** every step until the General view has its theme control and the page shows the light theme. Until then the window keeps its dark look whatever is chosen.
 - **Settles:** product check 13, G32, G23, the technical specification's G32 entry, S8.
+
+## Copying the transcript and one entry into another program
+
+- **Needs:** a signed-in Windows 11 desktop; the app ready to translate (a profile, a ready engine, the microphone and the virtual microphone present, as in *Fresh setup, Gemini translation in a call, and provider failure*); Notepad.
+- **Do:**
+  1. Start `TranslationPortal.exe`. In **Outgoing**, set the capture style to **Push-to-talk**. In **Session**, with outgoing off, press **Test in headphones**, then hold push-to-talk, speak one sentence and release; wait until the test has played in your headphones.
+  2. Switch outgoing to translating. Hold push-to-talk and say one sentence; let it be voiced. Hold push-to-talk again and say nothing, then release.
+  3. Press **Copy** on the voiced entry. In Notepad press Ctrl+V.
+  4. Press **Copy transcript**. In Notepad press Ctrl+V on a new line.
+  5. Open **General**, then press **Copy transcript** in the transcript beside it, and paste once more.
+- **Pass:** step 3 pastes that entry alone: a first line `Outgoing`, then `Recognized:` and `Translated:` lines with the words the window shows, the translated words exactly as heard, and `Voiced · ` with the delay the window shows. Step 4 pastes every entry the window shows, in its order, separated by blank lines: the test's first line says `Outgoing · Test`, the silent hold has no `Translated:` line and ends with the cause and result the window shows. Each copy says *Entry copied.* or *Transcript copied.* beside the button. Step 5 pastes the same text as step 4. Nothing new appears in `%LOCALAPPDATA%\TranslationPortal` (compare the folder's listing before and after).
+- **Failure:** the paste is empty or older than the window, or the window says nothing was copied: Windows refused the clipboard to the window (G18); write down the message. A pasted entry lacks a line the window shows, holds a line it does not, or its translated text differs from what was heard (G18). A new file holding transcript words appears (N3).
+- **Settles:** G18 ("copy it, or any one entry, to the clipboard as text"), N3, R4.

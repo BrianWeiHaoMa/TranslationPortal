@@ -1,4 +1,4 @@
-/* The page's look: dark tokens, the status header, the mode control, the engine chip, the setback, the side cards, and the transcript. */
+/* The page's look: the dark and light tokens, the status header, the mode control, the engine chip, the setback, the side cards, and the transcript. */
 :root {
   color-scheme: dark;
   --bg: #0f1318;
@@ -16,12 +16,42 @@
   --amber: #f2b544;
   --amber-fill: #f2b544;
   --amber-ink: #2a1d03;
+  --amber-wash: rgba(242, 181, 68, .12);
+  --amber-soft: rgba(242, 181, 68, .16);
+  --violet: #a78bfa;
   --red: #ff8a8a;
   --red-soft: rgba(255, 107, 107, .13);
   --red-line: rgba(255, 107, 107, .4);
   --blue: #7db4ff;
   --blue-soft: rgba(125, 180, 255, .14);
   --font: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
+}
+/* The host resolves the theme and the page sets data-theme from the view (G32): no rule reads the system's preference. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --surface-3: #e2e7ee;
+  --border: #d6dce4;
+  --border-strong: #b7c0cc;
+  --edge: #7c8795;
+  --text: #17202b;
+  --text-2: #465364;
+  --text-3: #586574;
+  --teal: #0a7469;
+  --teal-fill: #25bfae;
+  --teal-ink: #04211d;
+  --amber: #8f5200;
+  --amber-fill: #f2b544;
+  --amber-ink: #2a1d03;
+  --amber-wash: rgba(242, 181, 68, .18);
+  --amber-soft: rgba(242, 181, 68, .22);
+  --violet: #6336d1;
+  --red: #c02626;
+  --red-soft: rgba(192, 38, 38, .1);
+  --red-line: rgba(192, 38, 38, .4);
+  --blue: #1a5ac8;
+  --blue-soft: rgba(26, 90, 200, .12);
 }
 html, body { margin: 0; height: 100%; }
 body {
@@ -114,7 +144,7 @@ p { margin: 0; }
 .refusal-title { font-weight: 600; }
 .lacks { margin: 6px 0 0; padding-left: 18px; }
 .lacks .remedy { color: var(--text-2); }
-.own-voice { border-color: var(--amber); background: rgba(242, 181, 68, .12); }
+.own-voice { border-color: var(--amber); background: var(--amber-wash); }
 .note { border-color: var(--border-strong); background: var(--surface); }
 .note.is-error { border-color: var(--red-line); background: var(--red-soft); }
 #save-feedback { white-space: pre-line; }
@@ -134,6 +164,10 @@ a { color: var(--teal); }
 .muted { color: var(--text-3); font-size: 12px; }
 .end { margin-left: auto; }
 .session-actions { display: flex; align-items: center; gap: 8px; }
+/* Its width is kept whether it says anything or not: words appearing never reflow the head or shrink the transcript. */
+.copy-feedback { width: 8.5rem; overflow: hidden; color: var(--text-2); font-size: 12px; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+.copy-feedback.is-error { color: var(--red); }
+.copy-feedback::before { content: "\200b"; }
 .headphone-test-status { margin: 0 0 12px; color: var(--text-2); }
 .button {
   height: 28px;
@@ -157,7 +191,7 @@ a { color: var(--teal); }
   border-left: 3px solid var(--teal);
   border-bottom: 1px solid var(--border);
 }
-.entry.in { border-left-color: #a78bfa; }
+.entry.in { border-left-color: var(--violet); }
 .entry-dir { color: var(--text-3); font-size: 12px; font-weight: 600; }
 .entry-texts { display: flex; flex-direction: column; gap: 3px; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .line.recognized { color: var(--text-2); }
@@ -167,10 +201,11 @@ a { color: var(--teal); }
 .outcome { padding: 1px 8px; border-radius: 6px; font-weight: 600; }
 .test-marker { padding: 1px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 600; }
 .outcome.voiced, .outcome.pending { padding: 0; color: var(--text-2); font-weight: 500; }
-.outcome.cut-short { background: rgba(242, 181, 68, .16); color: var(--amber); }
+.outcome.cut-short { background: var(--amber-soft); color: var(--amber); }
 .outcome.not-voiced { background: var(--surface-3); color: var(--text-2); }
 .outcome.failed { background: var(--red-soft); color: var(--red); }
 .delay { color: var(--text-3); }
+.entry-copy { height: 22px; padding: 0 8px; font-size: 12px; }
 .side { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 /* Leave room for wrapped translations below the controls when the sidebar itself scrolls. */
 .side > .transcript-pane { flex: 1 1 18rem; min-height: 18rem; padding: 12px; }

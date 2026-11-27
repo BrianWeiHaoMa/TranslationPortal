@@ -26,6 +26,8 @@
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
+  const copyTranscript = document.getElementById('copy-transcript');
+  const copyFeedback = document.getElementById('copy-feedback');
   const transcriptPane = document.getElementById('session-view');
   const viewContent = transcriptPane.parentElement;
   const side = viewContent.querySelector('.side');
@@ -41,14 +43,7 @@
     'translating': 'call hears the translation',
   };
 
-  const outcomeWords = {
-    'voiced': 'Voiced',
-    'cut-short': 'Cut short',
-    'not-voiced': 'Not voiced',
-    'failed': 'Failed',
-  };
-
-  // Each entry shown, by number: its row and the revision it shows.
+  // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
   // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
   const modeIntents = new Set();
@@ -194,6 +189,10 @@
   }
 
   function showView(view) {
+    if (view.theme) {
+      // The host resolved the user's choice against Windows' mode (G32); the page never asks the browser.
+      document.documentElement.dataset.theme = view.theme.shown;
+    }
     const outgoing = view.outgoing;
     const mode = outgoing.mode;
     for (const button of modeButtons) {
@@ -259,17 +258,24 @@
     target.classList.toggle('is-error', feedback?.accepted === false);
   }
 
-  function progressWords(entry) {
-    if (entry.outcome) {
-      return outcomeWords[entry.outcome];
+  // The text goes from the page's memory to the clipboard and nowhere else (N3).
+  function copyText(text, copied) {
+    let writing;
+    try {
+      writing = navigator.clipboard.writeText(text);
+    } catch (error) {
+      writing = Promise.reject(error);
     }
-    if (entry.delayMilliseconds !== null) {
-      return 'Voicing';
-    }
-    if (entry.translated !== null) {
-      return 'Waiting to be voiced';
-    }
-    return entry.recognized !== null ? 'Translating' : 'Recognizing';
+    writing.then(
+      () => showCopied(copied, false, ''),
+      () => showCopied('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
+  }
+
+  // The words go in space kept for them, so the transcript keeps its height and the translation in view (G18).
+  function showCopied(words, failed, reason) {
+    copyFeedback.textContent = words;
+    copyFeedback.title = reason;
+    copyFeedback.classList.toggle('is-error', failed);
   }
 
   function entryRow(entry) {
@@ -278,7 +284,7 @@
     row.id = id;
     row.dataset.number = String(entry.number);
     row.dataset.revision = String(entry.revision);
-    row.append(element('div', 'entry-dir', entry.direction === 'outgoing' ? 'Outgoing' : 'Incoming'));
+    row.append(element('div', 'entry-dir', transcriptDirectionWords(entry)));
 
     const texts = element('div', 'entry-texts');
     for (const [part, text] of [['recognized', entry.recognized], ['translated', entry.translated]]) {
@@ -289,8 +295,7 @@
       }
     }
     if (entry.failure) {
-      const name = entry.failure.cause;
-      const causeName = element('p', 'cause-name', name.charAt(0).toUpperCase() + name.slice(1));
+      const causeName = element('p', 'cause-name', transcriptCauseName(entry.failure));
       causeName.id = id + '-cause-name';
       const cause = element('p', 'cause', entry.failure.sentence);
       cause.id = id + '-cause';
@@ -304,14 +309,20 @@
       test.id = id + '-test';
       meta.append(test);
     }
-    const outcome = element('span', 'outcome ' + (entry.outcome || 'pending'), progressWords(entry));
+    const outcome = element('span', 'outcome ' + (entry.outcome || 'pending'), transcriptProgressWords(entry));
     outcome.id = id + '-outcome';
     meta.append(outcome);
     if (entry.delayMilliseconds !== null) {
-      const delay = element('span', 'delay', (entry.delayMilliseconds / 1000).toFixed(1) + ' s delay');
+      const delay = element('span', 'delay', transcriptDelayWords(entry));
       delay.id = id + '-delay';
       meta.append(delay);
     }
+    const copy = element('button', 'button entry-copy', 'Copy');
+    copy.type = 'button';
+    copy.id = id + '-copy';
+    copy.setAttribute('aria-label', 'Copy this entry');
+    copy.addEventListener('click', () => copyText(transcriptEntryText(entry), 'Entry copied.'));
+    meta.append(copy);
     row.append(meta);
     return row;
   }
@@ -331,13 +342,19 @@
     if (!current || current.revision < entry.revision) {
       const row = entryRow(entry);
       if (current) {
+        // A keyboard user on this entry's Copy keeps it through the revision.
+        const refocus = current.row.contains(document.activeElement);
         current.row.replaceWith(row);
+        if (refocus) {
+          row.querySelector('.entry-copy').focus();
+        }
       } else {
         const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);
         transcript.insertBefore(row, later || null);
       }
-      shown.set(entry.number, { revision: entry.revision, row });
+      shown.set(entry.number, { revision: entry.revision, row, entry });
       transcriptEmpty.hidden = true;
+      copyTranscript.disabled = false;
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
       const translation = row.querySelector('.translated');
       if (translation && !current?.row.querySelector('.translated')) {
@@ -390,6 +407,10 @@
   cancel.addEventListener('click', () => postIntent('cancel', {}));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', () => testIntents.add(postIntent('start-headphone-test', {})));
+  copyTranscript.addEventListener('click', () => {
+    const entries = Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number);
+    copyText(transcriptText(entries), 'Transcript copied.');
+  });
 
   webview.postMessage({ type: 'loaded' });
 })();
