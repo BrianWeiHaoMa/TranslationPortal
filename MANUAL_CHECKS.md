@@ -1,6 +1,28 @@
 # Manual checks
 
-These are the checks the automated tests cannot make: they need a PC with real audio devices, a signed-in desktop, a call app, or a person listening and pressing keys. What runs without those is checked by `dotnet test` at the repository root. The product's own acceptance checks (`PRODUCT_SPECIFICATION.md`, *Done when*) are made by a tester on the finished product; entries for them join this list as the parts they need are built.
+These are the checks the automated tests cannot make: they need a PC with real audio devices, a signed-in desktop, a call app, or a person listening and pressing keys. What runs without those is checked by `dotnet test` at the repository root. The product's own acceptance checks (`PRODUCT_SPECIFICATION.md`, *Done when*) are made by a tester who did not build the product, on the archive (*Before any check*).
+
+Where each check of the specifications is held. The incoming direction and listening are not built yet: they wait until the first half of T3 shows that the call app's capture carries a call's sound, and the steps that need them wait with them.
+
+- Product check 1: *Push-to-talk ignores the Open mic limits*.
+- Product check 2: waits on the incoming direction and listening; no entry holds it yet.
+- Product check 3: *Fresh setup, Gemini translation in a call, and provider failure*, step 4.
+- Product check 4: *The local engine offline, recorded from the virtual microphone (product check 4)*.
+- Product check 5: *Fresh setup, Gemini translation in a call, and provider failure*, step 6.
+- Product check 6: *The local engine on the graphics card within four seconds (product check 6)*.
+- Product check 7: *Recent conversation controls during an outgoing call*, for emptying the recent conversation; the friend's question, the engine change after it and the restart with listening on wait on the incoming direction and listening.
+- Product check 8: *Original volume and Cancel in the two capture styles*.
+- Product check 9: *Fresh setup, Gemini translation in a call, and provider failure*, for the outgoing profile; the second profile for the incoming direction waits on the incoming direction and listening.
+- Product check 10: *Translating cue, failure sound, and the Session microphone level*, *Assigning hotkeys on a real keyboard* (the cancel hotkey while a sentence is voiced and another waits), *The silenced mode sounds keep the warning (product check 10, last part)*; the friend's translation playing on and the incoming hotkey wait on the incoming direction and listening.
+- Product check 11: *A spoken test in headphones while outgoing is off*, *Monitoring the translated voice on real headphones*, *Choosing and sampling voices on real headphones*.
+- Product check 12: *Exporting and importing everything saved (product check 12)*.
+- Product check 13: *The theme follows Windows until chosen (product check 13)*.
+- T1: *Graphics memory and delay beside a running game (T1)*.
+- T2: *When the local models load and leave graphics memory (T2)*.
+- T3, first half: *T3, first half: the call app's capture carries the call's sound*.
+- T3, second half: *T3, second half: opening the devices lowers no other program's sound*.
+- The real local engine's check: *The real local engine's separate check on a PC with the models*.
+- The archive on a PC that never had TranslationPortal: *The archive's first start on a fresh Windows 11 PC*.
 
 Every entry has the same parts, and an entry added later keeps them:
 
@@ -14,13 +36,21 @@ A **Waiting** line names the steps that still need another control or part. The 
 
 ## Before any check
 
-Build once with the .NET 10 SDK, from the repository root:
+The product reaches a tester as one archive, `TranslationPortal.zip`. Whoever builds it, on a PC with the .NET 10 SDK, the pinned Visual C++ runtime and NVIDIA's CUDA 12 runtime archives (the repository's instructions name them), runs from the repository root:
+
+```
+dotnet publish src/TranslationPortal -c Release --self-contained true
+```
+
+which writes `src\TranslationPortal\bin\Release\TranslationPortal.zip`. The archive is for the product owner's own testing and is not yet given to anyone else: the Visual C++ runtime's and NVIDIA's terms ask that its recipients agree to terms that only TranslationPortal's own licence, not yet decided, can supply. Copy that file to the test PC, right-click it, choose **Extract All…**, and extract it to a folder you can write to; `README.txt` in that folder says how to start, set up and remove the app. Wherever an entry says to start `TranslationPortal.exe`, start it from that folder: the product checks and every other entry that runs only the app use the extracted archive, and need no .NET SDK.
+
+The entries that run the probe (both halves of T3 and the audio edge) or `dotnet test` (*A hotkey acting while a full-screen game has focus*, *The app's window, a second start, and closing*, *Gemini key storage under the signed-in Windows account*, *The real local engine's separate check on a PC with the models*) need this repository and a build, once, with the .NET 10 SDK, from the repository root:
 
 ```
 dotnet build
 ```
 
-- The app is `src\TranslationPortal\bin\Debug\net10.0-windows\win-x64\TranslationPortal.exe`.
+- The built app is `src\TranslationPortal\bin\Debug\net10.0-windows\win-x64\TranslationPortal.exe`.
 - The probe is `src\TranslationPortal.Probe\bin\Debug\net10.0-windows\win-x64\TranslationPortal.Probe.exe`. Run it from a terminal (PowerShell or Command Prompt) in that folder, as `.\TranslationPortal.Probe.exe` followed by a mode; with no mode it lists its modes. Ctrl+C ends any mode early and closes what it opened.
 
 The probe opens the microphone, the headphones, and the virtual microphone only the way the app opens them, through the app's own audio code. It prints levels, formats, counts, and times, and nothing else: it writes no file, records nothing, and changes no volume, mute, or default device. Before it captures any sound it adds its own executable to Windows Error Reporting's excluded applications for your account, as the app does for itself, so a crash of it sends no memory dump.
@@ -148,7 +178,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Pass:** F9 brings the cue for each mode entered, and the Off button brings a third cue. The meter follows your voice in Session and Profiles and disappears at release. The failed utterance and refused switch have separate headphone sounds. The failure is shown with its cause. None of the cues reaches CABLE Output. In the silenced repeat the three mode cues are quiet and the failure sound still plays.
 - **Failure:** an audible cue is missing or routed to the cable, the meter is stale or absent during capture, or the failed utterance plays or has no cause.
 - **Settles:** product Done when 10, G11, G19, G21, G30, G33.
-- **Waiting:** product check 10 also needs the incoming hotkey and the incoming direction. Its cancel hotkey is in *Assigning hotkeys on a real keyboard*, and the warning with the sounds silenced in *The silenced mode sounds keep the warning*.
+- **Waiting:** product check 10's incoming hotkey, and the friend's translation playing on through a cancel, wait on the incoming direction. Its cancel hotkey while a sentence is voiced and another waits is in *Assigning hotkeys on a real keyboard*, and the warning with the sounds silenced in *The silenced mode sounds keep the warning (product check 10, last part)*.
 
 ## Monitoring the translated voice on real headphones
 
@@ -185,7 +215,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## Fresh setup, Gemini translation in a call, and provider failure
 
-- **Needs:** a signed-in Windows 11 account with fresh TranslationPortal settings and no stored key, the app built, a microphone, headphones, VB-CABLE, and a call app such as Discord with a listener. Have an authorized Google AI Studio API key for the live checks and a candidate known to be invalid for the rejection check. Use invented sentences and contexts, and speakers or listeners who can judge English, Japanese and Mandarin Chinese. Live requests use the owner's provider account.
+- **Needs:** a signed-in Windows 11 account with fresh TranslationPortal settings and no stored key, the app extracted from the archive, a microphone, headphones, VB-CABLE, and a call app such as Discord with a listener. Have an authorized Google AI Studio API key for the live checks and a candidate known to be invalid for the rejection check. Use invented sentences and contexts, and speakers or listeners who can judge English, Japanese and Mandarin Chinese. Live requests use the owner's provider account.
 - **Do:**
   1. Open Audio Devices. Choose the microphone and headphones, watch the level as you speak and play the headphone test sound. In the call app choose the virtual microphone named by TranslationPortal and set the call app to transmit on voice activity. With outgoing Off, speak and have your listener check for silence.
   2. In Engines enter the valid key and choose **Check and save key**. Check the verdict and masked ending. Select Gemini and restart. Submit the invalid candidate online and check the rejection. Disconnect the PC, submit the valid key again, and restart while offline. Check the stored mark, then reconnect.
@@ -222,15 +252,29 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** capture needs F8, a short hesitation splits the first sentence, the long pause fails to split the two sentences, continued speech goes missing at the maximum, or the far end hears original speech.
 - **Settles:** G6, G7, G8, G9, G10, G18, G33.
 
-## Open mic from the published folder on a fresh Windows PC
+## The archive's first start on a fresh Windows 11 PC
+
+- **Needs:** `TranslationPortal.zip`, made as *Before any check* says, on a USB stick or in a shared folder. A signed-in Windows 11 x64 PC, under an ordinary (not administrator) account, that has never had TranslationPortal, VB-CABLE, a .NET runtime or a separately installed Visual C++ runtime: in **Settings > Apps > Installed apps**, searching for `.NET`, `Visual C++` and `VB-Audio` finds nothing, and in PowerShell `dotnet --list-runtimes` says `dotnet` is not recognized. Headphones; no call app, microphone or network is needed until step 6.
+- **Do:**
+  1. Copy `TranslationPortal.zip` into your Documents folder, right-click it, choose **Extract All…**, and accept the folder it suggests (`Documents\TranslationPortal`). Open `README.txt` there and read it through.
+  2. Start `TranslationPortal.exe` from that folder (if Windows says it protected your PC, choose **More info**, then **Run anyway**). Write down whether any prompt asked for an administrator, for .NET or for another download.
+  3. Look at the Session view.
+  4. Minimize the window, then start `TranslationPortal.exe` again from the same folder. Open Task Manager's Details tab.
+  5. Close the window. Open `%LOCALAPPDATA%\TranslationPortal` in File Explorer and note what is there.
+  6. Install VB-CABLE from the address the window named, as `README.txt` says, and start `TranslationPortal.exe` again.
+- **Pass:** step 1 extracts without an error, and `README.txt` names VB-CABLE and `https://vb-audio.com/Cable/` as the one thing to install. In step 2 the window opens with no prompt of any kind. In step 3 the outgoing direction is Off, the engine is shown, and the window says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`. In step 4 the minimized window comes back and forward, and Details lists one `TranslationPortal.exe`. In step 5 the process ends within seconds, and the folder holds only what the app keeps (its WebView2 data, and `settings.json` if anything was changed). In step 6 the window names the virtual microphone, `CABLE Output (VB-Audio Virtual Cable)`, and the outgoing direction is Off.
+- **Failure:** the extraction fails, or a file in the archive is blocked: write down the message. A prompt for an administrator, for .NET, for the Visual C++ runtime or for WebView2, or the app not starting: write down the prompt or message word for word (the folder is not all a PC needs). The window not naming VB-CABLE and where to get it (G20, P1), the outgoing direction not Off (G6), or a second `TranslationPortal.exe` running after step 4 (G22).
+- **Settles:** T4 (the archive, per user, no elevation, no service), the Technical Specification's *Foundations* (*Runtime*: "the app folder is all a PC needs", *Packaging*) for starting the app, G20, G22, P1, and G6 ("each run starts in off"). The local engine from the same folder is checked in *The local engine offline, recorded from the virtual microphone (product check 4)*, the speech detector in *Open mic from the archive on a fresh Windows PC*. The incoming direction is not built, so of the directions only the outgoing one is observed.
+
+## Open mic from the archive on a fresh Windows PC
 
 - **Needs:** a signed-in Windows 11 x64 PC with a microphone, headphones and WebView2. Use a fresh test account with no TranslationPortal settings and a PC with no separately installed Visual C++ Redistributable. A call app, VB-CABLE, local models and a real Gemini key are unnecessary.
 - **Do:**
-  1. On the publishing PC, run `dotnet publish src/TranslationPortal -c Release --self-contained true` from the repository root. Copy the entire `src/TranslationPortal/bin/Release/net10.0-windows/win-x64/publish` folder to the test PC.
+  1. Extract `TranslationPortal.zip`, made as *Before any check* says, on the test PC.
   2. Disconnect the test PC from the network and run `TranslationPortal.exe` from that folder. In Audio Devices choose the microphone and headphones. In Engines enter `offline-detector-test` and choose **Check and save key**. Wait for the Unchecked verdict, then select Gemini. In Profiles create and select a Japanese-to-English profile.
   3. In Outgoing choose Open mic. With outgoing Off, select **Test in headphones**, wait for the prompt to speak, say a short Japanese sentence and pause. After the test finishes, remove the test key in Engines before reconnecting the PC.
-- **Pass:** the published app opens, detects the sentence and creates one Test entry. The entry becomes Failed with “Gemini could not be reached” because the PC is offline.
-- **Failure:** the published app fails to open, prompts for a separate runtime, reports a speech-detector error, or never captures the sentence. Report the step and the message shown.
+- **Pass:** the app opens, detects the sentence and creates one Test entry. The entry becomes Failed with “Gemini could not be reached” because the PC is offline.
+- **Failure:** the app fails to open, prompts for a separate runtime, reports a speech-detector error, or never captures the sentence. Report the step and the message shown.
 - **Settles:** F2, G9, G19, G29 and the Technical Specification's *Foundations* for the packaged CPU detector.
 
 ## Original volume and Cancel in the two capture styles
@@ -268,7 +312,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## The browser the app opens stays open after the app closes
 
-- **Needs:** a signed-in desktop, the app built, the local models downloaded in Engines, and no browser window open. Turn off both VB-CABLE devices, playback and recording, in Windows' sound settings for the length of the check, so the Session view offers VB-CABLE's web address as a link.
+- **Needs:** a signed-in desktop, the app extracted from the archive, the local models downloaded in Engines, and no browser window open. Turn off both VB-CABLE devices, playback and recording, in Windows' sound settings for the length of the check, so the Session view offers VB-CABLE's web address as a link.
 - **Do:**
   1. Start `TranslationPortal.exe`. In Engines, select Gemini and then the local engine again, and wait until Task Manager's Details tab shows `TranslationPortal.EngineHost.exe`.
   2. In Session, click `https://vb-audio.com/Cable/` in the words about the missing virtual microphone.
@@ -320,9 +364,9 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## The local engine on the graphics card within four seconds (product check 6)
 
-- **Needs:** the reference PC: a GeForce RTX 4080 (16 GB), a Ryzen 9 9950X3D and 96 GB of memory, with NVIDIA's display driver installed and no CUDA toolkit (in PowerShell, `$env:CUDA_PATH` prints nothing). The published folder: on the publishing PC run `dotnet publish src/TranslationPortal -c Release --self-contained true` with NVIDIA's CUDA 12 runtime archives at `-p:CudaRuntimeDirectory`, and copy `src/TranslationPortal/bin/Release/net10.0-windows/win-x64/publish` to the reference PC. VB-CABLE, a microphone, headphones and one call app (Discord) in a call; nothing else started by you. In TranslationPortal: the local models downloaded and the local engine selected, a Japanese-to-English profile, push-to-talk with its hotkey assigned, the recent-conversation length at its default (8), the outgoing lag limit at None, the outgoing original volume at silent.
+- **Needs:** the reference PC: a GeForce RTX 4080 (16 GB), a Ryzen 9 9950X3D and 96 GB of memory, with NVIDIA's display driver installed and no CUDA toolkit (in PowerShell, `$env:CUDA_PATH` prints nothing). `TranslationPortal.zip`, made as *Before any check* says, extracted on the reference PC. VB-CABLE, a microphone, headphones and one call app (Discord) in a call; nothing else started by you. In TranslationPortal: the local models downloaded and the local engine selected, a Japanese-to-English profile, push-to-talk with its hotkey assigned, the recent-conversation length at its default (8), the outgoing lag limit at None, the outgoing original volume at silent.
 - **Do:**
-  1. Run `TranslationPortal.exe` from the published folder. Open Task Manager, Details, right-click a column heading, Select columns, and add **Dedicated GPU memory** and **GPU**.
+  1. Run `TranslationPortal.exe` from the extracted folder. Open Task Manager, Details, right-click a column heading, Select columns, and add **Dedicated GPU memory** and **GPU**.
   2. Switch the outgoing direction to translating. Hold the push-to-talk hotkey and say about 10 seconds of Japanese, timing it with a stopwatch (no longer than 10 seconds), such as 「右の建物に敵が二人いるから、回り込んで後ろから一緒に攻めよう、僕が先に行くね」, and release. Wait for the transcript to mark it voiced, and write down the delay it shows.
   3. While the transcript shows the utterance being recognized and then translated, watch `TranslationPortal.EngineHost.exe` in Task Manager: write down its **Dedicated GPU memory**, and its **CPU** while recognized text is awaited and again while the translation is awaited.
   4. Choose Open mic, set the maximum utterance length above 10 seconds, and say the same sentence without a pause longer than the pause length; write down the delay the transcript shows.
@@ -332,7 +376,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## Graphics memory and delay beside a running game (T1)
 
-- **Needs:** everything the entry above needs, on the same PC and published folder, and a demanding full-screen game such as Apex Legends, running in a match or its firing range.
+- **Needs:** everything the entry above needs, on the same PC and extracted folder, and a demanding full-screen game such as Apex Legends, running in a match or its firing range.
 - **Do:**
   1. With the game running, repeat steps 1 to 3 of the entry above in push-to-talk. Write down the host's dedicated GPU memory, the game's, and Task Manager's Performance, GPU, **Dedicated GPU memory** total of 16 GB.
   2. Repeat the 10-second utterance five times and write down each delay the transcript shows, and whether the game's frame rate visibly dropped while each was translated.
@@ -342,9 +386,9 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## When the local models load and leave graphics memory (T2)
 
-- **Needs:** the reference PC and the published folder as the product check 6 entry needs them, with the same Task Manager columns (**Dedicated GPU memory**, **GPU**, **CPU**), and a stopwatch. VB-CABLE, a microphone and headphones chosen in Audio devices; nothing else started by you: no call app or game is needed. In TranslationPortal: the local models downloaded; a Gemini key stored and shown as checked, so the cloud engine is ready (a cloud engine without a key would turn translating off when selected); a Japanese-to-English profile; push-to-talk with its hotkey and the pass-through hotkey assigned; the outgoing lag limit at None and the original volume at silent in Outgoing; the local engine selected, then TranslationPortal closed. Run no test in headphones before step 2: it loads the models early.
+- **Needs:** the reference PC and the extracted folder as the product check 6 entry needs them, with the same Task Manager columns (**Dedicated GPU memory**, **GPU**, **CPU**), and a stopwatch. VB-CABLE, a microphone and headphones chosen in Audio devices; nothing else started by you: no call app or game is needed. In TranslationPortal: the local models downloaded; a Gemini key stored and shown as checked, so the cloud engine is ready (a cloud engine without a key would turn translating off when selected); a Japanese-to-English profile; push-to-talk with its hotkey and the pass-through hotkey assigned; the outgoing lag limit at None and the original volume at silent in Outgoing; the local engine selected, then TranslationPortal closed. Run no test in headphones before step 2: it loads the models early.
 - **Do:**
-  1. Restart Windows, so the model files are not already in memory. Start `TranslationPortal.exe` from the published folder and open Task Manager, Details. Write down whether `TranslationPortal.EngineHost.exe` is listed.
+  1. Restart Windows, so the model files are not already in memory. Start `TranslationPortal.exe` from the extracted folder and open Task Manager, Details. Write down whether `TranslationPortal.EngineHost.exe` is listed.
   2. On the Session view, with the outgoing direction off, press the pass-through hotkey and start the stopwatch. Stop it when the Session view shows Translating (the translating sound plays then too). Write down the time: the first switch's wait with cold files.
   3. With nothing being said, write down the host's **Dedicated GPU memory**, and Task Manager's Performance, GPU, **Dedicated GPU memory** total.
   4. Hold the push-to-talk hotkey, say a Japanese sentence of about 5 seconds, and release. The transcript shows Recognizing from the press; after the release, while it still shows Recognizing, and again while it shows Translating, write down the host's **Dedicated GPU memory** and **CPU**. Wait until it is marked voiced.
@@ -366,15 +410,15 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   4. Select **Assign** beside Off again and press F9.
   5. Select **Assign** beside Pass-through, then select **Stop**. Do the same once more and, instead of Stop, open another view; then come back.
   6. Start the game in a window beside TranslationPortal. Select **Assign** beside Pass-through, click inside the game's window so it has the focus, press F6 there, and click back into TranslationPortal.
-  7. With the game in focus: press F6 (pass-through), hold F8 and say a sentence, then while it is still being voiced press Ctrl+Shift+K; press F7.
+  7. Have someone listen at the far end of a call set to the virtual microphone, or record `CABLE Output` in another program. With the game in focus: press F6 (pass-through); hold F8, say a long sentence of about ten words and release; at once hold F8 again, say a short second sentence and release, before the first one's voice ends. While you still hear the first in the headphones or from the far end (its transcript entry shows its delay once its voice starts, and the second entry shows no delay yet), press Ctrl+Shift+K; if the first ends before you can, repeat with a longer first sentence. Then hold F8 for a third sentence and let it be voiced. Press F7.
   8. Select **Clear** beside Off. Press F7 in the game. Close and restart TranslationPortal and open **Hotkeys & sounds**.
-- **Pass:** in step 2 the Assign buttons are unavailable while it waits, and pressing F7 neither presses a button nor starts a second assignment: Off shows F7 with "F7 is now the off hotkey." and the view no longer waits. Step 3 shows the keys in your keyboard's own words (on an English keyboard "Ctrl + Shift + K"). Step 4 is refused: the view says F9 is already the pass-through hotkey and Off still uses F7, and F9 still switches the mode. Step 5: after Stop, and after leaving the view, F9 switches the mode at once. Step 6: Pass-through shows F6, and from then on F9 does nothing and F6 switches the mode. Step 7: F6 enters translating with its sound; Ctrl+Shift+K stops the voice and the mode stays translating; F7 switches to off with its sound. Step 8: F7 no longer does anything and Off shows **Not assigned**; after the restart the view shows Push-to-talk F8, Pass-through F6, Off **Not assigned** and Cancel Ctrl + Shift + K.
-- **Failure:** the key pressed for the assignment presses a button or starts a second assignment; the new key does not act until a restart, or the old one still acts; a refused key changes either hotkey; a hotkey stays dead after Stop or after leaving the view; the key pressed in the game is not taken; a cleared hotkey still acts; or the restart shows other hotkeys. Write down the step, the keys pressed and what the view said.
-- **Settles:** G11, G12, G23, Composition *Hotkeys* ("reports the next combination pressed", "Settings refuses a hotkey equal to another"), S3.
+- **Pass:** in step 2 the Assign buttons are unavailable while it waits, and pressing F7 neither presses a button nor starts a second assignment: Off shows F7 with "F7 is now the off hotkey." and the view no longer waits. Step 3 shows the keys in your keyboard's own words (on an English keyboard "Ctrl + Shift + K"). Step 4 is refused: the view says F9 is already the pass-through hotkey and Off still uses F7, and F9 still switches the mode. Step 5: after Stop, and after leaving the view, F9 switches the mode at once. Step 6: Pass-through shows F6, and from then on F9 does nothing and F6 switches the mode. Step 7: F6 enters translating with its sound; Ctrl+Shift+K stops the first sentence's voice (after the little already on its way), the second is never heard, the transcript marks the first Cut short and the second Not voiced, and the mode stays translating with no mode sound; the third sentence is voiced; F7 switches to off with its sound. Step 8: F7 no longer does anything and Off shows **Not assigned**; after the restart the view shows Push-to-talk F8, Pass-through F6, Off **Not assigned** and Cancel Ctrl + Shift + K.
+- **Failure:** the key pressed for the assignment presses a button or starts a second assignment; the new key does not act until a restart, or the old one still acts; a refused key changes either hotkey; a hotkey stays dead after Stop or after leaving the view; the key pressed in the game is not taken; a cleared hotkey still acts; in step 7 the first sentence plays on after the cancel, the second is heard, or the mode leaves translating; or the restart shows other hotkeys. Write down the step, the keys pressed and what the view said.
+- **Settles:** G11, G12, G23, product check 10 (the cancel hotkey while a sentence is voiced and another waits), Composition *Hotkeys* ("reports the next combination pressed", "Settings refuses a hotkey equal to another"), S3.
 
 ## The silenced mode sounds keep the warning (product check 10, last part)
 
-- **Needs:** the reference PC with headphones chosen, a profile selected, a stored Gemini key, and Gemini selected in Engines. Outgoing off.
+- **Needs:** the reference PC with VB-CABLE installed, a microphone and headphones chosen in Audio Devices, a profile selected, a stored Gemini key, and Gemini selected in Engines. Outgoing off.
 - **Do:**
   1. In **Hotkeys & sounds** select **Silence the mode sounds**. With a game in focus, press the pass-through hotkey twice, then select **Off** in the window.
   2. In Engines select **Remove key**. With the game in focus, press the pass-through hotkey.

@@ -174,8 +174,9 @@ public sealed class EngineHostDeploymentTests
 
     /// <summary>
     /// Each folder the host runs from: the app's build output, the checks' own folder, from which the rigs start the host
-    /// (<see cref="RealLocalEngine.HostPath"/>), and, when <see cref="PublishedFolderVariable"/> names one, a published
-    /// folder. Only the first and last are shipped as they are.
+    /// (<see cref="RealLocalEngine.HostPath"/>), when <see cref="PublishedFolderVariable"/> names one, a published folder,
+    /// and when <see cref="PublishedArchiveTests.ExtractedArchiveVariable"/> names one, the archive extracted. All but the
+    /// checks' own folder are shipped as they are.
     /// </summary>
     public static TheoryData<string, bool> HostFolders()
     {
@@ -183,6 +184,11 @@ public sealed class EngineHostDeploymentTests
         if (PublishedFolderFactAttribute.Folder is { } published)
         {
             folders.Add(published, true);
+        }
+
+        if (ExtractedArchiveFactAttribute.Folder is { } extracted)
+        {
+            folders.Add(extracted, true);
         }
 
         return folders;
@@ -251,7 +257,7 @@ public sealed class EngineHostDeploymentTests
 
     public static TheoryData<string> HostFolderPaths() => new(HostFolders().Select(row => (string)row[0]));
 
-    /// <summary>The folders shipped as they are: the app's build output and, when one is named, a published folder.</summary>
+    /// <summary>The folders shipped as they are: the app's build output and, when named, a published folder and the archive extracted.</summary>
     public static TheoryData<string> ShippedFolders() => new(HostFolders().Where(row => (bool)row[1]).Select(row => (string)row[0]));
 
     [Theory]

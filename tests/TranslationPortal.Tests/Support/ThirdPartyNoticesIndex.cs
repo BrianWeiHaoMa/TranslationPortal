@@ -19,13 +19,13 @@ public sealed partial class ThirdPartyNoticesIndex
 {
     public const string FileName = "THIRD-PARTY-NOTICES.txt";
 
-    // The files compiled from this repository's own source, beside the page's files and the index itself. The two
+    // The files compiled or written in this repository, beside the page's files: the index and the text for the user. The two
     // executables are also .NET's application host, which the index names.
     private static readonly string[] OwnFiles =
     [
         "TranslationPortal.exe", "TranslationPortal.dll", "TranslationPortal.pdb", "TranslationPortal.deps.json", "TranslationPortal.runtimeconfig.json",
         "TranslationPortal.EngineHost.exe", "TranslationPortal.EngineHost.dll", "TranslationPortal.EngineHost.pdb", "TranslationPortal.EngineHost.deps.json",
-        "TranslationPortal.EngineHost.runtimeconfig.json", FileName,
+        "TranslationPortal.EngineHost.runtimeconfig.json", FileName, "README.txt",
     ];
 
     private ThirdPartyNoticesIndex(IReadOnlyList<NoticedComponent> components, IReadOnlyList<NoticedModel> models)

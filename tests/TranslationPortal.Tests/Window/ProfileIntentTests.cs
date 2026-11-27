@@ -41,6 +41,46 @@ public sealed class ProfileIntentTests
     }
 
     [Fact]
+    public void After_a_restart_a_held_sentence_is_translated_under_the_restored_profile_with_its_context()
+    {
+        const string context = "My friend ミカ is always called Captain M in English.";
+        using var storage = new ScratchFolder();
+        using (var app = new AppRig(storage: storage) { AcknowledgeEachEntry = true })
+        {
+            app.MakeEverythingPresent();
+            app.PageLoaded();
+            Assert.True(Ask(app, 1, "create-profile", Fields("Captain", "ja", "en", context)));
+            Assert.True(Ask(app, 2, "create-profile", Fields("Plain", "ja", "en", "")));
+            var captain = app.Settings.Current.Profiles.Single(profile => profile.Name == "Captain");
+            var plain = app.Settings.Current.Profiles.Single(profile => profile.Name == "Plain");
+            Assert.True(Ask(app, 3, "select-profile", Target(plain.Id)));
+            app.Tap(KeyboardKey.F9);
+            Assert.Equal("translating", app.Mode);
+            app.Hold();
+            app.Steps.EndRecognize("ミカが来た。");
+            Assert.Equal("", app.Steps.EndTranslate("Mika is here.").Context);
+            Assert.True(Ask(app, 4, "select-profile", Target(captain.Id)));
+        }
+
+        // The same data folder, started again: the saved selection and its context govern the first held sentence (G23).
+        using var restarted = new AppRig(storage: storage) { AcknowledgeEachEntry = true };
+        restarted.Edge.AddMicrophone(AppRig.MicrophoneId, AppRig.MicrophoneName, StandInAudioEdge.Stereo48k);
+        restarted.Local.SetReady(true);
+        restarted.PageLoaded();
+        Assert.Equal("off", restarted.Mode);
+        restarted.Tap(KeyboardKey.F9);
+        Assert.Equal("translating", restarted.Mode);
+        restarted.Hold();
+        restarted.Steps.EndRecognize("ミカが来た。");
+        var given = restarted.Steps.EndTranslate("Captain M is here.");
+        Assert.Equal((Language.Japanese, Language.English, context), (given.From, given.To, given.Context));
+        restarted.Steps.EndSynthesize();
+        restarted.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("voiced", (string?)restarted.Entry(1)["outcome"]);
+        Assert.Equal("Captain M is here.", (string?)restarted.Entry(1)["translated"]);
+    }
+
+    [Fact]
     public void Deleting_the_selected_profile_turns_translating_off_with_the_warning_and_remedy()
     {
         using var app = new AppRig();

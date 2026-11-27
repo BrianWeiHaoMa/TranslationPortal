@@ -30,9 +30,43 @@ public sealed class ManualChecksTests
     [InlineData("When the local models load and leave graphics memory (T2)")]
     [InlineData("The theme follows Windows until chosen (product check 13)")]
     [InlineData("Copying the transcript and one entry into another program")]
+    [InlineData("The archive's first start on a fresh Windows 11 PC")]
+    [InlineData("Assigning hotkeys on a real keyboard")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("Product check 1", false)]
+    [InlineData("Product check 2", true)]
+    [InlineData("Product check 3", false)]
+    [InlineData("Product check 4", false)]
+    [InlineData("Product check 5", false)]
+    [InlineData("Product check 6", false)]
+    [InlineData("Product check 7", true)]
+    [InlineData("Product check 8", false)]
+    [InlineData("Product check 9", true)]
+    [InlineData("Product check 10", true)]
+    [InlineData("Product check 11", false)]
+    [InlineData("Product check 12", false)]
+    [InlineData("Product check 13", false)]
+    [InlineData("T1", false)]
+    [InlineData("T2", false)]
+    [InlineData("T3, first half", false)]
+    [InlineData("T3, second half", false)]
+    [InlineData("The real local engine's check", false)]
+    [InlineData("The archive on a PC that never had TranslationPortal", false)]
+    public void Near_its_top_the_list_says_where_each_check_is_held_by_titles_it_holds_or_what_it_waits_on(string check, bool waits)
+    {
+        var top = List[..List.IndexOf("\n## ", StringComparison.Ordinal)];
+        var line = Assert.Single(top.Split('\n'), line => line.StartsWith($"- {check}: ", StringComparison.Ordinal));
+        var titles = Regex.Matches(line, @"\*([^*]+)\*").Select(match => match.Groups[1].Value).ToList();
+
+        Assert.All(titles, title => Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal));
+        // A check no entry holds whole names what it waits on, and only such a check does.
+        Assert.Equal(waits, Regex.IsMatch(line, @"\bwaits? on the incoming direction and listening\b"));
+        Assert.True(titles.Count > 0 || waits, $"\"{check}\" names no entry and nothing it waits on.");
     }
 
     [Fact]

@@ -199,6 +199,75 @@
            Text="Visual C++ runtime file %(VerifiedVisualCppRuntimeFile.Filename)%(VerifiedVisualCppRuntimeFile.Extension) differs from the pinned 14.44.35211 x64 redistributable." />
   </Target>
 
+  <ItemGroup>
+    <!-- The text for whoever extracts the archive: how to start, set up and remove TranslationPortal. -->
+    <Content Include="Packaging\README.txt" Link="README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+  </ItemGroup>
+
+  <!-- The archive is the product as it reaches a PC (T4): the default publish folder in one zip file, entries at their
+       paths in the folder, less this repository's own debugging symbols, which name the building PC's folders; every
+       third-party file stays, so the notices index is as true of the archive as of the folder. Only a self-contained
+       publish to the default folder makes one: a folder named with -o is the caller's and may hold anything. -->
+  <PropertyGroup>
+    <PublishedArchive>$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal.zip</PublishedArchive>
+  </PropertyGroup>
+
+  <!-- Before a publish builds anything, the earlier archive goes, so a publish that fails leaves none, and the default
+       publish folder is emptied, so it holds no file of an earlier tree's publish. dotnet publish sets _IsPublishing, as
+       the SDK's own publish targets read it. -->
+  <Target Name="RemoveEarlierPublish" BeforeTargets="Build" Condition="'$(_IsPublishing)' == 'true'">
+    <Delete Files="$(PublishedArchive);$(PublishedArchive).partial" />
+    <RemoveDir Condition="'$(PublishDir)' == '$(OutputPath)publish\'" Directories="$(PublishDir)" />
+  </Target>
+
+  <UsingTask TaskName="ArchivePublishedFolder" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Files ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Archive ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.IO.Compression" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // Written under another name and renamed whole, so a failed run leaves no archive and no part of one.
+        var partial = Archive + ".partial";
+        Directory.CreateDirectory(Path.GetDirectoryName(Archive));
+        File.Delete(partial);
+        try
+        {
+            using (var zip = ZipFile.Open(partial, ZipArchiveMode.Create))
+            {
+                foreach (var file in Files)
+                {
+                    var entry = (file.GetMetadata("RecursiveDir") + file.GetMetadata("Filename") + file.GetMetadata("Extension")).Replace('\\', '/');
+                    zip.CreateEntryFromFile(file.GetMetadata("FullPath"), entry, CompressionLevel.Optimal);
+                }
+            }
+
+            File.Delete(Archive);
+            File.Move(partial, Archive);
+        }
+        catch
+        {
+            File.Delete(partial);
+            throw;
+        }
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <Target Name="ArchivePublishedFolder" AfterTargets="Publish">
+    <PropertyGroup>
+      <ArchivesPublish Condition="'$(SelfContained)' == 'true' And '$(PublishDir)' == '$(OutputPath)publish\'">true</ArchivesPublish>
+    </PropertyGroup>
+    <ItemGroup>
+      <ArchivedFile Include="$(PublishDir)**\*" Exclude="$(PublishDir)TranslationPortal.pdb;$(PublishDir)TranslationPortal.EngineHost.pdb" />
+    </ItemGroup>
+    <ArchivePublishedFolder Condition="'$(ArchivesPublish)' == 'true'" Files="@(ArchivedFile)" Archive="$(PublishedArchive)" />
+    <Message Condition="'$(ArchivesPublish)' == 'true'" Importance="high" Text="TranslationPortal -> $(PublishedArchive)" />
+    <Message Condition="'$(ArchivesPublish)' != 'true'" Importance="high" Text="No archive: only a self-contained publish to the default publish folder makes one." />
+  </Target>
+
   <Target Name="VerifyCudaRuntimeForPublish" BeforeTargets="ComputeFilesToPublish">
     <!-- The same condition that puts NVIDIA's files in the folder, so a publish never goes on without them. -->
     <Error Condition="'$(CudaRuntimeFound)' != 'true'"

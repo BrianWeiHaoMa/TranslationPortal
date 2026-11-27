@@ -156,6 +156,52 @@ public sealed class HotkeyAssignmentTests
     }
 
     [Fact]
+    public void The_cancel_hotkey_assigned_through_the_window_stops_the_voice_drops_the_waiting_sentence_and_the_next_hold_is_voiced()
+    {
+        using var app = new AppRig { AcknowledgeEachEntry = true };
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        Assert.True(Assign(app, "cancel", id: 1));
+        Assert.Equal("Key 11", Words(PressForAssignment(app, KeyboardKey.W), "cancel"));
+        app.Tap(KeyboardKey.F9);
+        Assert.Equal("translating", app.Mode);
+
+        // One sentence being voiced (a 2 s clip, started), another whole and waiting behind it.
+        app.Hold();
+        app.Steps.EndRecognize("一つ目");
+        app.Steps.EndTranslate("The first");
+        app.Steps.EndSynthesize(ScriptedSteps.ShortClip with { Samples = Signals.Constant(0.25f, TimeSpan.FromSeconds(2), 24_000) });
+        app.Hold();
+        app.Steps.EndRecognize("二つ目");
+        app.Steps.EndTranslate("The second");
+        app.Steps.EndSynthesize();
+        app.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.NotNull(app.Entry(1)["delayMilliseconds"]);
+        Assert.Null(app.Entry(2)["outcome"]);
+
+        app.Tap(KeyboardKey.W);
+        app.Advance(TimeSpan.FromMilliseconds(200));
+        var framesAfterCancel = app.ClipFrames().Count;
+        app.Advance(TimeSpan.FromSeconds(2));
+
+        // Nothing more of the first, and nothing of the second, reached the virtual microphone; the mode stays (G12).
+        Assert.Equal(framesAfterCancel, app.ClipFrames().Count);
+        Assert.InRange(framesAfterCancel, 1, 48_000);
+        Assert.Equal("translating", app.Mode);
+        Assert.Equal("cut-short", (string?)app.Entry(1)["outcome"]);
+        Assert.Equal("not-voiced", (string?)app.Entry(2)["outcome"]);
+        Assert.Null(app.Entry(2)["delayMilliseconds"]);
+
+        app.Hold();
+        app.Steps.EndRecognize("三つ目");
+        app.Steps.EndTranslate("The third");
+        app.Steps.EndSynthesize();
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal("voiced", (string?)app.Entry(3)["outcome"]);
+        Assert.True(app.ClipFrames().Count > framesAfterCancel);
+    }
+
+    [Fact]
     public void A_cleared_hotkey_no_longer_acts_and_stays_unassigned_after_a_restart_while_push_to_talk_cannot_be_cleared()
     {
         using var storage = new ScratchFolder();
