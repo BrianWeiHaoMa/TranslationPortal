@@ -46,6 +46,16 @@ internal static class ProfileIntents
         return Confirm(change(intent.Arguments["id"]), directions, confirmation);
     }
 
+    public static IntentAnswer ClearIncoming(Intent intent, SettingsStore settings, DirectionsPart directions)
+    {
+        if (intent.Arguments.Count != 0)
+        {
+            return IntentAnswer.No("Returning to one shared profile takes no arguments. The change was not saved.");
+        }
+
+        return Confirm(settings.SelectIncomingProfile(null), directions, "Incoming now uses the same profile as outgoing.");
+    }
+
     private static IntentAnswer Confirm(SettingsResult result, DirectionsPart directions, string confirmation)
     {
         if (!result.IsSaved)

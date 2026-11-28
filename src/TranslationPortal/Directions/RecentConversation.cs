@@ -71,8 +71,10 @@ public sealed partial class DirectionsPart
 
     private void TakeConversationSettings(SettingsDocument? before, SettingsDocument handed)
     {
-        // A save of the same profile changes its stamp and preserves the current conversation.
-        if (before?.SelectedProfileId != handed.SelectedProfileId)
+        // A save of the same profile changes its stamp and preserves the current conversation; changing which profile
+        // governs either direction empties it and advances the generation (G24).
+        if (before?.GoverningProfileId(Direction.Outgoing) != handed.GoverningProfileId(Direction.Outgoing)
+            || before?.GoverningProfileId(Direction.Incoming) != handed.GoverningProfileId(Direction.Incoming))
         {
             conversation.StartGeneration();
         }

@@ -6,6 +6,7 @@ public enum HotkeyAction
     PassThrough,
     Off,
     Cancel,
+    Incoming,
 }
 
 /// <summary>A hotkey becoming held, or one of its keys let go.</summary>

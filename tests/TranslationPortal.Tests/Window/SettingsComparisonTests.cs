@@ -21,7 +21,9 @@ public sealed class SettingsComparisonTests
         foreach (var property in typeof(SettingsDocument).GetProperties().Where(property => property.CanWrite && property.Name != nameof(SettingsDocument.Version)))
         {
             // A selection is compared between documents that both hold the profile it names, as an importable one does.
-            var saved = property.Name == nameof(SettingsDocument.SelectedProfileId) ? defaults with { Profiles = changed.Profiles } : defaults;
+            var saved = property.Name is nameof(SettingsDocument.SelectedProfileId) or nameof(SettingsDocument.IncomingProfileId)
+                ? defaults with { Profiles = changed.Profiles }
+                : defaults;
             var file = saved with { };
             property.SetValue(file, property.GetValue(changed));
             var lines = SettingsComparison.Differences(saved, file, Say);
@@ -105,6 +107,42 @@ public sealed class SettingsComparisonTests
 
         Assert.Contains("Microphone: Headset Microphone → another device named Headset Microphone", lines);
         Assert.Contains(lines, line => line.StartsWith("Your own voice: 0 % → 0.004", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Two_call_apps_sharing_a_display_name_at_different_paths_still_show_as_differing()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var saved = defaults with { CallApp = new CallAppChoice(@"C:\Users\alice\AppData\Local\Discord\app-1\Discord.exe", "Discord", "Discord Inc.") };
+        var moved = defaults with { CallApp = new CallAppChoice(@"C:\Users\alice\AppData\Local\Discord\app-2\Discord.exe", "Discord", "Discord Inc.") };
+        var differentMeta = defaults with { CallApp = new CallAppChoice(@"C:\Users\alice\AppData\Local\Discord\app-1\Discord.exe", "Discord", "Other Co.") };
+
+        var pathDiff = Assert.Single(SettingsComparison.Differences(saved, moved, Say));
+        Assert.Contains(@"app-1\Discord.exe", pathDiff, StringComparison.Ordinal);
+        Assert.Contains(@"app-2\Discord.exe", pathDiff, StringComparison.Ordinal);
+
+        var metaDiff = Assert.Single(SettingsComparison.Differences(saved, differentMeta, Say));
+        Assert.Contains("Discord Inc.", metaDiff, StringComparison.Ordinal);
+        Assert.Contains("Other Co.", metaDiff, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Incoming_profile_and_incoming_hotkey_differences_are_worded_clearly()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var p1 = new Profile("p1", "Apex", Language.Japanese, Language.English, "");
+        var p2 = new Profile("p2", "Apex", Language.MandarinChinese, Language.English, "");
+        var saved = defaults with { Profiles = [p1, p2], SelectedProfileId = "p1" };
+        var file = saved with
+        {
+            IncomingProfileId = "p2",
+            Hotkeys = saved.Hotkeys.SetItem(HotkeyAction.Incoming, Hotkey.FromScanCode(0x44, false, HotkeyModifiers.None)),
+        };
+
+        var lines = SettingsComparison.Differences(saved, file, Say);
+
+        Assert.Contains("Incoming profile: Same as outgoing → Apex (Mandarin Chinese → English)", lines);
+        Assert.Contains("Incoming hotkey: Not assigned → key 68/0/None", lines);
     }
 
     private const string ProfileOrder = "The order of the profiles changes.";

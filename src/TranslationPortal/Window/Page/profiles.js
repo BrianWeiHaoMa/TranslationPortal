@@ -5,6 +5,7 @@ function makeProfilesView(postIntent) {
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
   const catalogueNote = document.getElementById('profile-catalogue-note');
+  const clearIncoming = document.getElementById('clear-incoming-profile');
   const add = document.getElementById('new-profile');
   const editor = document.getElementById('profile-editor');
   const editorTitle = document.getElementById('profile-editor-title');
@@ -69,27 +70,55 @@ function makeProfilesView(postIntent) {
     catalogueNote.hidden = hasCatalogue;
     catalogueNote.textContent = hasCatalogue ? '' : 'Choose an available engine in Engines to choose profile languages.';
     const selected = state.items.find(profile => profile.id === state.selectedId);
-    active.textContent = selected?.name ?? 'No profile selected';
+    const incoming = state.items.find(profile => profile.id === state.incomingId);
+    clearIncoming.hidden = !incoming;
+    clearIncoming.disabled = busy || !incoming;
+    if (incoming) {
+      active.textContent = (selected ? selected.name : 'No outgoing profile') + ' · Incoming: ' + incoming.name;
+    } else {
+      active.textContent = selected?.name ?? 'No profile selected';
+    }
     active.title = active.textContent;
     const rows = document.createDocumentFragment();
     for (const [index, profile] of state.items.entries()) {
+      const isOutgoing = profile === selected;
+      const isIncoming = profile === incoming;
       const row = document.createElement('li');
-      row.className = 'profile-card' + (profile === selected ? ' is-selected' : '');
+      row.className = 'profile-card' + (isOutgoing ? ' is-selected' : '') + (isIncoming ? ' is-incoming' : '');
+      const header = document.createElement('div');
+      header.className = 'profile-card-head';
       const title = document.createElement('h2');
       title.id = 'profile-title-' + index;
       title.textContent = profile.name;
+      header.append(title);
+      if (isOutgoing) {
+        const badge = document.createElement('span');
+        badge.className = 'profile-role is-outgoing';
+        badge.textContent = incoming ? 'Outgoing' : 'Both directions';
+        header.append(badge);
+      }
+      if (isIncoming) {
+        const badge = document.createElement('span');
+        badge.className = 'profile-role is-incoming';
+        badge.textContent = 'Incoming';
+        header.append(badge);
+      }
       const pair = document.createElement('p');
       pair.className = 'profile-note';
       pair.textContent = profile.languagePair;
       const actions = document.createElement('div');
       actions.className = 'profile-actions';
+      const outgoingLabel = incoming ? (isOutgoing ? 'Outgoing' : 'Use for outgoing') : (isOutgoing ? 'Selected' : 'Select');
+      const incomingLabel = isIncoming ? 'Incoming' : 'Use for incoming';
       actions.append(
-        action('select-profile-' + index, profile === selected ? 'Selected' : 'Select', profile,
-          () => ask('select-profile', { id: profile.id }), busy || profile === selected),
+        action('select-profile-' + index, outgoingLabel, profile,
+          () => ask('select-profile', { id: profile.id }), busy || isOutgoing),
+        action('select-incoming-profile-' + index, incomingLabel, profile,
+          () => ask('select-incoming-profile', { id: profile.id }), busy || isIncoming || (!incoming && isOutgoing)),
         action('edit-profile-' + index, 'Edit', profile, () => openEditor(profile), busy || !hasCatalogue),
         action('delete-profile-' + index, 'Delete', profile, () => confirmProfile(profile), busy),
       );
-      row.append(title, pair, actions);
+      row.append(header, pair, actions);
       rows.append(row);
     }
     list.replaceChildren(rows);
@@ -127,6 +156,7 @@ function makeProfilesView(postIntent) {
     updateEditor();
   }
 
+  clearIncoming.addEventListener('click', () => ask('clear-incoming-profile', {}));
   add.addEventListener('click', () => openEditor(null));
   for (const input of [name, context, userLanguage, callLanguage]) {
     input.addEventListener('input', updateEditor);

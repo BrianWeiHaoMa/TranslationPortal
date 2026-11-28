@@ -115,6 +115,50 @@ public sealed class ProfilesPageTests
         Assert.Contains("own voice", page.TextOf("outgoing-now"), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_profiles_view_selects_a_separate_incoming_profile_updates_the_header_and_returns_to_one_shared_profile()
+    {
+        using var app = new AppRig();
+        var p1 = app.Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "").ProfileId!;
+        var p2 = app.Settings.CreateProfile("Study – Mandarin", Language.MandarinChinese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(p1).IsSaved);
+        app.PageLoaded();
+
+        // Initially one shared profile: header shows P1 and clear button is hidden.
+        var shared = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
+        Assert.Equal("Apex – Japanese", shared.TextOf("active-profile"));
+        Assert.True(shared.IsHidden("clear-incoming-profile"));
+
+        // Click "Use for incoming" on the second profile.
+        var choosing = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("select-incoming-profile-1"));
+        var selectIntent = Assert.Single(Posts(choosing, "intent"));
+        Assert.Equal("select-incoming-profile", (string?)selectIntent["name"]);
+        Assert.Equal(p2, (string?)selectIntent["arguments"]!["id"]);
+        app.PageSays(selectIntent.ToJsonString());
+        app.Settle();
+
+        // Header shows both outgoing and incoming profiles; clear button is visible and enabled.
+        var separate = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
+        Assert.Contains("Apex – Japanese", separate.TextOf("active-profile"), StringComparison.Ordinal);
+        Assert.Contains("Study – Mandarin", separate.TextOf("active-profile"), StringComparison.Ordinal);
+        Assert.False(separate.IsHidden("clear-incoming-profile"));
+        Assert.True(separate.IsDisabled("select-incoming-profile-1"));
+
+        // Click "Use one profile for both" to return to one shared profile.
+        var clearing = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("clear-incoming-profile"));
+        var clearIntent = Assert.Single(Posts(clearing, "intent"));
+        Assert.Equal("clear-incoming-profile", (string?)clearIntent["name"]);
+        Assert.Empty(clearIntent["arguments"]!.AsObject());
+        clearIntent["id"] = 2;
+        app.PageSays(clearIntent.ToJsonString());
+        app.Settle();
+
+        var backToShared = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
+        Assert.Equal("Apex – Japanese", backToShared.TextOf("active-profile"));
+        Assert.True(backToShared.IsHidden("clear-incoming-profile"));
+        Assert.Null(app.Settings.Current.IncomingProfileId);
+    }
+
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>
         page.Posted.Select(message => JsonNode.Parse(message)!.AsObject()).Where(message => (string?)message["type"] == type);
 }

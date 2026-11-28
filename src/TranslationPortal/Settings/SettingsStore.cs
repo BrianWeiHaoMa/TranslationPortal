@@ -8,7 +8,7 @@ namespace TranslationPortal.Settings;
 /// document it gives out change and is every subscriber handed the whole new document.
 /// The app makes one store per folder: each store keeps its own document, so two over one folder would overwrite each other.
 /// </summary>
-public sealed class SettingsStore
+public sealed partial class SettingsStore
 {
     public const string FileName = "settings.json";
 
@@ -126,13 +126,17 @@ public sealed class SettingsStore
             }
             : Refuse("That profile does not exist."));
 
-    /// <summary>Deleting the selected profile leaves none selected until the user selects another (G16).</summary>
+    /// <summary>
+    /// Deleting the incoming direction's own profile returns incoming to the profile governing outgoing; deleting that
+    /// one leaves the directions it governed without a profile until the user selects another (G16).
+    /// </summary>
     public SettingsResult DeleteProfile(string id) =>
         Change(document => document.FindProfile(id) is { } profile
             ? document with
             {
                 Profiles = document.Profiles.Remove(profile),
                 SelectedProfileId = document.SelectedProfileId == id ? null : document.SelectedProfileId,
+                IncomingProfileId = document.IncomingProfileId == id ? null : document.IncomingProfileId,
             }
             : Refuse("That profile does not exist."));
 
@@ -144,10 +148,10 @@ public sealed class SettingsStore
     public SettingsResult AssignHotkey(HotkeyAction action, Hotkey hotkey) =>
         Change(document => document with { Hotkeys = document.Hotkeys.SetItem(action, hotkey) });
 
-    /// <summary>Whether <paramref name="action"/> can return to unassigned: off and cancel can; push-to-talk and pass-through always keep a hotkey (G8, G11).</summary>
-    public static bool CanClearHotkey(HotkeyAction action) => action is HotkeyAction.Off or HotkeyAction.Cancel;
+    /// <summary>Whether <paramref name="action"/> can return to unassigned: off, cancel, and incoming can; push-to-talk and pass-through always keep a hotkey (G8, G11).</summary>
+    public static bool CanClearHotkey(HotkeyAction action) => action is HotkeyAction.Off or HotkeyAction.Cancel or HotkeyAction.Incoming;
 
-    /// <summary>Returns the off or cancel hotkey to unassigned; push-to-talk and pass-through always keep one (G8, G11).</summary>
+    /// <summary>Returns an optional hotkey to unassigned; push-to-talk and pass-through always keep one (G8, G11).</summary>
     public SettingsResult ClearHotkey(HotkeyAction action) =>
         Change(document => CanClearHotkey(action)
             ? document with { Hotkeys = document.Hotkeys.Remove(action) }

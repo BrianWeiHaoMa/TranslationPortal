@@ -250,6 +250,77 @@ public sealed class OutgoingConversationTests
         Assert.Empty(ConversationGiven(rig, "after the oversized turn").Conversation);
     }
 
+    [Fact]
+    public void Changing_or_clearing_or_deleting_the_incoming_profile_empties_conversation_while_editing_it_preserves_it()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        var p1 = rig.Settings.Current.SelectedProfileId!;
+        var p2 = rig.Settings.CreateProfile("Incoming A", Language.MandarinChinese, Language.English, "In A").ProfileId!;
+        var p3 = rig.Settings.CreateProfile("Incoming B", Language.Japanese, Language.English, "In B").ProfileId!;
+        rig.Settle();
+
+        // Turn 1 under P1 (shared).
+        var turn1 = Turn("one", "translated one");
+        VoiceHold(rig, turn1, 1);
+
+        // Selecting P1 as incoming when P1 already governs incoming keeps shared mode (IncomingProfileId stays null) and preserves conversation.
+        Assert.True(rig.Settings.SelectIncomingProfile(p1).IsSaved);
+        Assert.Null(rig.Settings.Current.IncomingProfileId);
+        rig.Settle();
+        rig.Hold();
+        Assert.Equal([turn1], ConversationGiven(rig, "still P1").Conversation);
+        rig.EndTranslate("still P1 out");
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+
+        // Selecting P2 for incoming changes incoming's effective governing profile -> empties conversation and advances generation.
+        Assert.True(rig.Settings.SelectIncomingProfile(p2).IsSaved);
+        rig.Settle();
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "after selecting P2").Conversation);
+        rig.EndTranslate("t3");
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        var turn3 = Turn("after selecting P2", "t3");
+
+        // Editing P2 in place while it stays selected preserves conversation.
+        Assert.True(rig.Settings.EditProfile(p2, "Incoming A edited", Language.MandarinChinese, Language.English, "Updated").IsSaved);
+        rig.Settle();
+        rig.Hold();
+        Assert.Equal([turn3], ConversationGiven(rig, "after editing P2").Conversation);
+        rig.EndTranslate("t4");
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+
+        // Switching incoming from P2 to P3 empties conversation.
+        Assert.True(rig.Settings.SelectIncomingProfile(p3).IsSaved);
+        rig.Settle();
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "after switching to P3").Conversation);
+        rig.EndTranslate("t5");
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+
+        // Clearing incoming back to P1 empties conversation.
+        Assert.True(rig.Settings.SelectIncomingProfile(null).IsSaved);
+        rig.Settle();
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "after clearing incoming").Conversation);
+        rig.EndTranslate("t6");
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+
+        // Re-select P2, add a turn, then delete P2 -> returns incoming to P1 and empties conversation.
+        Assert.True(rig.Settings.SelectIncomingProfile(p2).IsSaved);
+        rig.Settle();
+        VoiceHold(rig, Turn("before delete P2", "t7"), 7);
+        Assert.True(rig.Settings.DeleteProfile(p2).IsSaved);
+        rig.Settle();
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, "after deleting P2").Conversation);
+    }
+
     private static void StartTranslating(DirectionsRig rig)
     {
         rig.MakeEverythingPresent(DirectionsRig.Mono16k).Sound = _ => 0.125f;

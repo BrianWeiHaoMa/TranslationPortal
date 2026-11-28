@@ -80,7 +80,7 @@ public sealed record DirectionsView(
     VirtualMicrophoneView VirtualMicrophone,
     MicrophoneMeterView MicrophoneMeter)
 {
-    internal ProfilesView Profiles { get; init; } = new([], null, null);
+    internal ProfilesView Profiles { get; init; } = new([], null, null, null);
     internal string? SpeechDetectionFailure { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;

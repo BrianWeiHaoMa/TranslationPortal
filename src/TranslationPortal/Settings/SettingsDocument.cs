@@ -8,7 +8,6 @@ public readonly record struct VoiceSlot(EngineName Engine, Language Language);
 
 /// <summary>
 /// Everything saved in <c>settings.json</c>, as typed values. Immutable: Settings hands each saved document whole.
-/// The incoming direction's own profile is not here: it is held with that direction for the run only.
 /// </summary>
 public sealed record SettingsDocument
 {
@@ -20,6 +19,9 @@ public sealed record SettingsDocument
     /// <summary>The profile governing both directions, or the outgoing one alone; null when none is selected.</summary>
     public required string? SelectedProfileId { get; init; }
 
+    /// <summary>An optional second profile governing only the incoming direction; null when the selected profile governs both (G16).</summary>
+    public string? IncomingProfileId { get; init; }
+
     /// <summary>The assigned hotkeys; an action absent here is unassigned.</summary>
     public required ImmutableDictionary<HotkeyAction, Hotkey> Hotkeys { get; init; }
 
@@ -27,6 +29,9 @@ public sealed record SettingsDocument
 
     /// <summary>The playback endpoint chosen as the headphones; null when none is.</summary>
     public required DeviceChoice? Headphones { get; init; }
+
+    /// <summary>The chosen call app for the incoming direction and listening; null when none is chosen (G13, P2).</summary>
+    public CallAppChoice? CallApp { get; init; }
 
     public required EngineName Engine { get; init; }
 
@@ -60,10 +65,37 @@ public sealed record SettingsDocument
     /// </summary>
     public int? OutgoingLagLimitMilliseconds { get; init; }
 
+    /// <summary>From <see cref="SettingsRules.MinIncomingVoiceVolume"/> to 1 (full); never silent (G13).</summary>
+    public double IncomingVoiceVolume { get; init; } = 1.0;
+
+    public int IncomingPauseMilliseconds { get; init; } = SettingsRules.DefaultIncomingPauseMilliseconds;
+
+    public int IncomingMaximumMilliseconds { get; init; } = SettingsRules.DefaultIncomingMaximumMilliseconds;
+
+    /// <summary>
+    /// How long after its end an incoming utterance may start being voiced, from
+    /// <see cref="SettingsRules.MinIncomingLagLimitMilliseconds"/> to <see cref="SettingsRules.MaxIncomingLagLimitMilliseconds"/>;
+    /// null is none, where it starts until the user sets one (G15).
+    /// </summary>
+    public int? IncomingLagLimitMilliseconds { get; init; }
+
+    /// <summary>Whether listening recognizes call-app speech while the incoming direction is off (G25).</summary>
+    public bool Listening { get; init; }
+
     /// <summary>The theme the user chose; matching Windows until they choose light or dark (G32).</summary>
     public ThemeChoice Theme { get; init; } = ThemeChoice.MatchWindows;
 
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
+
+    public Profile? IncomingProfile => IncomingProfileId is null ? null : FindProfile(IncomingProfileId);
+
+    /// <summary>The profile ID effectively governing <paramref name="direction"/>: <see cref="IncomingProfileId"/> falls back to <see cref="SelectedProfileId"/> (G16).</summary>
+    public string? GoverningProfileId(Direction direction) =>
+        direction == Direction.Incoming ? IncomingProfileId ?? SelectedProfileId : SelectedProfileId;
+
+    /// <summary>The profile effectively governing <paramref name="direction"/>, or null when none does (G16).</summary>
+    public Profile? GoverningProfile(Direction direction) =>
+        GoverningProfileId(direction) is { } id ? FindProfile(id) : null;
 
     public Profile? FindProfile(string id) => Profiles.FirstOrDefault(profile => profile.Id == id);
 

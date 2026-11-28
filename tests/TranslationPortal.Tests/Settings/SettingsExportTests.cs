@@ -231,14 +231,17 @@ public sealed class SettingsExportTests : IDisposable
     internal static SettingsDocument ChangeEveryField(SettingsStore settings)
     {
         var apex = settings.CreateProfile("Apex", Language.Japanese, Language.English, "We are playing Apex Legends.").ProfileId!;
-        Assert.True(settings.CreateProfile("Chat", Language.MandarinChinese, Language.English, "A chat.").IsSaved);
+        var chat = settings.CreateProfile("Chat", Language.MandarinChinese, Language.English, "A chat.").ProfileId!;
         Assert.True(settings.SelectProfile(apex).IsSaved);
+        Assert.True(settings.SelectIncomingProfile(chat).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.PushToTalk, Hotkey.FromScanCode(0x1D, true, HotkeyModifiers.None)).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.PassThrough, Hotkey.FromScanCode(0x21, false, HotkeyModifiers.Ctrl | HotkeyModifiers.Shift)).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.Off, Hotkey.FromVirtualKey(0x91, HotkeyModifiers.Alt)).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.Cancel, Hotkey.FromScanCode(0x2E, false, HotkeyModifiers.Win | HotkeyModifiers.Alt)).IsSaved);
+        Assert.True(settings.AssignHotkey(HotkeyAction.Incoming, Hotkey.FromScanCode(0x44, false, HotkeyModifiers.None)).IsSaved);
         Assert.True(settings.ChooseMicrophone(new DeviceChoice("{0.0.1.00000000}.{4b1c}", "Microphone (USB Audio)")).IsSaved);
         Assert.True(settings.ChooseHeadphones(new DeviceChoice("{0.0.0.00000000}.{9d2e}", "Headphones (USB Audio)")).IsSaved);
+        Assert.True(settings.ChooseCallApp(new CallAppChoice(@"C:\Apps\Discord\Discord.exe", "Discord", "Discord Inc.")).IsSaved);
         Assert.True(settings.ChooseEngine(EngineName.Gemini).IsSaved);
         Assert.True(settings.ChooseVoice(EngineName.Gemini, Language.English, "Kore").IsSaved);
         Assert.True(settings.ChooseVoice(EngineName.Local, Language.Japanese, "jf_alpha").IsSaved);
@@ -251,6 +254,11 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetMonitorVolume(0.75).IsSaved);
         Assert.True(settings.SetRecentConversationLength(3).IsSaved);
         Assert.True(settings.SetOutgoingLagLimitMilliseconds(SettingsRules.MinOutgoingLagLimitMilliseconds).IsSaved);
+        Assert.True(settings.SetIncomingVoiceVolume(0.65).IsSaved);
+        Assert.True(settings.SetIncomingPauseMilliseconds(SettingsRules.DefaultIncomingPauseMilliseconds + 150).IsSaved);
+        Assert.True(settings.SetIncomingMaximumMilliseconds(SettingsRules.DefaultIncomingMaximumMilliseconds - 2000).IsSaved);
+        Assert.True(settings.SetIncomingLagLimitMilliseconds(SettingsRules.MinIncomingLagLimitMilliseconds).IsSaved);
+        Assert.True(settings.SetListening(true).IsSaved);
         Assert.True(settings.ChooseTheme(ThemeChoice.Dark).IsSaved);
         return settings.Current;
     }

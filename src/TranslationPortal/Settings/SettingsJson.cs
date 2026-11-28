@@ -16,6 +16,7 @@ internal static class SettingsJson
         (HotkeyAction.PassThrough, "passThrough"),
         (HotkeyAction.Off, "off"),
         (HotkeyAction.Cancel, "cancel"),
+        (HotkeyAction.Incoming, "incoming"),
     ];
 
     private static readonly (HotkeyModifiers Modifier, string Name)[] ModifierNames =
@@ -48,6 +49,7 @@ internal static class SettingsJson
 
             json.WriteEndArray();
             json.WriteString("selectedProfile", document.SelectedProfileId);
+            json.WriteString("incomingProfile", document.IncomingProfileId);
 
             json.WriteStartObject("hotkeys");
             foreach (var (action, name) in HotkeyNames)
@@ -62,6 +64,8 @@ internal static class SettingsJson
             WriteDevice(json, document.Microphone);
             json.WritePropertyName("headphones");
             WriteDevice(json, document.Headphones);
+            json.WritePropertyName("callApp");
+            WriteCallApp(json, document.CallApp);
 
             json.WriteString("engine", document.Engine.Name());
 
@@ -90,14 +94,13 @@ internal static class SettingsJson
             json.WriteNumber("monitorVolume", document.MonitorVolume);
             json.WriteNumber("recentConversationLength", document.RecentConversationLength);
             json.WritePropertyName("outgoingLagLimitMilliseconds");
-            if (document.OutgoingLagLimitMilliseconds is { } lagLimit)
-            {
-                json.WriteNumberValue(lagLimit);
-            }
-            else
-            {
-                json.WriteNullValue();
-            }
+            WriteNullableInt(json, document.OutgoingLagLimitMilliseconds);
+            json.WriteNumber("incomingVoiceVolume", document.IncomingVoiceVolume);
+            json.WriteNumber("incomingPauseMilliseconds", document.IncomingPauseMilliseconds);
+            json.WriteNumber("incomingMaximumMilliseconds", document.IncomingMaximumMilliseconds);
+            json.WritePropertyName("incomingLagLimitMilliseconds");
+            WriteNullableInt(json, document.IncomingLagLimitMilliseconds);
+            json.WriteBoolean("listening", document.Listening);
 
             json.WriteString("theme", document.Theme.Name());
             json.WriteEndObject();
@@ -135,9 +138,11 @@ internal static class SettingsJson
                 Version = Version.Parse(RequiredString(root, "version")),
                 Profiles = Optional(root, "profiles") is { } profiles ? ReadProfiles(profiles) : defaults.Profiles,
                 SelectedProfileId = Optional(root, "selectedProfile") is { } selected ? NullableString(selected) : defaults.SelectedProfileId,
+                IncomingProfileId = Optional(root, "incomingProfile") is { } incomingProfile ? NullableString(incomingProfile) : defaults.IncomingProfileId,
                 Hotkeys = Optional(root, "hotkeys") is { } hotkeys ? ReadHotkeys(hotkeys, defaults) : defaults.Hotkeys,
                 Microphone = Optional(root, "microphone") is { } microphone ? ReadDevice(microphone) : defaults.Microphone,
                 Headphones = Optional(root, "headphones") is { } headphones ? ReadDevice(headphones) : defaults.Headphones,
+                CallApp = Optional(root, "callApp") is { } callApp ? ReadCallApp(callApp) : defaults.CallApp,
                 Engine = Optional(root, "engine") is { } engine ? ParseEngine(engine) : defaults.Engine,
                 Voices = Optional(root, "voices") is { } voices ? ReadVoices(voices) : defaults.Voices,
                 OutgoingCaptureStyle = Optional(root, "outgoingCaptureStyle") is { } captureStyle
@@ -165,6 +170,19 @@ internal static class SettingsJson
                 OutgoingLagLimitMilliseconds = Optional(root, "outgoingLagLimitMilliseconds") is { } lagLimit
                     ? NullableInt(lagLimit)
                     : defaults.OutgoingLagLimitMilliseconds,
+                IncomingVoiceVolume = Optional(root, "incomingVoiceVolume") is { } incomingVoiceVolume
+                    ? Expect(incomingVoiceVolume, JsonValueKind.Number).GetDouble()
+                    : defaults.IncomingVoiceVolume,
+                IncomingPauseMilliseconds = Optional(root, "incomingPauseMilliseconds") is { } incomingPause
+                    ? Expect(incomingPause, JsonValueKind.Number).GetInt32()
+                    : defaults.IncomingPauseMilliseconds,
+                IncomingMaximumMilliseconds = Optional(root, "incomingMaximumMilliseconds") is { } incomingMaximum
+                    ? Expect(incomingMaximum, JsonValueKind.Number).GetInt32()
+                    : defaults.IncomingMaximumMilliseconds,
+                IncomingLagLimitMilliseconds = Optional(root, "incomingLagLimitMilliseconds") is { } incomingLagLimit
+                    ? NullableInt(incomingLagLimit)
+                    : defaults.IncomingLagLimitMilliseconds,
+                Listening = Optional(root, "listening")?.GetBoolean() ?? defaults.Listening,
                 Theme = Optional(root, "theme") is { } theme ? ParseTheme(theme) : defaults.Theme,
             };
         }
@@ -288,6 +306,47 @@ internal static class SettingsJson
 
         Expect(element, JsonValueKind.Object);
         return new DeviceChoice(RequiredString(element, "id"), RequiredString(element, "name"));
+    }
+
+    private static void WriteCallApp(Utf8JsonWriter json, CallAppChoice? callApp)
+    {
+        if (callApp is null)
+        {
+            json.WriteNullValue();
+            return;
+        }
+
+        json.WriteStartObject();
+        json.WriteString("path", callApp.Path);
+        json.WriteString("productName", callApp.ProductName);
+        json.WriteString("companyName", callApp.CompanyName);
+        json.WriteEndObject();
+    }
+
+    private static CallAppChoice? ReadCallApp(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Null)
+        {
+            return null;
+        }
+
+        Expect(element, JsonValueKind.Object);
+        return new CallAppChoice(
+            RequiredString(element, "path"),
+            RequiredString(element, "productName"),
+            RequiredString(element, "companyName"));
+    }
+
+    private static void WriteNullableInt(Utf8JsonWriter json, int? value)
+    {
+        if (value is { } number)
+        {
+            json.WriteNumberValue(number);
+        }
+        else
+        {
+            json.WriteNullValue();
+        }
     }
 
     private static ImmutableDictionary<VoiceSlot, string> ReadVoices(JsonElement element)

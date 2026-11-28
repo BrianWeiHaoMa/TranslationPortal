@@ -182,6 +182,7 @@ public static class WindowMessages
     private static JsonObject Profiles(ProfilesView profiles) => new()
     {
         ["selectedId"] = profiles.SelectedId,
+        ["incomingId"] = profiles.IncomingId,
         ["contextLimit"] = SettingsRules.MaxContextLength,
         ["languages"] = new JsonArray([.. (profiles.Languages?.AsEnumerable() ?? []).Order().Select(language => (JsonNode)new JsonObject
         {

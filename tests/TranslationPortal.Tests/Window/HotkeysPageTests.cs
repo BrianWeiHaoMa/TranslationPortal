@@ -137,4 +137,21 @@ public sealed class HotkeysPageTests
         Assert.Equal("true", page.FieldValues["mode-sounds-silenced"]);
         Assert.False(page.IsDisabled("mode-sounds-silenced"));
     }
+
+    [Fact]
+    public void Incoming_hotkey_intents_remain_refused_while_its_label_is_known_for_comparison()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        Assert.Equal("incoming", TranslationPortal.Window.HotkeyMessages.Label(HotkeyAction.Incoming));
+        Assert.Equal("Incoming", TranslationPortal.Window.HotkeyMessages.Capitalized(HotkeyAction.Incoming));
+        Assert.DoesNotContain(Latest(app)["rows"]!.AsArray(), row => (string?)row!["hotkey"] == "incoming");
+
+        var assign = Ask(app, "assign-hotkey", 1, new() { ["hotkey"] = "incoming" });
+        var clear = Ask(app, "clear-hotkey", 2, new() { ["hotkey"] = "incoming" });
+        Assert.False((bool)assign["accepted"]!);
+        Assert.False((bool)clear["accepted"]!);
+        Assert.Null(Latest(app)["waiting"]);
+    }
 }

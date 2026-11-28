@@ -38,6 +38,23 @@ public static class SettingsRules
     public const int DefaultRecentConversationLength = 8;
     public const int MaxRecentConversationLength = 20;
 
+    /// <summary>G13: the incoming voice volume is never silent.</summary>
+    public const double MinIncomingVoiceVolume = 0.01;
+
+    public const int MinIncomingPauseMilliseconds = 100;
+    public const int DefaultIncomingPauseMilliseconds = 800;
+    public const int MaxIncomingPauseMilliseconds = 5000;
+
+    public const int MinIncomingMaximumMilliseconds = 1000;
+    public const int DefaultIncomingMaximumMilliseconds = 15000;
+    public const int MaxIncomingMaximumMilliseconds = 60000;
+
+    public const int MinIncomingLagLimitMilliseconds = 2000;
+    public const int MaxIncomingLagLimitMilliseconds = 60000;
+
+    /// <summary>The finite lag limits the Incoming view offers, shortest first; each is within the bounds above.</summary>
+    public static readonly ImmutableArray<int> IncomingLagLimitChoicesMilliseconds = OutgoingLagLimitChoicesMilliseconds;
+
     private const string HalfCharacter = "The text ends or breaks in half a character.";
 
     internal static bool IsRecentConversationLengthValid(int length) =>
@@ -52,6 +69,7 @@ public static class SettingsRules
             ?? CheckCapture(document)
             ?? CheckVolumes(document)
             ?? CheckOutgoingLagLimit(document)
+            ?? CheckIncoming(document)
             ?? (IsRecentConversationLengthValid(document.RecentConversationLength)
                 ? null
                 : $"The recent conversation length must be from {MinRecentConversationLength} to {MaxRecentConversationLength} utterances.");
@@ -92,6 +110,11 @@ public static class SettingsRules
         if (document.SelectedProfileId is not null && !ids.Contains(document.SelectedProfileId))
         {
             return "The selected profile does not exist.";
+        }
+
+        if (document.IncomingProfileId is not null && !ids.Contains(document.IncomingProfileId))
+        {
+            return "The incoming profile does not exist.";
         }
 
         return null;
@@ -220,6 +243,44 @@ public static class SettingsRules
         document.OutgoingLagLimitMilliseconds is null or (>= MinOutgoingLagLimitMilliseconds and <= MaxOutgoingLagLimitMilliseconds)
             ? null
             : $"The outgoing lag limit must be none or from {MinOutgoingLagLimitMilliseconds} to {MaxOutgoingLagLimitMilliseconds} milliseconds.";
+
+    private static string? CheckIncoming(SettingsDocument document)
+    {
+        if (document.CallApp is { } callApp)
+        {
+            if (string.IsNullOrWhiteSpace(callApp.Path) || string.IsNullOrWhiteSpace(Path.GetFileName(callApp.Path)))
+            {
+                return "A call app needs an executable path.";
+            }
+
+            if (!IsWholeText(callApp.Path) || !IsWholeText(callApp.ProductName) || !IsWholeText(callApp.CompanyName))
+            {
+                return HalfCharacter;
+            }
+        }
+
+        if (!(document.IncomingVoiceVolume >= MinIncomingVoiceVolume && document.IncomingVoiceVolume <= 1.0))
+        {
+            return "The incoming voice volume is from 1% to full; it is never silent.";
+        }
+
+        if (document.IncomingPauseMilliseconds is < MinIncomingPauseMilliseconds or > MaxIncomingPauseMilliseconds)
+        {
+            return $"The incoming pause length must be from {MinIncomingPauseMilliseconds} to {MaxIncomingPauseMilliseconds} milliseconds.";
+        }
+
+        if (document.IncomingMaximumMilliseconds is < MinIncomingMaximumMilliseconds or > MaxIncomingMaximumMilliseconds)
+        {
+            return $"The incoming maximum utterance length must be from {MinIncomingMaximumMilliseconds} to {MaxIncomingMaximumMilliseconds} milliseconds.";
+        }
+
+        if (document.IncomingLagLimitMilliseconds is not (null or (>= MinIncomingLagLimitMilliseconds and <= MaxIncomingLagLimitMilliseconds)))
+        {
+            return $"The incoming lag limit must be none or from {MinIncomingLagLimitMilliseconds} to {MaxIncomingLagLimitMilliseconds} milliseconds.";
+        }
+
+        return null;
+    }
 
     private static string? CheckVolumes(SettingsDocument document)
     {

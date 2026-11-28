@@ -279,6 +279,56 @@ public sealed class ProfileIntentTests
         }
     }
 
+    [Fact]
+    public void Page_selects_and_clears_a_separate_incoming_profile_persisting_and_emptying_conversation()
+    {
+        using var storage = new ScratchFolder();
+        string p1;
+        string p2;
+        using (var app = new AppRig(storage: storage) { AcknowledgeEachEntry = true })
+        {
+            app.MakeEverythingPresent();
+            app.PageLoaded();
+            p1 = app.Settings.Current.SelectedProfileId!;
+            Assert.True(Ask(app, 1, "create-profile", Fields("Incoming Mandarin", "zh", "en", "Keep concise.")));
+            p2 = app.Settings.Current.Profiles[1].Id;
+
+            // Start translating and voice one turn into RecentConversation.
+            app.Tap(KeyboardKey.F9);
+            app.Hold();
+            app.Steps.EndRecognize("first");
+            app.Steps.EndTranslate("first translated");
+            app.Steps.EndSynthesize();
+            app.Advance(TimeSpan.FromSeconds(1));
+
+            // Bad arguments are refused.
+            Assert.False(Ask(app, 2, "select-incoming-profile", Target("missing")));
+            Assert.False(Ask(app, 3, "clear-incoming-profile", Target(p2)));
+
+            // Selecting P2 for incoming persists, updates view.profiles.incomingId, and empties RecentConversation.
+            Assert.True(Ask(app, 4, "select-incoming-profile", Target(p2)));
+            Assert.Equal(p2, app.Settings.Current.IncomingProfileId);
+            Assert.Equal(p2, (string?)app.View["profiles"]!["incomingId"]);
+
+            app.Hold();
+            app.Steps.EndRecognize("second");
+            Assert.Empty(app.Steps.EndTranslate("second translated").Conversation);
+            app.Steps.EndSynthesize();
+            app.Advance(TimeSpan.FromSeconds(1));
+        }
+
+        // Persisted across restart; clearing returns to one shared profile.
+        using (var reopened = new AppRig(storage: storage))
+        {
+            reopened.PageLoaded();
+            Assert.Equal(p1, (string?)reopened.View["profiles"]!["selectedId"]);
+            Assert.Equal(p2, (string?)reopened.View["profiles"]!["incomingId"]);
+            Assert.True(Ask(reopened, 1, "clear-incoming-profile", new JsonObject()));
+            Assert.Null(reopened.Settings.Current.IncomingProfileId);
+            Assert.Null(reopened.View["profiles"]!["incomingId"]);
+        }
+    }
+
     private static bool Ask(AppRig app, long id, string name, JsonObject arguments)
     {
         app.PageSays(Message(id, name, arguments));

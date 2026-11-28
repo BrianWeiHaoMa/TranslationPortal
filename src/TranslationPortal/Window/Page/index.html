@@ -189,7 +189,10 @@
       <section class="profiles-view" id="profiles-view" data-panel="profiles-view" aria-labelledby="profiles-title" hidden>
         <div class="profiles-heading">
           <h1 id="profiles-title">Profiles</h1>
-          <button type="button" class="button" id="new-profile" disabled>New profile</button>
+          <div class="profiles-heading-actions">
+            <button type="button" class="button" id="clear-incoming-profile" hidden disabled>Use one profile for both</button>
+            <button type="button" class="button" id="new-profile" disabled>New profile</button>
+          </div>
         </div>
         <p class="profile-note" id="profile-catalogue-note" hidden></p>
         <p class="profile-note" id="profiles-empty" hidden>No profiles saved.</p>

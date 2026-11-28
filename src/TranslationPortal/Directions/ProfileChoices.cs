@@ -4,7 +4,7 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
-internal sealed record ProfilesView(ImmutableList<Profile> Items, string? SelectedId, IReadOnlySet<Language>? Languages);
+internal sealed record ProfilesView(ImmutableList<Profile> Items, string? SelectedId, string? IncomingId, IReadOnlySet<Language>? Languages);
 
 public sealed partial class DirectionsPart
 {

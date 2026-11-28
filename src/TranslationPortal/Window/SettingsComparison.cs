@@ -6,7 +6,7 @@ namespace TranslationPortal.Window;
 
 /// <summary>
 /// What an import would replace, in words (G31): each part of everything saved that differs between this PC's document
-/// and the file's, said as "this PC → the file". Nothing of an incoming direction is saved, so none is compared.
+/// and the file's, said as "this PC → the file".
 /// </summary>
 internal static class SettingsComparison
 {
@@ -20,7 +20,8 @@ internal static class SettingsComparison
         ArgumentNullException.ThrowIfNull(say);
         var lines = new List<string>();
         AddProfiles(lines, saved, file);
-        AddSelection(lines, saved, file);
+        AddProfileSelection(lines, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
+        AddProfileSelection(lines, "Incoming profile", saved.IncomingProfileId, saved.IncomingProfile, file.IncomingProfileId, file.IncomingProfile, "Same as outgoing");
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
             AddHotkey(lines, $"{HotkeyMessages.Capitalized(action)} hotkey", saved.HotkeyFor(action), file.HotkeyFor(action), say);
@@ -29,6 +30,7 @@ internal static class SettingsComparison
         // A device is compared whole: the same name on another identifier is another endpoint.
         AddDevice(lines, "Microphone", saved.Microphone, file.Microphone);
         AddDevice(lines, "Headphones", saved.Headphones, file.Headphones);
+        AddCallApp(lines, saved.CallApp, file.CallApp);
         Add(lines, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
         foreach (var engine in Enum.GetValues<EngineName>())
         {
@@ -48,6 +50,11 @@ internal static class SettingsComparison
         AddVolume(lines, "Your own voice", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
         AddVolume(lines, "Hear it yourself", saved.MonitorVolume, file.MonitorVolume);
         Add(lines, "Lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
+        Add(lines, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
+        Add(lines, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
+        AddVolume(lines, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
+        Add(lines, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
+        Add(lines, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
         Add(lines, "Mode sounds", ModeSounds(saved.ModeSoundsSilenced), ModeSounds(file.ModeSoundsSilenced));
         Add(lines, "Recent conversation length",
             saved.RecentConversationLength.ToString(CultureInfo.InvariantCulture), file.RecentConversationLength.ToString(CultureInfo.InvariantCulture));
@@ -108,16 +115,17 @@ internal static class SettingsComparison
     }
 
     // By id: profiles may share a name, and the selection is what governs the next utterance (G16).
-    private static void AddSelection(List<string> lines, SettingsDocument saved, SettingsDocument file)
+    private static void AddProfileSelection(
+        List<string> lines, string label, string? savedId, Profile? savedProfile, string? fileId, Profile? fileProfile, string noneLabel)
     {
-        if (saved.SelectedProfileId == file.SelectedProfileId)
+        if (savedId == fileId)
         {
             return;
         }
 
-        var before = saved.SelectedProfile is { } savedProfile ? $"{savedProfile.Name} ({LanguagePair(savedProfile)})" : None;
-        var after = file.SelectedProfile is { } fileProfile ? $"{fileProfile.Name} ({LanguagePair(fileProfile)})" : None;
-        lines.Add($"Selected profile: {before} → {(after == before ? $"another profile, {after}" : after)}");
+        var before = savedProfile is not null ? $"{savedProfile.Name} ({LanguagePair(savedProfile)})" : noneLabel;
+        var after = fileProfile is not null ? $"{fileProfile.Name} ({LanguagePair(fileProfile)})" : noneLabel;
+        lines.Add($"{label}: {before} → {(after == before ? $"another profile, {after}" : after)}");
     }
 
     private static void AddDevice(List<string> lines, string label, DeviceChoice? saved, DeviceChoice? file)
@@ -130,6 +138,49 @@ internal static class SettingsComparison
         var before = saved?.Name ?? None;
         var after = file?.Name ?? None;
         lines.Add($"{label}: {before} → {(after == before ? $"another device named {after}" : after)}");
+    }
+
+    // Two call apps sharing a display name at different paths (or with different version info) are still distinct choices.
+    private static void AddCallApp(List<string> lines, CallAppChoice? saved, CallAppChoice? file)
+    {
+        if (saved == file)
+        {
+            return;
+        }
+
+        var before = saved?.DisplayName ?? None;
+        var after = file?.DisplayName ?? None;
+        if (after == before)
+        {
+            if (saved is not null && file is not null && !string.Equals(saved.Path, file.Path, StringComparison.OrdinalIgnoreCase))
+            {
+                lines.Add($"Call app: {before} ({saved.Path}) → {after} ({file.Path})");
+            }
+            else if (saved is not null && file is not null)
+            {
+                lines.Add($"Call app: {before} ({CallAppDetails(saved)}) → {after} ({CallAppDetails(file)})");
+            }
+            else
+            {
+                lines.Add($"Call app: {before} → another program named {after}");
+            }
+
+            return;
+        }
+
+        lines.Add($"Call app: {before} → {after}");
+    }
+
+    private static string CallAppDetails(CallAppChoice callApp)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(callApp.CompanyName))
+        {
+            parts.Add(callApp.CompanyName.Trim());
+        }
+
+        parts.Add(callApp.Path);
+        return string.Join(", ", parts);
     }
 
     // Two keys Windows names alike are still two keys: the hotkey acts on the file's.
