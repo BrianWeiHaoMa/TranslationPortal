@@ -231,7 +231,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## Push-to-talk ignores the Open mic limits
 
-- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, a full-screen game, and two different call apps with a far-end listener. Use the default F8 and F9 hotkeys, or note their current assignments.
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), a full-screen game, and two different call apps with a far-end listener. Use the default F8 and F9 hotkeys, or note their current assignments.
 - **Do:**
   1. Choose VB-CABLE as the call app's microphone and set the call app to transmit on voice activity. In Outgoing select Push-to-talk, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 8 seconds, and set **Your own voice** and **Hear it yourself** to 0%. Close and restart TranslationPortal. Check the values in Outgoing.
   2. With the full-screen game focused and outgoing still Off, speak a Japanese sentence. Press F9 once to enter Translating. Hold F8 through a Japanese sentence with a ten-second pause between its two parts. Release F8, then say another sentence without holding it. Wait for the translation of the held sentence to finish.
@@ -243,7 +243,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## Open mic pauses and maximum length in a call
 
-- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and a call app recording from VB-CABLE with a far-end listener.
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), and a call app recording from VB-CABLE with a far-end listener.
 - **Do:**
   1. In Outgoing select Open mic, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 4 seconds, and leave **Your own voice** at 0%. Enter Translating and return to Session.
   2. Without touching the push-to-talk key, say two short Japanese sentences with a pause of about two seconds between them. In the first, hesitate for less than half a second between two phrases.
@@ -279,7 +279,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## Original volume and Cancel in the two capture styles
 
-- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and another program recording CABLE Output. Use the default F8 hotkey or its current assignment.
+- **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), and another program recording CABLE Output. Use the default F8 hotkey or its current assignment.
 - **Do:**
   1. In Pass-through, record a short phrase at a steady level for comparison. In Outgoing select Push-to-talk and set **Your own voice** to 50%. In Translating, hold F8 and repeat the phrase, then release and say more without holding F8. Wait for the translation to finish.
   2. Hold F8 again and start speaking. Select **Cancel** in Session while still holding the key, continue speaking, then release. Keep recording through the end of the hold.
@@ -293,14 +293,14 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 ## Gemini key storage under the signed-in Windows account
 
 - **Needs:** a signed-in Windows desktop and the .NET 10 SDK, with the build above complete. The tests use synthetic keys and run offline on a PC with or without audio devices.
-- **Do:** from a terminal on that desktop, run `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines` and `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Start.GeminiRegistrationTests` from the repository root.
+- **Do:** from a terminal on that desktop, run `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines.Gemini` and `dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Start.GeminiRegistrationTests` from the repository root.
 - **Pass:** both commands succeed and each summary shows tests passed, zero failed, and zero skipped.
 - **Failure:** the command errors, runs zero tests, or reports a failed or skipped test. Report the command error or the affected test name and reason.
 - **Settles:** storing and reopening the key under the signed-in account (G3, S6), and replacing, removing, and cleaning up after a simulated interrupted write (*State*, *Cloud key*).
 
 ## Recent conversation controls during an outgoing call
 
-- **Needs:** a signed-in desktop, the devices, Gemini key and Japanese-to-English profile from the Gemini call check, and a call app using CABLE Output with a far-end listener. Use invented speech.
+- **Needs:** a signed-in desktop, the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), and a call app using CABLE Output with a far-end listener. Use invented speech.
 - **Do:**
   1. In General set **Length (utterances)** to 8. Return to Session and enter Translating. Say 「友達のアヤが新しい青い傘を買った」 and wait until the call hears the whole translation. In a new hold say 「明日持ってくるそうだ」. Compare the listener's words with both transcript entries and note whether the second translation identifies Aya or the umbrella using the first turn.
   2. Select **Empty recent conversation** and repeat just the second utterance. Check the earlier entries and the new translation. Switch to Off and select **Empty recent conversation** again.
@@ -367,8 +367,8 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Needs:** the reference PC: a GeForce RTX 4080 (16 GB), a Ryzen 9 9950X3D and 96 GB of memory, with NVIDIA's display driver installed and no CUDA toolkit (in PowerShell, `$env:CUDA_PATH` prints nothing). `TranslationPortal.zip`, made as *Before any check* says, extracted on the reference PC. VB-CABLE, a microphone, headphones and one call app (Discord) in a call; nothing else started by you. In TranslationPortal: the local models downloaded and the local engine selected, a Japanese-to-English profile, push-to-talk with its hotkey assigned, the recent-conversation length at its default (8), the outgoing lag limit at None, the outgoing original volume at silent.
 - **Do:**
   1. Run `TranslationPortal.exe` from the extracted folder. Open Task Manager, Details, right-click a column heading, Select columns, and add **Dedicated GPU memory** and **GPU**.
-  2. Switch the outgoing direction to translating. Hold the push-to-talk hotkey and say about 10 seconds of Japanese, timing it with a stopwatch (no longer than 10 seconds), such as 「右の建物に敵が二人いるから、回り込んで後ろから一緒に攻めよう、僕が先に行くね」, and release. Wait for the transcript to mark it voiced, and write down the delay it shows.
-  3. While the transcript shows the utterance being recognized and then translated, watch `TranslationPortal.EngineHost.exe` in Task Manager: write down its **Dedicated GPU memory**, and its **CPU** while recognized text is awaited and again while the translation is awaited.
+  2. Switch the outgoing direction to translating. Hold the push-to-talk hotkey and say about 10 seconds of Japanese, timing it with a stopwatch (no longer than 10 seconds), such as 「右の建物に敵が二人いるから、回り込んで後ろから一緒に攻めよう、僕が先に行くね」, and release.
+  3. While the transcript shows the utterance being recognized and then translated, watch `TranslationPortal.EngineHost.exe` in Task Manager: write down its **Dedicated GPU memory**, and its **CPU** while recognized text is awaited and again while the translation is awaited. Once the transcript marks the utterance voiced, write down the delay it shows.
   4. Choose Open mic, set the maximum utterance length above 10 seconds, and say the same sentence without a pause longer than the pause length; write down the delay the transcript shows.
 - **Pass:** both utterances are marked voiced with a delay of 4.0 seconds or less, and the far end hears the English. The host is on the card for both models: its dedicated GPU memory is above 5 GB (Whisper's 0.6 GB file and Hy-MT2's 4.6 GB file with their working memory), and its CPU stays below 10% during both recognition and translation.
 - **Failure:** a delay above 4.0 seconds with the host on the card: write down each delay; T1's measurement below decides what changes. A model on the CPU: the host's CPU near 50% while the recognized text is awaited means recognition ran on the CPU; near 50% while the translation is awaited means translation did; dedicated GPU memory under 1 GB means neither model is on the card, and between 1 and 5 GB that translation is not. Write down which, the driver version (`nvidia-smi` in PowerShell), and whether `$env:CUDA_PATH` is empty: the host tries the card once per run and keeps the CPU builds after a failure, so restart TranslationPortal before trying again (Composition *Engines*).
@@ -460,7 +460,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Do:**
   1. Start `TranslationPortal.exe`. In **General**, press **Export…**. In the dialog, choose your Documents folder, keep the suggested name, and press **Cancel**.
   2. Press **Export…** again and this time press **Save**.
-  3. Press **Export…** again, browse to `%LOCALAPPDATA%\TranslationPortal`, pick `settings.json` and press **Save** (confirm replacing it if Windows asks).
+  3. Press **Export…** again, browse to `%LOCALAPPDATA%\TranslationPortal`, switch the file-type list to **All files (*.*)**, pick `settings.json` and press **Save** (confirm replacing it if Windows asks).
   4. Open the saved `TranslationPortal settings.tpsettings` in Notepad. Use Notepad's **Find** to search for the key's first eight characters, then its last four. Close Notepad without saving.
   5. In **Profiles**, delete a profile that is not selected. In **Hotkeys & sounds**, give pass-through another key. In **General**, set the theme to the one the window is not showing.
   6. In **General**, press **Import…**, pick the file from step 2, and read what the window shows. Press **Cancel**.

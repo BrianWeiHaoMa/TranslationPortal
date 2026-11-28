@@ -84,6 +84,26 @@ public sealed class ManualChecksTests
         }
     }
 
+    [Fact]
+    public void The_signed_in_gemini_key_check_filters_only_gemini_tests_and_never_matches_the_opt_in_real_engine_check()
+    {
+        var section = Regex.Split(List, @"^## ", RegexOptions.Multiline)
+            .Single(entry => entry.StartsWith("Gemini key storage under the signed-in Windows account\n", StringComparison.Ordinal));
+        var filters = Regex.Matches(section, @"--filter\s+""?FullyQualifiedName([~=])([^""\s`]+)""?")
+            .Select(match => (Exact: match.Groups[1].Value == "=", Value: match.Groups[2].Value))
+            .ToList();
+        bool Matches(Type type) => filters.Any(filter => filter.Exact
+            ? string.Equals(type.FullName, filter.Value, StringComparison.Ordinal)
+            : type.FullName!.Contains(filter.Value, StringComparison.Ordinal));
+
+        Assert.NotEmpty(filters);
+        Assert.False(Matches(typeof(TranslationPortal.Tests.Engines.RealEngineCheck)));
+        Assert.True(Matches(typeof(TranslationPortal.Tests.Engines.GeminiKeysTests)));
+        Assert.True(Matches(typeof(TranslationPortal.Tests.Engines.GeminiKeyFileTests)));
+        Assert.True(Matches(typeof(TranslationPortal.Tests.Engines.GeminiKeyCheckTests)));
+        Assert.True(Matches(typeof(TranslationPortal.Tests.Engines.GeminiEngineTests)));
+    }
+
     [Theory]
     [InlineData(".pipeline")]
     [InlineData("design/")]
