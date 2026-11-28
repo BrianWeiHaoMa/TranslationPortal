@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Microsoft.Win32;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 
@@ -18,6 +20,8 @@ public sealed partial class PublishedArchiveTests
     internal const string ExtractedArchiveVariable = "TRANSLATIONPORTAL_EXTRACTED_ARCHIVE";
 
     private const string UserTextName = "README.txt";
+
+    private const string ExclusionsKeyPath = @"HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications";
 
     // Built from this repository with the building PC's folders in them; every other file of the folder is archived.
     private static readonly string[] OwnDebuggingSymbols = ["TranslationPortal.pdb", "TranslationPortal.EngineHost.pdb"];
@@ -62,8 +66,68 @@ public sealed partial class PublishedArchiveTests
         Assert.Contains(@"%LOCALAPPDATA%\TranslationPortal", remove, StringComparison.Ordinal);
         // The exclusions the app adds for the current user (S13), by the file names it gives Windows Error Reporting.
         Assert.Contains(
-            @$"Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications' -Name 'TranslationPortal.exe','{EngineHostWire.HostFileName}'",
+            "When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of\n" +
+            $"   TranslationPortal.exe, and, once it first tries to start the local models, of {EngineHostWire.HostFileName}. To\n" +
+            "   remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:",
             remove, StringComparison.Ordinal);
+        _ = RemovalCommand();
+    }
+
+    // The app's exclusion exists once it has started, the host's only once the local engine has; the key, once either has.
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void The_texts_removal_command_removes_whichever_exclusions_exist_and_reports_no_error(bool appExcluded, bool hostExcluded)
+    {
+        var scratch = $@"Software\TranslationPortal.Tests.{Guid.NewGuid():N}";
+        try
+        {
+            using (var key = Registry.CurrentUser.CreateSubKey(scratch + @"\ExcludedApplications"))
+            {
+                if (appExcluded)
+                {
+                    key.SetValue("TranslationPortal.exe", 1, RegistryValueKind.DWord);
+                }
+
+                if (hostExcluded)
+                {
+                    key.SetValue(EngineHostWire.HostFileName, 1, RegistryValueKind.DWord);
+                }
+
+                key.SetValue("Other.exe", 1, RegistryValueKind.DWord);
+            }
+
+            var (output, errors) = RunInWindowsPowerShell(RemovalCommandAt($@"HKCU:\{scratch}\ExcludedApplications"));
+
+            Assert.Equal("", errors);
+            Assert.Equal("", output);
+            using var after = Registry.CurrentUser.OpenSubKey(scratch + @"\ExcludedApplications")!;
+            Assert.Equal(["Other.exe"], after.GetValueNames());
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
+        }
+    }
+
+    [Fact]
+    public void The_texts_removal_command_reports_no_error_when_no_exclusion_was_ever_added()
+    {
+        var scratch = $@"Software\TranslationPortal.Tests.{Guid.NewGuid():N}";
+        try
+        {
+            var (output, errors) = RunInWindowsPowerShell(RemovalCommandAt($@"HKCU:\{scratch}\ExcludedApplications"));
+
+            Assert.Equal("", errors);
+            Assert.Equal("", output);
+            Assert.Null(Registry.CurrentUser.OpenSubKey(scratch));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(scratch, throwOnMissingSubKey: false);
+        }
     }
 
     [Fact]
@@ -120,6 +184,47 @@ public sealed partial class PublishedArchiveTests
         var options = document.RootElement.GetProperty("runtimeOptions");
         Assert.False(options.TryGetProperty("frameworks", out _), $"{runtimeConfig} in {folder} asks for an installed runtime.");
         return [.. options.GetProperty("includedFrameworks").EnumerateArray().Select(framework => framework.GetProperty("name").GetString()!).Order(StringComparer.Ordinal)];
+    }
+
+    // The one command line of the removal steps, pinned whole before any check redirects and runs it.
+    private static string RemovalCommand()
+    {
+        var command = Assert.Single(Section("Remove TranslationPortal").Split('\n'), line => line.TrimStart().StartsWith("Remove-ItemProperty ", StringComparison.Ordinal)).Trim();
+        Assert.Equal(
+            @$"Remove-ItemProperty -Path '{ExclusionsKeyPath}' -Name 'TranslationPortal.exe','{EngineHostWire.HostFileName}' -ErrorAction SilentlyContinue",
+            command);
+        return command;
+    }
+
+    // The removal command aimed at a scratch key instead; refused unless the real key is gone from it, so a check can never
+    // remove this PC's own exclusions.
+    private static string RemovalCommandAt(string scratchKeyPath)
+    {
+        var command = RemovalCommand().Replace(ExclusionsKeyPath, scratchKeyPath, StringComparison.Ordinal);
+        Assert.Contains(scratchKeyPath, command, StringComparison.Ordinal);
+        Assert.DoesNotContain("Windows Error Reporting", command, StringComparison.OrdinalIgnoreCase);
+        return command;
+    }
+
+    // Windows PowerShell 5.1, which every Windows 11 has; what its console shows in red arrives here as error output.
+    private static (string Output, string Errors) RunInWindowsPowerShell(string command)
+    {
+        var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"))
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-Command", command })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var powerShell = Process.Start(start)!;
+        var errors = powerShell.StandardError.ReadToEndAsync();
+        var output = powerShell.StandardOutput.ReadToEnd();
+        powerShell.WaitForExit();
+        return (output.Trim(), errors.Result.Trim());
     }
 
     private static bool SameBytes(string first, string second)

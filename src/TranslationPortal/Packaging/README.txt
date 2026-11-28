@@ -78,9 +78,10 @@ Remove TranslationPortal
 3. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
    settings and profiles, your Gemini key, the downloaded models, and the window's own data. To keep your profiles
    and settings, first use Export on General.
-4. TranslationPortal asked Windows Error Reporting not to report crashes of TranslationPortal.exe and
-   TranslationPortal.EngineHost.exe for your Windows account. To remove those two entries, run this in PowerShell:
+4. When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of
+   TranslationPortal.exe, and, once it first tries to start the local models, of TranslationPortal.EngineHost.exe. To
+   remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:
 
-   Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications' -Name 'TranslationPortal.exe','TranslationPortal.EngineHost.exe'
+   Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications' -Name 'TranslationPortal.exe','TranslationPortal.EngineHost.exe' -ErrorAction SilentlyContinue
 
 VB-CABLE is VB-Audio's product: if you installed it only for TranslationPortal, remove it as its own page says.
