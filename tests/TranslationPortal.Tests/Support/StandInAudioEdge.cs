@@ -21,15 +21,33 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 
     private readonly List<StandInEndpoint> endpoints = [];
     private readonly List<StandInStream> running = [];
+    private readonly List<StandInProcess> processes =
+    [
+        new StandInProcess(
+            new RunningProcess(1, 0, 100, @"C:\TranslationPortal\TranslationPortal.exe", "TranslationPortal", "TranslationPortal", true),
+            Stereo48k),
+    ];
 
     internal object Gate { get; } = new();
 
     public event Action? EndpointsChanged;
 
+    public event Action? ProcessesChanged;
+
     public StandInClock Clock { get; } = clock;
+
+    IClock IAudioEdge.Clock => Clock;
+
+    public int CurrentProcessId { get; set; } = 1;
+
+    /// <summary>When true, <see cref="RunningProcesses"/> returns null to simulate a snapshot failure.</summary>
+    public bool FailProcessSnapshot { get; set; }
 
     /// <summary>The identifier of every stream opened, in order.</summary>
     public List<string> Opened { get; } = [];
+
+    /// <summary>Every process identity for which process loopback was opened, in order.</summary>
+    public List<ProcessIdentity> OpenedProcessLoopbacks { get; } = [];
 
     public StandInEndpoint AddMicrophone(string id, string name, AudioFormat? format = null) =>
         Add(new AudioEndpoint(id, name, EndpointFlow.Capture), format ?? Mono48k);
@@ -59,11 +77,110 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         }
     }
 
+    public IReadOnlyList<RunningProcess>? RunningProcesses()
+    {
+        lock (Gate)
+        {
+            return FailProcessSnapshot ? null : processes.Select(process => process.Info).ToList();
+        }
+    }
+
     public IEdgeStream OpenCapture(string endpointId, ICaptureTarget target) =>
         Open(endpointId, EndpointFlow.Capture, endpoint => new StandInStream(this, endpoint, target, null));
 
     public IEdgeStream OpenRender(string endpointId, IRenderSource source) =>
         Open(endpointId, EndpointFlow.Render, endpoint => new StandInStream(this, endpoint, null, source));
+
+    public IEdgeStream OpenProcessLoopback(ProcessIdentity process, ICaptureTarget target)
+    {
+        lock (Gate)
+        {
+            var match = processes.SingleOrDefault(p =>
+                p.Info.ProcessId == process.ProcessId && p.Info.CreatedAtTicks == process.CreatedAtTicks);
+            if (match is null || match.RefusesToOpen)
+            {
+                throw new AudioEdgeException($"Cannot open process loopback for PID {process.ProcessId} ({process.CreatedAtTicks}).");
+            }
+
+            OpenedProcessLoopbacks.Add(process);
+            var endpoint = match.LoopbackEndpoint ??= new StandInEndpoint(
+                this,
+                new AudioEndpoint($"process-{process.ProcessId}-{process.CreatedAtTicks}", match.Info.ExecutablePath ?? string.Empty, EndpointFlow.Capture),
+                match.Format,
+                RenderAhead);
+            var stream = new StandInStream(this, endpoint, target, null);
+            endpoint.Stream = stream;
+            endpoint.Streams.Add(stream);
+            match.Streams.Add(stream);
+            return stream;
+        }
+    }
+
+    /// <summary>Adds a running process to the stand-in snapshot and optionally raises <see cref="ProcessesChanged"/>.</summary>
+    public StandInProcess AddProcess(
+        int pid,
+        int parentPid,
+        long? createdAtTicks,
+        string? executablePath,
+        string productName = "",
+        string companyName = "",
+        bool ancestryKnown = true,
+        AudioFormat? format = null,
+        bool notify = true)
+    {
+        var added = new StandInProcess(
+            new RunningProcess(pid, parentPid, createdAtTicks, executablePath, productName, companyName, ancestryKnown),
+            format ?? Stereo48k);
+        lock (Gate)
+        {
+            processes.Add(added);
+        }
+
+        if (notify)
+        {
+            ProcessesChanged?.Invoke();
+        }
+
+        return added;
+    }
+
+    /// <summary>Replaces TranslationPortal's own process entry (for ancestor/self exclusion tests).</summary>
+    public void SetSelfProcess(int pid, int parentPid, long? createdAtTicks = 100, string? path = @"C:\TranslationPortal\TranslationPortal.exe", bool ancestryKnown = true, bool notify = true)
+    {
+        lock (Gate)
+        {
+            processes.RemoveAll(p => p.Info.ProcessId == CurrentProcessId || p.Info.ProcessId == pid);
+            CurrentProcessId = pid;
+            processes.Add(new StandInProcess(
+                new RunningProcess(pid, parentPid, createdAtTicks, path, "TranslationPortal", "TranslationPortal", ancestryKnown),
+                Stereo48k));
+        }
+
+        if (notify)
+        {
+            ProcessesChanged?.Invoke();
+        }
+    }
+
+    /// <summary>Removes a running process from the snapshot (simulating process exit) and optionally raises <see cref="ProcessesChanged"/>.</summary>
+    public void RemoveProcess(StandInProcess process, bool failStream = false, bool notify = true)
+    {
+        lock (Gate)
+        {
+            processes.Remove(process);
+            if (failStream)
+            {
+                process.LoopbackEndpoint?.Stream?.Fail();
+            }
+        }
+
+        if (notify)
+        {
+            ProcessesChanged?.Invoke();
+        }
+    }
+
+    public void RaiseProcessesChanged() => ProcessesChanged?.Invoke();
 
     /// <summary>
     /// Run with no lock held after each period's capture and before its render, as a caller that keeps up with the
@@ -452,4 +569,25 @@ public sealed class StandInStream : IEdgeStream
             edge.Ended(this);
         }
     }
+}
+
+/// <summary>One running process in <see cref="StandInAudioEdge"/>, with optional process-loopback audio feeding.</summary>
+public sealed class StandInProcess(RunningProcess info, AudioFormat format)
+{
+    public RunningProcess Info { get; set; } = info;
+
+    public AudioFormat Format { get; } = format;
+
+    public bool RefusesToOpen { get; set; }
+
+    public StandInEndpoint? LoopbackEndpoint { get; internal set; }
+
+    public List<StandInStream> Streams { get; } = [];
+
+    public StandInStream? LatestStream => Streams.LastOrDefault();
+
+    public Instant Feed(float[] interleaved) =>
+        (LoopbackEndpoint ?? throw new InvalidOperationException("No loopback stream opened on this process.")).Feed(interleaved);
+
+    public void FailStream() => LoopbackEndpoint?.FailStream();
 }

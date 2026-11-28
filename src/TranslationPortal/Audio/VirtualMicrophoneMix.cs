@@ -122,9 +122,9 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
 
     private void FillClip(Span<float> frames, RenderTiming timing, List<Action<IAudioListener>> notices)
     {
-        if (clip?.PendingLatestStart is { } deadline)
+        if (clip?.PendingLatestStart is not null)
         {
-            if (timing.Now > deadline || (timing.FirstFrameAt is { } first && first > deadline))
+            if (clip.IsExpiredAt(timing))
             {
                 End(ClipEnd.Expired, notices);
                 return;

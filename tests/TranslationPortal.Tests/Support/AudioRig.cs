@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using TranslationPortal.Audio;
 using TranslationPortal.Audio.Edge;
 using TranslationPortal.Clock;
@@ -32,6 +33,16 @@ public sealed class AudioRig : IAudioListener
     public List<(object Event, Instant ArrivedAt)> Events { get; } = [];
 
     public List<CapturedBlock> Blocks { get; } = [];
+
+    public List<CapturedBlock> CallAppBlocks { get; } = [];
+
+    public List<(CallAppPresenceReport Report, long? Stream)> CallAppPresence { get; } = [];
+
+    public List<ImmutableArray<CallAppChoice>> CallAppOptions { get; } = [];
+
+    public List<(CallAppChoice Stored, string NewPath)> CallAppRelocations { get; } = [];
+
+    public List<(CallAppChoice Choice, long Stream)> CallAppCaptureLosses { get; } = [];
 
     /// <summary>While true, the gain is confirmed through each block's last instant as it arrives, as Directions does.</summary>
     public bool ConfirmEachBlock { get; set; }
@@ -104,6 +115,20 @@ public sealed class AudioRig : IAudioListener
     public void ClipStarted(long clipId, Instant at) => Hear(new ClipEvent(clipId, at, null));
 
     public void ClipEnded(long clipId, ClipEnd end) => Hear(new ClipEvent(clipId, null, end));
+
+    public void CallAppCaptured(CapturedBlock block) => Hear(block, () => CallAppBlocks.Add(block));
+
+    public void CallAppPresenceChanged(CallAppPresenceReport report, long? callAppStream = null) =>
+        Hear((report, callAppStream), () => CallAppPresence.Add((report, callAppStream)));
+
+    public void CallAppOptionsChanged(ImmutableArray<CallAppChoice> options) =>
+        CallAppOptions.Add(options);
+
+    public void CallAppRelocationSuggested(CallAppChoice stored, string newPath) =>
+        Hear((stored, newPath), () => CallAppRelocations.Add((stored, newPath)));
+
+    public void CallAppCaptureLost(CallAppChoice choice, long stream) =>
+        Hear((choice, stream), () => CallAppCaptureLosses.Add((choice, stream)));
 
     /// <summary>The clock's instant when the listener heard of this clip event.</summary>
     public Instant ArrivalOf(ClipEvent clipEvent) => Events.Single(entry => Equals(entry.Event, clipEvent)).ArrivedAt;

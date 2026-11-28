@@ -44,6 +44,7 @@ public sealed partial class AudioRouter
             router.Reconcile(answerMicrophone: false);
         }
 
+        router.StartCallAppTracking();
         router.outbox.Drain();
         return router;
     }

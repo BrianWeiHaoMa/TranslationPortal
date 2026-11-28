@@ -33,6 +33,22 @@ public readonly record struct AudioFormat(int SampleRate, int Channels)
 /// <summary>Windows refused to open or start a stream.</summary>
 public sealed class AudioEdgeException(string message) : Exception(message);
 
+/// <summary>A running process identified by both PID and creation time so a recycled PID never matches an earlier process.</summary>
+public readonly record struct ProcessIdentity(int ProcessId, long CreatedAtTicks);
+
+/// <summary>
+/// One running process from Windows' process snapshot, with its creation time, executable path, version-info names, and
+/// whether its ancestry could be determined.
+/// </summary>
+public sealed record RunningProcess(
+    int ProcessId,
+    int ParentProcessId,
+    long? CreatedAtTicks,
+    string? ExecutablePath,
+    string ProductName,
+    string CompanyName,
+    bool AncestryKnown = true);
+
 /// <summary>
 /// The Windows edge of Audio: the only code that opens a Windows audio object (R2), WASAPI in shared mode. Everything
 /// above it is Audio's and runs on stand-ins in the checks (R8). The edge may call back on its own threads; it never
@@ -41,6 +57,12 @@ public sealed class AudioEdgeException(string message) : Exception(message);
 /// </summary>
 public interface IAudioEdge
 {
+    /// <summary>The shared monotonic clock this edge stamps packets with (R7).</summary>
+    IClock Clock { get; }
+
+    /// <summary>TranslationPortal's own process identifier, for self and ancestor exclusion.</summary>
+    int CurrentProcessId { get; }
+
     /// <summary>The endpoints Windows lists as active now, of both flows.</summary>
     IReadOnlyList<AudioEndpoint> ActiveEndpoints();
 
@@ -50,6 +72,15 @@ public interface IAudioEdge
     /// </summary>
     event Action EndpointsChanged;
 
+    /// <summary>
+    /// Raised when the edge observes a running-process change (stand-in pushes changes here; Windows also polls on
+    /// <see cref="Clock"/>).
+    /// </summary>
+    event Action? ProcessesChanged;
+
+    /// <summary>Snapshot of running processes, or null when Windows cannot supply one.</summary>
+    IReadOnlyList<RunningProcess>? RunningProcesses();
+
     /// <summary>Opens a capture stream on the endpoint with this identifier, not yet started; throws <see cref="AudioEdgeException"/>.</summary>
     IEdgeStream OpenCapture(string endpointId, ICaptureTarget target);
 
@@ -58,6 +89,13 @@ public interface IAudioEdge
     /// The stream is opened on the identifier, never through a communications role, and opts out of ducking (S14).
     /// </summary>
     IEdgeStream OpenRender(string endpointId, IRenderSource source);
+
+    /// <summary>
+    /// Opens a process-loopback capture in include-tree mode for <paramref name="process"/> (S1), verifying its
+    /// identity against PID reuse, not yet started; throws <see cref="AudioEdgeException"/>. Never uses communications
+    /// activation (S14) or alters any program's volume or mute (R2).
+    /// </summary>
+    IEdgeStream OpenProcessLoopback(ProcessIdentity process, ICaptureTarget target);
 }
 
 /// <summary>An open stream. Disposing it stops and releases it; no call reaches its target or source afterwards.</summary>

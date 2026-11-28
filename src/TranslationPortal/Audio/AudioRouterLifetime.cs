@@ -41,9 +41,11 @@ public sealed partial class AudioRouter
         RenderLink? oldCable;
         CaptureLink? oldMicrophone;
         HeadphonesLink? oldHeadphones;
+        List<CallAppRootLink>? oldCallAppRoots;
         edge.EndpointsChanged -= EndpointsChanged;
         lock (deviceGate)
         {
+            ShutdownCallApp(out oldCallAppRoots);
             lock (stateGate)
             {
                 if (shutDown)
@@ -68,6 +70,7 @@ public sealed partial class AudioRouter
             oldCable?.Stream?.Dispose();
             oldMicrophone?.Stream?.Dispose();
             oldHeadphones?.Stream?.Dispose();
+            DisposeRootLinks(oldCallAppRoots);
         }
 
         // Returns only once every report, the clip's end included, has reached the listener, even through another

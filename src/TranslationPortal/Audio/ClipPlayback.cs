@@ -1,3 +1,4 @@
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Clock;
 
 namespace TranslationPortal.Audio;
@@ -34,6 +35,11 @@ internal sealed class ClipPlayback(long id, float[] samples, Instant? latestStar
     public int Handed { get; private set; }
 
     public Instant? PendingLatestStart => Handed == 0 ? latestStart : null;
+
+    /// <summary>The one home of the clip-expiry deadline comparison across both endpoints (G15, G27, Composition Audio).</summary>
+    public bool IsExpiredAt(RenderTiming timing) =>
+        PendingLatestStart is { } deadline
+        && (timing.Now > deadline || (timing.FirstFrameAt is { } first && first > deadline));
 
     /// <summary>How much of this clip the endpoint's clock has confirmed played, including the current frame.</summary>
     public int PlayedFrames { get; private set; }

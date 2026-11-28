@@ -1,14 +1,15 @@
 namespace TranslationPortal.Audio;
 
 /// <summary>
-/// The product's sounds, played only on the headphones (G30, G19, G33). Each has its own samples. The two of the
-/// incoming direction are not here yet.
+/// The product's sounds, played only on the headphones (G30, G19, G33). Each has its own samples.
 /// </summary>
 public enum ProductSound
 {
     EnteredTranslating,
     EnteredPassThrough,
     WentOff,
+    IncomingTurnedOn,
+    IncomingTurnedOff,
 
     /// <summary>Played instead of a mode's sound when a switch is refused or a direction is turned off (G21).</summary>
     Warning,
@@ -27,13 +28,16 @@ internal static class ProductSounds
 
     private const double Level = 0.3;
 
-    // Rising for translating, one tone for pass-through, falling for off, three quick low beeps for the warning, a low
-    // falling pair for a failure, and a longer two-tone chord for the test: told apart without a look at the window.
+    // Rising for translating, one tone for pass-through, falling for off, a rising fifth for incoming on, a falling
+    // fifth for incoming off, three quick low beeps for the warning, a low falling pair for a failure, and a longer
+    // two-tone chord for the test: told apart without a look at the window.
     private static readonly IReadOnlyDictionary<ProductSound, float[]> Made = new Dictionary<ProductSound, float[]>
     {
         [ProductSound.EnteredTranslating] = Tones((660, 0, 90), (880, 0, 120)),
         [ProductSound.EnteredPassThrough] = Tones((660, 0, 150)),
         [ProductSound.WentOff] = Tones((880, 0, 90), (440, 0, 120)),
+        [ProductSound.IncomingTurnedOn] = Tones((523, 0, 80), (784, 0, 110)),
+        [ProductSound.IncomingTurnedOff] = Tones((784, 0, 80), (523, 0, 110)),
         [ProductSound.Warning] = Tones((400, 0, 70), (0, 0, 40), (400, 0, 70), (0, 0, 40), (400, 0, 70)),
         [ProductSound.Failure] = Tones((330, 0, 150), (220, 0, 220)),
         [ProductSound.HeadphonesTest] = Tones((523, 659, 600)),

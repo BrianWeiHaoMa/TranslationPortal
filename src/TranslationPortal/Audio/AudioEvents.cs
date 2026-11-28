@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using TranslationPortal.Clock;
 using TranslationPortal.Settings;
 
@@ -29,17 +30,48 @@ public interface IAudioListener
 
     /// <summary>The clip ended, once, when nothing more of it can play; after its start if it had one.</summary>
     void ClipEnded(long clipId, ClipEnd end);
+
+    /// <summary>A block of the chosen call app's sound, while the caller keeps its capture open.</summary>
+    void CallAppCaptured(CapturedBlock block)
+    {
+    }
+
+    /// <summary>The chosen call app's presence and, while capture is open, its active stream identifier.</summary>
+    void CallAppPresenceChanged(CallAppPresenceReport report, long? callAppStream = null)
+    {
+    }
+
+    /// <summary>The selectable running programs (excluding TranslationPortal), reported whenever the list changes.</summary>
+    void CallAppOptionsChanged(ImmutableArray<CallAppChoice> options)
+    {
+    }
+
+    /// <summary>
+    /// Reported when no process runs from <paramref name="stored"/>'s path, both stored names are non-empty, and all
+    /// running matches of (file name, product name, company name) share <paramref name="newPath"/>. Audio keeps
+    /// <paramref name="stored"/> missing until <see cref="AudioRouter.ChooseCallApp"/> receives the committed replacement.
+    /// </summary>
+    void CallAppRelocationSuggested(CallAppChoice stored, string newPath)
+    {
+    }
+
+    /// <summary>An open call-app capture stream lost its capture before the caller disposed its lease.</summary>
+    void CallAppCaptureLost(CallAppChoice choice, long stream)
+    {
+    }
 }
 
 /// <summary>
-/// Mono 16 kHz samples of the microphone, the first captured at <see cref="First"/>. While the capture stays open the
-/// blocks are contiguous: each block's first instant is the one before it plus its length.
+/// Mono 16 kHz samples of the microphone or call app, the first captured at <see cref="First"/>. While the capture stays
+/// open the blocks are contiguous: each block's first instant is the one before it plus its length.
 /// </summary>
 public sealed record CapturedBlock(float[] Samples, Instant First)
 {
     public const int SampleRate = 16_000;
 
     internal long MicrophoneStream { get; init; }
+
+    internal long CallAppStream { get; init; }
 
     /// <summary>The instant the last sample was captured.</summary>
     public Instant Last => First.PlusFrames(Samples.Length - 1, SampleRate);
@@ -54,8 +86,45 @@ public sealed record CapturedBlock(float[] Samples, Instant First)
         var to = end is { } limit ? First.FrameAtOrAfter(limit, SampleRate, Samples.Length) : Samples.Length;
         return from == 0 && to == Samples.Length
             ? this
-            : new CapturedBlock(Samples[from..to], First.PlusFrames(from, SampleRate)) { MicrophoneStream = MicrophoneStream };
+            : new CapturedBlock(Samples[from..to], First.PlusFrames(from, SampleRate))
+            {
+                MicrophoneStream = MicrophoneStream,
+                CallAppStream = CallAppStream,
+            };
     }
+}
+
+/// <summary>Presence state of the chosen call app (Composition Audio, G21).</summary>
+public enum CallAppState
+{
+    Present,
+    NotRunning,
+    StartedTranslationPortal,
+}
+
+/// <summary>A choice-tagged presence report for the chosen call app.</summary>
+public sealed record CallAppPresenceReport(CallAppChoice Choice, CallAppState State)
+{
+    public bool IsPresent => State == CallAppState.Present;
+}
+
+/// <summary>An open call-app capture lease; disposing it closes process loopback while keeping presence tracking alive.</summary>
+public sealed class CallAppCapture : IDisposable
+{
+    private Action? dispose;
+
+    internal CallAppCapture(CallAppChoice choice, long stream, Action dispose)
+    {
+        Choice = choice;
+        Stream = stream;
+        this.dispose = dispose;
+    }
+
+    public CallAppChoice Choice { get; }
+
+    public long Stream { get; }
+
+    public void Dispose() => Interlocked.Exchange(ref dispose, null)?.Invoke();
 }
 
 public enum AudioDevice
@@ -87,6 +156,6 @@ public enum ClipEnd
 /// </summary>
 public sealed record Clip(long Id, float[] Samples, int SampleRate, double Gain)
 {
-    /// <summary>The latest instant at which the first frame may play on the cable. Null allows any start.</summary>
+    /// <summary>The latest instant at which the first frame may play on the endpoint. Null allows any start.</summary>
     public Instant? LatestStart { get; init; }
 }

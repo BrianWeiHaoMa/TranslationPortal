@@ -65,7 +65,7 @@ public sealed partial class AudioRouter
             else
             {
                 var notices = new List<Action<IAudioListener>>();
-                link.Mix!.Play(clip.Id, converted!, notices);
+                link.Mix!.Play(clip.Id, converted!, notices, clip.LatestStart);
                 outbox.PostAll(notices);
             }
         }
@@ -228,24 +228,70 @@ public sealed partial class AudioRouter
         ReportHeadphones(false, answer: false);
     }
 
-    private void FillHeadphones(HeadphonesLink link, Span<float> frames)
+    private void FillHeadphones(HeadphonesLink link, Span<float> frames, RenderTiming timing)
     {
+        // Expire pending clips and drain their notices before filling the render buffer, repeating while an expiry
+        // callback enqueues another already-expired clip, so any stop requested by a callback takes effect before a
+        // sample of the stopped clip or monitor copy is written.
+        for (var pass = 0; pass < 16; pass++)
+        {
+            var expired = false;
+            lock (stateGate)
+            {
+                if (link == headphones && !link.Failed && link.Mix is { } mix)
+                {
+                    var notices = new List<Action<IAudioListener>>();
+                    mix.ExpirePending(timing, notices);
+                    if (notices.Count > 0)
+                    {
+                        outbox.PostAll(notices);
+                        expired = true;
+                    }
+                }
+                else
+                {
+                    frames.Clear();
+                    return;
+                }
+            }
+
+            if (!expired)
+            {
+                break;
+            }
+
+            outbox.Drain();
+        }
+
+        var expiredDuringFill = false;
         lock (stateGate)
         {
             if (link == headphones && !link.Failed && link.Mix is { } mix)
             {
                 var firstFrame = mix.FilledFrames;
-                mix.Fill(frames);
+                var notices = new List<Action<IAudioListener>>();
+                mix.Fill(frames, timing, notices);
                 if (link.Running)
                 {
                     FillMonitor(frames, mix.Format, firstFrame);
                 }
 
-                return;
+                if (notices.Count > 0)
+                {
+                    outbox.PostAll(notices);
+                    expiredDuringFill = true;
+                }
+            }
+            else
+            {
+                frames.Clear();
             }
         }
 
-        frames.Clear();
+        if (expiredDuringFill)
+        {
+            outbox.Drain();
+        }
     }
 
     private void HeadphonesPlayed(HeadphonesLink link, long frame, Instant at)
@@ -273,7 +319,7 @@ public sealed partial class AudioRouter
         /// <summary>Its stream started; set once, under stateGate.</summary>
         public bool Running { get; set; }
 
-        public void Fill(Span<float> frames, RenderTiming timing) => Router.FillHeadphones(this, frames);
+        public void Fill(Span<float> frames, RenderTiming timing) => Router.FillHeadphones(this, frames, timing);
 
         public void Played(long frame, Instant at) => Router.HeadphonesPlayed(this, frame, at);
 

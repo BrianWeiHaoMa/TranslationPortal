@@ -243,7 +243,7 @@ public sealed class HeadphonesTests
     }
 
     [Fact]
-    public void Each_of_the_six_sounds_is_short_and_not_silent_and_no_two_have_the_same_samples()
+    public void Each_of_the_eight_sounds_is_short_and_not_silent_and_no_two_have_the_same_samples()
     {
         var heard = new List<float[]>();
         foreach (var sound in Enum.GetValues<ProductSound>())
@@ -261,7 +261,7 @@ public sealed class HeadphonesTests
             heard.Add(handed[first..(last + 1)]);
         }
 
-        Assert.Equal(6, heard.Count);
+        Assert.Equal(8, heard.Count);
         for (var one = 0; one < heard.Count; one++)
         {
             for (var other = one + 1; other < heard.Count; other++)
@@ -284,5 +284,127 @@ public sealed class HeadphonesTests
         Assert.True(headphones.Stream!.IsDisposed);
         Assert.Equal(new ClipEvent(1, null, ClipEnd.LostWithEndpoint), rig.ClipEvents.Last());
         Assert.False(rig.Router.PlaySound(ProductSound.Warning));
+    }
+
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(60, false)]
+    public void A_headphone_clip_with_a_latest_start_plays_at_equality_and_expires_when_render_ahead_passes_it(int aheadMs, bool plays)
+    {
+        var rig = new AudioRig();
+        var headphones = rig.ChooseHeadphones(renderAhead: TimeSpan.FromMilliseconds(aheadMs));
+        var deadline = rig.Clock.Now + TimeSpan.FromMilliseconds(20);
+        var voice = Signals.Constant(0.5f, TimeSpan.FromMilliseconds(150), Rate);
+        rig.Router.PlayOnHeadphones(new Clip(1, voice, Rate, 1) { LatestStart = deadline });
+
+        rig.Edge.Advance(StandInAudioEdge.Period);
+        Assert.True(rig.Clock.Now < deadline);
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(350));
+
+        if (plays)
+        {
+            var first = Signals.FirstAbove(headphones.Handed, 0);
+            Assert.Equal(deadline, headphones.InstantOfFrame(first));
+            Assert.Equal(voice, Signals.NonSilent(headphones.Handed));
+            Assert.Equal([new ClipEvent(1, deadline, null), new ClipEvent(1, null, ClipEnd.PlayedWhole)], rig.ClipEvents);
+        }
+        else
+        {
+            Assert.Empty(Signals.NonSilent(headphones.Handed));
+            Assert.Equal([new ClipEvent(1, null, ClipEnd.Expired)], rig.ClipEvents);
+        }
+    }
+
+    [Fact]
+    public void An_expiring_headphone_clip_leaves_concurrent_clips_and_sounds_uninterrupted_and_a_started_clip_finishes_past_its_latest_start()
+    {
+        var rig = new AudioRig();
+        var headphones = rig.ChooseHeadphones(renderAhead: TimeSpan.FromMilliseconds(60));
+        var started = Signals.Constant(0.25f, TimeSpan.FromMilliseconds(300), Rate);
+        var expired = Signals.Constant(0.5f, TimeSpan.FromMilliseconds(150), Rate);
+
+        // Clip 1 starts within its deadline (60 ms == 60 ms) even though its tail plays 300 ms later, well past LatestStart.
+        rig.Router.PlayOnHeadphones(new Clip(1, started, Rate, 1) { LatestStart = rig.Clock.Now + TimeSpan.FromMilliseconds(60) });
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(40));
+        Assert.True(rig.Router.PlaySound(ProductSound.IncomingTurnedOn));
+
+        // Clip 2's LatestStart is already passed by the 60 ms render-ahead at fill time, while Clip 1 and the sound play on.
+        rig.Router.PlayOnHeadphones(new Clip(2, expired, Rate, 1) { LatestStart = rig.Clock.Now + TimeSpan.FromMilliseconds(20) });
+        rig.Edge.Advance(TimeSpan.FromSeconds(1));
+
+        var ends = rig.ClipEvents.Where(e => e.End is not null).ToList();
+        Assert.Equal([new ClipEvent(2, null, ClipEnd.Expired), new ClipEvent(1, null, ClipEnd.PlayedWhole)], ends);
+        Assert.DoesNotContain(rig.ClipEvents, e => e.ClipId == 2 && e.StartedAt is not null);
+        Assert.Single(rig.ClipEvents, e => e.ClipId == 1 && e.StartedAt is not null);
+        Assert.DoesNotContain(headphones.Handed, sample => sample >= 0.70f);
+        Assert.Contains(headphones.Handed, sample => sample == 0.25f);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Stopping_or_losing_a_timed_headphone_clip_before_fill_keeps_that_end_reason(bool removeHeadphones)
+    {
+        var rig = new AudioRig();
+        var headphones = rig.ChooseHeadphones();
+        rig.Router.PlayOnHeadphones(new Clip(1, Signals.Constant(0.5f, TimeSpan.FromMilliseconds(150), Rate), Rate, 1) { LatestStart = rig.Clock.Now });
+
+        if (removeHeadphones)
+        {
+            headphones.Remove();
+        }
+        else
+        {
+            rig.Router.StopOnHeadphones(1);
+        }
+
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(350));
+
+        var expected = removeHeadphones ? ClipEnd.LostWithEndpoint : ClipEnd.Stopped;
+        Assert.Equal([new ClipEvent(1, null, expected)], rig.ClipEvents);
+        Assert.Empty(Signals.NonSilent(headphones.Handed));
+    }
+
+    [Fact]
+    public void A_headphone_buffer_that_has_already_run_dry_cannot_promise_a_past_frame()
+    {
+        var rig = new AudioRig();
+        var headphones = rig.ChooseHeadphones(renderAhead: TimeSpan.Zero);
+        var deadline = rig.Clock.Now + StandInAudioEdge.Period;
+        rig.Router.PlayOnHeadphones(new Clip(1, [0.5f, 0.5f], Rate, 1) { LatestStart = deadline });
+
+        rig.Edge.Advance(StandInAudioEdge.Period);
+        Assert.Empty(Signals.NonSilent(headphones.Handed));
+        Assert.Empty(rig.ClipEvents);
+
+        rig.Edge.Advance(StandInAudioEdge.Period);
+        Assert.Equal([new ClipEvent(1, null, ClipEnd.Expired)], rig.ClipEvents);
+    }
+
+    [Fact]
+    public void Stopping_another_headphone_clip_during_an_expiry_callback_hands_nothing_more_of_it_in_that_fill()
+    {
+        var rig = new AudioRig();
+        var headphones = rig.ChooseHeadphones(renderAhead: TimeSpan.FromMilliseconds(60));
+        rig.Router.PlayOnHeadphones(new Clip(1, Signals.Constant(0.25f, TimeSpan.FromSeconds(1), Rate), Rate, 1));
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(20));
+        var handedBeforeExpiry = headphones.FramesHanded;
+        rig.Answer = heard =>
+        {
+            if (heard is ClipEvent { ClipId: 2, End: ClipEnd.Expired })
+            {
+                rig.Router.StopOnHeadphones(1);
+            }
+        };
+
+        rig.Router.PlayOnHeadphones(new Clip(2, Signals.Constant(0.5f, TimeSpan.FromMilliseconds(100), Rate), Rate, 1)
+        {
+            LatestStart = rig.Clock.Now + TimeSpan.FromMilliseconds(20),
+        });
+        rig.Edge.Advance(TimeSpan.FromMilliseconds(100));
+
+        Assert.All(headphones.Handed[handedBeforeExpiry..], sample => Assert.Equal(0f, sample));
+        Assert.Contains(new ClipEvent(1, null, ClipEnd.Stopped), rig.ClipEvents);
+        Assert.Contains(new ClipEvent(2, null, ClipEnd.Expired), rig.ClipEvents);
     }
 }

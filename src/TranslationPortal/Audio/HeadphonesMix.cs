@@ -20,9 +20,9 @@ internal sealed class HeadphonesMix(AudioFormat format)
     public bool HasClip(long clipId) => clips.Any(clip => clip.Id == clipId);
 
     /// <summary>Takes the clip, converted, beside whatever plays (<see cref="ClipPlayback.Take"/>).</summary>
-    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices)
+    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart = null)
     {
-        if (ClipPlayback.Take(clipId, samples, notices) is { } clip)
+        if (ClipPlayback.Take(clipId, samples, notices, latestStart) is { } clip)
         {
             clips.Add(clip);
         }
@@ -51,12 +51,47 @@ internal sealed class HeadphonesMix(AudioFormat format)
         sounds.Clear();
     }
 
-    public void Fill(Span<float> frames)
+    /// <summary>
+    /// Expires any pending clip whose latest start is already passed by <paramref name="timing"/> without handing any
+    /// samples yet, so draining those expiry notices cannot race with a concurrent clip or monitor copy already written
+    /// into the current render buffer.
+    /// </summary>
+    public void ExpirePending(RenderTiming timing, List<Action<IAudioListener>> notices)
+    {
+        foreach (var playing in clips.ToList())
+        {
+            if (playing.IsExpiredAt(timing))
+            {
+                End(playing, ClipEnd.Expired, notices);
+            }
+        }
+    }
+
+    public void Fill(Span<float> frames, RenderTiming timing, List<Action<IAudioListener>> notices)
     {
         frames.Clear();
-        foreach (var playing in clips.Concat(sounds))
+        foreach (var playing in clips.ToList())
         {
+            if (playing.PendingLatestStart is not null)
+            {
+                if (playing.IsExpiredAt(timing))
+                {
+                    End(playing, ClipEnd.Expired, notices);
+                    continue;
+                }
+
+                if (timing.FirstFrameAt is null)
+                {
+                    continue;
+                }
+            }
+
             playing.AddTo(frames, Format.Channels, FilledFrames);
+        }
+
+        foreach (var sound in sounds)
+        {
+            sound.AddTo(frames, Format.Channels, FilledFrames);
         }
 
         FilledFrames += frames.Length / Format.Channels;

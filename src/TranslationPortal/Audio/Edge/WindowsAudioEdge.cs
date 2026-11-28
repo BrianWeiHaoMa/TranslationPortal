@@ -19,6 +19,8 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
     private readonly MMDeviceEnumerator enumerator;
     private readonly MMDeviceNotificationClient notifications;
     private readonly EndpointNotices notices;
+    private readonly EndpointNotices processNotices;
+    private readonly WindowsProcessSnapshot processes = new();
     private bool disposed;
 
     public WindowsAudioEdge(IClock clock)
@@ -26,6 +28,7 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
         ArgumentNullException.ThrowIfNull(clock);
         this.clock = clock;
         notices = new EndpointNotices(() => EndpointsChanged?.Invoke());
+        processNotices = new EndpointNotices(() => ProcessesChanged?.Invoke());
         enumerator = new MMDeviceEnumerator();
 
         // Raised on Windows' notification thread, which only marks a notice pending (S7).
@@ -44,6 +47,22 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
     }
 
     public event Action? EndpointsChanged;
+
+    public event Action? ProcessesChanged;
+
+    public IClock Clock => clock;
+
+    public int CurrentProcessId => Environment.ProcessId;
+
+    public IReadOnlyList<RunningProcess>? RunningProcesses() => disposed ? null : processes.Capture();
+
+    public IEdgeStream OpenProcessLoopback(ProcessIdentity process, ICaptureTarget target)
+    {
+        ObjectDisposedException.ThrowIf(disposed, this);
+
+        // Dispatch on processNotices' own thread, never synchronously on NAudio's recorder thread (where Dispose joins).
+        return new WindowsProcessLoopback(process, target, clock, processNotices.Notify);
+    }
 
     public IReadOnlyList<AudioEndpoint> ActiveEndpoints()
     {
@@ -103,6 +122,7 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
         disposed = true;
         notifications.Dispose();
         notices.Dispose();
+        processNotices.Dispose();
         enumerator.Dispose();
     }
 
