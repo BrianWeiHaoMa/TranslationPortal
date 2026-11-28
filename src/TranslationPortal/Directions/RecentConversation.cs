@@ -7,7 +7,7 @@ namespace TranslationPortal.Directions;
 internal sealed class RecentConversation
 {
     private const int MaxTextLength = 4000;
-    private readonly List<ConversationTurn> turns = [];
+    private readonly List<RetainedTurn> turns = [];
     private int length = SettingsRules.DefaultRecentConversationLength;
     private long textLength;
 
@@ -37,17 +37,54 @@ internal sealed class RecentConversation
     }
 
     public IReadOnlyList<ConversationTurn> Snapshot(long generation) =>
-        generation == Generation ? turns.ToArray() : [];
+        generation == Generation ? turns.Select(retained => retained.Turn).ToArray() : [];
 
-    public void Add(long generation, ConversationTurn turn)
+    public void Add(long generation, ConversationTurn turn, int? entryNumber = null)
     {
         if (generation != Generation)
         {
             return;
         }
 
-        turns.Add(turn);
+        var retained = new RetainedTurn(entryNumber, turn);
+        if (entryNumber is { } number)
+        {
+            // Keep turns in utterance-start order so an earlier delayed utterance never evicts a newer one (G24).
+            var index = turns.Count;
+            while (index > 0 && turns[index - 1].EntryNumber is { } prior && prior > number)
+            {
+                index--;
+            }
+
+            turns.Insert(index, retained);
+        }
+        else
+        {
+            turns.Add(retained);
+        }
+
         textLength += TextLength(turn);
+        Trim();
+    }
+
+    /// <summary>Updates a retained incoming turn's translated text in place without duplicating or resurrecting it (G24).</summary>
+    public void UpdateTranslatedText(long generation, int entryNumber, string translatedText)
+    {
+        if (generation != Generation)
+        {
+            return;
+        }
+
+        var index = turns.FindIndex(retained => retained.EntryNumber == entryNumber);
+        if (index < 0)
+        {
+            return;
+        }
+
+        var existing = turns[index].Turn;
+        var updated = existing with { TranslatedText = translatedText };
+        turns[index] = new RetainedTurn(entryNumber, updated);
+        textLength += TextLength(updated) - TextLength(existing);
         Trim();
     }
 
@@ -55,7 +92,7 @@ internal sealed class RecentConversation
     {
         while (turns.Count > length || textLength > MaxTextLength)
         {
-            textLength -= TextLength(turns[0]);
+            textLength -= TextLength(turns[0].Turn);
             turns.RemoveAt(0);
         }
     }
@@ -63,6 +100,8 @@ internal sealed class RecentConversation
     // String.Length counts UTF-16 code units. Keep only a suffix of whole turns, even if the newest alone exceeds the budget.
     private static long TextLength(ConversationTurn turn) =>
         (long)turn.RecognizedText.Length + (turn.TranslatedText?.Length ?? 0);
+
+    private readonly record struct RetainedTurn(int? EntryNumber, ConversationTurn Turn);
 }
 
 public sealed partial class DirectionsPart

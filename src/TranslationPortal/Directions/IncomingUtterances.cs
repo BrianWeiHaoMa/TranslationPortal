@@ -1,0 +1,429 @@
+using TranslationPortal.Audio;
+using TranslationPortal.Clock;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Directions;
+
+/// <summary>
+/// One incoming utterance captured from the chosen call app (G13): its detected samples, transcript entry number,
+/// start stamp, and lag-limit deadline. Directions' thread only (R1).
+/// </summary>
+internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStamp stamp)
+{
+    private float[]? detectedSamples;
+
+    public int Number { get; } = number;
+
+    public Instant Begun { get; } = begun;
+
+    public Instant? Ended { get; private set; }
+
+    /// <summary>The latest instant its first sample may begin to play on the headphones, or null when no limit is set (G15).</summary>
+    public Instant? LatestStart => Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
+
+    public UtteranceStamp Stamp { get; } = stamp;
+
+    public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
+
+    public CancellationTokenSource Abandon { get; } = new();
+
+    public SynthesizedClip? Clip { get; set; }
+
+    public int? TextRevision { get; set; }
+
+    public bool Acknowledged { get; set; }
+
+    public void CompleteDetection(SpeechEnded end)
+    {
+        Ended = end.At;
+        detectedSamples = end.Samples;
+        Phase = UtterancePhase.Captured;
+    }
+
+    public float[] TakeSamples()
+    {
+        var all = detectedSamples!;
+        detectedSamples = null;
+        return all;
+    }
+}
+
+/// <summary>Audio's headphone clip route at the incoming voice volume now saved (G13).</summary>
+internal interface IIncomingVoice
+{
+    double Volume { get; }
+
+    void PlayOnHeadphones(Clip clip);
+
+    void StopOnHeadphones(long clipId);
+}
+
+/// <summary>
+/// The incoming utterances, in the order they began (G13, G15, G18, G19, G24): recognized in <c>CallLanguage</c>,
+/// admitted to the recent conversation as soon as recognized text is published, translated to <c>UserLanguage</c>
+/// (updating the retained turn in place), synthesized in the chosen <c>UserLanguage</c> voice, and voiced on the
+/// headphones one at a time after page acknowledgment under the incoming lag limit. Shares <paramref name="clips"/>
+/// with outgoing so clip IDs never collide across directions. Directions' thread only (R1).
+/// </summary>
+internal sealed class IncomingUtterances(
+    Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IIncomingVoice voice,
+    ClipReports clips, IClock clock, Action playFailureSound) : IClipOwner
+{
+    private readonly List<IncomingUtterance> inOrder = [];
+    private Voicing? voicing;
+    private IDisposable? wake;
+    private Instant? wakeAt;
+
+    /// <summary>The engines stamped on the incoming utterances that remain: captured, in steps, waiting, or being voiced.</summary>
+    public IEnumerable<EngineName> StampedEngines() =>
+        inOrder.Select(utterance => utterance.Stamp.Engine.Name)
+            .Concat(voicing is { } current ? [current.Utterance.Stamp.Engine.Name] : []);
+
+    public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp)
+    {
+        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false).Number, begun, stamp);
+        inOrder.Add(utterance);
+        return utterance;
+    }
+
+    public void CompleteDetection(IncomingUtterance utterance, SpeechEnded end)
+    {
+        utterance.CompleteDetection(end);
+        StartNextSteps();
+        WakeAtNextLatestStart();
+    }
+
+    public void FailDetection(IncomingUtterance utterance, string cause)
+    {
+        Fail(utterance, new StepFailure(FailureCause.EngineError, cause));
+        WakeAtNextLatestStart();
+    }
+
+    /// <summary>
+    /// Turning incoming off (G13): stops any active incoming headphone clip, abandons queued/in-flight incoming
+    /// utterances, and marks them not voiced. Never touches outgoing.
+    /// </summary>
+    public void DiscardUnvoiced()
+    {
+        if (voicing is { Stopping: false } current)
+        {
+            current.Stopping = true;
+            voice.StopOnHeadphones(current.ClipId);
+        }
+
+        foreach (var utterance in inOrder)
+        {
+            _ = utterance.Abandon.CancelAsync();
+            transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+        }
+
+        inOrder.Clear();
+        WakeAtNextLatestStart();
+    }
+
+    /// <summary>At shutdown: abandons every open incoming step and disposes any lag-limit wake.</summary>
+    public void AbandonAll()
+    {
+        foreach (var utterance in inOrder)
+        {
+            _ = utterance.Abandon.CancelAsync();
+        }
+
+        wake?.Dispose();
+    }
+
+    /// <summary>
+    /// The page acknowledged revision <paramref name="revision"/> of entry <paramref name="number"/> (G18).
+    /// </summary>
+    public void Acknowledge(int number, int revision)
+    {
+        if (inOrder.FirstOrDefault(utterance => utterance.Number == number) is not { } utterance
+            || !UtteranceRules.IsAcknowledgedRevision(utterance.TextRevision, revision, transcript.LatestRevision(number)))
+        {
+            return;
+        }
+
+        utterance.Acknowledged = true;
+        VoiceNext();
+        WakeAtNextLatestStart();
+    }
+
+    public void ClipStarted(long clipId, Instant at)
+    {
+        if (voicing is not { Started: false } current || current.ClipId != clipId)
+        {
+            return;
+        }
+
+        current.Started = true;
+        var ended = current.Utterance.Ended!.Value;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - ended });
+    }
+
+    public void ClipEnded(long clipId, ClipEnd end)
+    {
+        if (voicing is not { } current || current.ClipId != clipId)
+        {
+            return;
+        }
+
+        var outcome = UtteranceRules.OutcomeForClipEnd(end, current.Started);
+        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        voicing = null;
+        VoiceNext();
+        WakeAtNextLatestStart();
+    }
+
+    private void StartNextSteps()
+    {
+        if (inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is not { Phase: UtterancePhase.Captured } next)
+        {
+            return;
+        }
+
+        next.Phase = UtterancePhase.InSteps;
+        if (next.Stamp.Preparation is not { Recovered: false } preparation)
+        {
+            Recognize(next);
+        }
+        else if (preparation.TakeFailure() is { } failure)
+        {
+            Fail(next, failure);
+        }
+        else
+        {
+            EnginePreparation.Start(next.Stamp.Engine, next.Abandon.Token, handBack, retried =>
+            {
+                if (retried is not null)
+                {
+                    Fail(next, retried);
+                }
+                else
+                {
+                    preparation.Recovered = true;
+                    Recognize(next);
+                }
+
+                WakeAtNextLatestStart();
+            });
+        }
+    }
+
+    private void Recognize(IncomingUtterance utterance)
+    {
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
+        var samples = utterance.TakeSamples();
+        Run(utterance, engine => engine.Recognize(samples, utterance.Stamp.Profile.CallLanguage, utterance.Abandon.Token), Recognized);
+    }
+
+    private void Recognized(IncomingUtterance utterance, string text)
+    {
+        transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
+        // Snapshot before adding so this utterance never receives its own turn and keeps the full preceding window (G24).
+        var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
+        conversation.Add(utterance.Stamp.ConversationGeneration, new(Direction.Incoming, text, null), utterance.Number);
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
+        var profile = utterance.Stamp.Profile;
+        Run(
+            utterance,
+            engine => engine.Translate(text, profile.CallLanguage, profile.UserLanguage, profile.Context, turns, utterance.Abandon.Token),
+            Translated);
+    }
+
+    private void Translated(IncomingUtterance utterance, string text)
+    {
+        // The entry shows the very string given to synthesize (G18), and updates the retained conversation turn in place (G24).
+        utterance.TextRevision = transcript.Revise(utterance.Number, entry => entry with { TranslatedText = text }).Revision;
+        conversation.UpdateTranslatedText(utterance.Stamp.ConversationGeneration, utterance.Number, text);
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
+        Run(
+            utterance,
+            engine => engine.Synthesize(text, utterance.Stamp.Profile.UserLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
+            Synthesized);
+    }
+
+    private void Synthesized(IncomingUtterance utterance, SynthesizedClip clip)
+    {
+        if (clip.Samples is not { Length: > 0 } || clip.SampleRate <= 0)
+        {
+            Fail(utterance, StepFailure.EngineStopped);
+            return;
+        }
+
+        if (SkipIfLate(utterance))
+        {
+            return;
+        }
+
+        utterance.Clip = clip;
+        utterance.Phase = UtterancePhase.Whole;
+        VoiceNext();
+        StartNextSteps();
+    }
+
+    private void Fail(IncomingUtterance utterance, StepFailure failure)
+    {
+        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.Failed, Failure = failure });
+        playFailureSound();
+        inOrder.Remove(utterance);
+        VoiceNext();
+        StartNextSteps();
+    }
+
+    private void VoiceNext()
+    {
+        SkipWaitingLate();
+        if (voicing is not null || inOrder.FirstOrDefault() is not { Phase: UtterancePhase.Whole, Acknowledged: true } next)
+        {
+            return;
+        }
+
+        inOrder.Remove(next);
+        var clip = next.Clip!;
+        next.Clip = null;
+        voicing = new Voicing(next, clips.Take(this));
+        var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume) { LatestStart = next.LatestStart };
+        voice.PlayOnHeadphones(playback);
+    }
+
+    private void Run<T>(IncomingUtterance utterance, Func<IEngine, Task<StepResult<T>>> step, Action<IncomingUtterance, T> then)
+    {
+        Task<StepResult<T>> asked;
+        try
+        {
+            asked = step(utterance.Stamp.Engine);
+        }
+        catch (Exception thrown) when (thrown is not OutOfMemoryException)
+        {
+            asked = Task.FromException<StepResult<T>>(thrown);
+        }
+
+        asked.ContinueWith(
+            ended => handBack(() => StepEnded(utterance, ended, then)),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private void StepEnded<T>(IncomingUtterance utterance, Task<StepResult<T>> ended, Action<IncomingUtterance, T> then)
+    {
+        if (utterance.Abandon.IsCancellationRequested || !inOrder.Contains(utterance))
+        {
+            return;
+        }
+
+        var result = ended.IsCompletedSuccessfully ? ended.Result : null;
+        if (result is null)
+        {
+            Fail(utterance, StepFailure.EngineStopped);
+        }
+        else if (result.Failure is { } failure)
+        {
+            Fail(utterance, failure);
+        }
+        else
+        {
+            then(utterance, result.Value!);
+        }
+
+        WakeAtNextLatestStart();
+    }
+
+    private bool IsLate(IncomingUtterance utterance) => UtteranceRules.IsPastLatestStart(utterance.LatestStart, clock.Now);
+
+    private bool SkipIfLate(IncomingUtterance utterance)
+    {
+        if (!IsLate(utterance))
+        {
+            return false;
+        }
+
+        Skip(utterance);
+        VoiceNext();
+        StartNextSteps();
+        return true;
+    }
+
+    private static bool WaitsOutsideSteps(IncomingUtterance utterance) => utterance.Phase != UtterancePhase.InSteps;
+
+    private void SkipWaitingLate()
+    {
+        var late = inOrder.Where(utterance => WaitsOutsideSteps(utterance) && IsLate(utterance)).ToList();
+        foreach (var utterance in late)
+        {
+            if (inOrder.Contains(utterance))
+            {
+                Skip(utterance);
+            }
+        }
+
+        if (late.Count > 0)
+        {
+            StartNextSteps();
+        }
+    }
+
+    private void Skip(IncomingUtterance utterance)
+    {
+        if (WaitsOutsideSteps(utterance)
+            && utterance.Stamp.Preparation is { Recovered: false } preparation
+            && preparation.TakeFailure() is { } failure)
+        {
+            Fail(utterance, failure);
+            return;
+        }
+
+        utterance.Clip = null;
+        inOrder.Remove(utterance);
+        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+    }
+
+    private void WakeAtNextLatestStart()
+    {
+        var next = inOrder
+            .Where(WaitsOutsideSteps)
+            .Select(utterance => utterance.LatestStart)
+            .Min();
+        if (next == wakeAt)
+        {
+            return;
+        }
+
+        wake?.Dispose();
+        wake = null;
+        wakeAt = next;
+        if (next is { } latest)
+        {
+            wake = clock.WakeAt(latest + TimeSpan.FromTicks(1), () => handBack(Woken));
+        }
+    }
+
+    private void Woken()
+    {
+        VoiceNext();
+        WakeAtNextLatestStart();
+    }
+
+    private sealed class Voicing(IncomingUtterance utterance, long clipId)
+    {
+        public IncomingUtterance Utterance { get; } = utterance;
+
+        public long ClipId { get; } = clipId;
+
+        public bool Started { get; set; }
+
+        public bool Stopping { get; set; }
+    }
+}

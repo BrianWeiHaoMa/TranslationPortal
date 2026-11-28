@@ -26,6 +26,7 @@ public sealed partial class DirectionsPart : IDisposable
     private readonly Action engineChanged;
     private readonly Transcript transcript;
     private readonly OutgoingUtterances outgoing;
+    private readonly IncomingUtterances incoming;
     private readonly OutgoingStamps stamps = new();
     private readonly ClipReports clips = new();
     private readonly Headphones headphones;
@@ -65,6 +66,8 @@ public sealed partial class DirectionsPart : IDisposable
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(
             transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished);
+        incoming = new IncomingUtterances(
+            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayFailureSound);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -106,7 +109,11 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>The page acknowledged revision <paramref name="revision"/> of transcript entry <paramref name="number"/>, from any thread.</summary>
-    public void HandAcknowledgment(int number, int revision) => thread.Post(() => outgoing.Acknowledge(number, revision));
+    public void HandAcknowledgment(int number, int revision) => thread.Post(() =>
+    {
+        outgoing.Acknowledge(number, revision);
+        incoming.Acknowledge(number, revision);
+    });
 
     /// <summary>
     /// The page has loaded and listens, from any thread: Directions sends it the whole view state again, or the first one
@@ -136,6 +143,7 @@ public sealed partial class DirectionsPart : IDisposable
             speechDetector?.Dispose();
             capture?.Dispose();
             outgoing.AbandonAll();
+            DisposeIncoming();
             engineUseWake?.Dispose();
             foreach (var engine in engines.Values)
             {
@@ -167,6 +175,7 @@ public sealed partial class DirectionsPart : IDisposable
         document = handed;
         TakeConversationSettings(before, handed);
         RememberOutgoingStamp(takenAt);
+        RememberIncomingStamp(takenAt);
         if (handed.MonitorVolume != monitorBefore)
         {
             router!.SetMonitorVolume(handed.MonitorVolume);
@@ -178,9 +187,10 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         headphones.Choose(handed, router!);
+        var hadCallAppCapture = TakeCallAppChoice(before, handed);
 
         TakeEngineChoice(engineBefore, handed.Engine);
-        CheckPrerequisites();
+        CheckPrerequisites(hadCallAppCapture: hadCallAppCapture);
 
         if (mode == OutgoingMode.Translating || headphoneTestArmed)
         {
@@ -296,6 +306,9 @@ public sealed partial class DirectionsPart : IDisposable
                 break;
             case HotkeyAction.Cancel:
                 Cancel(at);
+                break;
+            case HotkeyAction.Incoming:
+                SwitchIncoming(!incomingOn && preparingRoute is not { IncomingRequested: true });
                 break;
         }
     }
@@ -432,6 +445,11 @@ public sealed partial class DirectionsPart : IDisposable
             return SampleVoice(intent);
         }
 
+        if (intent.Name == Intent.IncomingModeName)
+        {
+            return OnIncomingIntent(intent);
+        }
+
         if (intent.Name != Intent.OutgoingModeName)
         {
             return IntentAnswer.No($"No intent is named \"{intent.Name}\".");
@@ -454,7 +472,7 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>After anything a mode needs may have changed: a mode that now lacks something goes to off before the next event (G21).</summary>
-    private void CheckPrerequisites(IEngine? preparedSelection = null)
+    private void CheckPrerequisites(IEngine? preparedSelection = null, bool hadCallAppCapture = false)
     {
         AdoptMissingPendingEngine();
         var facts = Facts();
@@ -467,6 +485,7 @@ public sealed partial class DirectionsPart : IDisposable
             PlayWarningSound();
         }
 
+        CheckIncomingPrerequisites(hadCallAppCapture);
         ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None, preparedSelection);
         RememberOutgoingStamp(clock.Now);
     }
@@ -533,6 +552,7 @@ public sealed partial class DirectionsPart : IDisposable
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversationLength = document.RecentConversationLength,
             Voices = VoicesState(),
+            Incoming = IncomingState(),
         };
         if (view != lastView)
         {
@@ -542,7 +562,7 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>Audio's reports, queued onto Directions' thread in the order Audio made them.</summary>
-    private sealed class AudioIntake(DirectionsPart part) : IAudioListener
+    private sealed partial class AudioIntake(DirectionsPart part) : IAudioListener
     {
         public void MicrophoneCaptured(CapturedBlock block) => part.thread.Post(() => part.OnBlock(block));
 

@@ -39,7 +39,7 @@ public sealed partial class DirectionsPart
         if (preparingRoute is { } route)
         {
             AbandonRoutePreparation();
-            preparingRoute = new PreparedRoute(engine, null, route.TestRequested, route.TranslatingRequested);
+            preparingRoute = new PreparedRoute(engine, null, route.TestRequested, route.TranslatingRequested, route.IncomingRequested);
         }
 
         var attempt = new EnginePreparation();
@@ -64,7 +64,9 @@ public sealed partial class DirectionsPart
         effectiveEngine = name;
         conversation.StartGeneration();
         RememberPreparation(failure);
+        RememberIncomingPreparation(failure);
         RememberOutgoingStamp(at);
+        RememberIncomingStamp(at);
     }
 
     private void AdoptMissingPendingEngine()
@@ -100,13 +102,14 @@ public sealed partial class DirectionsPart
         }
         else
         {
-            if (target != mode)
-            {
-                AbandonRoutePreparation();
-            }
-            else if (preparingRoute is { } pending)
+            if (preparingRoute is { } pending)
             {
                 pending.TranslatingRequested = false;
+                if (target != mode)
+                {
+                    pending.TestRequested = false;
+                }
+
                 AbandonEmptyRoutePreparation(pending);
             }
 
@@ -120,6 +123,7 @@ public sealed partial class DirectionsPart
     {
         var testRequested = isTest || preparingRoute is { TestRequested: true };
         var translatingRequested = !isTest || preparingRoute is { TranslatingRequested: true };
+        var incomingRequested = preparingRoute is { IncomingRequested: true };
         if (preparingRoute is { } existing
             && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
         {
@@ -129,17 +133,34 @@ public sealed partial class DirectionsPart
         }
         else
         {
-            BeginRoutePreparation(engine, testRequested, translatingRequested);
+            BeginRoutePreparation(engine, testRequested, translatingRequested, incomingRequested);
         }
 
         Publish();
     }
 
-    private void BeginRoutePreparation(IEngine engine, bool testRequested, bool translatingRequested)
+    private void PrepareIncomingRoute(IEngine engine)
+    {
+        var testRequested = preparingRoute is { TestRequested: true };
+        var translatingRequested = preparingRoute is { TranslatingRequested: true };
+        if (preparingRoute is { } existing
+            && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
+        {
+            existing.IncomingRequested = true;
+        }
+        else
+        {
+            BeginRoutePreparation(engine, testRequested, translatingRequested, incomingRequested: true);
+        }
+
+        Publish();
+    }
+
+    private void BeginRoutePreparation(IEngine engine, bool testRequested, bool translatingRequested, bool incomingRequested)
     {
         AbandonRoutePreparation();
         var attempt = new EnginePreparation();
-        var route = new PreparedRoute(engine, attempt, testRequested, translatingRequested);
+        var route = new PreparedRoute(engine, attempt, testRequested, translatingRequested, incomingRequested);
         preparingRoute = route;
         attempt.Start(engine, thread.Post, failure =>
         {
@@ -149,7 +170,24 @@ public sealed partial class DirectionsPart
                 return;
             }
 
-            RememberPreparation(failure);
+            if (failure is null)
+            {
+                RememberPreparation(null);
+                RememberIncomingPreparation(null);
+            }
+            else
+            {
+                if (route.TranslatingRequested || route.TestRequested)
+                {
+                    RememberPreparation(failure);
+                }
+
+                if (route.IncomingRequested)
+                {
+                    RememberIncomingPreparation(failure);
+                }
+            }
+
             ActivateRoute(route);
         });
     }
@@ -164,6 +202,12 @@ public sealed partial class DirectionsPart
         var routeFacts = route.Attempt is null && preparingSelection is not null
             ? facts with { Engine = route.Engine }
             : facts;
+        var incomingRouteFacts = IncomingFactsNow();
+        if (route.Attempt is null && preparingSelection is not null)
+        {
+            incomingRouteFacts = incomingRouteFacts with { Engine = route.Engine };
+        }
+
         if (route.TestRequested && HeadphoneTestLacks(routeFacts) is var testLacks && testLacks != OutgoingLacks.None)
         {
             route.TestRequested = false;
@@ -180,6 +224,13 @@ public sealed partial class DirectionsPart
             }
         }
 
+        if (route.IncomingRequested && IncomingNeeds.Lacks(incomingRouteFacts) is var incomingLacks
+            && incomingLacks != IncomingLacks.None)
+        {
+            route.IncomingRequested = false;
+            RefuseIncomingSwitch(incomingLacks);
+        }
+
         if (AbandonEmptyRoutePreparation(route))
         {
             return;
@@ -191,7 +242,7 @@ public sealed partial class DirectionsPart
         }
         else if (preparingSelection is null && (route.Attempt is null || route.Engine != facts.Engine))
         {
-            BeginRoutePreparation(facts.Engine!, route.TestRequested, route.TranslatingRequested);
+            BeginRoutePreparation(facts.Engine!, route.TestRequested, route.TranslatingRequested, route.IncomingRequested);
         }
     }
 
@@ -202,15 +253,20 @@ public sealed partial class DirectionsPart
         {
             CommitSwitch(OutgoingMode.Translating);
         }
-        else
+        else if (route.TestRequested)
         {
             ArmHeadphoneTest();
+        }
+
+        if (route.IncomingRequested)
+        {
+            ActivateIncoming();
         }
     }
 
     private bool AbandonEmptyRoutePreparation(PreparedRoute route)
     {
-        if (route.TestRequested || route.TranslatingRequested)
+        if (route.TestRequested || route.TranslatingRequested || route.IncomingRequested)
         {
             return false;
         }
@@ -245,11 +301,16 @@ public sealed partial class DirectionsPart
     private void RememberPreparation(StepFailure? failure) =>
         failedPreparation = failure is null ? null : new FailedPreparation(failure);
 
-    private sealed class PreparedRoute(IEngine engine, EnginePreparation? attempt, bool testRequested, bool translatingRequested)
+    private void RememberIncomingPreparation(StepFailure? failure) =>
+        incomingFailedPreparation = failure is null ? null : new FailedPreparation(failure);
+
+    private sealed class PreparedRoute(
+        IEngine engine, EnginePreparation? attempt, bool testRequested, bool translatingRequested, bool incomingRequested)
     {
         public IEngine Engine { get; } = engine;
         public EnginePreparation? Attempt { get; } = attempt;
         public bool TestRequested { get; set; } = testRequested;
         public bool TranslatingRequested { get; set; } = translatingRequested;
+        public bool IncomingRequested { get; set; } = incomingRequested;
     }
 }

@@ -40,7 +40,9 @@ public sealed class DirectionsViewTests
     [Theory]
     [InlineData("outgoing-mode", "mode", "loud")]
     [InlineData("outgoing-mode", "kind", "off")]
-    [InlineData("incoming-mode", "mode", "off")]
+    [InlineData("incoming-mode", "mode", "loud")]
+    [InlineData("incoming-mode", "kind", "off")]
+    [InlineData("unknown-mode", "mode", "off")]
     public void An_intent_it_cannot_act_on_is_refused_with_a_reason_and_changes_nothing(string name, string argument, string value)
     {
         using var rig = new DirectionsRig();

@@ -16,6 +16,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 {
     public const string MicrophoneId = "mic-1";
     public const string MicrophoneName = "Headset Microphone";
+    public static readonly CallAppChoice Discord = new(@"C:\Apps\Discord\app-1.0\Discord.exe", "Discord", "Discord Inc.");
 
     /// <summary>The format of Audio's captured blocks: a microphone in it reaches Directions sample for sample.</summary>
     public static readonly AudioFormat Mono16k = new(16_000, 1);
@@ -183,6 +184,58 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         return headphones;
     }
 
+    public StandInProcess AddCallApp(
+        CallAppChoice? choice = null,
+        int pid = 20,
+        int parentPid = 0,
+        long createdAtTicks = 200,
+        AudioFormat? format = null,
+        bool notify = true)
+    {
+        var chosen = choice ?? Discord;
+        var process = Edge.AddProcess(pid, parentPid, createdAtTicks, chosen.Path, chosen.ProductName, chosen.CompanyName, format: format ?? Mono16k, notify: notify);
+        Settle();
+        return process;
+    }
+
+    public void ChooseCallApp(CallAppChoice? choice = null)
+    {
+        Assert.True(Settings.ChooseCallApp(choice ?? Discord).IsSaved);
+        Settle();
+    }
+
+    public (StandInProcess CallApp, StandInEndpoint Headphones) MakeIncomingReady(
+        CallAppChoice? choice = null,
+        AudioFormat? callAppFormat = null,
+        int? lagLimitMilliseconds = null,
+        bool silenceModeSounds = false)
+    {
+        var app = AddCallApp(choice, format: callAppFormat ?? Mono16k);
+        ChooseCallApp(choice ?? Discord);
+        var headphones = Edge.AddHeadphones();
+        Assert.True(Settings.ChooseHeadphones(new DeviceChoice(headphones.Endpoint.Id, headphones.Endpoint.Name)).IsSaved);
+        if (Settings.Current.SelectedProfileId is null)
+        {
+            SelectNewProfile();
+        }
+
+        if (silenceModeSounds)
+        {
+            Assert.True(Settings.SetModeSoundsSilenced(true).IsSaved);
+        }
+
+        if (lagLimitMilliseconds is not null)
+        {
+            Assert.True(Settings.SetIncomingLagLimitMilliseconds(lagLimitMilliseconds).IsSaved);
+        }
+
+        Local.SetReady(true);
+        Settle();
+        return (app, headphones);
+    }
+
+    public IntentAnswer SwitchIncoming(bool on) => Ask(Intent.SwitchIncoming(on));
+
     public void Settle() => Directions.Drained().GetAwaiter().GetResult();
 
     /// <summary>Moves time, letting Directions handle each period's blocks before that period's render, as it keeps up in the app.</summary>
@@ -198,11 +251,19 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             && View.Mode != OutgoingMode.Translating
             && View.TranslatingLacks == OutgoingLacks.None
             && EffectiveEngine.PreparesAutomatically;
+        var waitForIncoming = hotkey == HotkeyAction.Incoming
+            && !View.Incoming.On
+            && View.Incoming.Lacks == IncomingLacks.None
+            && EffectiveEngine.PreparesAutomatically;
         Directions.HandKey(hotkey, KeyMotion.Press, Clock.Now);
         Settle();
         if (waitForTranslating)
         {
             WaitForView(view => view.Mode == OutgoingMode.Translating);
+        }
+        else if (waitForIncoming)
+        {
+            WaitForView(view => !view.Incoming.Pending);
         }
     }
 
@@ -291,6 +352,10 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             else if (intent.Name == Intent.StartHeadphoneTestName)
             {
                 WaitForView(view => view.HeadphoneTest.AwaitingHold || view.HeadphoneTest.AwaitingSpeech);
+            }
+            else if (intent.Name == Intent.IncomingModeName && intent.Arguments["mode"] == "on")
+            {
+                WaitForView(view => !view.Incoming.Pending);
             }
         }
 

@@ -3,10 +3,10 @@ using TranslationPortal.Clock;
 
 namespace TranslationPortal.Directions;
 
-/// <summary>Classifies one microphone stream and cuts it into utterances on the Directions thread.</summary>
-internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt) : IDisposable
+/// <summary>Classifies one captured audio stream and cuts it into utterances on the Directions thread.</summary>
+internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt, string sourceName = "microphone") : IDisposable
 {
-    private readonly SpeechBoundaries boundaries = new(timingAt);
+    private readonly SpeechBoundaries boundaries = new(timingAt, sourceName);
     private readonly float[] frame = new float[SileroVad.FrameLength];
     private SileroVad? vad;
     private int buffered;
@@ -57,7 +57,7 @@ internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt) : IDi
         if (nextBlock is { } expected && block.First != expected)
         {
             Reset();
-            return "Microphone capture was interrupted.";
+            return $"{char.ToUpperInvariant(sourceName[0])}{sourceName[1..]} capture was interrupted.";
         }
 
         nextBlock = block.End;
@@ -146,7 +146,7 @@ internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt) : IDi
             Reset();
             vad?.Dispose();
             vad = null;
-            return "The speech detector could not process microphone audio.";
+            return $"The speech detector could not process {sourceName} audio.";
         }
 
         try

@@ -41,7 +41,7 @@ public sealed partial class DirectionsPart
 
     private HashSet<EngineName> EnginesInUse(Instant now, out Instant? wakeAt)
     {
-        HashSet<EngineName> inUse = [effectiveEngine, .. outgoing.StampedEngines(), .. SampledEngines()];
+        HashSet<EngineName> inUse = [effectiveEngine, .. outgoing.StampedEngines(), .. incoming.StampedEngines(), .. SampledEngines()];
         if (preparingSelection is not null && document is not null)
         {
             inUse.Add(document.Engine);
@@ -72,6 +72,19 @@ public sealed partial class DirectionsPart
                 inUse.Add(utterance.Engine.Name);
                 var due = superseded + KeyReportLateness;
                 wakeAt = wakeAt is { } earlier && earlier < due ? earlier : due;
+            }
+        }
+
+        foreach (var (stamp, until) in incomingStamps.Intervals())
+        {
+            if (stamp.Utterance is not { } utterance)
+            {
+                continue;
+            }
+
+            if (until is not { } || (incomingOn && incomingSpeechDetectionFailure is null))
+            {
+                inUse.Add(utterance.Engine.Name);
             }
         }
 

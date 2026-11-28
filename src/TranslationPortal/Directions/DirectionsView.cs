@@ -85,6 +85,7 @@ public sealed record DirectionsView(
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
     internal VoicesView Voices { get; init; } = new(EngineName.Local, [], null, null);
+    public IncomingView Incoming { get; init; } = IncomingView.Empty;
 }
 
 internal sealed record OutgoingSettingsView(

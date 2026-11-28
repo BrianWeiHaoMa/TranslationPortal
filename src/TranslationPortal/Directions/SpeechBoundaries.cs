@@ -15,7 +15,7 @@ internal readonly record struct SpeechTiming(TimeSpan Pause, TimeSpan Maximum);
 /// Cuts contiguous, speech-classified microphone frames into utterances on the capture timeline.
 /// Directions owns this state and calls it on its thread (R1).
 /// </summary>
-internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt)
+internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, string sourceName = "microphone")
 {
     private const int SampleRate = CapturedBlock.SampleRate;
     private List<float> captured = [];
@@ -55,7 +55,7 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt)
         if (nextFrame is { } expected && frame.First != expected)
         {
             Reset();
-            return "Microphone capture was interrupted.";
+            return $"{char.ToUpperInvariant(sourceName[0])}{sourceName[1..]} capture was interrupted.";
         }
 
         nextFrame = frame.End;

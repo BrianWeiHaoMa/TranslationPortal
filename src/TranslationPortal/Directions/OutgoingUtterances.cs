@@ -152,9 +152,8 @@ internal sealed class OutgoingUtterances(
     /// </summary>
     public void Acknowledge(int number, int revision)
     {
-        if (inOrder.FirstOrDefault(utterance => utterance.Number == number) is not { TextRevision: { } carrying } utterance
-            || revision < carrying
-            || revision > transcript.LatestRevision(number))
+        if (inOrder.FirstOrDefault(utterance => utterance.Number == number) is not { } utterance
+            || !UtteranceRules.IsAcknowledgedRevision(utterance.TextRevision, revision, transcript.LatestRevision(number)))
         {
             return;
         }
@@ -189,13 +188,11 @@ internal sealed class OutgoingUtterances(
             return;
         }
 
-        var outcome = end == ClipEnd.PlayedWhole ? UtteranceOutcome.Voiced
-            : current.Started ? UtteranceOutcome.CutShort
-            : UtteranceOutcome.NotVoiced;
+        var outcome = UtteranceRules.OutcomeForClipEnd(end, current.Started);
         var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
         if (completed is { Outcome: UtteranceOutcome.Voiced, IsTest: false, RecognizedText: { } recognized })
         {
-            conversation.Add(current.Utterance.Stamp.ConversationGeneration, new(completed.Direction, recognized, completed.TranslatedText));
+            conversation.Add(current.Utterance.Stamp.ConversationGeneration, new(completed.Direction, recognized, completed.TranslatedText), completed.Number);
         }
 
         voicing = null;
@@ -396,7 +393,7 @@ internal sealed class OutgoingUtterances(
     }
 
     /// <summary>Whether the clock has passed the latest start of <paramref name="utterance"/>: equality may still start (G27).</summary>
-    private bool IsLate(OutgoingUtterance utterance) => utterance.LatestStart is { } latest && clock.Now > latest;
+    private bool IsLate(OutgoingUtterance utterance) => UtteranceRules.IsPastLatestStart(utterance.LatestStart, clock.Now);
 
     /// <summary>
     /// After an engine step, or before the first: an utterance past its latest start goes no further and keeps what
