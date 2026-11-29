@@ -68,7 +68,7 @@ public sealed record IncomingSettingsView(
         false);
 }
 
-/// <summary>The incoming direction's view state: on/off, pending preparation, lacks, setback, call app, settings, and detector failure.</summary>
+/// <summary>The incoming direction's view state: on/off, pending preparation, lacks, setback, call app, settings, detector failure, and listening state.</summary>
 public sealed record IncomingView(
     bool On,
     bool Pending,
@@ -76,7 +76,10 @@ public sealed record IncomingView(
     IncomingSetback? Setback,
     CallAppView CallApp,
     IncomingSettingsView Settings,
-    string? SpeechDetectionFailure)
+    string? SpeechDetectionFailure,
+    bool ListeningActive = false,
+    bool ListeningPending = false,
+    IncomingLacks ListeningLacks = IncomingLacks.None)
 {
     public static readonly IncomingView Empty = new(
         false,

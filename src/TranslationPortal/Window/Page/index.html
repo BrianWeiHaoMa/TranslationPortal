@@ -29,7 +29,7 @@
       </div>
     </div>
     <div class="status-group">
-      <span class="status-label">Incoming <span class="now" id="incoming-now"></span></span>
+      <span class="status-label">Incoming <span class="listening-badge" id="listening-indicator" hidden>Listening</span><span class="now" id="incoming-now"></span></span>
       <div class="segmented incoming-mode" role="group" aria-label="Incoming direction">
         <button type="button" class="seg seg-off" id="incoming-off" data-incoming="off" aria-pressed="false" disabled>Off</button>
         <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
@@ -65,6 +65,7 @@
     <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" tabindex="0" hidden>
       <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
       <section class="refusal" id="incoming-refusal" role="alert" hidden><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></section>
+      <section class="refusal" id="listening-missing" role="alert" hidden><p class="refusal-title" id="listening-missing-title"></p><ul class="lacks" id="listening-missing-items"></ul></section>
       <section class="refusal" id="headphone-test-refusal" role="alert" hidden><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></section>
       <p class="refusal" id="speech-detection-failure" role="alert" hidden></p>
       <p class="refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
@@ -178,6 +179,11 @@
               </select>
             </div>
             <p class="incoming-hint" id="incoming-lag-hint">With a limit, an incoming translation that would start later than this after its utterance ends is skipped and marked Not voiced. A change applies from the next utterance. It does not make translating faster.</p>
+          </section>
+          <section class="incoming-card" aria-labelledby="listening-title">
+            <h2 id="listening-title">Listening while Incoming is off</h2>
+            <label class="incoming-toggle" for="listening"><input type="checkbox" id="listening" aria-describedby="listening-hint" disabled> Listen to the call app for recent conversation</label>
+            <p class="incoming-hint" id="listening-hint">While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</p>
           </section>
         </div>
       </section>

@@ -100,6 +100,16 @@ p { margin: 0; }
 .status-label .now.is-translating { color: var(--teal); }
 .status-label .now.is-own-voice { color: var(--amber); }
 .status-label .now.is-incoming { color: var(--violet); }
+.listening-badge {
+  padding: 0 6px;
+  border-radius: 5px;
+  background: var(--violet-fill);
+  color: var(--violet-ink);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
 .spacer { flex: 1; }
 .segmented {
   display: inline-flex;
@@ -219,6 +229,7 @@ a { color: var(--teal); }
 .outcome { padding: 1px 8px; border-radius: 6px; font-weight: 600; }
 .test-marker { padding: 1px 8px; border-radius: 6px; background: var(--surface-3); color: var(--text); font-weight: 600; }
 .outcome.voiced, .outcome.pending { padding: 0; color: var(--text-2); font-weight: 500; }
+.outcome.heard { background: var(--surface-3); color: var(--violet); }
 .outcome.cut-short { background: var(--amber-soft); color: var(--amber); }
 .outcome.not-voiced { background: var(--surface-3); color: var(--text-2); }
 .outcome.failed { background: var(--red-soft); color: var(--red); }

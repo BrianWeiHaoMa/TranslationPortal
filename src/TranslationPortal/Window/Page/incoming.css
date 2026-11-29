@@ -32,3 +32,5 @@
 .incoming-setting :is(input, select):focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
 .incoming-status { color: var(--text-2); font-size: 13px; }
 .incoming-status.is-missing { color: var(--red); }
+.incoming-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.incoming-toggle input { width: auto; accent-color: var(--violet); }

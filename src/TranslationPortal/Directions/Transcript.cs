@@ -14,6 +14,9 @@ public enum UtteranceOutcome
     /// <summary>Discarded, stopped, or lost before any of it played (G12, G21).</summary>
     NotVoiced,
 
+    /// <summary>Recognized while listening with the incoming direction off; never voiced (G25).</summary>
+    Heard,
+
     /// <summary>A step failed: it is not voiced and not retried (G19).</summary>
     Failed,
 }

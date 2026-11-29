@@ -32,6 +32,8 @@ public sealed class ManualChecksTests
     [InlineData("Copying the transcript and one entry into another program")]
     [InlineData("The archive's first start on a fresh Windows 11 PC")]
     [InlineData("Assigning hotkeys on a real keyboard")]
+    [InlineData("Incoming translation beside unchanged call-app and other-program sound (product check 2)")]
+    [InlineData("Separate profile for the incoming direction (product check 9)")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);
@@ -39,15 +41,15 @@ public sealed class ManualChecksTests
 
     [Theory]
     [InlineData("Product check 1", false)]
-    [InlineData("Product check 2", true)]
+    [InlineData("Product check 2", false)]
     [InlineData("Product check 3", false)]
     [InlineData("Product check 4", false)]
     [InlineData("Product check 5", false)]
     [InlineData("Product check 6", false)]
-    [InlineData("Product check 7", true)]
+    [InlineData("Product check 7", false)]
     [InlineData("Product check 8", false)]
-    [InlineData("Product check 9", true)]
-    [InlineData("Product check 10", true)]
+    [InlineData("Product check 9", false)]
+    [InlineData("Product check 10", false)]
     [InlineData("Product check 11", false)]
     [InlineData("Product check 12", false)]
     [InlineData("Product check 13", false)]
@@ -67,6 +69,13 @@ public sealed class ManualChecksTests
         // A check no entry holds whole names what it waits on, and only such a check does.
         Assert.Equal(waits, Regex.IsMatch(line, @"\bwaits? on the incoming direction and listening\b"));
         Assert.True(titles.Count > 0 || waits, $"\"{check}\" names no entry and nothing it waits on.");
+    }
+
+    [Fact]
+    public void No_entry_has_a_waiting_line()
+    {
+        Assert.DoesNotContain("**Waiting:**", List, StringComparison.Ordinal);
+        Assert.DoesNotContain("waits on the incoming direction", List, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -485,7 +485,7 @@ public sealed partial class DirectionsPart : IDisposable
             PlayWarningSound();
         }
 
-        CheckIncomingPrerequisites(hadCallAppCapture);
+        CheckIncomingPrerequisites(hadCallAppCapture, preparedSelection);
         ReconsiderRoutePreparation(facts, wentOff: lacks != OutgoingLacks.None, preparedSelection);
         RememberOutgoingStamp(clock.Now);
     }

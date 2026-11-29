@@ -8,7 +8,7 @@ namespace TranslationPortal.Directions;
 /// One incoming utterance captured from the chosen call app (G13): its detected samples, transcript entry number,
 /// start stamp, and lag-limit deadline. Directions' thread only (R1).
 /// </summary>
-internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStamp stamp)
+internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStamp stamp, bool listeningOnly = false)
 {
     private float[]? detectedSamples;
 
@@ -18,8 +18,11 @@ internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStam
 
     public Instant? Ended { get; private set; }
 
-    /// <summary>The latest instant its first sample may begin to play on the headphones, or null when no limit is set (G15).</summary>
-    public Instant? LatestStart => Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
+    /// <summary>True when captured while listening with incoming off: recognized only, marked Heard, never voiced (G25).</summary>
+    public bool ListeningOnly { get; } = listeningOnly;
+
+    /// <summary>The latest instant its first sample may begin to play on the headphones, or null when no limit is set or listening only (G15, G25).</summary>
+    public Instant? LatestStart => !ListeningOnly && Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
 
     public UtteranceStamp Stamp { get; } = stamp;
 
@@ -79,9 +82,9 @@ internal sealed class IncomingUtterances(
         inOrder.Select(utterance => utterance.Stamp.Engine.Name)
             .Concat(voicing is { } current ? [current.Utterance.Stamp.Engine.Name] : []);
 
-    public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp)
+    public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool listeningOnly = false)
     {
-        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false).Number, begun, stamp);
+        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false).Number, begun, stamp, listeningOnly);
         inOrder.Add(utterance);
         return utterance;
     }
@@ -222,6 +225,16 @@ internal sealed class IncomingUtterances(
 
     private void Recognized(IncomingUtterance utterance, string text)
     {
+        if (utterance.ListeningOnly)
+        {
+            // Listening recognizes only, marks Heard without voicing, and admits the turn to recent conversation (G18, G24, G25).
+            transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text, Outcome = UtteranceOutcome.Heard });
+            conversation.Add(utterance.Stamp.ConversationGeneration, new(Direction.Incoming, text, null), utterance.Number);
+            inOrder.Remove(utterance);
+            StartNextSteps();
+            return;
+        }
+
         transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
         // Snapshot before adding so this utterance never receives its own turn and keeps the full preceding window (G24).
         var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);

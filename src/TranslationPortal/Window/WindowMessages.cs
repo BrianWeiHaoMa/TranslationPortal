@@ -35,6 +35,7 @@ public static class WindowMessages
         (UtteranceOutcome.Voiced, "voiced"),
         (UtteranceOutcome.CutShort, "cut-short"),
         (UtteranceOutcome.NotVoiced, "not-voiced"),
+        (UtteranceOutcome.Heard, "heard"),
         (UtteranceOutcome.Failed, "failed"),
     ];
 

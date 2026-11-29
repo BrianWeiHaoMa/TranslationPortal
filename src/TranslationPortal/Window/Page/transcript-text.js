@@ -7,6 +7,7 @@ const transcriptOutcomeWords = {
   'voiced': 'Voiced',
   'cut-short': 'Cut short',
   'not-voiced': 'Not voiced',
+  'heard': 'Heard',
   'failed': 'Failed',
 };
 

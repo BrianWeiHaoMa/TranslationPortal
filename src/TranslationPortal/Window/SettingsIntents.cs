@@ -231,6 +231,7 @@ internal sealed class SettingsIntents : IDisposable
         Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);
         Register<int>("set-incoming-maximum", "Incoming maximum utterance length", TryNonNegativeInteger, settings.SetIncomingMaximumMilliseconds);
         Register<int?>("set-incoming-lag-limit", "Incoming lag limit", TryLagLimit, settings.SetIncomingLagLimitMilliseconds);
+        Register<bool>("set-listening", "Listening", TryBoolean, settings.SetListening);
 
         void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
             handlers.Add(name, intent => SaveAndApplySetting(intent, label, parse, save, directions));

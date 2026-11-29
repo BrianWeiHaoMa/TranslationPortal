@@ -131,10 +131,10 @@ public sealed partial class PublishedArchiveTests
     }
 
     [Fact]
-    public void The_text_speaks_only_of_what_is_built_and_quotes_no_specification_label_or_terms_of_its_own()
+    public void The_text_covers_both_directions_and_listening_and_quotes_no_specification_label_or_terms_of_its_own()
     {
-        Assert.DoesNotContain("incoming", UserText, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("Listening", UserText, StringComparison.Ordinal);
+        Assert.Contains("incoming", UserText, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Listening", UserText, StringComparison.Ordinal);
         Assert.DoesNotContain("MIT", UserText, StringComparison.Ordinal);
         Assert.DoesNotContain("terms", UserText, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(SpecificationLabel().Matches(UserText));

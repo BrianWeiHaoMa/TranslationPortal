@@ -21,25 +21,37 @@ internal static class IncomingNeeds
     /// </summary>
     public static IncomingLacks Lacks(IncomingFacts facts)
     {
-        var lacks = IncomingLacks.None;
-        if (facts.CallApp is null)
-        {
-            lacks |= IncomingLacks.CallAppNotChosen;
-        }
-        else if (facts.CallAppState == CallAppState.StartedTranslationPortal)
-        {
-            lacks |= IncomingLacks.CallAppStartedTranslationPortal;
-        }
-        else if (facts.CallAppState != CallAppState.Present)
-        {
-            lacks |= IncomingLacks.CallAppNotRunning;
-        }
-
+        var lacks = ListeningLacks(facts);
         if (!facts.HeadphonesPresent)
         {
             lacks |= IncomingLacks.Headphones;
         }
 
+        if (facts.Engine is { } engine && facts.Profile is { } profile && !engine.Languages.Contains(profile.UserLanguage))
+        {
+            lacks |= IncomingLacks.EngineLanguage;
+        }
+
+        return lacks;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="facts"/> has a governing profile and engine whose offered languages can stamp utterances
+    /// for the active incoming or listening route (G13, G25).
+    /// </summary>
+    public static bool CanStamp(IncomingFacts facts, bool incomingOn) =>
+        facts is { Engine: { } engine, Profile: { } profile }
+        && engine.Languages.Contains(profile.CallLanguage)
+        && (!incomingOn || engine.Languages.Contains(profile.UserLanguage));
+
+    /// <summary>
+    /// Listening needs a chosen call app that is running and did not start TranslationPortal, a profile governing the
+    /// incoming direction, and an engine that is ready and offers that profile's call's language (G25). Headphones are
+    /// not needed because listening voices nothing.
+    /// </summary>
+    public static IncomingLacks ListeningLacks(IncomingFacts facts)
+    {
+        var lacks = CallAppLacks(facts);
         if (facts.Profile is null)
         {
             lacks |= IncomingLacks.Profile;
@@ -50,16 +62,27 @@ internal static class IncomingNeeds
             lacks |= IncomingLacks.EngineNotReady;
         }
 
-        if (facts.Engine is { } engine && facts.Profile is { } profile)
+        if (facts.Engine is { } engine && facts.Profile is { } profile && !engine.Languages.Contains(profile.CallLanguage))
         {
-            var offered = engine.Languages;
-            if (!offered.Contains(profile.UserLanguage) || !offered.Contains(profile.CallLanguage))
-            {
-                lacks |= IncomingLacks.EngineLanguage;
-            }
+            lacks |= IncomingLacks.EngineLanguage;
         }
 
         return lacks;
+    }
+
+    private static IncomingLacks CallAppLacks(IncomingFacts facts)
+    {
+        if (facts.CallApp is null)
+        {
+            return IncomingLacks.CallAppNotChosen;
+        }
+
+        if (facts.CallAppState == CallAppState.StartedTranslationPortal)
+        {
+            return IncomingLacks.CallAppStartedTranslationPortal;
+        }
+
+        return facts.CallAppState != CallAppState.Present ? IncomingLacks.CallAppNotRunning : IncomingLacks.None;
     }
 
     /// <summary>A refusal's reason naming each thing incoming lacks.</summary>

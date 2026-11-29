@@ -45,17 +45,19 @@ public sealed partial class DirectionsPart
 {
     private void RememberIncomingStamp(Instant at)
     {
-        if (!incomingOn || document is null)
+        if ((!incomingOn && !listeningActive) || document is null)
         {
             return;
         }
 
         var facts = IncomingFactsNow();
         UtteranceStamp? stamp = null;
-        if (facts is { Engine: { } engine, Profile: { } profile } && engine.Languages.Contains(profile.UserLanguage))
+        if (IncomingNeeds.CanStamp(facts, incomingOn))
         {
-            var voice = UtteranceStamp.VoiceInUse(document, engine, profile.UserLanguage);
-            var lagLimit = document.IncomingLagLimitMilliseconds is { } milliseconds
+            var engine = facts.Engine!;
+            var profile = facts.Profile!;
+            var voice = incomingOn ? UtteranceStamp.VoiceInUse(document, engine, profile.UserLanguage) : string.Empty;
+            var lagLimit = incomingOn && document.IncomingLagLimitMilliseconds is { } milliseconds
                 ? TimeSpan.FromMilliseconds(milliseconds)
                 : (TimeSpan?)null;
             stamp = new UtteranceStamp(engine, profile, voice, incomingFailedPreparation, conversation.Generation, lagLimit);

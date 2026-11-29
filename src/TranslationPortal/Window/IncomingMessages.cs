@@ -45,7 +45,30 @@ public static class IncomingMessages
             ["callApp"] = CallApp(incoming.CallApp),
             ["settings"] = Settings(incoming.Settings),
             ["speechDetectionFailure"] = incoming.SpeechDetectionFailure,
+            ["listeningActive"] = incoming.ListeningActive,
+            ["listeningPending"] = incoming.ListeningPending,
+            ["listeningLacks"] = Lacks(incoming.ListeningLacks),
+            ["listeningBlocked"] = incoming.Settings.Listening && !incoming.On && incoming.ListeningLacks != IncomingLacks.None
+                ? new JsonObject
+                {
+                    ["title"] = "Listening needs",
+                    ["items"] = LackItems(ForListening(incoming.ListeningLacks, view)),
+                }
+                : null,
         };
+    }
+
+    /// <summary>The words for what listening lacks while enabled and incoming is off (G25).</summary>
+    public static IEnumerable<(IncomingLacks Lack, Words Words)> ForListening(IncomingLacks lacks, DirectionsView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        foreach (var (lack, _, _) in LackEntries)
+        {
+            if (lacks.HasFlag(lack))
+            {
+                yield return (lack, MissingForListening(lack, view));
+            }
+        }
     }
 
     /// <summary>
@@ -113,6 +136,21 @@ public static class IncomingMessages
         };
     }
 
+    private static Words MissingForListening(IncomingLacks lack, DirectionsView view)
+    {
+        var callAppName = view.Incoming.CallApp.Choice?.DisplayName ?? "The chosen call app";
+        return lack switch
+        {
+            IncomingLacks.CallAppCaptureFailed => new Words(
+                $"TranslationPortal could not capture sound from {callAppName}.",
+                "Check that the call app is running and playing sound in shared mode, then turn Listening off and on again."),
+            IncomingLacks.EngineLanguage => new Words(
+                "The selected engine does not offer the incoming profile's call language.",
+                "Select an engine that offers that language, or change the profile in Profiles."),
+            _ => Missing(lack, view),
+        };
+    }
+
     private static JsonObject CallApp(CallAppView callApp) => new()
     {
         ["path"] = callApp.Choice?.Path,
@@ -144,6 +182,7 @@ public static class IncomingMessages
         ["minMaximumMilliseconds"] = SettingsRules.MinIncomingMaximumMilliseconds,
         ["maxMaximumMilliseconds"] = SettingsRules.MaxIncomingMaximumMilliseconds,
         ["minVoiceVolume"] = SettingsRules.MinIncomingVoiceVolume,
+        ["listening"] = settings.Listening,
     };
 
     private static JsonArray Lacks(IncomingLacks lacks) =>

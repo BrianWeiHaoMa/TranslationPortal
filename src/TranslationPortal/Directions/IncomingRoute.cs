@@ -51,7 +51,10 @@ public sealed partial class DirectionsPart
                 saved.IncomingMaximumMilliseconds,
                 saved.IncomingLagLimitMilliseconds,
                 saved.Listening),
-            incomingSpeechDetectionFailure);
+            incomingSpeechDetectionFailure,
+            listeningActive,
+            preparingRoute is { ListeningRequested: true },
+            ListeningLacksNow(facts));
     }
 
     private IntentAnswer OnIncomingIntent(Intent intent)
@@ -99,6 +102,7 @@ public sealed partial class DirectionsPart
             incomingSetback = null;
             EnterIncomingOff();
             PlayIncomingModeSound(on: false);
+            ReconsiderListening();
         }
 
         Publish();
@@ -122,18 +126,35 @@ public sealed partial class DirectionsPart
         }
 
         var openedAt = clock.Now;
-        var lease = router!.OpenCallAppCapture();
-        if (lease is null)
+        var reusingLease = listeningActive && callAppCapture is not null && callAppCapture.Choice == callApp;
+        CallAppCapture? lease;
+        if (reusingLease)
         {
-            var latestLacks = IncomingNeeds.Lacks(IncomingFactsNow());
-            RefuseIncomingSwitch(latestLacks != IncomingLacks.None ? latestLacks : IncomingLacks.CallAppCaptureFailed);
-            Publish();
-            return;
+            // Keep the already-open healthy capture across the Listening -> Incoming handoff so a refused switch never
+            // destroys a working listening stream (G21), while abandoning any unvoiced listening utterances (G18, G25).
+            lease = callAppCapture;
+            ExitListening(clearFailedPreparation: false, closeCapture: false);
+            callAppAcceptFrom = openedAt;
+        }
+        else
+        {
+            lease = router!.OpenCallAppCapture();
+            if (lease is null)
+            {
+                var latestLacks = IncomingNeeds.Lacks(IncomingFactsNow());
+                RefuseIncomingSwitch(latestLacks != IncomingLacks.None ? latestLacks : IncomingLacks.CallAppCaptureFailed);
+                Publish();
+                return;
+            }
+
+            callAppAcceptFrom = null;
         }
 
         callAppCapture = lease;
         incomingSetback = null;
+        listeningCaptureFailed = false;
         incomingOn = true;
+        listeningUnlocked = true;
         ResetIncomingSpeechDetection();
         incomingStamps.Reset();
         RememberIncomingStamp(openedAt);
@@ -162,10 +183,11 @@ public sealed partial class DirectionsPart
         PlayWarningSound();
     }
 
-    private void CheckIncomingPrerequisites(bool hadCaptureBeforeChoice = false)
+    private void CheckIncomingPrerequisites(bool hadCaptureBeforeChoice = false, IEngine? preparedSelection = null)
     {
         if (!incomingOn)
         {
+            ReconsiderListening(hadCaptureBeforeChoice, preparedSelection: preparedSelection);
             return;
         }
 
@@ -176,6 +198,7 @@ public sealed partial class DirectionsPart
             incomingSetback = new IncomingSetback(Refused: false, lacks);
             EnterIncomingOff();
             PlayWarningSound();
+            ReconsiderListening();
             return;
         }
 
@@ -196,6 +219,7 @@ public sealed partial class DirectionsPart
                 incomingSetback = new IncomingSetback(
                     Refused: false,
                     latestLacks != IncomingLacks.None ? latestLacks : IncomingLacks.CallAppCaptureFailed);
+                listeningCaptureFailed = IncomingNeeds.ListeningLacks(IncomingFactsNow()) == IncomingLacks.None;
                 EnterIncomingOff();
                 PlayWarningSound();
                 return;
@@ -212,10 +236,16 @@ public sealed partial class DirectionsPart
 
     private bool TakeCallAppChoice(SettingsDocument? before, SettingsDocument handed)
     {
+        if (before is not null && handed.Listening && !before.Listening)
+        {
+            listeningCaptureFailed = false;
+        }
+
         if (before is not null && handed.CallApp != before.CallApp)
         {
             callAppRelocationSaveFailure = null;
             relocationInFlight = null;
+            listeningCaptureFailed = false;
             if (incomingSetback is { Lacked: IncomingLacks.CallAppCaptureFailed })
             {
                 incomingSetback = null;
@@ -268,6 +298,7 @@ public sealed partial class DirectionsPart
         }
 
         callAppState = report.State;
+        listeningCaptureFailed = false;
         if (!incomingOn && incomingSetback is { Refused: false, Lacked: IncomingLacks.CallAppCaptureFailed })
         {
             if (report.State == CallAppState.NotRunning)
@@ -290,6 +321,14 @@ public sealed partial class DirectionsPart
             return;
         }
 
+        if (listeningActive)
+        {
+            listeningCaptureFailed = IncomingNeeds.ListeningLacks(IncomingFactsNow()) == IncomingLacks.None;
+            ExitListening(clearFailedPreparation: true);
+            Publish();
+            return;
+        }
+
         CloseCallAppCapture();
         if (!incomingOn)
         {
@@ -297,11 +336,13 @@ public sealed partial class DirectionsPart
         }
 
         var lacks = IncomingNeeds.Lacks(IncomingFactsNow());
+        listeningCaptureFailed = IncomingNeeds.ListeningLacks(IncomingFactsNow()) == IncomingLacks.None;
         incomingSetback = new IncomingSetback(
             Refused: false,
             lacks != IncomingLacks.None ? lacks : IncomingLacks.CallAppCaptureFailed);
         EnterIncomingOff();
         PlayWarningSound();
+        ReconsiderListening();
         Publish();
     }
 
@@ -338,9 +379,10 @@ public sealed partial class DirectionsPart
 
     private void OnCallAppBlock(CapturedBlock block)
     {
-        if (!incomingOn
+        if ((!incomingOn && !listeningActive)
             || callAppCapture is null
             || block.CallAppStream != callAppCapture.Stream
+            || (callAppAcceptFrom is { } acceptFrom && block.First < acceptFrom)
             || incomingSpeechDetectionFailure is not null)
         {
             return;
@@ -369,7 +411,7 @@ public sealed partial class DirectionsPart
                 return false;
             }
 
-            detectedIncomingSpeech = incoming.BeginDetected(started.At, stamp);
+            detectedIncomingSpeech = incoming.BeginDetected(started.At, stamp, listeningOnly: !incomingOn);
         }
         else if (boundary is SpeechEnded ended && detectedIncomingSpeech is { } active)
         {
@@ -407,6 +449,7 @@ public sealed partial class DirectionsPart
     {
         var lease = callAppCapture;
         callAppCapture = null;
+        callAppAcceptFrom = null;
         lease?.Dispose();
     }
 

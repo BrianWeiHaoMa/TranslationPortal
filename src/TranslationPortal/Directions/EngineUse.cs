@@ -82,7 +82,7 @@ public sealed partial class DirectionsPart
                 continue;
             }
 
-            if (until is not { } || (incomingOn && incomingSpeechDetectionFailure is null))
+            if (until is not { } || ((incomingOn || listeningActive) && incomingSpeechDetectionFailure is null))
             {
                 inUse.Add(utterance.Engine.Name);
             }
