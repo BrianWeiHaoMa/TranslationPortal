@@ -1,0 +1,166 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Audio;
+using TranslationPortal.Directions;
+using TranslationPortal.Settings;
+
+namespace TranslationPortal.Window;
+
+/// <summary>
+/// The incoming direction's view state and missing-prerequisite words, beside <see cref="WindowMessages"/> (Composition
+/// Window, G13, G14, G15, G21, G31, P2).
+/// </summary>
+public static class IncomingMessages
+{
+    private static readonly (IncomingLacks Value, string Name, string? Restored)[] LackEntries =
+    [
+        (IncomingLacks.CallAppNotChosen, "call-app-not-chosen", "No call app was chosen; one is chosen now."),
+        (IncomingLacks.CallAppNotRunning, "call-app-not-running", "The chosen call app was not running; it is running now."),
+        (IncomingLacks.CallAppStartedTranslationPortal, "call-app-started-translation-portal", "The chosen call app had started TranslationPortal; another call app is ready now."),
+        (IncomingLacks.CallAppCaptureFailed, "call-app-capture-failed", null),
+        (IncomingLacks.Headphones, "headphones", "Your headphones were missing; they are there now."),
+        (IncomingLacks.Profile, "profile", "A profile was missing; it is there now."),
+        (IncomingLacks.EngineNotReady, "engine-not-ready", "A ready engine was missing; it is there now."),
+        (IncomingLacks.EngineLanguage, "engine-language", "An engine offering both of the profile's languages was missing; it is there now."),
+    ];
+
+    /// <summary>The incoming direction's whole view state as the page is sent it.</summary>
+    internal static JsonObject Incoming(DirectionsView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        var incoming = view.Incoming;
+        return new JsonObject
+        {
+            ["on"] = incoming.On,
+            ["pending"] = incoming.Pending,
+            ["lacks"] = Lacks(incoming.Lacks),
+            ["setback"] = incoming.Setback is { } setback
+                ? new JsonObject
+                {
+                    ["refused"] = setback.Refused,
+                    ["lacked"] = Lacks(setback.Lacked),
+                    ["title"] = SetbackTitle(setback),
+                    ["items"] = LackItems(For(setback, view)),
+                }
+                : null,
+            ["callApp"] = CallApp(incoming.CallApp),
+            ["settings"] = Settings(incoming.Settings),
+            ["speechDetectionFailure"] = incoming.SpeechDetectionFailure,
+        };
+    }
+
+    /// <summary>
+    /// The words for an incoming setback, in one fixed order, as things stand in <paramref name="view"/>: each thing
+    /// that lacked then and each thing incoming lacks now (G21).
+    /// </summary>
+    public static IEnumerable<(IncomingLacks Lack, Words Words)> For(IncomingSetback setback, DirectionsView view)
+    {
+        ArgumentNullException.ThrowIfNull(setback);
+        ArgumentNullException.ThrowIfNull(view);
+        var now = view.Incoming.Lacks;
+        var combined = setback.Lacked | now;
+        foreach (var (lack, _, restored) in LackEntries)
+        {
+            if (!combined.HasFlag(lack))
+            {
+                continue;
+            }
+
+            if (now.HasFlag(lack))
+            {
+                yield return (lack, Missing(lack, view));
+            }
+            else if (restored is null)
+            {
+                // Capture open failure is only re-tested when turning Incoming on again.
+                var failed = Missing(lack, view);
+                yield return (lack, now == IncomingLacks.None
+                    ? failed
+                    : failed with { Remedy = "Once nothing else is missing, check that the call app is playing sound in shared mode and turn Incoming on again." });
+            }
+            else
+            {
+                yield return (lack, new Words(
+                    restored,
+                    now == IncomingLacks.None ? "Turn Incoming on again." : "Once nothing else is missing, turn Incoming on again."));
+            }
+        }
+    }
+
+    internal static Words Missing(IncomingLacks lack, DirectionsView view)
+    {
+        var callAppName = view.Incoming.CallApp.Choice?.DisplayName ?? "The chosen call app";
+        return lack switch
+        {
+            IncomingLacks.CallAppNotChosen => new Words(
+                "No call app is chosen.",
+                "Choose a running call app in Incoming."),
+            IncomingLacks.CallAppNotRunning => new Words(
+                $"{callAppName} is not running.",
+                "Start the call app, or choose another running program in Incoming."),
+            IncomingLacks.CallAppStartedTranslationPortal => new Words(
+                $"{callAppName} started TranslationPortal and cannot be captured.",
+                "Start TranslationPortal outside that program, or choose another running call app in Incoming."),
+            IncomingLacks.CallAppCaptureFailed => new Words(
+                $"TranslationPortal could not capture sound from {callAppName}.",
+                "Check that the call app is running and playing sound in shared mode, then turn Incoming on again."),
+            IncomingLacks.Headphones => LackWords.Missing(OutgoingLacks.Headphones, view),
+            IncomingLacks.Profile => new Words(
+                "No profile is selected for the incoming direction.",
+                "Create a profile, or select one in Profiles."),
+            IncomingLacks.EngineNotReady => LackWords.Missing(OutgoingLacks.EngineNotReady, view),
+            IncomingLacks.EngineLanguage => LackWords.Missing(OutgoingLacks.EngineLanguage, view),
+            _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "Not one lack."),
+        };
+    }
+
+    private static JsonObject CallApp(CallAppView callApp) => new()
+    {
+        ["path"] = callApp.Choice?.Path,
+        ["name"] = callApp.Choice?.DisplayName,
+        ["state"] = callApp.State switch
+        {
+            CallAppState.Present => "present",
+            CallAppState.NotRunning => "not-running",
+            CallAppState.StartedTranslationPortal => "started-translation-portal",
+            _ => null,
+        },
+        ["options"] = new JsonArray([.. callApp.Options.Select(option => (JsonNode)new JsonObject
+        {
+            ["path"] = option.Path,
+            ["name"] = option.DisplayName,
+        })]),
+        ["relocationSaveFailure"] = callApp.RelocationSaveFailure,
+    };
+
+    private static JsonObject Settings(IncomingSettingsView settings) => new()
+    {
+        ["voiceVolume"] = settings.VoiceVolume,
+        ["pauseMilliseconds"] = settings.PauseMilliseconds,
+        ["maximumMilliseconds"] = settings.MaximumMilliseconds,
+        ["lagLimitMilliseconds"] = settings.LagLimitMilliseconds,
+        ["lagLimitChoicesMilliseconds"] = new JsonArray([.. SettingsRules.IncomingLagLimitChoicesMilliseconds.Select(choice => (JsonNode)choice)]),
+        ["minPauseMilliseconds"] = SettingsRules.MinIncomingPauseMilliseconds,
+        ["maxPauseMilliseconds"] = SettingsRules.MaxIncomingPauseMilliseconds,
+        ["minMaximumMilliseconds"] = SettingsRules.MinIncomingMaximumMilliseconds,
+        ["maxMaximumMilliseconds"] = SettingsRules.MaxIncomingMaximumMilliseconds,
+        ["minVoiceVolume"] = SettingsRules.MinIncomingVoiceVolume,
+    };
+
+    private static JsonArray Lacks(IncomingLacks lacks) =>
+        new([.. LackEntries.Where(entry => lacks.HasFlag(entry.Value)).Select(entry => (JsonNode)JsonValue.Create(entry.Name))]);
+
+    private static string LackName(IncomingLacks lack) => LackEntries.First(entry => entry.Value == lack).Name;
+
+    private static JsonArray LackItems(IEnumerable<(IncomingLacks Lack, Words Words)> items) =>
+        new([.. items.Select(item => (JsonNode)new JsonObject
+        {
+            ["lack"] = LackName(item.Lack),
+            ["says"] = item.Words.Says,
+            ["remedy"] = item.Words.Remedy,
+            ["address"] = item.Words.Address,
+        })]);
+
+    private static string SetbackTitle(IncomingSetback setback) => setback.Refused
+        ? "Incoming refused · nothing changed"
+        : "Incoming turned off · call app sound plays unchanged";
+}

@@ -1,0 +1,34 @@
+.incoming-view { min-height: 0; overflow-y: auto; padding: 2px 2px 12px; }
+.incoming-view h1 { margin: 0 0 4px; font-size: 20px; }
+.incoming-edit-note { margin: 0 0 14px; color: var(--text-2); font-size: 13px; }
+.incoming-cards { display: grid; gap: 10px; }
+.incoming-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.incoming-card h2 { margin: 0; font-size: 15px; }
+.incoming-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 12rem);
+  align-items: center;
+  gap: 10px;
+}
+.incoming-setting span, .incoming-hint { color: var(--text-2); font-size: 13px; }
+.incoming-setting :is(input, select) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 9px;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+.incoming-setting :is(input, select):focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; }
+.incoming-status { color: var(--text-2); font-size: 13px; }
+.incoming-status.is-missing { color: var(--red); }

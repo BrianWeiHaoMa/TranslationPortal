@@ -58,8 +58,8 @@ public sealed partial class ThemePageTests
     public void Every_view_takes_each_themes_text_and_surface_colours()
     {
         // Each view's heading, and the surface its cards sit on.
-        string[] views = ["outgoing-view", "audio-devices-view", "engines-view", "profiles-view", "hotkeys-view", "voices-view", "general-view"];
-        string[] surfaces = ["#session-view", ".outgoing-card", ".device-card", ".engine-card", ".profile-card", ".hotkeys-card", ".voice-language", ".general-card", ".side-card"];
+        string[] views = ["outgoing-view", "incoming-view", "audio-devices-view", "engines-view", "profiles-view", "hotkeys-view", "voices-view", "general-view"];
+        string[] surfaces = ["#session-view", ".outgoing-card", ".incoming-card", ".device-card", ".engine-card", ".profile-card", ".hotkeys-card", ".voice-language", ".general-card", ".side-card"];
         var readings = new Dictionary<string, PageRun>();
         foreach (var (choice, name) in new[] { (ThemeChoice.Light, "light"), (ThemeChoice.Dark, "dark") })
         {

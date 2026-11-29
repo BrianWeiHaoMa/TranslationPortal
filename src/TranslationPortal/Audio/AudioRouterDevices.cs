@@ -18,6 +18,19 @@ public sealed partial class AudioRouter
         }
     }
 
+    /// <summary>Resolves a new call-app choice by path against what Windows lists as selectable now, while Audio still owns its edge.</summary>
+    internal CallAppChoice? FindListedCallApp(string path)
+    {
+        lock (deviceGate)
+        {
+            // Process-list delivery can lag an exit. A save validates against a fresh process snapshot.
+            return IsShutDown()
+                ? null
+                : CallAppProcesses.Selectable(edge.RunningProcesses(), edge.CurrentProcessId)
+                    .FirstOrDefault(choice => string.Equals(choice.Path, path, StringComparison.OrdinalIgnoreCase));
+        }
+    }
+
     // Publish after reconciling streams, so a synchronous failure at startup cannot drain this callback.
     private void ReportDeviceOptions(AudioDeviceOptions next)
     {

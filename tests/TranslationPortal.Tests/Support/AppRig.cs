@@ -241,6 +241,10 @@ public sealed class AppRig : IDisposable
             {
                 WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
             }
+            else if (intent.Intent is { Name: Intent.IncomingModeName } incomingMode && incomingMode.Arguments.GetValueOrDefault("mode") == "on")
+            {
+                WaitForView(view => !(bool)view["incoming"]!["pending"]! && ((bool)view["incoming"]!["on"]! || view["incoming"]!["setback"] is not null));
+            }
             else if (intent.Intent is { Name: Intent.StartHeadphoneTestName })
             {
                 WaitForView(view => (bool)view["headphoneTest"]!["awaitingHold"]! || (bool)view["headphoneTest"]!["awaitingSpeech"]!);
@@ -274,6 +278,13 @@ public sealed class AppRig : IDisposable
         return Messages(WindowMessages.AnswerType).Single(answer => (long)answer["id"]! == id);
     }
 
+    /// <summary>The page asks to switch the incoming direction on or off, as intent <paramref name="id"/>; returns the answer message sent.</summary>
+    public JsonObject PageAsksIncoming(string mode, long id = 1)
+    {
+        PageSays($$$"""{"type":"intent","id":{{{id}}},"name":"incoming-mode","arguments":{"mode":"{{{mode}}}"}}""");
+        return Messages(WindowMessages.AnswerType).Single(answer => (long)answer["id"]! == id);
+    }
+
     /// <summary>The key's make and break at the keyboard edge, each with an instant of its own.</summary>
     public void Tap(KeyboardKey key)
     {
@@ -282,6 +293,10 @@ public sealed class AppRig : IDisposable
             && Settings.Current.Hotkeys.GetValueOrDefault(HotkeyAction.PassThrough) == HotkeysRig.Key(key)
             && Mode != "translating"
             && ((JsonArray)View["outgoing"]!["translatingLacks"]!).Count == 0;
+        var waitForIncoming = CanWaitForAutomaticPreparation()
+            && Settings.Current.Hotkeys.GetValueOrDefault(HotkeyAction.Incoming) == HotkeysRig.Key(key)
+            && !(bool)View["incoming"]!["on"]!
+            && ((JsonArray)View["incoming"]!["lacks"]!).Count == 0;
         Clock.Advance(TimeSpan.FromMilliseconds(10));
         Keyboard.Down(key);
         Clock.Advance(TimeSpan.FromMilliseconds(10));
@@ -290,6 +305,11 @@ public sealed class AppRig : IDisposable
         if (waitForTranslating)
         {
             WaitForView(view => (string?)view["outgoing"]!["mode"] == "translating");
+        }
+
+        if (waitForIncoming)
+        {
+            WaitForView(view => !(bool)view["incoming"]!["pending"]! && ((bool)view["incoming"]!["on"]! || view["incoming"]!["setback"] is not null));
         }
     }
 

@@ -23,6 +23,7 @@ internal sealed class SettingsIntents : IDisposable
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
             ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+            ["choose-call-app"] = intent => ChooseCallApp(intent, audio, settings, directions),
             ["choose-engine"] = intent => ChooseEngine(intent, settings),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
@@ -118,6 +119,30 @@ internal sealed class SettingsIntents : IDisposable
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
     }
 
+    private static IntentAnswer ChooseCallApp(
+        Intent intent, AudioRouter audio, SettingsStore settings, DirectionsPart directions)
+    {
+        if (intent.Arguments.Count != 1 || !intent.Arguments.TryGetValue("path", out var path) || string.IsNullOrWhiteSpace(path))
+        {
+            return IntentAnswer.No("Choose a running call app from the list. The change was not saved.");
+        }
+
+        // Only the executable path comes from the page. Validate it against a fresh running-process snapshot (P2).
+        if (audio.FindListedCallApp(path) is not { } choice)
+        {
+            return IntentAnswer.No("That program is no longer running. The change was not saved.");
+        }
+
+        var result = settings.ChooseCallApp(choice);
+        if (!result.IsSaved)
+        {
+            return IntentAnswer.No(result.Reason!);
+        }
+
+        directions.Drained().GetAwaiter().GetResult();
+        return IntentAnswer.Yes;
+    }
+
     private IntentAnswer Export(string path)
     {
         var result = settings.Export(path);
@@ -202,6 +227,10 @@ internal sealed class SettingsIntents : IDisposable
         Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);
         Register<int>("set-recent-conversation-length", "Recent conversation length", TryNonNegativeInteger, settings.SetRecentConversationLength);
         Register<bool>("set-mode-sounds-silenced", "Silencing the mode sounds", TryBoolean, settings.SetModeSoundsSilenced);
+        Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
+        Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);
+        Register<int>("set-incoming-maximum", "Incoming maximum utterance length", TryNonNegativeInteger, settings.SetIncomingMaximumMilliseconds);
+        Register<int?>("set-incoming-lag-limit", "Incoming lag limit", TryLagLimit, settings.SetIncomingLagLimitMilliseconds);
 
         void Register<T>(string name, string label, TrySettingValue<T> parse, Func<T, SettingsResult> save) =>
             handlers.Add(name, intent => SaveAndApplySetting(intent, label, parse, save, directions));

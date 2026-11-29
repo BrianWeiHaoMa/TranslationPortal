@@ -397,7 +397,15 @@ public sealed record PageRun(
     public List<string> ModesPressed() =>
         Regex.Matches(Dom, "<button[^>]*>")
             .Select(tag => tag.Value)
-            .Where(tag => tag.Contains("aria-pressed=\"true\"", StringComparison.Ordinal))
+            .Where(tag => tag.Contains("data-mode=", StringComparison.Ordinal) && tag.Contains("aria-pressed=\"true\"", StringComparison.Ordinal))
             .Select(tag => Regex.Match(tag, "data-mode=\"([^\"]+)\"").Groups[1].Value)
+            .ToList();
+
+    /// <summary>The incoming modes the incoming switch buttons show pressed.</summary>
+    public List<string> IncomingModesPressed() =>
+        Regex.Matches(Dom, "<button[^>]*>")
+            .Select(tag => tag.Value)
+            .Where(tag => tag.Contains("data-incoming=", StringComparison.Ordinal) && tag.Contains("aria-pressed=\"true\"", StringComparison.Ordinal))
+            .Select(tag => Regex.Match(tag, "data-incoming=\"([^\"]+)\"").Groups[1].Value)
             .ToList();
 }

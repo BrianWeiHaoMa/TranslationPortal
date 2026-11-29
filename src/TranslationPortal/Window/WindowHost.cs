@@ -159,7 +159,14 @@ public sealed class WindowHost : IDirectionsListener
         // Read on the window thread, so each view carries the theme in effect when it reaches the page (the G32 entry).
         toWindowThread(() =>
         {
+            var previousRelocationFailure = viewSent?.Incoming.CallApp.RelocationSaveFailure;
             viewSent = view;
+            if (!string.Equals(previousRelocationFailure, view.Incoming.CallApp.RelocationSaveFailure, StringComparison.Ordinal))
+            {
+                // Send save feedback before the view so the page already holds the failure when it observes the view.
+                SendSaveFeedback();
+            }
+
             SendIfLoaded(ViewMessage(view));
         });
     }
@@ -189,7 +196,7 @@ public sealed class WindowHost : IDirectionsListener
 
     private void PageHasLoaded()
     {
-        if (saveRefusals.Count > 0 || saveConfirmation is not null)
+        if (saveRefusals.Count > 0 || saveConfirmation is not null || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
         {
             SendSaveFeedback();
         }
@@ -317,7 +324,12 @@ public sealed class WindowHost : IDirectionsListener
         SendSaveFeedback();
     }
 
-    private void SendSaveFeedback() => SendIfLoaded(WindowMessages.SaveFeedback(saveRefusals.Values, saveConfirmation));
+    private void SendSaveFeedback()
+    {
+        var relocationFailure = viewSent?.Incoming.CallApp.RelocationSaveFailure;
+        var refusals = relocationFailure is null ? (IEnumerable<string>)saveRefusals.Values : saveRefusals.Values.Append(relocationFailure);
+        SendIfLoaded(WindowMessages.SaveFeedback(refusals, saveConfirmation));
+    }
 
     private void AskForKeyChange(long id, Intent intent, long generation, GeminiKeyIntents? gemini)
     {

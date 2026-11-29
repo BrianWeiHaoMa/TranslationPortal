@@ -216,6 +216,10 @@ public sealed partial class DirectionsPart
         {
             callAppRelocationSaveFailure = null;
             relocationInFlight = null;
+            if (incomingSetback is { Lacked: IncomingLacks.CallAppCaptureFailed })
+            {
+                incomingSetback = null;
+            }
         }
 
         if (callAppHanded && handed.CallApp == callApp)

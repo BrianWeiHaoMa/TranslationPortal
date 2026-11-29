@@ -54,6 +54,7 @@
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
   const outgoingSettings = makeOutgoingSettingsView(postIntent);
+  const incoming = makeIncomingView(postIntent, showSetback);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent);
@@ -211,7 +212,8 @@
     detectionFailure.textContent = outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
       : '';
-    setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden;
+    incoming.show(view);
+    setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden && !incoming.hasVisibleSetback();
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
@@ -234,10 +236,10 @@
   }
 
   function showAnswer(answer) {
-    if (general.exportAnswered(answer) || general.importAnswered(answer)) {
+    if (general.exportAnswered(answer) || general.importAnswered(answer) || incoming.modeAnswered(answer)) {
       return;
     }
-    if (profiles.answer(answer) || outgoingSettings.answer(answer) || general.answer(answer)) {
+    if (profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
       if (!answer.accepted) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }

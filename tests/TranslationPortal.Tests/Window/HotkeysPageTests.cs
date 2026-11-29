@@ -139,19 +139,53 @@ public sealed class HotkeysPageTests
     }
 
     [Fact]
-    public void Incoming_hotkey_intents_remain_refused_while_its_label_is_known_for_comparison()
+    public void Incoming_hotkey_is_listed_assigned_refused_on_conflict_cleared_and_five_mode_sounds_are_named()
     {
         using var app = new AppRig();
         app.PageLoaded();
 
         Assert.Equal("incoming", TranslationPortal.Window.HotkeyMessages.Label(HotkeyAction.Incoming));
         Assert.Equal("Incoming", TranslationPortal.Window.HotkeyMessages.Capitalized(HotkeyAction.Incoming));
-        Assert.DoesNotContain(Latest(app)["rows"]!.AsArray(), row => (string?)row!["hotkey"] == "incoming");
+        Assert.Contains(Latest(app)["rows"]!.AsArray(), row => (string?)row!["hotkey"] == "incoming" && (bool)row["clearable"]!);
 
-        var assign = Ask(app, "assign-hotkey", 1, new() { ["hotkey"] = "incoming" });
-        var clear = Ask(app, "clear-hotkey", 2, new() { ["hotkey"] = "incoming" });
-        Assert.False((bool)assign["accepted"]!);
-        Assert.False((bool)clear["accepted"]!);
-        Assert.Null(Latest(app)["waiting"]);
+        var initial = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
+        Assert.Equal("Not assigned", initial.TextOf("incoming-hotkey-words"));
+        Assert.True(initial.IsHidden("clear-incoming-hotkey"));
+        Assert.False(initial.IsDisabled("assign-incoming-hotkey"));
+        var hint = initial.TextOf("mode-sounds-hint");
+        Assert.Contains("five", hint, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("incoming", hint, StringComparison.OrdinalIgnoreCase);
+
+        // Duplicate with pass-through (F9) is refused and leaves Incoming unassigned (G11).
+        Assert.True(Assign(app, "incoming", id: 1));
+        var conflict = PressForAssignment(app, KeyboardKey.F9);
+        Assert.False((bool)conflict["feedback"]!["accepted"]!);
+        Assert.Null(Words(conflict, "incoming"));
+
+        // Unique key assigns Incoming and reveals Clear.
+        Assert.True(Assign(app, "incoming", id: 2));
+        var assigned = PressForAssignment(app, KeyboardKey.F7);
+        Assert.True((bool)assigned["feedback"]!["accepted"]!);
+        Assert.Equal("Key 41", Words(assigned, "incoming"));
+        var shownAssigned = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
+        Assert.Equal("Key 41", shownAssigned.TextOf("incoming-hotkey-words"));
+        Assert.False(shownAssigned.IsHidden("clear-incoming-hotkey"));
+
+        // Clearing returns Incoming to unassigned.
+        var clearing = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys), Click("clear-incoming-hotkey")]);
+        var clearIntent = Assert.Single(Intents(clearing));
+        Assert.Equal("clear-hotkey", (string?)clearIntent["name"]);
+        Assert.Equal("incoming", (string?)clearIntent["arguments"]!["hotkey"]);
+        app.PageSays(new JsonObject
+        {
+            ["type"] = "intent",
+            ["id"] = 3,
+            ["name"] = "clear-hotkey",
+            ["arguments"] = new JsonObject { ["hotkey"] = "incoming" },
+        }.ToJsonString());
+        Assert.Null(Words(Latest(app), "incoming"));
+        var shownCleared = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
+        Assert.Equal("Not assigned", shownCleared.TextOf("incoming-hotkey-words"));
+        Assert.True(shownCleared.IsHidden("clear-incoming-hotkey"));
     }
 }

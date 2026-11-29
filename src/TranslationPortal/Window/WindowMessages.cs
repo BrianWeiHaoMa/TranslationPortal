@@ -138,6 +138,7 @@ public static class WindowMessages
             },
             ["profiles"] = Profiles(view.Profiles),
             ["voices"] = VoiceMessages.Voices(view),
+            ["incoming"] = IncomingMessages.Incoming(view),
         };
         return message.ToJsonString();
     }
@@ -250,13 +251,13 @@ public static class WindowMessages
         return message.ToJsonString();
     }
 
-    internal static string SaveFeedback(IReadOnlyCollection<string> refusals, string? confirmation)
+    internal static string SaveFeedback(IEnumerable<string> refusals, string? confirmation)
     {
-        var words = refusals.Distinct(StringComparer.Ordinal);
+        var words = refusals.Distinct(StringComparer.Ordinal).ToList();
         return new JsonObject
         {
             ["type"] = SaveFeedbackType,
-            ["accepted"] = refusals.Count == 0,
+            ["accepted"] = words.Count == 0,
             ["text"] = string.Join("\n", confirmation is null ? words : words.Append(confirmation)),
         }.ToJsonString();
     }

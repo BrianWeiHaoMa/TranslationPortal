@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="engines.css">
 <link rel="stylesheet" href="profiles.css">
 <link rel="stylesheet" href="outgoing.css">
+<link rel="stylesheet" href="incoming.css">
 <link rel="stylesheet" href="general.css">
 <link rel="stylesheet" href="hotkeys.css">
 <link rel="stylesheet" href="voices.css">
@@ -27,6 +28,13 @@
         <button type="button" class="seg seg-translate" data-mode="translating" aria-pressed="false" disabled>Translating</button>
       </div>
     </div>
+    <div class="status-group">
+      <span class="status-label">Incoming <span class="now" id="incoming-now"></span></span>
+      <div class="segmented incoming-mode" role="group" aria-label="Incoming direction">
+        <button type="button" class="seg seg-off" id="incoming-off" data-incoming="off" aria-pressed="false" disabled>Off</button>
+        <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
+      </div>
+    </div>
     <div class="spacer"></div>
     <div class="status-group profile-summary">
       <span class="status-label">Profile</span>
@@ -41,6 +49,7 @@
     <nav class="view-nav" aria-label="Views">
       <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
       <button type="button" class="button" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
+      <button type="button" class="button" id="nav-incoming" data-view="incoming-view" aria-controls="incoming-view">Incoming</button>
       <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
       <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
       <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
@@ -53,10 +62,12 @@
       <span>Capturing</span>
       <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
     </div>
-    <div class="setbacks" id="setbacks" role="region" aria-label="Outgoing problems" tabindex="0" hidden>
+    <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" tabindex="0" hidden>
       <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
+      <section class="refusal" id="incoming-refusal" role="alert" hidden><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></section>
       <section class="refusal" id="headphone-test-refusal" role="alert" hidden><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></section>
       <p class="refusal" id="speech-detection-failure" role="alert" hidden></p>
+      <p class="refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
     </div>
     <p class="own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
     <p class="note" id="note" hidden></p>
@@ -124,6 +135,49 @@
               </select>
             </div>
             <p class="outgoing-hint" id="outgoing-lag-hint">With a limit, a translation that would start later than this after its utterance ends (when you release the push-to-talk key, or when Open mic detects the pause) is skipped and marked Not voiced. A change applies from your next utterance. It does not make translating faster.</p>
+          </section>
+        </div>
+      </section>
+      <section class="incoming-view" id="incoming-view" data-panel="incoming-view" aria-labelledby="incoming-title" hidden>
+        <h1 id="incoming-title">Incoming</h1>
+        <p class="incoming-edit-note">To save a number, press Enter or leave the field.</p>
+        <div class="incoming-cards">
+          <section class="incoming-card" aria-labelledby="call-app-title">
+            <h2 id="call-app-title">Call app</h2>
+            <div class="incoming-setting">
+              <label for="call-app-choice">Running program</label>
+              <select id="call-app-choice" aria-describedby="call-app-status call-app-unchanged-note" disabled>
+                <option value="" disabled selected>Waiting for programs…</option>
+              </select>
+            </div>
+            <p class="incoming-status" id="call-app-status"></p>
+            <p class="incoming-hint" id="call-app-unchanged-note">The call app's own sound always plays unchanged. TranslationPortal never changes any program's volume or mute.</p>
+          </section>
+          <section class="incoming-card" aria-labelledby="incoming-capture-title">
+            <h2 id="incoming-capture-title">Speech detection</h2>
+            <div class="incoming-setting">
+              <label for="incoming-pause">Pause length <span>(seconds)</span></label>
+              <input type="number" id="incoming-pause" step="0.001" aria-describedby="incoming-timing-hint" disabled>
+            </div>
+            <div class="incoming-setting">
+              <label for="incoming-maximum">Maximum utterance length <span>(seconds)</span></label>
+              <input type="number" id="incoming-maximum" step="0.001" aria-describedby="incoming-timing-hint" disabled>
+            </div>
+            <p class="incoming-hint" id="incoming-timing-hint">Incoming speech ends an utterance at a pause or at the maximum length.</p>
+          </section>
+          <section class="incoming-card" aria-labelledby="incoming-sound-title">
+            <h2 id="incoming-sound-title">Sound in headphones</h2>
+            <div class="incoming-setting">
+              <label for="incoming-voice-volume">Translated voice <span>(%)</span></label>
+              <input type="number" id="incoming-voice-volume" max="100" step="any" disabled>
+            </div>
+            <div class="incoming-setting">
+              <label for="incoming-lag-limit">Lag limit</label>
+              <select id="incoming-lag-limit" aria-describedby="incoming-lag-hint" disabled>
+                <option value="none">None</option>
+              </select>
+            </div>
+            <p class="incoming-hint" id="incoming-lag-hint">With a limit, an incoming translation that would start later than this after its utterance ends is skipped and marked Not voiced. A change applies from the next utterance. It does not make translating faster.</p>
           </section>
         </div>
       </section>
@@ -262,6 +316,14 @@
               <button type="button" class="button" id="clear-cancel-hotkey" aria-label="Clear the cancel hotkey" hidden disabled>Clear</button>
             </div>
           </li>
+          <li class="hotkey-row">
+            <div class="hotkey-text"><span class="hotkey-title">Incoming</span><span class="hotkeys-hint">Turns the incoming direction on or off.</span></div>
+            <div class="hotkey-keys">
+              <span class="hotkey-words" id="incoming-hotkey-words"></span>
+              <button type="button" class="button" id="assign-incoming-hotkey" data-hotkey="incoming" aria-label="Assign the incoming hotkey" disabled>Assign</button>
+              <button type="button" class="button" id="clear-incoming-hotkey" aria-label="Clear the incoming hotkey" hidden disabled>Clear</button>
+            </div>
+          </li>
           </ul>
           <div class="hotkey-waiting" id="hotkey-waiting" hidden>
             <p id="hotkey-waiting-text" role="status"></p>
@@ -272,7 +334,7 @@
         <section class="hotkeys-card" aria-labelledby="mode-sounds-title">
           <h2 id="mode-sounds-title">Mode sounds</h2>
           <label class="hotkeys-setting" for="mode-sounds-silenced"><input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" disabled> Silence the mode sounds</label>
-          <p class="hotkeys-hint" id="mode-sounds-hint">The sounds for entering translating, pass-through and off. The warning and the failure sound always play.</p>
+          <p class="hotkeys-hint" id="mode-sounds-hint">The five sounds for entering translating, pass-through and off, and for turning incoming on and off. The warning and the failure sound always play.</p>
         </section>
       </section>
       <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="voices-title" hidden>
@@ -341,6 +403,11 @@
           <p class="says" id="microphone-name"></p>
           <p class="capture-style-status" id="capture-style-status" role="status" hidden></p>
         </section>
+        <section class="side-card" id="incoming-summary" data-panel="session-view" aria-label="Incoming">
+          <h2>Incoming</h2>
+          <p class="says" id="incoming-summary-call-app"></p>
+          <p class="remedy" id="incoming-summary-status"></p>
+        </section>
         <section class="side-card" data-panel="session-view" aria-label="Recent conversation">
           <button type="button" class="button" id="empty-conversation" disabled>Empty recent conversation</button>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
@@ -354,6 +421,7 @@
 <script src="engines.js"></script>
 <script src="profiles.js"></script>
 <script src="outgoing.js"></script>
+<script src="incoming.js"></script>
 <script src="general.js"></script>
 <script src="hotkeys.js"></script>
 <script src="voices.js"></script>
