@@ -13,6 +13,7 @@ internal sealed class WindowsProcessSnapshot
 {
     private const uint SnapProcesses = 0x2;
     private const uint ProcessQueryLimitedInformation = 0x1000;
+    private const uint Synchronize = 0x0010_0000;
     private const uint WaitTimeout = 0x00000102;
 
     private readonly object versionGate = new();
@@ -77,7 +78,8 @@ internal sealed class WindowsProcessSnapshot
             return null;
         }
 
-        var handle = OpenProcess(ProcessQueryLimitedInformation, inheritHandle: false, (uint)identity.ProcessId);
+        // WaitForSingleObject requires SYNCHRONIZE alongside PROCESS_QUERY_LIMITED_INFORMATION.
+        var handle = OpenProcess(ProcessQueryLimitedInformation | Synchronize, inheritHandle: false, (uint)identity.ProcessId);
         if (handle.IsInvalid)
         {
             handle.Dispose();
