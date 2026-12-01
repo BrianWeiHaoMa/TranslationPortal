@@ -1,16 +1,35 @@
 'use strict';
 
-function makeAudioDevicesView(postIntent) {
+function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const test = document.getElementById('headphone-test');
   const feedback = document.getElementById('device-feedback');
+  const vmState = document.getElementById('audio-virtual-mic-state');
+  const vmPresentBox = document.getElementById('audio-virtual-mic-present-box');
+  const vmName = document.getElementById('audio-virtual-mic-name');
+  const vmStepName = document.getElementById('audio-virtual-mic-step-name');
+  const vmCopy = document.getElementById('copy-virtual-mic-name');
+  const vmCopyFeedback = document.getElementById('copy-virtual-mic-feedback');
+  const vmMissingBox = document.getElementById('audio-virtual-mic-missing-box');
+  const vmMissingSays = document.getElementById('audio-virtual-mic-missing-says');
+  const vmRemedy = document.getElementById('audio-virtual-mic-remedy');
+  const vmSteps = document.getElementById('audio-virtual-mic-steps');
+  const vmStepsDivider = document.getElementById('audio-virtual-mic-steps-divider');
   const microphone = chooser('microphone', 'Choose a microphone', 'No microphones found');
   const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found');
   let pending = null;
+  let currentVirtualMicName = '';
 
   function showFeedback(message, error = false) {
     feedback.hidden = !message;
     feedback.textContent = message;
     feedback.classList.toggle('is-error', error);
+  }
+
+  function showCopyFeedback(message, error = false, title = '') {
+    vmCopyFeedback.hidden = !message;
+    vmCopyFeedback.textContent = message;
+    vmCopyFeedback.title = title;
+    vmCopyFeedback.classList.toggle('is-error', error);
   }
 
   function disableWhilePending() {
@@ -31,6 +50,7 @@ function makeAudioDevicesView(postIntent) {
   function chooser(kind, emptyLabel, noOptionsLabel) {
     const select = document.getElementById(kind + '-choice');
     const status = document.getElementById(kind + '-status');
+    const missingHint = document.getElementById(kind + '-missing-hint');
     let selected = '';
     let hasOptions = false;
     let renderedOptions = '';
@@ -58,8 +78,9 @@ function makeAudioDevicesView(postIntent) {
           renderedOptions = listing;
         }
         select.value = selected;
-        status.textContent = missing ? 'Missing · check the connection or choose another device' : device.present ? 'Connected' : '';
-        status.classList.toggle('is-missing', missing);
+        status.textContent = missing ? 'Missing' : device.present ? 'Connected' : '';
+        status.className = 'state' + (missing ? ' bad is-missing' : device.present ? ' ok' : '');
+        missingHint.hidden = !missing;
       },
       disable(waiting) {
         select.disabled = waiting || !hasOptions;
@@ -81,12 +102,40 @@ function makeAudioDevicesView(postIntent) {
     });
   }
 
+  function showVirtualMicrophone(vm) {
+    const present = Boolean(vm && vm.present);
+    const displayName = (vm && (vm.name || vm.says)) || '';
+    currentVirtualMicName = present ? displayName : '';
+    vmState.textContent = present ? 'Installed' : 'Missing';
+    vmState.className = 'state ' + (present ? 'ok' : 'bad');
+    vmPresentBox.hidden = !present;
+    vmMissingBox.hidden = present;
+    vmSteps.hidden = !present;
+    vmStepsDivider.hidden = !present;
+    if (present) {
+      vmName.textContent = displayName;
+      vmStepName.textContent = displayName;
+      vmCopy.disabled = !currentVirtualMicName;
+    } else if (vm) {
+      vmMissingSays.textContent = vm.says || '';
+      fillRemedy(vmRemedy, vm);
+      showCopyFeedback('');
+    }
+  }
+
   test.addEventListener('click', () => ask('play-headphone-test', {}, true));
+  vmCopy.addEventListener('click', () => {
+    if (!currentVirtualMicName) {
+      return;
+    }
+    copyToClipboard(currentVirtualMicName, 'Name copied.', showCopyFeedback);
+  });
 
   return {
     show(view) {
       microphone.show(view.microphone);
       headphones.show(view.headphones);
+      showVirtualMicrophone(view.virtualMicrophone);
       disableWhilePending();
     },
     answer(answer) {

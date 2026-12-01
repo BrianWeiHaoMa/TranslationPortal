@@ -50,13 +50,15 @@
       </div>
     </div>
     <div class="spacer"></div>
-    <div class="status-group">
+    <div class="status-group has-menu">
       <span class="status-label">Engine</span>
-      <span class="chip engine"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span></span>
+      <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span><i class="icon i-chevron" aria-hidden="true"></i></button>
+      <div class="chip-menu" id="engine-menu" role="menu" aria-label="Engine menu" hidden></div>
     </div>
-    <div class="status-group profile-summary">
-      <span class="status-label">Profile</span>
-      <span class="chip profile"><i class="icon i-profile" aria-hidden="true"></i><span class="name" id="active-profile"></span></span>
+    <div class="status-group profile-summary has-menu">
+      <span class="status-label" id="profile-status-label">Profile</span>
+      <button type="button" class="chip profile" id="profile-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="profile-menu"><i class="icon i-profile" aria-hidden="true"></i><span class="name" id="active-profile"></span><span class="pair" id="active-profile-pair" hidden></span><i class="icon i-chevron" aria-hidden="true"></i></button>
+      <div class="chip-menu" id="profile-menu" role="menu" aria-label="Profile menu" hidden></div>
     </div>
   </header>
   <main class="view">
@@ -210,103 +212,123 @@
         </div>
       </section>
       <section class="audio-devices" id="audio-devices-view" data-panel="audio-devices-view" aria-labelledby="audio-devices-title" hidden>
-        <h1 id="audio-devices-title">Audio Devices</h1>
-        <div class="device-cards">
-          <section class="device-card" id="microphone-device">
-            <h2><label for="microphone-choice">Microphone</label></h2>
-            <select id="microphone-choice" aria-describedby="microphone-status" disabled>
-              <option value="" disabled selected>Waiting for devices…</option>
-            </select>
-            <p class="device-status" id="microphone-status"></p>
-            <div class="microphone-level" id="chooser-microphone-reading" hidden>
-              <label for="chooser-microphone-level">Speak to check the level</label>
-              <meter id="chooser-microphone-level" min="0" max="1" value="0"></meter>
+        <div class="page">
+          <div class="page-head"><h1 id="audio-devices-title">Audio</h1></div>
+          <p class="banner note device-feedback" id="device-feedback" role="status" hidden></p>
+          <div class="columns audio-columns">
+            <div class="stack">
+              <section class="card device-card" id="microphone-device">
+                <div class="card-head"><i class="icon i-mic" aria-hidden="true"></i><h2><label for="microphone-choice">Microphone</label></h2><span class="end"><span class="state" id="microphone-status"></span></span></div>
+                <div class="field">
+                  <span class="field-label">Your microphone <span class="muted">· what you speak into</span></span>
+                  <select class="select" id="microphone-choice" aria-describedby="microphone-status" disabled><option value="" disabled selected>Waiting for devices…</option></select>
+                  <p class="hint is-error" id="microphone-missing-hint" hidden>Check the connection or choose another device.</p>
+                  <div class="microphone-level level" id="chooser-microphone-reading" hidden><label for="chooser-microphone-level">Speak: the bar should move</label><meter id="chooser-microphone-level" min="0" max="1" value="0"></meter></div>
+                </div>
+              </section>
+              <section class="card device-card">
+                <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2><label for="headphones-choice">Headphones</label></h2><span class="end"><span class="state" id="headphones-status"></span></span></div>
+                <div class="field">
+                  <span class="field-label">Your headphones <span class="muted">· where you hear translations and sounds</span></span>
+                  <select class="select" id="headphones-choice" aria-describedby="headphones-status" disabled><option value="" disabled selected>Waiting for devices…</option></select>
+                  <p class="hint is-error" id="headphones-missing-hint" hidden>Check the connection or choose another device.</p>
+                  <div class="row"><button type="button" class="btn" id="headphone-test" disabled><i class="icon i-play" aria-hidden="true"></i>Play test sound</button></div>
+                </div>
+              </section>
             </div>
-          </section>
-          <section class="device-card">
-            <h2><label for="headphones-choice">Headphones</label></h2>
-            <select id="headphones-choice" aria-describedby="headphones-status" disabled>
-              <option value="" disabled selected>Waiting for devices…</option>
-            </select>
-            <p class="device-status" id="headphones-status"></p>
-            <button type="button" class="button" id="headphone-test" disabled>Play test sound</button>
-          </section>
+            <section class="card device-card" id="virtual-microphone-card">
+              <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2>Virtual microphone</h2><span class="end"><span class="state" id="audio-virtual-mic-state"></span></span></div>
+              <div class="field" id="audio-virtual-mic-present-box">
+                <p class="dim">Your call app hears TranslationPortal through this recording device.</p>
+                <div class="name-box"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="vm-name" id="audio-virtual-mic-name"></span><span class="end"><button type="button" class="btn btn-ghost btn-small" id="copy-virtual-mic-name"><i class="icon i-copy" aria-hidden="true"></i>Copy name</button></span></div>
+                <p class="hint" id="copy-virtual-mic-feedback" role="status" hidden></p>
+              </div>
+              <div class="field" id="audio-virtual-mic-missing-box" hidden><p class="dim is-missing" id="audio-virtual-mic-missing-says"></p><p class="dim" id="audio-virtual-mic-remedy"></p></div>
+              <div class="divider" id="audio-virtual-mic-steps-divider"></div>
+              <ol class="steps-list" id="audio-virtual-mic-steps">
+                <li><div>Choose <b id="audio-virtual-mic-step-name">the virtual microphone</b> as the input device.<span class="example">Discord: User Settings → Voice &amp; Video → Input Device</span></div></li>
+                <li><div>Use voice activity so translations can play after you stop speaking.<span class="example">Discord: User Settings → Voice &amp; Video → Input Mode → Voice Activity</span></div></li>
+              </ol>
+              <div class="divider"></div>
+              <p class="hint">While TranslationPortal is closed, this microphone is silent. Set your call app back to your own microphone, or leave TranslationPortal running in Pass-through.</p>
+            </section>
+          </div>
         </div>
-        <p class="device-feedback" id="device-feedback" role="status" hidden></p>
       </section>
       <section class="engines-view" id="engines-view" data-panel="engines-view" aria-labelledby="engines-title" hidden>
-        <h1 id="engines-title">Engines</h1>
-        <div class="engine-cards">
-          <section class="engine-card" aria-labelledby="local-title">
-            <div class="engine-card-heading"><h2 id="local-title">Local engine</h2><span class="tag is-local">Local</span></div>
-            <p class="engine-detail">Runs on this PC and requires downloaded models.</p>
-            <p class="engine-detail" id="local-model-status" role="status">Loading local model status…</p>
-            <progress class="local-model-progress" id="local-model-progress" max="100" value="0" aria-label="Local model download" hidden></progress>
-            <p class="engine-detail is-error" id="local-model-failure" hidden></p>
-            <p class="engine-detail" id="local-model-hardware">Reference hardware: a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed. A graphics card is not required: without one the models run on the processor.</p>
-            <div class="engine-actions">
-              <button type="button" class="button" id="download-local-models" hidden disabled>Download models</button>
-              <button type="button" class="button" id="cancel-local-models-download" hidden disabled>Cancel download</button>
-              <button type="button" class="button" id="remove-local-models" hidden disabled>Remove models</button>
-            </div>
-            <p class="engine-detail" id="local-model-note" role="status" hidden></p>
-            <button type="button" class="button" id="select-local" aria-label="Select Local engine" disabled>Select</button>
-          </section>
-          <section class="engine-card" aria-labelledby="gemini-title">
-            <div class="engine-card-heading"><h2 id="gemini-title">Gemini</h2><span class="tag is-cloud">Cloud</span></div>
-            <p class="engine-detail">Sends speech, text and context to Google for translation.</p>
-            <p class="engine-detail" id="gemini-key-status" role="status">Loading API key status…</p>
-            <form class="gemini-key-form" id="gemini-key-form" autocomplete="off">
-              <label for="gemini-key" id="gemini-key-label">Google AI Studio API key</label>
-              <input id="gemini-key" type="password" autocomplete="off" spellcheck="false" required disabled>
-              <div class="engine-actions">
-                <button type="submit" class="button" id="save-gemini-key" disabled>Check and save key</button>
-                <button type="button" class="button" id="remove-gemini-key" hidden disabled>Remove key</button>
+        <div class="page">
+          <div class="page-head"><div><h1 id="engines-title">Engines</h1><p class="lede">The selected engine translates in both directions.</p></div></div>
+          <div class="columns engine-columns">
+            <section class="card engine-card" id="local-engine-card" aria-labelledby="local-title">
+              <div class="card-head"><i class="icon i-engine" aria-hidden="true"></i><h2 id="local-title">Local engine</h2><span class="tag tag-local">Local</span><span class="end"><span class="state warn" id="local-engine-readiness">Not ready</span></span></div>
+              <p class="dim">Works offline after download. Audio, text, and context from utterances started with this engine stay on this PC.</p>
+              <div class="divider"></div>
+              <div class="field"><span class="field-label">Languages offered in either direction</span><span class="dim">English, Japanese, Mandarin Chinese</span></div>
+              <div class="divider"></div>
+              <div class="engine-details"><div class="field">
+                <span class="field-label" id="local-models-label">Local models</span>
+                <p class="dim" id="local-model-status" role="status">Loading local model status…</p>
+                <progress class="local-model-progress" id="local-model-progress" max="100" value="0" aria-label="Local model download" hidden></progress>
+                <p class="hint is-error" id="local-model-failure" hidden></p>
+                <p class="hint" id="local-model-hardware">Reference hardware: a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed. A graphics card is not required: without one the models run on the processor.</p>
+                <p class="hint is-error" id="local-model-note" role="status" hidden></p>
+              </div></div>
+              <div class="row engine-actions">
+                <button type="button" class="btn" id="select-local" aria-label="Select Local engine" disabled>Select</button><span class="grow"></span>
+                <button type="button" class="btn btn-primary" id="download-local-models" hidden disabled><i class="icon i-download" aria-hidden="true"></i>Download models</button>
+                <button type="button" class="btn btn-ghost" id="cancel-local-models-download" hidden disabled>Cancel download</button>
+                <button type="button" class="btn btn-ghost" id="remove-local-models" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove models</button>
               </div>
-            </form>
-            <button type="button" class="button" id="select-gemini" aria-label="Select Gemini" disabled>Select</button>
-          </section>
+            </section>
+            <section class="card engine-card" id="gemini-engine-card" aria-labelledby="gemini-title">
+              <div class="card-head"><i class="icon i-cloud" aria-hidden="true"></i><h2 id="gemini-title">Gemini</h2><span class="tag tag-cloud">Cloud</span><span class="end"><span class="state warn" id="gemini-engine-readiness">Not ready</span></span></div>
+              <p class="dim">Anything sent from an utterance goes only to Google. You pay the provider’s charges.</p>
+              <div class="divider"></div>
+              <div class="field"><span class="field-label">Languages offered in either direction</span><span class="dim">English, Japanese, Mandarin Chinese</span></div>
+              <div class="divider"></div>
+              <div class="engine-details">
+                <div class="field" id="gemini-stored-key-box" hidden>
+                  <span class="field-label">Stored API key</span>
+                  <div class="row stored-key-row"><div class="input grow stored-key-display"><i class="icon i-lock" aria-hidden="true"></i><span class="secret" id="gemini-key-mask"></span></div><button type="button" class="btn btn-ghost" id="remove-gemini-key" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove</button></div>
+                  <span class="hint dim">Your saved key is readable only by your Windows account.</span>
+                </div>
+                <p class="gemini-key-status" id="gemini-key-status" role="status">Loading API key status…</p>
+                <form class="gemini-key-form" id="gemini-key-form" autocomplete="off">
+                  <div class="field"><label class="field-label" for="gemini-key" id="gemini-key-label">Google AI Studio API key</label><input class="input" id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required disabled><span class="hint">Checked with Google when you save.</span></div>
+                  <div class="row"><button type="submit" class="btn btn-primary" id="save-gemini-key" disabled>Check and save key</button></div>
+                </form>
+              </div>
+              <div class="row engine-actions"><button type="button" class="btn" id="select-gemini" aria-label="Select Gemini" disabled>Select</button></div>
+            </section>
+          </div>
+          <div class="banner"><i class="icon i-info" aria-hidden="true"></i><div class="banner-body"><div class="banner-title">Changing engines</div><p class="banner-text">Applies from the next utterance · Empties Recent conversation. Each engine has its own voices.</p></div></div>
         </div>
       </section>
       <section class="profiles-view" id="profiles-view" data-panel="profiles-view" aria-labelledby="profiles-title" hidden>
-        <div class="profiles-heading">
-          <h1 id="profiles-title">Profiles</h1>
-          <div class="profiles-heading-actions">
-            <button type="button" class="button" id="clear-incoming-profile" hidden disabled>Use one profile for both</button>
-            <button type="button" class="button" id="new-profile" disabled>New profile</button>
-          </div>
+        <div class="page" id="profiles-page">
+          <div class="page-head"><h1 id="profiles-title">Profiles</h1><div class="actions"><button type="button" class="btn" id="clear-incoming-profile" hidden disabled>Use one profile for both</button><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
+          <p class="banner note" id="profile-catalogue-note" hidden></p>
+          <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p></section>
+          <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
+          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-btn incoming" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
-        <p class="profile-note" id="profile-catalogue-note" hidden></p>
-        <p class="profile-note" id="profiles-empty" hidden>No profiles saved.</p>
-        <ul class="profile-list" id="profile-list"></ul>
-        <form class="profile-card profile-editor" id="profile-editor" autocomplete="off" hidden>
-          <h2 id="profile-editor-title">New profile</h2>
-          <label for="profile-name">Profile name</label>
-          <input type="text" id="profile-name" required>
-          <div class="profile-languages">
-            <label for="profile-user-language">Your language
-              <select id="profile-user-language" required></select>
-            </label>
-            <label for="profile-call-language">Call's language
-              <select id="profile-call-language" required></select>
-            </label>
-          </div>
-          <label for="profile-context">Context</label>
-          <textarea id="profile-context" rows="5" aria-describedby="profile-context-limit"></textarea>
-          <p class="profile-note" id="profile-context-limit"></p>
-          <div class="profile-actions">
-            <button type="submit" class="button profile-primary" id="save-profile">Save profile</button>
-            <button type="button" class="button" id="cancel-profile-edit">Cancel</button>
-          </div>
-        </form>
-        <section class="profile-card profile-delete" id="profile-delete" aria-labelledby="profile-delete-title" hidden>
-          <h2 id="profile-delete-title">Delete profile?</h2>
-          <p id="delete-profile-name"></p>
-          <div class="profile-actions">
-            <button type="button" class="button profile-danger" id="confirm-profile-deletion">Delete profile</button>
-            <button type="button" class="button" id="cancel-profile-deletion">Cancel</button>
-          </div>
-        </section>
+        <div class="scrim" id="profile-editor-scrim" hidden>
+          <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
+            <h2 id="profile-editor-title">New profile</h2>
+            <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
+            <div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div>
+            <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
+            <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="counter" id="profile-context-limit"></span></div></div>
+            <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
+          </form>
+        </div>
+        <div class="scrim" id="profile-delete-scrim" hidden>
+          <section class="dialog profile-card profile-delete" id="profile-delete" role="dialog" aria-modal="true" aria-labelledby="profile-delete-title" hidden>
+            <h2 id="profile-delete-title">Delete profile?</h2>
+            <p id="delete-profile-name"></p>
+            <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-deletion">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-profile-deletion"><i class="icon i-trash" aria-hidden="true"></i>Delete profile</button></div>
+          </section>
+        </div>
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="hotkeys-title" hidden>
         <h1 id="hotkeys-title">Hotkeys &amp; sounds</h1>
@@ -449,6 +471,7 @@
     </div>
   </main>
 </div>
+<script src="shell-overlays.js"></script>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>

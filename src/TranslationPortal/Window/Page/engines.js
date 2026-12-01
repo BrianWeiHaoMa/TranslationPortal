@@ -5,6 +5,13 @@ function makeEnginesView(postIntent) {
     local: document.getElementById('select-local'),
     gemini: document.getElementById('select-gemini'),
   };
+  const cards = {
+    local: document.getElementById('local-engine-card'),
+    gemini: document.getElementById('gemini-engine-card'),
+  };
+  const localReadiness = document.getElementById('local-engine-readiness');
+  const geminiReadiness = document.getElementById('gemini-engine-readiness');
+  const localModelsLabel = document.getElementById('local-models-label');
   const localModelStatus = document.getElementById('local-model-status');
   const modelControls = {
     download: document.getElementById('download-local-models'),
@@ -14,19 +21,33 @@ function makeEnginesView(postIntent) {
   const modelProgress = document.getElementById('local-model-progress');
   const modelFailure = document.getElementById('local-model-failure');
   const modelNote = document.getElementById('local-model-note');
-  let models = null;
-  let changingModels = null;
+  const storedKeyBox = document.getElementById('gemini-stored-key-box');
+  const storedKeyMask = document.getElementById('gemini-key-mask');
   const form = document.getElementById('gemini-key-form');
   const input = document.getElementById('gemini-key');
   const inputLabel = document.getElementById('gemini-key-label');
   const save = document.getElementById('save-gemini-key');
   const remove = document.getElementById('remove-gemini-key');
   const status = document.getElementById('gemini-key-status');
+  const engineChip = document.getElementById('engine-chip');
+  const engineMenu = document.getElementById('engine-menu');
+
+  let models = null;
+  let changingModels = null;
   let effective = null;
   let saved = null;
   let choosing = null;
   let changingKey = null;
   let key = null;
+
+  function isReady(name) {
+    return name === 'local' ? Boolean(models?.ready) : Boolean(key?.stored);
+  }
+
+  function chooseEngine(name) {
+    choosing = postIntent('choose-engine', { engine: name });
+    showChoices();
+  }
 
   function showChoices() {
     for (const [name, button] of Object.entries(choices)) {
@@ -37,24 +58,37 @@ function makeEnginesView(postIntent) {
       button.textContent = action;
       button.setAttribute('aria-label', label + ' · ' + action);
       button.disabled = effective === null || name === saved || choosing !== null;
+      const isSelectedBadge = selected && name === saved;
+      button.className = 'btn' + (isSelectedBadge ? ' is-selected-badge' : !button.disabled && (action === 'Keep selected' || isReady(name)) ? ' btn-primary' : '');
+      cards[name].classList.toggle('is-selected', selected);
+    }
+    if (!engineMenu.hidden) {
+      renderEngineMenu();
     }
   }
 
   function showKeyControls() {
     const busy = changingKey !== null || key?.busy === true;
+    const stored = Boolean(key?.stored);
     input.disabled = key === null || busy;
     save.disabled = input.disabled || input.value === '';
-    remove.hidden = !key?.stored;
+    storedKeyBox.hidden = !stored;
+    remove.hidden = !stored;
     remove.disabled = busy;
-    inputLabel.textContent = key?.stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
+    storedKeyMask.textContent = stored ? '••••••••••••' + (key.lastFour || '') : '';
+    geminiReadiness.textContent = stored ? 'Ready' : 'Not ready';
+    geminiReadiness.className = 'state ' + (stored ? 'ok' : 'warn');
+    inputLabel.textContent = stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
     if (key !== null) {
       const mark = key.checked ? 'Checked' : 'Unchecked';
       const ending = key.lastFour ? ' · ••••' + key.lastFour : '';
-      status.textContent = key.stored ? mark + ending : 'No API key stored.';
+      status.textContent = stored ? mark + ending : 'No API key stored.';
       if (busy) {
         status.textContent += ' Updating Gemini key…';
       }
+      status.className = 'gemini-key-status' + (stored ? (key.checked ? ' state ok' : ' state warn') : ' dim');
     }
+    showChoices();
   }
 
   function askKey(name, args) {
@@ -63,10 +97,7 @@ function makeEnginesView(postIntent) {
   }
 
   for (const [name, button] of Object.entries(choices)) {
-    button.addEventListener('click', () => {
-      choosing = postIntent('choose-engine', { engine: name });
-      showChoices();
-    });
+    button.addEventListener('click', () => chooseEngine(name));
   }
 
   // Sizes as Windows Explorer shows them: 1024-based, one decimal.
@@ -81,6 +112,9 @@ function makeEnginesView(postIntent) {
     }
     const downloading = models.arrivedBytes !== null;
     const total = size(models.totalBytes);
+    localReadiness.textContent = models.ready ? 'Ready' : 'Not ready';
+    localReadiness.className = 'state ' + (models.ready ? 'ok' : 'warn');
+    localModelsLabel.textContent = downloading ? 'Downloading local models' : 'Local models';
     if (models.removing) {
       localModelStatus.textContent = 'Removing the local models…';
     } else if (downloading) {
@@ -100,7 +134,97 @@ function makeEnginesView(postIntent) {
     for (const button of Object.values(modelControls)) {
       button.disabled = changingModels !== null;
     }
+    showChoices();
   }
+
+  function menuButton(id, iconClass, text, endText, endTagClass, selected, disabled, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-item' + (selected ? ' is-selected' : '');
+    btn.setAttribute('role', 'menuitem');
+    if (id) {
+      btn.id = id;
+    }
+    btn.disabled = disabled;
+    const icon = document.createElement('i');
+    icon.className = 'icon ' + iconClass;
+    icon.setAttribute('aria-hidden', 'true');
+    btn.append(icon, document.createTextNode(text));
+    if (endText) {
+      const end = document.createElement('span');
+      end.className = 'end';
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + endTagClass;
+      tag.textContent = endText;
+      end.append(tag);
+      btn.append(end);
+    }
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function renderEngineMenu() {
+    const focusedId = engineMenu.contains(document.activeElement) ? document.activeElement.id : null;
+    const box = document.createElement('div');
+    box.className = 'menu';
+    const label = document.createElement('div');
+    label.className = 'menu-label';
+    label.textContent = 'Engines';
+    box.append(label);
+
+    const entries = [
+      { name: 'local', label: 'Local engine', icon: 'i-engine', kind: 'Local', kindClass: 'tag-local' },
+      { name: 'gemini', label: 'Gemini', icon: 'i-cloud', kind: 'Cloud', kindClass: 'tag-cloud' },
+    ];
+    for (const item of entries) {
+      const ready = isReady(item.name);
+      const selected = item.name === effective;
+      const pending = item.name === saved && !selected;
+      const keepSelected = selected && item.name !== saved;
+      const tagText = pending ? 'Preparing…' : keepSelected ? 'Keep selected' : ready ? item.kind : 'Not ready';
+      const tagClass = pending ? 'tag-warn' : keepSelected ? 'tag-ready' : ready ? item.kindClass : 'tag-warn';
+      const iconClass = selected ? 'i-check' : item.icon;
+      const disabled = effective === null || choosing !== null || (ready && item.name === saved);
+      box.append(menuButton(
+        'engine-menu-' + item.name,
+        iconClass,
+        item.label,
+        tagText,
+        tagClass,
+        selected,
+        disabled,
+        () => {
+          menuControl.close(false);
+          if (ready || keepSelected) {
+            chooseEngine(item.name);
+          } else {
+            window.tpShell.openView('engines-view');
+          }
+        },
+      ));
+    }
+
+    const rule = document.createElement('div');
+    rule.className = 'menu-rule';
+    box.append(rule);
+    box.append(menuButton('engine-menu-manage', 'i-engine', 'Manage engines…', '', '', false, false, () => {
+      menuControl.close(false);
+      window.tpShell.openView('engines-view');
+    }));
+    const note = document.createElement('p');
+    note.className = 'menu-note';
+    note.textContent = 'Applies from the next utterance and empties Recent conversation.';
+    box.append(note);
+    engineMenu.replaceChildren(box);
+    if (focusedId) {
+      const next = document.getElementById(focusedId);
+      if (next && !next.disabled) {
+        next.focus();
+      }
+    }
+  }
+
+  const menuControl = window.tpOverlays.bindChipMenu(engineChip, engineMenu, renderEngineMenu);
 
   for (const [control, name] of [
     ['download', 'download-local-models'],
@@ -119,11 +243,10 @@ function makeEnginesView(postIntent) {
     if (save.disabled) {
       return;
     }
-
-    const key = input.value;
-    // Keep the typed value out of the document before the host receives it.
+    const entered = input.value;
+    // Keep the typed value out of the document before the host receives it (G3).
     input.value = '';
-    askKey('enter-gemini-key', { key });
+    askKey('enter-gemini-key', { key: entered });
   });
   remove.addEventListener('click', () => {
     input.value = '';

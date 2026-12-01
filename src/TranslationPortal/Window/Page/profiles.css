@@ -1,58 +1,117 @@
-.profile-summary { flex: 0 1 10rem; }
-.profile-summary .chip {
-  display: block;
-  min-width: 0;
+.profiles-view {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  line-height: 30px;
 }
-.profiles-view { min-height: 0; overflow-y: auto; padding: 2px 2px 12px; }
-.profiles-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.profiles-heading h1 { margin: 0; font-size: 20px; }
-.profiles-heading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.profile-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.profile-card {
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
+.profiles-view > .page {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px 4px 16px;
 }
-.profile-card.is-selected { border-color: var(--teal); }
-.profile-card.is-incoming { border-color: var(--violet); }
-.profile-card.is-selected.is-incoming { border-color: var(--teal); }
-.profile-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.profile-card h2 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
-.profile-card-head + .profile-note { margin: 4px 0 0; }
-.profile-role {
-  padding: 1px 7px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  font-size: 12px;
+.profiles-empty-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.profile-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.profile-list .list-row {
+  flex-wrap: wrap;
+}
+.profile-list .list-row.is-incoming:not(.is-selected) {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--violet);
+}
+.profile-list .list-row > .row-icon {
+  width: 18px;
+  height: 18px;
   color: var(--text-2);
 }
-.profile-role.is-outgoing { border-color: var(--teal); color: var(--teal); }
-.profile-role.is-incoming { border-color: var(--violet); color: var(--violet); }
-.profile-note { color: var(--text-2); font-size: 13px; }
-.profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.profile-editor, .profile-delete { margin-top: 12px; }
-.profile-editor { display: grid; gap: 8px; }
-.profile-languages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.profile-languages label { display: grid; gap: 6px; }
-.profile-editor :is(input, select, textarea) {
-  box-sizing: border-box;
+.profile-list .list-row .title {
+  flex-wrap: wrap;
+}
+.profile-list .list-row h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.profile-list .list-row .end {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.profile-list .list-row .end .btn-ghost:disabled {
+  border-color: transparent;
+  border-style: solid;
+}
+.profile-editor,
+.profile-delete {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.profile-editor h2,
+.profile-delete h2 {
+  overflow-wrap: anywhere;
+}
+.profile-editor .field + .field {
+  margin-top: 0;
+}
+.profile-editor .input,
+.profile-editor .select,
+.profile-editor .textarea {
   width: 100%;
   min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
-.profile-editor textarea { resize: vertical; }
-.profile-editor :is(input, select, textarea):focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-.profile-primary { background: var(--teal-fill); color: var(--teal-ink); }
-.profile-danger { border-color: var(--red); color: var(--red); }
-.profile-delete p { margin-top: 8px; overflow-wrap: anywhere; }
+.profile-editor .textarea {
+  min-height: 96px;
+}
+.profile-editor .dialog-actions,
+.profile-delete .dialog-actions {
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.profile-delete p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.menu-switch-dot {
+  display: inline-block;
+  width: 28px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--edge);
+  position: relative;
+}
+.menu-switch-dot::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--thumb);
+}
+.menu-switch-dot.is-on {
+  background: var(--violet-fill);
+  border-color: var(--violet-fill);
+}
+.menu-switch-dot.is-on::after {
+  transform: translateX(12px);
+}
+@media (max-width: 700px) {
+  .profile-languages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

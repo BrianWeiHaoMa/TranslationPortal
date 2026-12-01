@@ -66,7 +66,7 @@
   let lastSettingsView = 'outgoing-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
-  const audioDevices = makeAudioDevicesView(postIntent);
+  const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
   const outgoingSettings = makeOutgoingSettingsView(postIntent);
@@ -76,6 +76,7 @@
   const voices = makeVoicesView(postIntent);
   const session = makeSessionView(postConfirmedSetting, element);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
+  let importInFlight = false;
 
   function postIntent(name, args) {
     const id = nextIntent++;
@@ -179,10 +180,18 @@
         transcript.scrollTop = transcript.scrollHeight;
       }
     }
+    if (window.tpOverlays) {
+      window.tpOverlays.closeChipMenus(null);
+    }
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
 
-  window.tpShell = { postConfirmedSetting, openView };
+  window.tpShell = {
+    postConfirmedSetting,
+    openView,
+    isImportInFlight: () => importInFlight,
+    setImportInFlight: (flag) => { importInFlight = Boolean(flag); },
+  };
 
   function element(tag, className, text) {
     const made = document.createElement(tag);
@@ -329,7 +338,7 @@
   }
 
   // The text goes from the page's memory to the clipboard and nowhere else (N3).
-  function copyText(text, copied) {
+  function copyToClipboard(text, copied, showResult) {
     let writing;
     try {
       writing = navigator.clipboard.writeText(text);
@@ -337,8 +346,12 @@
       writing = Promise.reject(error);
     }
     writing.then(
-      () => showCopied(copied, false, ''),
-      () => showCopied('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
+      () => showResult(copied, false, ''),
+      () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
+  }
+
+  function copyText(text, copied) {
+    copyToClipboard(text, copied, showCopied);
   }
 
   // The words go in space kept for them, so the transcript keeps its height and the translation in view (G18).
@@ -378,7 +391,10 @@
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       copyTranscript.disabled = false;
-      // Unhide the non-Session dock before scrolling and acknowledging so the translated text is visible first (G18).
+      // Close any fixed chip menu and unhide the non-Session dock before scrolling and acknowledging so the translated text is unobstructed (G18).
+      if (window.tpOverlays) {
+        window.tpOverlays.closeChipMenus(null);
+      }
       syncLiveDock();
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
       const translation = row.querySelector('.translated');
