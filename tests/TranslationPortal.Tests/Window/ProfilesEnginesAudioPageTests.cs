@@ -370,6 +370,49 @@ public sealed class ProfilesEnginesAudioPageTests
         preparingGemini.Finish();
     }
 
+    [Theory]
+    [InlineData(1280, 800, 30)]
+    [InlineData(800, 560, 30)]
+    [InlineData(680, 560, 26)]
+    public void Header_chips_keep_height_and_line_height_tall_enough_for_descenders(
+        int width, int height, double expectedChipHeight)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        var profileId = rig.Settings.CreateProfile("Gaming / Typing", Language.English, Language.Japanese, "").ProfileId!;
+        Assert.True(rig.Settings.SelectProfile(profileId).IsSaved);
+        rig.PageLoaded();
+        rig.Settle();
+
+        var run = RunAtSize(width, height, [
+            .. rig.Sent.Select(Deliver),
+            NoHorizontalOverflow(),
+            ControlsFit(".status", ".chip"),
+            ReadStyle("#engine-chip", "height"),
+            ReadStyle("#profile-chip", "height"),
+            ReadStyle("#engine-name", "font-size"),
+            ReadStyle("#engine-name", "line-height"),
+            ReadStyle("#active-profile", "font-size"),
+            ReadStyle("#active-profile", "line-height"),
+        ]);
+
+        Assert.Equal("Local engine", run.TextOf("engine-name"));
+        Assert.Equal("Gaming / Typing", run.TextOf("active-profile"));
+        Assert.Equal(expectedChipHeight, ParsePixels(run.Styles["#engine-chip height"]), precision: 1);
+        Assert.Equal(expectedChipHeight, ParsePixels(run.Styles["#profile-chip height"]), precision: 1);
+
+        var engineRatio = ParsePixels(run.Styles["#engine-name line-height"]) / ParsePixels(run.Styles["#engine-name font-size"]);
+        var profileRatio = ParsePixels(run.Styles["#active-profile line-height"]) / ParsePixels(run.Styles["#active-profile font-size"]);
+        Assert.True(engineRatio >= 1.3 - 0.01, $"#engine-name line-height ratio {engineRatio:F2} clips descenders.");
+        Assert.True(profileRatio >= 1.3 - 0.01, $"#active-profile line-height ratio {profileRatio:F2} clips descenders.");
+    }
+
+    private static double ParsePixels(string cssValue)
+    {
+        Assert.EndsWith("px", cssValue, StringComparison.Ordinal);
+        return double.Parse(cssValue[..^2], System.Globalization.CultureInfo.InvariantCulture);
+    }
+
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>
         page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()).Where(post => (string?)post["type"] == type);
 }
