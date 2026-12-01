@@ -335,61 +335,49 @@
         </div>
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="hotkeys-title" hidden>
-        <h1 id="hotkeys-title">Hotkeys &amp; sounds</h1>
-        <section class="hotkeys-card" aria-labelledby="hotkey-list-title">
-          <h2 id="hotkey-list-title">Hotkeys</h2>
-          <p class="hotkeys-hint">Each hotkey works whichever program has keyboard focus. Choose Assign, then press the key or combination.</p>
-          <ul class="hotkey-list">
-          <li class="hotkey-row">
-            <div class="hotkey-text"><span class="hotkey-title">Push-to-talk</span><span class="hotkeys-hint">Hold to speak while translating.</span></div>
-            <div class="hotkey-keys">
-              <span class="hotkey-words" id="push-to-talk-hotkey-words"></span>
-              <button type="button" class="button" id="assign-push-to-talk-hotkey" data-hotkey="push-to-talk" aria-label="Assign the push-to-talk hotkey" disabled>Assign</button>
-            </div>
-          </li>
-          <li class="hotkey-row">
-            <div class="hotkey-text"><span class="hotkey-title">Pass-through</span><span class="hotkeys-hint">Switches translating to pass-through, and any other mode to translating.</span></div>
-            <div class="hotkey-keys">
-              <span class="hotkey-words" id="pass-through-hotkey-words"></span>
-              <button type="button" class="button" id="assign-pass-through-hotkey" data-hotkey="pass-through" aria-label="Assign the pass-through hotkey" disabled>Assign</button>
-            </div>
-          </li>
-          <li class="hotkey-row">
-            <div class="hotkey-text"><span class="hotkey-title">Off</span><span class="hotkeys-hint">Switches the outgoing direction to off.</span></div>
-            <div class="hotkey-keys">
-              <span class="hotkey-words" id="off-hotkey-words"></span>
-              <button type="button" class="button" id="assign-off-hotkey" data-hotkey="off" aria-label="Assign the off hotkey" disabled>Assign</button>
-              <button type="button" class="button" id="clear-off-hotkey" aria-label="Clear the off hotkey" hidden disabled>Clear</button>
-            </div>
-          </li>
-          <li class="hotkey-row">
-            <div class="hotkey-text"><span class="hotkey-title">Cancel</span><span class="hotkeys-hint">Drops what is still waiting to be voiced, and stays translating.</span></div>
-            <div class="hotkey-keys">
-              <span class="hotkey-words" id="cancel-hotkey-words"></span>
-              <button type="button" class="button" id="assign-cancel-hotkey" data-hotkey="cancel" aria-label="Assign the cancel hotkey" disabled>Assign</button>
-              <button type="button" class="button" id="clear-cancel-hotkey" aria-label="Clear the cancel hotkey" hidden disabled>Clear</button>
-            </div>
-          </li>
-          <li class="hotkey-row">
-            <div class="hotkey-text"><span class="hotkey-title">Incoming</span><span class="hotkeys-hint">Turns the incoming direction on or off.</span></div>
-            <div class="hotkey-keys">
-              <span class="hotkey-words" id="incoming-hotkey-words"></span>
-              <button type="button" class="button" id="assign-incoming-hotkey" data-hotkey="incoming" aria-label="Assign the incoming hotkey" disabled>Assign</button>
-              <button type="button" class="button" id="clear-incoming-hotkey" aria-label="Clear the incoming hotkey" hidden disabled>Clear</button>
-            </div>
-          </li>
-          </ul>
-          <div class="hotkey-waiting" id="hotkey-waiting" hidden>
-            <p id="hotkey-waiting-text" role="status"></p>
-            <button type="button" class="button" id="stop-assigning-hotkey">Stop</button>
+        <div class="page">
+          <div class="page-head"><h1 id="hotkeys-title">Hotkeys &amp; sounds</h1></div>
+          <div class="columns hotkeys-columns">
+            <section class="card hotkeys-card" aria-labelledby="hotkey-list-title">
+              <div class="card-head"><i class="icon i-keyboard" aria-hidden="true"></i><h2 id="hotkey-list-title">Hotkeys</h2></div>
+              <p class="dim">Hotkeys work in any program on your desktop. If that program runs as administrator, TranslationPortal must run as administrator too.</p>
+              <div class="hotkey-waiting" id="hotkey-waiting" hidden><p id="hotkey-waiting-text" role="status"></p><button type="button" class="btn btn-small" id="stop-assigning-hotkey">Stop</button></div>
+              <p class="hint hotkeys-feedback" id="hotkey-feedback" role="status" hidden></p>
+              <ul class="hotkey-list">
+                <li class="hotkey-row" data-hotkey-row="push-to-talk"><div class="text"><div class="title">Push-to-talk</div><p class="sub">Hold to speak while Translating</p></div><div class="hotkey" id="push-to-talk-hotkey-box"><span class="keys"><kbd class="kbd" id="push-to-talk-hotkey-words"></kbd></span><button type="button" class="btn btn-small" id="assign-push-to-talk-hotkey" data-hotkey="push-to-talk" aria-label="Assign the push-to-talk hotkey" disabled>Assign</button></div></li>
+                <li class="hotkey-row" data-hotkey-row="pass-through"><div class="text"><div class="title">Pass-through</div><p class="sub">Switches Translating ⇄ Pass-through; from Off, starts Translating</p></div><div class="hotkey" id="pass-through-hotkey-box"><span class="keys"><kbd class="kbd" id="pass-through-hotkey-words"></kbd></span><button type="button" class="btn btn-small" id="assign-pass-through-hotkey" data-hotkey="pass-through" aria-label="Assign the pass-through hotkey" disabled>Assign</button></div></li>
+                <li class="hotkey-group-label"><div class="menu-label">Optional</div></li>
+                <li class="hotkey-row" data-hotkey-row="cancel"><div class="text"><div class="title">Cancel</div><p class="sub">Stops the voice and drops what is waiting; stays in Translating</p></div><div class="hotkey" id="cancel-hotkey-box"><span class="keys"><kbd class="kbd" id="cancel-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-cancel-hotkey" data-hotkey="cancel" aria-label="Assign the cancel hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-cancel-hotkey" aria-label="Clear the cancel hotkey" hidden disabled>Clear</button></span></div></li>
+                <li class="hotkey-row" data-hotkey-row="incoming"><div class="text"><div class="title">Incoming</div><p class="sub">Turns Incoming on or off</p></div><div class="hotkey" id="incoming-hotkey-box"><span class="keys"><kbd class="kbd" id="incoming-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-incoming-hotkey" data-hotkey="incoming" aria-label="Assign the incoming hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-incoming-hotkey" aria-label="Clear the incoming hotkey" hidden disabled>Clear</button></span></div></li>
+                <li class="hotkey-row" data-hotkey-row="off"><div class="text"><div class="title">Off</div><p class="sub">Silences the virtual microphone</p></div><div class="hotkey" id="off-hotkey-box"><span class="keys"><kbd class="kbd" id="off-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-off-hotkey" data-hotkey="off" aria-label="Assign the off hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-off-hotkey" aria-label="Clear the off hotkey" hidden disabled>Clear</button></span></div></li>
+              </ul>
+            </section>
+            <section class="card hotkeys-card" aria-labelledby="mode-sounds-title">
+              <div class="card-head"><i class="icon i-sound" aria-hidden="true"></i><h2 id="mode-sounds-title">Sounds</h2></div>
+              <div class="toggle-row">
+                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Controls the five mode sounds for Translating, Pass-through, Off, Incoming on, and Incoming off. Warning and Failure always play.</p></div>
+                <input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" tabindex="-1" aria-hidden="true" hidden disabled>
+                <button type="button" class="switch-btn" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
+              </div>
+              <div class="divider"></div>
+              <ul class="sounds-list" id="mode-sounds-list" aria-label="Mode sounds">
+                <li class="sound-item"><span class="strong">Translating</span><span class="hint">Outgoing starts translating</span></li>
+                <li class="sound-item"><span class="strong">Pass-through</span><span class="hint">Outgoing carries your own voice</span></li>
+                <li class="sound-item"><span class="strong">Off</span><span class="hint">Outgoing virtual microphone silenced</span></li>
+                <li class="sound-item"><span class="strong">Incoming on</span><span class="hint">Incoming translation turned on</span></li>
+                <li class="sound-item"><span class="strong">Incoming off</span><span class="hint">Incoming translation turned off</span></li>
+              </ul>
+              <div class="divider"></div>
+              <div class="field">
+                <span class="field-label">Always played:</span>
+                <div class="sound-always"><span class="strong">Warning</span><p class="hint">A switch was refused, or a direction turned off.</p></div>
+                <div class="sound-always"><span class="strong">Failure</span><p class="hint">An utterance could not be translated.</p></div>
+              </div>
+              <div class="divider"></div>
+              <p class="hint">Sounds play in your headphones only; the call never hears them.</p>
+            </section>
           </div>
-          <p class="hotkeys-feedback" id="hotkey-feedback" role="status" hidden></p>
-        </section>
-        <section class="hotkeys-card" aria-labelledby="mode-sounds-title">
-          <h2 id="mode-sounds-title">Mode sounds</h2>
-          <label class="hotkeys-setting" for="mode-sounds-silenced"><input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" disabled> Silence the mode sounds</label>
-          <p class="hotkeys-hint" id="mode-sounds-hint">The five sounds for entering translating, pass-through and off, and for turning incoming on and off. The warning and the failure sound always play.</p>
-        </section>
+        </div>
       </section>
       <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="voices-title" hidden>
         <div class="page">
@@ -410,47 +398,47 @@
         </div>
       </section>
       <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
-        <h1 id="general-title">General</h1>
-        <section class="general-card" aria-labelledby="appearance-title">
-          <h2 id="appearance-title">Appearance</h2>
-          <div class="general-setting">
-            <label for="theme-choice">Theme</label>
-            <select id="theme-choice" aria-describedby="theme-hint" disabled>
-              <option value="match-windows">Match Windows</option>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-            </select>
-          </div>
-          <p class="general-hint" id="theme-hint">Match Windows follows the app colour mode set in Windows.</p>
-        </section>
-        <section class="general-card" aria-labelledby="recent-conversation-title">
-          <h2 id="recent-conversation-title">Recent conversation</h2>
-          <div class="general-setting">
-            <label for="recent-conversation-length">Length (utterances)</label>
-            <select id="recent-conversation-length" aria-describedby="recent-conversation-hint" disabled></select>
-          </div>
-          <p class="general-hint" id="recent-conversation-hint">Recent turns give later translations context. Choose 0 to keep the conversation empty.</p>
-        </section>
-        <section class="general-card" aria-labelledby="export-import-title">
-          <h2 id="export-import-title">Export and import</h2>
-          <p class="general-hint">One file with your profiles, hotkeys, device and engine choices, voices and settings, to move to another PC or keep as a backup. It never holds your cloud key or anything said in a call.</p>
-          <div class="general-setting">
-            <button type="button" class="button" id="export-settings">Export…</button>
-            <button type="button" class="button" id="import-settings">Import…</button>
-          </div>
-          <p class="note" id="export-feedback" role="status" hidden></p>
-          <section class="import-pending" id="import-pending" aria-labelledby="import-pending-title" hidden>
-            <h3 id="import-pending-title"></h3>
-            <p class="general-hint">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
-            <ul class="import-differences" id="import-differences"></ul>
-            <p class="general-hint" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
-            <div class="general-setting">
-              <button type="button" class="button" id="confirm-import">Replace everything</button>
-              <button type="button" class="button" id="cancel-import">Cancel</button>
+        <div class="page" id="general-page">
+          <div class="page-head"><h1 id="general-title">General</h1></div>
+          <section class="card general-card" aria-labelledby="appearance-title">
+            <div class="card-head"><i class="icon i-display" aria-hidden="true"></i><h2 id="appearance-title">Appearance</h2></div>
+            <select id="theme-choice" aria-describedby="theme-hint" tabindex="-1" aria-hidden="true" hidden disabled><option value="match-windows">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select>
+            <div class="choices three theme-choices" id="theme-choices" role="radiogroup" aria-label="Appearance">
+              <button type="button" class="choice theme-choice-card" id="theme-option-match-windows" role="radio" data-theme-choice="match-windows" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch system" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Match Windows</div></div></button>
+              <button type="button" class="choice theme-choice-card" id="theme-option-light" role="radio" data-theme-choice="light" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch light" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Light</div></div></button>
+              <button type="button" class="choice theme-choice-card" id="theme-option-dark" role="radio" data-theme-choice="dark" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch dark" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Dark</div></div></button>
             </div>
+            <p class="hint" id="theme-hint">Match Windows follows the app colour mode set in Windows.</p>
           </section>
-          <p class="note" id="import-feedback" role="status" hidden></p>
-        </section>
+          <div class="columns general-columns">
+            <section class="card general-card" aria-labelledby="recent-conversation-title">
+              <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="recent-conversation-title">Recent conversation</h2></div>
+              <div class="field">
+                <label class="field-label" for="recent-conversation-length">Length</label>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Recent conversation length"><button type="button" class="btn-step" id="recent-conversation-decrease" data-length-step="-1" aria-label="Decrease recent conversation length" disabled>−</button><select class="stepper-select recent-length-select" id="recent-conversation-length" aria-describedby="recent-conversation-hint" disabled></select><button type="button" class="btn-step" id="recent-conversation-increase" data-length-step="1" aria-label="Increase recent conversation length" disabled>+</button></div></div>
+                <p class="hint" id="recent-conversation-hint">0 to 20 utterances from both sides, given to the engine with every translation. Choose 0 to keep the conversation empty.</p>
+              </div>
+            </section>
+            <section class="card general-card" aria-labelledby="export-import-title">
+              <div class="card-head"><i class="icon i-export" aria-hidden="true"></i><h2 id="export-import-title">Export and import</h2></div>
+              <div class="field">
+                <p class="dim">One file with your profiles, hotkeys, device and engine choices, voices and settings, to move to another PC or keep as a backup. It never holds your cloud key or anything said in a call.</p>
+                <div class="row general-actions"><button type="button" class="btn" id="export-settings"><i class="icon i-export" aria-hidden="true"></i>Export…</button><button type="button" class="btn" id="import-settings"><i class="icon i-import" aria-hidden="true"></i>Import…</button></div>
+                <p class="note general-feedback" id="export-feedback" role="status" hidden></p>
+                <p class="note general-feedback" id="import-feedback" role="status" hidden></p>
+              </div>
+            </section>
+          </div>
+        </div>
+        <div class="scrim" id="import-pending-scrim" hidden>
+          <section class="dialog wide import-pending" id="import-pending" role="dialog" aria-modal="true" aria-labelledby="import-pending-title" hidden>
+            <h2 id="import-pending-title"></h2>
+            <p class="dim" id="import-pending-lede">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
+            <ul class="import-differences" id="import-differences"></ul>
+            <p class="dim" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
+            <div class="dialog-actions"><button type="button" class="btn" id="cancel-import">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-import">Replace and import</button></div>
+          </section>
+        </div>
       </section>
       <aside class="side">
         <section class="side-card out" data-panel="session-view" aria-label="Outgoing">

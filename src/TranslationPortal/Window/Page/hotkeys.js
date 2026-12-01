@@ -9,9 +9,12 @@ function makeHotkeysView(postIntent) {
   const stop = document.getElementById('stop-assigning-hotkey');
   const feedback = document.getElementById('hotkey-feedback');
   const silenced = document.getElementById('mode-sounds-silenced');
+  const soundsSwitch = document.getElementById('mode-sounds-switch');
+  const soundsList = document.getElementById('mode-sounds-list');
   let state = null;
   // The assignment asked here and not yet answered, by intent number and hotkey.
   let asked = null;
+  let lastAssignedHotkey = null;
   let refusal = null;
   const clears = new Map();
   const stops = new Set();
@@ -28,9 +31,11 @@ function makeHotkeysView(postIntent) {
   function swallow(event) {
     const key = event.code || event.key;
     const pressed = event.type === 'keydown';
-    if ((!pressed && swallowed.delete(key)) || waitingFor() !== null) {
+    if ((swallowed.has(key) && (event.repeat || !pressed)) || waitingFor() !== null) {
       if (pressed) {
         swallowed.add(key);
+      } else {
+        swallowed.delete(key);
       }
       event.preventDefault();
       event.stopPropagation();
@@ -43,43 +48,89 @@ function makeHotkeysView(postIntent) {
     return state?.rows.find((row) => row.hotkey === hotkey)?.label ?? hotkey;
   }
 
+  function errorHotkeyFor(shown) {
+    if (!shown || shown.accepted !== false || !shown.text) {
+      return null;
+    }
+    if (lastAssignedHotkey) {
+      return lastAssignedHotkey;
+    }
+    if (!state) {
+      return null;
+    }
+    for (const row of state.rows) {
+      if (shown.text.includes(row.label + ' stays') ||
+          shown.text.includes(row.label + ' still uses') ||
+          shown.text.includes('The ' + row.hotkey + ' hotkey was not changed')) {
+        return row.hotkey;
+      }
+    }
+    return null;
+  }
+
   function render() {
     const waiting = waitingFor();
+    const shown = refusal ?? state?.feedback ?? null;
+    const errorHotkey = waiting === null ? errorHotkeyFor(shown) : null;
     for (const button of assignButtons) {
-      const row = state?.rows.find((item) => item.hotkey === button.dataset.hotkey);
-      const words = document.getElementById(button.dataset.hotkey + '-hotkey-words');
+      const hotkey = button.dataset.hotkey;
+      const row = state?.rows.find((item) => item.hotkey === hotkey);
+      const words = document.getElementById(hotkey + '-hotkey-words');
+      const box = document.getElementById(hotkey + '-hotkey-box');
+      const unassigned = Boolean(row) && row.words === null;
       words.textContent = row ? (row.words ?? 'Not assigned') : '';
-      words.classList.toggle('is-unassigned', Boolean(row) && row.words === null);
+      words.classList.toggle('is-unassigned', unassigned);
+      button.textContent = row && !unassigned ? 'Change' : 'Assign';
       button.disabled = !row || waiting !== null;
-      button.setAttribute('aria-pressed', String(waiting === button.dataset.hotkey));
-      const clear = document.getElementById('clear-' + button.dataset.hotkey + '-hotkey');
+      button.setAttribute('aria-pressed', String(waiting === hotkey));
+      if (box) {
+        box.classList.toggle('is-recording', waiting === hotkey);
+        box.classList.toggle('is-error', errorHotkey === hotkey);
+      }
+      const clear = document.getElementById('clear-' + hotkey + '-hotkey');
       if (clear) {
         clear.hidden = !row || !row.clearable || row.words === null;
-        clear.disabled = waiting !== null || Array.from(clears.values()).includes(button.dataset.hotkey);
+        clear.disabled = waiting !== null || Array.from(clears.values()).includes(hotkey);
       }
     }
     waitingBox.hidden = waiting === null;
     waitingText.textContent = waiting === null ? '' : 'Press the key or combination for ' + labelOf(waiting) + '.';
-    const shown = refusal ?? state?.feedback ?? null;
     feedback.hidden = !shown?.text;
     feedback.textContent = shown?.text ?? '';
     feedback.classList.toggle('is-error', shown?.accepted === false);
     // Always the saved value, even while a change asked here awaits its answer (the view follows the saved document).
     if (state) {
       silenced.checked = state.modeSoundsSilenced;
+      soundsSwitch.setAttribute('aria-checked', String(!state.modeSoundsSilenced));
+      soundsList.classList.toggle('is-silenced', state.modeSoundsSilenced);
     }
-    silenced.disabled = !state || silencing !== null;
+    const toggleDisabled = !state || silencing !== null;
+    silenced.disabled = toggleDisabled;
+    soundsSwitch.disabled = toggleDisabled;
+  }
+
+  function requestSilenced(proposed) {
+    if (!state || silencing !== null) {
+      return;
+    }
+    // A refused save may send no new state. Keep showing the saved value while waiting.
+    silenced.checked = state.modeSoundsSilenced;
+    silencing = postIntent('set-mode-sounds-silenced', { value: String(proposed) });
+    render();
   }
 
   for (const button of assignButtons) {
     button.addEventListener('click', () => {
       refusal = null;
+      lastAssignedHotkey = button.dataset.hotkey;
       asked = { id: postIntent('assign-hotkey', { hotkey: button.dataset.hotkey }), hotkey: button.dataset.hotkey };
       render();
     });
     const clear = document.getElementById('clear-' + button.dataset.hotkey + '-hotkey');
     if (clear) {
       clear.addEventListener('click', () => {
+        refusal = null;
+        lastAssignedHotkey = null;
         clears.set(postIntent('clear-hotkey', { hotkey: button.dataset.hotkey }), button.dataset.hotkey);
         render();
       });
@@ -91,14 +142,8 @@ function makeHotkeysView(postIntent) {
   }
 
   stop.addEventListener('click', stopAssigning);
-
-  silenced.addEventListener('change', () => {
-    const proposed = silenced.checked;
-    // A refused save may send no new state. Keep showing the saved value while waiting.
-    silenced.checked = state.modeSoundsSilenced;
-    silencing = postIntent('set-mode-sounds-silenced', { value: String(proposed) });
-    render();
-  });
+  silenced.addEventListener('change', () => requestSilenced(silenced.checked));
+  soundsSwitch.addEventListener('click', () => requestSilenced(!state.modeSoundsSilenced));
 
   return {
     show(message) {

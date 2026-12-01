@@ -190,7 +190,10 @@
     postConfirmedSetting,
     openView,
     isImportInFlight: () => importInFlight,
-    setImportInFlight: (flag) => { importInFlight = Boolean(flag); },
+    setImportInFlight: (flag) => {
+      importInFlight = Boolean(flag);
+      profiles.syncImportLock();
+    },
   };
 
   function element(tag, className, text) {

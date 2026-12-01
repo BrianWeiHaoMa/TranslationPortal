@@ -467,6 +467,10 @@ function makeProfilesView(postIntent) {
       showList();
       updateEditor();
     },
+    syncImportLock() {
+      showList();
+      updateEditor();
+    },
     answer(answer) {
       if (pending !== answer.id) {
         return false;
