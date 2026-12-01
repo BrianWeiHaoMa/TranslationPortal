@@ -26,6 +26,12 @@ public static class HeadlessPageInspection
     public static PageStep FullViewWidth(string id) => new("full-view-width", id);
 
     /// <summary>
+    /// Asserts every visible element matching <paramref name="selector"/> and its visible children fit horizontally
+    /// without overflow, clipping, or ellipsis truncation.
+    /// </summary>
+    public static PageStep FitsWithoutClipping(string selector) => new("fits-without-clipping", selector);
+
+    /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.
     /// </summary>
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
@@ -73,6 +79,69 @@ public static class HeadlessPageInspection
     }
 
     internal const string HandlerScript = """
+        function isRenderedVisible(el) {
+          const style = getComputedStyle(el);
+          const box = el.getBoundingClientRect();
+          return style.display !== 'none' && style.visibility === 'visible' && box.width > 0 && box.height > 0 && !el.closest('[hidden]');
+        }
+        function checkControlsFit(value) {
+          const [containerSelector, itemSelector] = JSON.parse(value);
+          const container = document.querySelector(containerSelector);
+          if (!container) {
+            throw new Error('No container matches ' + containerSelector);
+          }
+          const items = Array.from(container.querySelectorAll(itemSelector)).filter(isRenderedVisible);
+          if (items.length === 0) {
+            throw new Error('No visible controls matched ' + itemSelector + ' inside ' + containerSelector);
+          }
+          const boxes = items.map((el) => ({ el, box: el.getBoundingClientRect(), label: el.id || el.className || el.tagName }));
+          for (const { el, box, label } of boxes) {
+            if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) {
+              throw new Error('Control ' + label + ' clips viewport ' + innerWidth + 'x' + innerHeight + ' at [' + [box.left, box.top, box.right, box.bottom].map((n) => n.toFixed(1)).join(', ') + ']');
+            }
+            const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+            if (!hit || (!el.contains(hit) && !hit.contains(el))) {
+              throw new Error('Control ' + label + ' is obscured at its center by ' + (hit ? (hit.id || hit.className || hit.tagName) : 'null'));
+            }
+          }
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i];
+              const b = boxes[j];
+              if (a.el.contains(b.el) || b.el.contains(a.el)) {
+                continue;
+              }
+              const overlapX = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+              const overlapY = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+              if (overlapX > 1 && overlapY > 1) {
+                throw new Error('Controls overlap: ' + a.label + ' [' + [a.box.left, a.box.top, a.box.right, a.box.bottom].map((n) => n.toFixed(1)).join(',') + '] and ' + b.label + ' [' + [b.box.left, b.box.top, b.box.right, b.box.bottom].map((n) => n.toFixed(1)).join(',') + ']');
+              }
+            }
+          }
+        }
+        function checkFitsWithoutClipping(value) {
+          const elements = Array.from(document.querySelectorAll(value)).filter(isRenderedVisible);
+          if (elements.length === 0) {
+            throw new Error('No visible element matched ' + value);
+          }
+          for (const el of elements) {
+            const label = el.id || el.className || el.tagName;
+            const box = el.getBoundingClientRect();
+            if (el.scrollWidth > el.clientWidth + 0.5) {
+              throw new Error('Element ' + label + ' overflows horizontally at ' + innerWidth + 'x' + innerHeight + ': scrollWidth=' + el.scrollWidth + ' > clientWidth=' + el.clientWidth);
+            }
+            for (const child of Array.from(el.children)) {
+              const cStyle = getComputedStyle(child);
+              if (cStyle.display === 'none' || cStyle.visibility === 'hidden' || child.closest('[hidden]')) {
+                continue;
+              }
+              const cBox = child.getBoundingClientRect();
+              if (cBox.width <= 0 || cBox.height <= 0 || cBox.left < box.left - 0.5 || cBox.right > box.right + 0.5 || child.scrollWidth > child.clientWidth + 0.5) {
+                throw new Error('Child of ' + label + ' clips or overflows at ' + innerWidth + 'x' + innerHeight + ': child=[' + cBox.left.toFixed(1) + ',' + cBox.right.toFixed(1) + '] scroll=' + child.scrollWidth + '/' + child.clientWidth + ', parent=[' + box.left.toFixed(1) + ',' + box.right.toFixed(1) + ']');
+              }
+            }
+          }
+        }
         function runInspectionStep(kind, value) {
           if (kind === 'no-horizontal-overflow') {
             const rootOverflow = document.documentElement.scrollWidth - innerWidth;
@@ -81,49 +150,9 @@ public static class HeadlessPageInspection
               throw new Error('Horizontal overflow at ' + innerWidth + 'x' + innerHeight + ': root=' + document.documentElement.scrollWidth + ', body=' + document.body.scrollWidth);
             }
           } else if (kind === 'controls-fit') {
-            const [containerSelector, itemSelector] = JSON.parse(value);
-            const container = document.querySelector(containerSelector);
-            if (!container) {
-              throw new Error('No container matches ' + containerSelector);
-            }
-            const items = Array.from(container.querySelectorAll(itemSelector)).filter((el) => {
-              const style = getComputedStyle(el);
-              const box = el.getBoundingClientRect();
-              return style.display !== 'none' && style.visibility === 'visible' && box.width > 0 && box.height > 0 && !el.closest('[hidden]');
-            });
-            if (items.length === 0) {
-              throw new Error('No visible controls matched ' + itemSelector + ' inside ' + containerSelector);
-            }
-            const boxes = items.map((el) => ({ el, box: el.getBoundingClientRect(), label: el.id || el.className || el.tagName }));
-            for (const { el, box, label } of boxes) {
-              if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) {
-                throw new Error('Control ' + label + ' clips viewport ' + innerWidth + 'x' + innerHeight + ' at [' + [box.left, box.top, box.right, box.bottom].map((n) => n.toFixed(1)).join(', ') + ']');
-              }
-              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
-              if (!hit || (!el.contains(hit) && !hit.contains(el))) {
-                throw new Error('Control ' + label + ' is obscured at its center by ' + (hit ? (hit.id || hit.className || hit.tagName) : 'null'));
-              }
-            }
-            for (let i = 0; i < boxes.length; i++) {
-              for (let j = i + 1; j < boxes.length; j++) {
-                const a = boxes[i];
-                const b = boxes[j];
-                if (a.el.contains(b.el) || b.el.contains(a.el)) {
-                  continue;
-                }
-                const overlapX = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
-                const overlapY = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
-                if (overlapX > 1 && overlapY > 1) {
-                  throw new Error('Controls overlap: ' + a.label + ' [' + [a.box.left, a.box.top, a.box.right, a.box.bottom].map((n) => n.toFixed(1)).join(',') + '] and ' + b.label + ' [' + [b.box.left, b.box.top, b.box.right, b.box.bottom].map((n) => n.toFixed(1)).join(',') + ']');
-                }
-              }
-            }
+            checkControlsFit(value);
           } else if (kind === 'icon-rendered') {
-            const icons = Array.from(document.querySelectorAll(value)).filter((el) => {
-              const style = getComputedStyle(el);
-              const box = el.getBoundingClientRect();
-              return style.display !== 'none' && style.visibility === 'visible' && box.width > 0 && box.height > 0 && !el.closest('[hidden]');
-            });
+            const icons = Array.from(document.querySelectorAll(value)).filter(isRenderedVisible);
             if (icons.length === 0) {
               throw new Error('No visible icon matched ' + value);
             }
@@ -146,6 +175,8 @@ public static class HeadlessPageInspection
             if (width < inner * 0.9) {
               throw new Error('#' + value + ' width ' + width.toFixed(1) + ' is narrower than 90% of .view inner width ' + inner.toFixed(1));
             }
+          } else if (kind === 'fits-without-clipping') {
+            checkFitsWithoutClipping(value);
           }
         }
         """;

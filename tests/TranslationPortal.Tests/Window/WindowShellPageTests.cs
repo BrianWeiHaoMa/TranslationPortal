@@ -40,6 +40,7 @@ public sealed partial class WindowShellPageTests
             [
                 .. rig.Sent.Select(Deliver),
                 NoHorizontalOverflow(),
+                FitsWithoutClipping(".brand"),
                 ControlsFit(".rail", ".nav-item"),
                 ControlsFit(".status", ".seg, .chip"),
                 IconRendered(".rail .icon"),
@@ -50,6 +51,7 @@ public sealed partial class WindowShellPageTests
                 WithinViewport("active-profile"),
                 Click("nav-settings"),
                 NoHorizontalOverflow(),
+                FitsWithoutClipping(".brand"),
                 ControlsFit(".rail", ".nav-item"),
                 ControlsFit("#settings-tabs", ".tab"),
                 ControlsFit(".status", ".seg, .chip"),
@@ -85,11 +87,38 @@ public sealed partial class WindowShellPageTests
                 .. rig.Sent.Select(Deliver),
                 Click("nav-settings"),
                 NoHorizontalOverflow(),
+                FitsWithoutClipping(".brand"),
                 ControlsFit(".status", ".seg, .chip"),
                 WithinViewport("setbacks"),
             ]);
         Assert.True(page.IsShown("refusal"));
         Assert.True(page.IsShown("save-feedback"));
+    }
+
+    [Theory]
+    [InlineData(800, 560)]
+    [InlineData(627, 480)]
+    public void Brand_title_fits_even_when_the_rail_scrolls_and_uses_ellipsis_as_narrow_fallback(int width, int height)
+    {
+        using var rig = new AppRig(withCable: false, beforeStart: r =>
+            r.Edge.AddVirtualCable(
+                StandInAudioEdge.Stereo48k,
+                recordingName: "CABLE Output (VB-Audio Virtual Cable) — Long Enterprise Virtual Microphone Name That Forces Rail Scrolling Across Multiple Lines"));
+        rig.PageLoaded();
+        rig.Settle();
+
+        var page = RunAtSize(
+            width,
+            height,
+            [
+                .. rig.Sent.Select(Deliver),
+                NoHorizontalOverflow(),
+                FitsWithoutClipping(".brand"),
+                ReadStyle(".brand > :not(.logo)", "text-overflow"),
+                ReadStyle(".brand > :not(.logo)", "overflow-x"),
+            ]);
+        Assert.Equal("ellipsis", page.Styles[".brand > :not(.logo) text-overflow"]);
+        Assert.Equal("hidden", page.Styles[".brand > :not(.logo) overflow-x"]);
     }
 
     [Fact]
