@@ -1,5 +1,11 @@
 'use strict';
 
+// Shift by decimal places so a value like 7% reads back as 7 instead of 7.000000000000001.
+function inUnits(value, places) {
+  const [coefficient, power = '0'] = String(value).split('e');
+  return Number(coefficient + 'e' + (Number(power) + places));
+}
+
 function makeOutgoingSettingsView(postIntent) {
   const style = document.getElementById('outgoing-capture-style');
   const fields = [
@@ -13,12 +19,6 @@ function makeOutgoingSettingsView(postIntent) {
   const pending = new Set();
   const editing = new Set();
   let settings = null;
-
-  // Shift by decimal places so a value like 7% reads back as 7 instead of 7.000000000000001.
-  function inUnits(value, places) {
-    const [coefficient, power = '0'] = String(value).split('e');
-    return Number(coefficient + 'e' + (Number(power) + places));
-  }
 
   // None is its own choice, never a number (G27).
   function lagLimitValue(milliseconds) {

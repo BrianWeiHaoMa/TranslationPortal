@@ -15,7 +15,6 @@
   const testRefusal = document.getElementById('headphone-test-refusal');
   const detectionFailure = document.getElementById('speech-detection-failure');
   const ownVoice = document.getElementById('own-voice');
-  const captureStatus = document.getElementById('capture-style-status');
   const note = document.getElementById('note');
   const saveFeedback = document.getElementById('save-feedback');
   const keyFeedback = document.getElementById('key-feedback');
@@ -24,6 +23,9 @@
   const emptyConversation = document.getElementById('empty-conversation');
   const conversationFeedback = document.getElementById('conversation-feedback');
   const startTest = document.getElementById('start-headphone-test');
+  const startTestLabel = document.getElementById('start-headphone-test-label');
+  const paneActions = document.getElementById('session-pane-actions');
+  const emptyActions = document.getElementById('transcript-empty-actions');
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
@@ -32,12 +34,14 @@
   const transcriptPane = document.getElementById('session-view');
   const viewContent = transcriptPane.parentElement;
   const viewMain = document.getElementById('view-main');
+  const viewRoot = document.querySelector('.view');
   const side = viewContent.querySelector('.side');
   const liveDock = document.getElementById('live-transcript-dock');
+  const sessionMicReading = document.getElementById('session-microphone-reading');
+  const speakMeterSlot = document.getElementById('session-speak-meter');
   const virtualMicrophoneRail = document.getElementById('virtual-microphone-rail');
   const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
   const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
-  const microphoneName = document.getElementById('microphone-name');
   const settingsNav = document.getElementById('nav-settings');
   const settingsHeader = document.getElementById('settings-header');
   const viewButtons = Array.from(document.querySelectorAll('.rail [data-view], .tabs [data-view]'));
@@ -70,6 +74,7 @@
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent);
+  const session = makeSessionView(postConfirmedSetting, element);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
 
   function postIntent(name, args) {
@@ -101,6 +106,41 @@
     const needsDock = !onSession && (currentMode === 'translating' || headphoneTestActive || shown.size > 0);
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
+    placeSessionMeter();
+    placeHeadphoneTestButton();
+  }
+
+  // Keep #session-microphone-reading inside Outgoing's live .speak box on Session while unscrolled,
+  // and sticky at top of .view when scrolled or on other views so it stays visible during capture (G33).
+  function placeSessionMeter() {
+    if (activeView === 'session-view' && side.scrollTop === 0 && speakMeterSlot) {
+      if (sessionMicReading.parentElement !== speakMeterSlot) {
+        speakMeterSlot.append(sessionMicReading);
+      }
+    } else if (sessionMicReading.parentElement !== viewRoot) {
+      const sideTop = side.getBoundingClientRect().top;
+      viewRoot.insertBefore(sessionMicReading, setbacks);
+      if (activeView === 'session-view') {
+        side.scrollTop += side.getBoundingClientRect().top - sideTop;
+      }
+    }
+  }
+
+  // Keep #start-headphone-test in the rich empty state when empty and in .pane-head once entries exist (G29).
+  function placeHeadphoneTestButton() {
+    if (shown.size === 0) {
+      if (startTest.parentElement !== emptyActions) {
+        emptyActions.append(startTest);
+      }
+      startTest.className = 'btn btn-primary';
+      startTestLabel.textContent = 'Test without a call';
+    } else {
+      if (startTest.parentElement !== paneActions) {
+        paneActions.insertBefore(startTest, cancel);
+      }
+      startTest.className = 'btn btn-small';
+      startTestLabel.textContent = 'Test in headphones';
+    }
   }
 
   function openView(requested) {
@@ -190,24 +230,6 @@
     }
   }
 
-  function captureStyleName(style) {
-    return style === 'open-mic' ? 'Open mic' : 'Push-to-talk';
-  }
-
-  function showCaptureStyle(outgoing, settings) {
-    captureStatus.hidden = outgoing.mode !== 'translating' || !settings;
-    if (captureStatus.hidden) {
-      captureStatus.textContent = '';
-    } else if (settings.effectiveCaptureStyle !== settings.captureStyle) {
-      captureStatus.textContent = captureStyleName(settings.effectiveCaptureStyle) + ' is finishing. '
-        + captureStyleName(settings.captureStyle) + ' is next.';
-    } else if (settings.effectiveCaptureStyle === 'open-mic') {
-      captureStatus.textContent = outgoing.speechDetectionFailure ? 'Open mic' : 'Open mic is active. Speak to translate.';
-    } else {
-      captureStatus.textContent = 'Push-to-talk is active. Hold your push-to-talk key and speak.';
-    }
-  }
-
   function showHeadphoneTest(mode, test, settings) {
     const previousPrompt = testStatus.textContent;
     startTest.hidden = mode !== 'off' || test.active;
@@ -249,7 +271,6 @@
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
     ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
     showSetback(refusal, outgoing.setback);
-    showCaptureStyle(outgoing, view.outgoingSettings);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     syncLiveDock();
     emptyConversation.disabled = false;
@@ -258,16 +279,13 @@
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
       : '';
     incoming.show(view);
+    session.show(view);
     setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden && !incoming.hasVisibleSetback();
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
     virtualMicrophoneRail.classList.toggle('is-missing', !view.virtualMicrophone.present);
     fillRemedy(virtualMicrophoneRemedy, view.virtualMicrophone);
-    const microphone = view.microphone.name;
-    const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
-    microphoneName.textContent = microphone === null ? 'No microphone is chosen.' : microphone + (microphoneMissing ? ' · not connected' : '');
-    microphoneName.className = 'says' + (microphoneMissing ? ' is-missing' : '');
 
     engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
     engineName.textContent = view.engine.label;
@@ -330,55 +348,6 @@
     copyFeedback.classList.toggle('is-error', failed);
   }
 
-  function entryRow(entry) {
-    const id = 'entry-' + entry.number;
-    const row = element('li', 'entry ' + (entry.direction === 'outgoing' ? 'out' : 'in'));
-    row.id = id;
-    row.dataset.number = String(entry.number);
-    row.dataset.revision = String(entry.revision);
-    row.append(element('div', 'entry-dir', transcriptDirectionWords(entry)));
-
-    const texts = element('div', 'entry-texts');
-    for (const [part, text] of [['recognized', entry.recognized], ['translated', entry.translated]]) {
-      if (text !== null) {
-        const line = element('p', 'line ' + part, text);
-        line.id = id + '-' + part;
-        texts.append(line);
-      }
-    }
-    if (entry.failure) {
-      const causeName = element('p', 'cause-name', transcriptCauseName(entry.failure));
-      causeName.id = id + '-cause-name';
-      const cause = element('p', 'cause', entry.failure.sentence);
-      cause.id = id + '-cause';
-      texts.append(causeName, cause);
-    }
-    row.append(texts);
-
-    const meta = element('div', 'entry-meta');
-    if (entry.isTest) {
-      const test = element('span', 'test-marker', 'Test');
-      test.id = id + '-test';
-      meta.append(test);
-    }
-    const outcome = element('span', 'outcome ' + (entry.outcome || 'pending'), transcriptProgressWords(entry));
-    outcome.id = id + '-outcome';
-    meta.append(outcome);
-    if (entry.delayMilliseconds !== null) {
-      const delay = element('span', 'delay', transcriptDelayWords(entry));
-      delay.id = id + '-delay';
-      meta.append(delay);
-    }
-    const copy = element('button', 'button entry-copy', 'Copy');
-    copy.type = 'button';
-    copy.id = id + '-copy';
-    copy.setAttribute('aria-label', 'Copy this entry');
-    copy.addEventListener('click', () => copyText(transcriptEntryText(entry), 'Entry copied.'));
-    meta.append(copy);
-    row.append(meta);
-    return row;
-  }
-
   function revealTranslation(line) {
     line.scrollIntoView({ block: 'start', container: 'nearest' });
     line.scrollIntoView({ block: 'nearest' });
@@ -392,7 +361,8 @@
       return;
     }
     if (!current || current.revision < entry.revision) {
-      const row = entryRow(entry);
+      const previousScroll = transcript.scrollTop;
+      const row = session.buildEntryRow(entry, copyText);
       if (current) {
         // A keyboard user on this entry's Copy keeps it through the revision.
         const refocus = current.row.contains(document.activeElement);
@@ -406,6 +376,7 @@
       }
       shown.set(entry.number, { revision: entry.revision, row, entry });
       transcriptEmpty.hidden = true;
+      transcript.hidden = false;
       copyTranscript.disabled = false;
       // Unhide the non-Session dock before scrolling and acknowledging so the translated text is visible first (G18).
       syncLiveDock();
@@ -413,6 +384,8 @@
       const translation = row.querySelector('.translated');
       if (translation && !current?.row.querySelector('.translated')) {
         revealTranslation(translation);
+      } else if (translation && current && current.entry.translated === entry.translated && translation.offsetHeight > transcript.clientHeight) {
+        transcript.scrollTop = previousScroll;
       } else if (row === transcript.lastElementChild) {
         transcript.scrollTop = transcript.scrollHeight;
       }
@@ -441,6 +414,7 @@
       engines.showModels(message);
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
+      session.showHotkeys(message);
     } else if (message.type === 'settings-import') {
       general.showImport(message);
     } else if (message.type === 'entry') {
@@ -468,5 +442,6 @@
     copyText(transcriptText(entries), 'Transcript copied.');
   });
 
+  side.addEventListener('scroll', placeSessionMeter);
   webview.postMessage({ type: 'loaded' });
 })();

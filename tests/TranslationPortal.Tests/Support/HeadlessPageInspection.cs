@@ -32,6 +32,12 @@ public static class HeadlessPageInspection
     public static PageStep FitsWithoutClipping(string selector) => new("fits-without-clipping", selector);
 
     /// <summary>
+    /// Asserts <c>#transcript</c> overflows vertically, starts anchored at the bottom, and scrolling to the top brings
+    /// <paramref name="firstElementId"/> inside the visible transcript box without clipping.
+    /// </summary>
+    public static PageStep TranscriptScrollsCleanly(string firstElementId) => new("transcript-scrolls", firstElementId);
+
+    /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.
     /// </summary>
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
@@ -177,6 +183,28 @@ public static class HeadlessPageInspection
             }
           } else if (kind === 'fits-without-clipping') {
             checkFitsWithoutClipping(value);
+          } else if (kind === 'transcript-scrolls') {
+            const list = document.getElementById('transcript');
+            const first = document.getElementById(value);
+            if (!list || !first) {
+              throw new Error('Missing #transcript or #' + value);
+            }
+            const style = getComputedStyle(list);
+            if (style.overflowY === 'hidden' || style.overflowY === 'clip') {
+              throw new Error('#transcript is not scrollable: overflow-y=' + style.overflowY);
+            }
+            if (list.scrollHeight <= list.clientHeight + 1) {
+              throw new Error('#transcript did not overflow vertically: scrollHeight=' + list.scrollHeight + ', clientHeight=' + list.clientHeight);
+            }
+            if (list.scrollTop <= 0) {
+              throw new Error('#transcript did not anchor at bottom: scrollTop=' + list.scrollTop);
+            }
+            list.scrollTop = 0;
+            const paneBox = list.getBoundingClientRect();
+            const firstBox = first.getBoundingClientRect();
+            if (firstBox.top < paneBox.top - 1 || firstBox.bottom > paneBox.bottom + 1) {
+              throw new Error('Scrolling #transcript to top did not reveal #' + value + ': item=[' + firstBox.top.toFixed(1) + ',' + firstBox.bottom.toFixed(1) + '], pane=[' + paneBox.top.toFixed(1) + ',' + paneBox.bottom.toFixed(1) + ']');
+            }
           }
         }
         """;

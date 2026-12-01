@@ -1,7 +1,7 @@
 'use strict';
 
-// The Incoming header switch, Listening indicator, Session summary, setback banners, and Incoming settings view
-// (G13, G14, G15, G21, G25, G31, P2).
+// The Incoming header switch, Listening indicator, setback banners, and Incoming settings view
+// (G13, G14, G15, G21, G25, G31, P2). Session's Incoming card lives in session.js.
 
 function incomingInUnits(value, places) {
   const [coefficient, power = '0'] = String(value).split('e');
@@ -53,39 +53,6 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
     + (missing ? ' is-missing' : '');
 }
 
-function renderIncomingSummary(incoming, summaryCallApp, summaryStatus) {
-  const callApp = incoming.callApp;
-  let missing = false;
-  if (callApp.name === null) {
-    summaryCallApp.textContent = 'No call app is chosen.';
-  } else if (callApp.state === 'not-running') {
-    summaryCallApp.textContent = callApp.name + ' · not running';
-    missing = true;
-  } else if (callApp.state === 'started-translation-portal') {
-    summaryCallApp.textContent = callApp.name + ' · started TranslationPortal';
-    missing = true;
-  } else {
-    summaryCallApp.textContent = callApp.name;
-  }
-  summaryCallApp.className = 'says' + (missing ? ' is-missing' : '');
-
-  if (incoming.on) {
-    summaryStatus.textContent = "Translating in your headphones beside the call app's unchanged sound.";
-  } else if (incoming.pending) {
-    summaryStatus.textContent = 'Starting incoming translation…';
-  } else if (incoming.listeningActive) {
-    summaryStatus.textContent = "Listening · recognizing for recent conversation; call app sound plays unchanged.";
-  } else if (incoming.listeningPending) {
-    summaryStatus.textContent = 'Starting listening…';
-  } else if (incoming.settings.listening) {
-    summaryStatus.textContent = incoming.listeningBlocked
-      ? 'Off · listening needs attention.'
-      : 'Off · listening starts after your first direction switch.';
-  } else {
-    summaryStatus.textContent = 'Off · call app sound plays unchanged.';
-  }
-}
-
 function renderIncomingLagLimit(lagLimit, next) {
   const offered = ['none', ...next.lagLimitChoicesMilliseconds.map(String)];
   const current = incomingLagLimitValue(next.lagLimitMilliseconds);
@@ -123,8 +90,6 @@ function makeIncomingView(postIntent, showSetback) {
   const refusal = document.getElementById('incoming-refusal');
   const listeningMissing = document.getElementById('listening-missing');
   const detectionFailure = document.getElementById('incoming-speech-detection-failure');
-  const summaryCallApp = document.getElementById('incoming-summary-call-app');
-  const summaryStatus = document.getElementById('incoming-summary-status');
   const callAppSelect = document.getElementById('call-app-choice');
   const callAppStatus = document.getElementById('call-app-status');
   const lagLimit = document.getElementById('incoming-lag-limit');
@@ -231,7 +196,6 @@ function makeIncomingView(postIntent, showSetback) {
         ? incoming.speechDetectionFailure + (incoming.on ? ' Turn Incoming off and on again to retry capture.' : ' Toggle Listening off and on again to retry capture.')
         : '';
 
-      renderIncomingSummary(incoming, summaryCallApp, summaryStatus);
       showCallApp(incoming.callApp);
 
       const next = incoming.settings;

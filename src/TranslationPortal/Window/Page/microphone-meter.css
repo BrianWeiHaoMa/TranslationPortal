@@ -22,3 +22,38 @@
   border-radius: 4px;
   background: var(--teal-fill);
 }
+
+/* Compact capture meter hosted inside Outgoing's live .speak box on Session. */
+.speak .microphone-level {
+  display: flex;
+  align-items: center;
+  width: auto;
+  min-width: 58px;
+  min-height: 16px;
+  padding: 0;
+  background: transparent;
+  position: static;
+  color: var(--teal-ink);
+}
+
+.speak .microphone-level > span {
+  display: none;
+}
+
+.speak .microphone-level meter {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 64px;
+  height: 8px;
+}
+
+.speak.is-capturing .microphone-level meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 4px;
+  background: var(--teal-ink);
+}
+
+.speak.is-capturing .microphone-level meter::-webkit-meter-optimum-value {
+  border-radius: 4px;
+  background: var(--thumb);
+}

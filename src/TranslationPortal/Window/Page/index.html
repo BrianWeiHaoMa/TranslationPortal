@@ -7,6 +7,7 @@
 <title>TranslationPortal</title>
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="controls.css">
+<link rel="stylesheet" href="transcript.css">
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
 <link rel="stylesheet" href="engines.css">
@@ -92,16 +93,24 @@
         <div class="pane-head">
           <h1>Transcript</h1>
           <span class="muted">This run only · never saved</span>
-          <div class="end session-actions">
+          <div class="end session-actions" id="session-pane-actions">
             <span class="copy-feedback" id="copy-feedback" role="status"></span>
-            <button type="button" class="button" id="copy-transcript" disabled>Copy transcript</button>
-            <button type="button" class="button" id="start-headphone-test" hidden disabled>Test in headphones</button>
-            <button type="button" class="button" id="cancel" disabled>Cancel</button>
+            <button type="button" class="btn btn-small btn-ghost" id="copy-transcript" disabled><i class="icon i-copy" aria-hidden="true"></i>Copy</button>
+            <button type="button" class="btn btn-small" id="cancel" disabled>Cancel</button>
           </div>
         </div>
         <p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p>
-        <p class="transcript-empty" id="transcript-empty">Nothing translated yet this run.</p>
-        <ol class="transcript" id="transcript"></ol>
+        <div class="transcript-empty" id="transcript-empty">
+          <div class="transcript-empty-inner">
+            <i class="icon i-session empty-icon" aria-hidden="true"></i>
+            <p class="big">Nothing said yet this run</p>
+            <p id="transcript-empty-hint">Press your pass-through key in any program to start translating, then hold your push-to-talk key and speak.</p>
+            <div class="actions" id="transcript-empty-actions">
+              <button type="button" class="btn btn-primary" id="start-headphone-test" hidden disabled><i class="icon i-test" aria-hidden="true"></i><span id="start-headphone-test-label">Test without a call</span></button>
+            </div>
+          </div>
+        </div>
+        <ol class="transcript" id="transcript" hidden></ol>
       </section>
       <section class="outgoing-view" id="outgoing-view" data-panel="outgoing-view" aria-labelledby="outgoing-title" hidden>
         <h1 id="outgoing-title">Outgoing</h1>
@@ -412,18 +421,26 @@
         </section>
       </section>
       <aside class="side">
-        <section class="side-card" data-panel="session-view" aria-label="Microphone">
-          <h2>Microphone</h2>
-          <p class="says" id="microphone-name"></p>
-          <p class="capture-style-status" id="capture-style-status" role="status" hidden></p>
+        <section class="side-card out" data-panel="session-view" aria-label="Outgoing">
+          <h2><i class="icon i-out" aria-hidden="true"></i>Outgoing</h2>
+          <div class="speak" id="session-outgoing-speak"><i class="icon i-power" id="session-outgoing-speak-icon" aria-hidden="true"></i><span class="speak-text"><span id="session-outgoing-speak-title">Off</span><span class="sub" id="capture-style-status" role="status">The call hears nothing</span></span><span class="end" id="session-speak-meter"></span></div>
+          <div class="ctl"><span class="name">Capture</span><span class="end"><span class="segmented small" role="group" aria-label="Capture style"><button type="button" class="seg" id="session-capture-push-to-talk" data-session-capture-style="push-to-talk" aria-pressed="false" disabled>Push-to-talk</button><button type="button" class="seg" id="session-capture-open-mic" data-session-capture-style="open-mic" aria-pressed="false" disabled>Open mic</button></span></span></div>
+          <div class="ctl"><label class="name" for="session-original-volume">Your own voice</label><span class="end"><input type="range" class="mini-range is-amber" id="session-original-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-original-volume-value">Silent</span></span></div>
+          <div class="ctl"><label class="name" for="session-monitor-volume">Hear it yourself</label><span class="end"><input type="range" class="mini-range plain" id="session-monitor-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-monitor-volume-value">Off</span></span></div>
+          <div class="keys-line" id="session-outgoing-keys" hidden></div>
+          <div class="side-foot" id="session-microphone-foot"><i class="icon i-mic" aria-hidden="true"></i><span class="says" id="microphone-name"></span></div>
         </section>
-        <section class="side-card" id="incoming-summary" data-panel="session-view" aria-label="Incoming">
-          <h2>Incoming</h2>
-          <p class="says" id="incoming-summary-call-app"></p>
-          <p class="remedy" id="incoming-summary-status"></p>
+        <section class="side-card in" id="incoming-summary" data-panel="session-view" aria-label="Incoming">
+          <h2><i class="icon i-in" aria-hidden="true"></i>Incoming</h2>
+          <div class="speak" id="session-incoming-speak"><i class="icon i-headphones" id="session-incoming-speak-icon" aria-hidden="true"></i><span class="speak-text"><span class="says" id="incoming-summary-call-app"></span><span class="sub" id="incoming-summary-status"></span></span></div>
+          <div class="ctl"><span class="name">Call app sound</span><span class="end unchanged-note">Plays unchanged</span></div>
+          <label class="ctl" for="session-listening"><span class="name">Listen while incoming is off</span><span class="end"><span class="switch-wrap"><input type="checkbox" class="switch-input" id="session-listening" disabled><span class="switch-track" aria-hidden="true"></span></span></span></label>
+          <div class="keys-line" id="session-incoming-keys" hidden></div>
+          <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
         <section class="side-card" data-panel="session-view" aria-label="Recent conversation">
-          <button type="button" class="button" id="empty-conversation" disabled>Empty recent conversation</button>
+          <h2><i class="icon i-clear" aria-hidden="true"></i>Recent conversation<span class="end"><button type="button" class="btn btn-small" id="empty-conversation" disabled>Empty</button></span></h2>
+          <div class="recent-count"><span class="n" id="recent-conversation-limit">8</span><span class="of" id="recent-conversation-of">utterances max, given to the engine</span></div>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
@@ -442,6 +459,7 @@
 <script src="hotkeys.js"></script>
 <script src="voices.js"></script>
 <script src="transcript-text.js"></script>
+<script src="session.js"></script>
 <script src="page.js"></script>
 </body>
 </html>
