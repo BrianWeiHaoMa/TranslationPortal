@@ -1,0 +1,152 @@
+using System.Diagnostics;
+using System.Text.Json;
+
+namespace TranslationPortal.Tests.Support;
+
+/// <summary>
+/// Viewport-overflow, hit-test reachability, icon-mask rendering, and headless Edge screenshot helpers built on
+/// <see cref="HeadlessPage"/> for visual and layout verification without external browser dependencies (F3, R8).
+/// </summary>
+public static class HeadlessPageInspection
+{
+    /// <summary>Asserts the document has no horizontal overflow beyond the CSS viewport.</summary>
+    public static PageStep NoHorizontalOverflow() => new("no-horizontal-overflow", "");
+
+    /// <summary>
+    /// Asserts every visible element matching <paramref name="itemSelector"/> inside <paramref name="containerSelector"/>
+    /// fits within the CSS viewport, is hit-test reachable at its center, and does not overlap any sibling match.
+    /// </summary>
+    public static PageStep ControlsFit(string containerSelector, string itemSelector) =>
+        new("controls-fit", JsonSerializer.Serialize(new[] { containerSelector, itemSelector }));
+
+    /// <summary>Asserts every visible icon matching <paramref name="selector"/> has non-zero size and a resolved SVG data-URL mask.</summary>
+    public static PageStep IconRendered(string selector) => new("icon-rendered", selector);
+
+    /// <summary>Asserts the panel with <paramref name="id"/> spans at least 90% of <c>.view</c>'s inner content width.</summary>
+    public static PageStep FullViewWidth(string id) => new("full-view-width", id);
+
+    /// <summary>
+    /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.
+    /// </summary>
+    public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
+    {
+        Assert.True(File.Exists(HeadlessPage.EdgePath), $"Microsoft Edge is not at {HeadlessPage.EdgePath}.");
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+        using var scratch = new ScratchFolder();
+        var indexPath = HeadlessPage.PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: false);
+
+        var start = new ProcessStartInfo(HeadlessPage.EdgePath)
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (var argument in new[]
+        {
+            "--headless",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            "--force-device-scale-factor=1",
+            $"--window-size={width},{height}",
+            "--no-first-run",
+            "--disable-extensions",
+            $"--user-data-dir={Path.Combine(scratch.Path, "profile")}",
+            $"--screenshot={Path.GetFullPath(outputPath)}",
+            new Uri(indexPath).AbsoluteUri,
+        })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var edge = Process.Start(start)!;
+        _ = edge.StandardOutput.ReadToEndAsync();
+        var stderr = edge.StandardError.ReadToEndAsync();
+        if (!edge.WaitForExit(TimeSpan.FromSeconds(30)))
+        {
+            edge.Kill(entireProcessTree: true);
+            Assert.Fail("Headless Edge screenshot capture did not finish within 30 seconds.");
+        }
+
+        edge.WaitForExit();
+        Assert.True(File.Exists(outputPath) && new FileInfo(outputPath).Length > 0,
+            $"Headless Edge did not write a screenshot to {outputPath}. stderr: {stderr.GetAwaiter().GetResult()}");
+    }
+
+    internal const string HandlerScript = """
+        function runInspectionStep(kind, value) {
+          if (kind === 'no-horizontal-overflow') {
+            const rootOverflow = document.documentElement.scrollWidth - innerWidth;
+            const bodyOverflow = document.body.scrollWidth - innerWidth;
+            if (rootOverflow > 1 || bodyOverflow > 1) {
+              throw new Error('Horizontal overflow at ' + innerWidth + 'x' + innerHeight + ': root=' + document.documentElement.scrollWidth + ', body=' + document.body.scrollWidth);
+            }
+          } else if (kind === 'controls-fit') {
+            const [containerSelector, itemSelector] = JSON.parse(value);
+            const container = document.querySelector(containerSelector);
+            if (!container) {
+              throw new Error('No container matches ' + containerSelector);
+            }
+            const items = Array.from(container.querySelectorAll(itemSelector)).filter((el) => {
+              const style = getComputedStyle(el);
+              const box = el.getBoundingClientRect();
+              return style.display !== 'none' && style.visibility === 'visible' && box.width > 0 && box.height > 0 && !el.closest('[hidden]');
+            });
+            if (items.length === 0) {
+              throw new Error('No visible controls matched ' + itemSelector + ' inside ' + containerSelector);
+            }
+            const boxes = items.map((el) => ({ el, box: el.getBoundingClientRect(), label: el.id || el.className || el.tagName }));
+            for (const { el, box, label } of boxes) {
+              if (box.left < -0.5 || box.top < -0.5 || box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5) {
+                throw new Error('Control ' + label + ' clips viewport ' + innerWidth + 'x' + innerHeight + ' at [' + [box.left, box.top, box.right, box.bottom].map((n) => n.toFixed(1)).join(', ') + ']');
+              }
+              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              if (!hit || (!el.contains(hit) && !hit.contains(el))) {
+                throw new Error('Control ' + label + ' is obscured at its center by ' + (hit ? (hit.id || hit.className || hit.tagName) : 'null'));
+              }
+            }
+            for (let i = 0; i < boxes.length; i++) {
+              for (let j = i + 1; j < boxes.length; j++) {
+                const a = boxes[i];
+                const b = boxes[j];
+                if (a.el.contains(b.el) || b.el.contains(a.el)) {
+                  continue;
+                }
+                const overlapX = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+                const overlapY = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+                if (overlapX > 1 && overlapY > 1) {
+                  throw new Error('Controls overlap: ' + a.label + ' [' + [a.box.left, a.box.top, a.box.right, a.box.bottom].map((n) => n.toFixed(1)).join(',') + '] and ' + b.label + ' [' + [b.box.left, b.box.top, b.box.right, b.box.bottom].map((n) => n.toFixed(1)).join(',') + ']');
+                }
+              }
+            }
+          } else if (kind === 'icon-rendered') {
+            const icons = Array.from(document.querySelectorAll(value)).filter((el) => {
+              const style = getComputedStyle(el);
+              const box = el.getBoundingClientRect();
+              return style.display !== 'none' && style.visibility === 'visible' && box.width > 0 && box.height > 0 && !el.closest('[hidden]');
+            });
+            if (icons.length === 0) {
+              throw new Error('No visible icon matched ' + value);
+            }
+            for (const icon of icons) {
+              const style = getComputedStyle(icon);
+              const mask = style.maskImage || style.webkitMaskImage || '';
+              if (!mask.includes('data:image/svg+xml')) {
+                throw new Error('Icon ' + icon.className + ' did not resolve an SVG data mask: ' + mask);
+              }
+            }
+          } else if (kind === 'full-view-width') {
+            const panel = document.getElementById(value);
+            const view = document.querySelector('.view');
+            if (!panel || !view) {
+              throw new Error('Missing #' + value + ' or .view');
+            }
+            const viewStyle = getComputedStyle(view);
+            const inner = view.clientWidth - parseFloat(viewStyle.paddingLeft) - parseFloat(viewStyle.paddingRight);
+            const width = panel.getBoundingClientRect().width;
+            if (width < inner * 0.9) {
+              throw new Error('#' + value + ' width ' + width.toFixed(1) + ' is narrower than 90% of .view inner width ' + inner.toFixed(1));
+            }
+          }
+        }
+        """;
+}

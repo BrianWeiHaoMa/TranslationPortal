@@ -48,7 +48,8 @@ internal sealed class SettingsFileIntents(IFileNaming naming, Action<Action> toW
 
         var importFor = exporting ? 0 : imports.Asked();
         choosing = true;
-        var answer = new TaskCompletionSource<IntentAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Let WindowHost.WhenAnswered's ExecuteSynchronously continuation post directly to the window thread instead of queueing on the ThreadPool.
+        var answer = new TaskCompletionSource<IntentAnswer>();
         // WebView2 asks for no modal dialog inside its message handler, which is where the intent arrived: the dialog opens on a later turn.
         toWindowThread(() =>
         {

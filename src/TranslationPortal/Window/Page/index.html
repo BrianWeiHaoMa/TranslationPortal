@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <!-- Only the app folder's own files load here, and nothing is fetched from the network (R3). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>TranslationPortal</title>
 <link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
 <link rel="stylesheet" href="engines.css">
@@ -18,62 +19,74 @@
 </head>
 <body>
 <div class="window">
+  <nav class="rail" aria-label="Views">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><span>TranslationPortal</span></div>
+    <button type="button" class="nav-item is-current" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page"><i class="icon i-session" aria-hidden="true"></i><span>Session</span></button>
+    <button type="button" class="nav-item" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view"><i class="icon i-profile" aria-hidden="true"></i><span>Profiles</span></button>
+    <button type="button" class="nav-item" id="nav-engines" data-view="engines-view" aria-controls="engines-view"><i class="icon i-engine" aria-hidden="true"></i><span>Engines</span></button>
+    <button type="button" class="nav-item" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view"><i class="icon i-audio" aria-hidden="true"></i><span>Audio</span></button>
+    <button type="button" class="nav-item" id="nav-settings" data-view="settings" aria-controls="outgoing-view"><i class="icon i-settings" aria-hidden="true"></i><span>Settings</span></button>
+    <div class="rail-foot" aria-label="Virtual microphone">
+      <span class="label">Virtual microphone</span>
+      <span class="value" id="virtual-microphone-rail"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="says" id="virtual-microphone-says"></span></span>
+      <p class="remedy" id="virtual-microphone-remedy"></p>
+    </div>
+  </nav>
   <header class="status">
-    <div class="brand">TranslationPortal</div>
     <div class="status-group">
       <span class="status-label">Outgoing <span class="now" id="outgoing-now"></span></span>
       <div class="segmented mode" role="group" aria-label="Outgoing mode">
-        <button type="button" class="seg seg-off" data-mode="off" aria-pressed="false" disabled>Off</button>
-        <button type="button" class="seg seg-pass" data-mode="pass-through" aria-pressed="false" disabled>Pass-through</button>
-        <button type="button" class="seg seg-translate" data-mode="translating" aria-pressed="false" disabled>Translating</button>
+        <button type="button" class="seg seg-off" data-mode="off" aria-pressed="false" disabled><i class="icon i-power" aria-hidden="true"></i>Off</button>
+        <button type="button" class="seg seg-pass" data-mode="pass-through" aria-pressed="false" disabled><i class="icon i-pass" aria-hidden="true"></i>Pass-through</button>
+        <button type="button" class="seg seg-translate" data-mode="translating" aria-pressed="false" disabled><i class="icon i-translate" aria-hidden="true"></i>Translating</button>
       </div>
     </div>
     <div class="status-group">
-      <span class="status-label">Incoming <span class="listening-badge" id="listening-indicator" hidden>Listening</span><span class="now" id="incoming-now"></span></span>
+      <span class="status-label">Incoming <span class="listening" id="listening-indicator" hidden>Listening</span><span class="now" id="incoming-now"></span></span>
       <div class="segmented incoming-mode" role="group" aria-label="Incoming direction">
         <button type="button" class="seg seg-off" id="incoming-off" data-incoming="off" aria-pressed="false" disabled>Off</button>
         <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
       </div>
     </div>
     <div class="spacer"></div>
-    <div class="status-group profile-summary">
-      <span class="status-label">Profile</span>
-      <span class="chip" id="active-profile"></span>
-    </div>
     <div class="status-group">
       <span class="status-label">Engine</span>
-      <span class="chip engine"><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span></span>
+      <span class="chip engine"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span></span>
+    </div>
+    <div class="status-group profile-summary">
+      <span class="status-label">Profile</span>
+      <span class="chip profile"><i class="icon i-profile" aria-hidden="true"></i><span class="name" id="active-profile"></span></span>
     </div>
   </header>
   <main class="view">
-    <nav class="view-nav" aria-label="Views">
-      <button type="button" class="button" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page">Session</button>
-      <button type="button" class="button" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
-      <button type="button" class="button" id="nav-incoming" data-view="incoming-view" aria-controls="incoming-view">Incoming</button>
-      <button type="button" class="button" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view">Audio Devices</button>
-      <button type="button" class="button" id="nav-engines" data-view="engines-view" aria-controls="engines-view">Engines</button>
-      <button type="button" class="button" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view">Profiles</button>
-      <button type="button" class="button" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view">Hotkeys &amp; sounds</button>
-      <button type="button" class="button" id="nav-voices" data-view="voices-view" aria-controls="voices-view">Voices</button>
-      <button type="button" class="button" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
-    </nav>
+    <div class="settings-shell" id="settings-header" hidden>
+      <nav class="tabs" id="settings-tabs" aria-label="Settings">
+        <button type="button" class="tab" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
+        <button type="button" class="tab" id="nav-incoming" data-view="incoming-view" aria-controls="incoming-view">Incoming</button>
+        <button type="button" class="tab" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view">Hotkeys &amp; sounds</button>
+        <button type="button" class="tab" id="nav-voices" data-view="voices-view" aria-controls="voices-view">Voices</button>
+        <button type="button" class="tab" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
+        <span class="note">Changes apply immediately</span>
+      </nav>
+    </div>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="microphone-level" id="session-microphone-reading" hidden>
       <span>Capturing</span>
       <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
     </div>
     <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" tabindex="0" hidden>
-      <section class="refusal" id="refusal" role="alert" hidden><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></section>
-      <section class="refusal" id="incoming-refusal" role="alert" hidden><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></section>
-      <section class="refusal" id="listening-missing" role="alert" hidden><p class="refusal-title" id="listening-missing-title"></p><ul class="lacks" id="listening-missing-items"></ul></section>
-      <section class="refusal" id="headphone-test-refusal" role="alert" hidden><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></section>
-      <p class="refusal" id="speech-detection-failure" role="alert" hidden></p>
-      <p class="refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
+      <section class="banner danger refusal" id="refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></div></section>
+      <section class="banner danger refusal" id="incoming-refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></div></section>
+      <section class="banner danger refusal" id="listening-missing" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="listening-missing-title"></p><ul class="lacks" id="listening-missing-items"></ul></div></section>
+      <section class="banner danger refusal" id="headphone-test-refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="headphone-test-refusal-title"></p><ul class="lacks" id="headphone-test-refusal-items"></ul></div></section>
+      <p class="banner danger refusal" id="speech-detection-failure" role="alert" hidden></p>
+      <p class="banner danger refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
     </div>
-    <p class="own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
-    <p class="note" id="note" hidden></p>
-    <p class="note" id="save-feedback" role="status" hidden></p>
-    <p class="note" id="key-feedback" role="status" hidden></p>
+    <p class="banner pass own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
+    <p class="banner note" id="note" hidden></p>
+    <p class="banner note" id="save-feedback" role="status" hidden></p>
+    <p class="banner note" id="key-feedback" role="status" hidden></p>
+    <div class="view-main" id="view-main">
     <div class="view-content">
       <section class="transcript-pane" id="session-view" aria-label="Transcript">
         <div class="pane-head">
@@ -399,11 +412,6 @@
         </section>
       </section>
       <aside class="side">
-        <section class="side-card" aria-label="Virtual microphone">
-          <h2>Virtual microphone</h2>
-          <p class="says" id="virtual-microphone-says"></p>
-          <p class="remedy" id="virtual-microphone-remedy"></p>
-        </section>
         <section class="side-card" data-panel="session-view" aria-label="Microphone">
           <h2>Microphone</h2>
           <p class="says" id="microphone-name"></p>
@@ -419,6 +427,8 @@
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
+    </div>
+    <div class="live-transcript-dock" id="live-transcript-dock" hidden></div>
     </div>
   </main>
 </div>

@@ -7,6 +7,7 @@
   const webview = window.chrome && window.chrome.webview;
   const modeButtons = Array.from(document.querySelectorAll('.mode [data-mode]'));
   const outgoingNow = document.getElementById('outgoing-now');
+  const engineIcon = document.getElementById('engine-icon');
   const engineName = document.getElementById('engine-name');
   const engineKind = document.getElementById('engine-kind');
   const setbacks = document.getElementById('setbacks');
@@ -30,12 +31,18 @@
   const copyFeedback = document.getElementById('copy-feedback');
   const transcriptPane = document.getElementById('session-view');
   const viewContent = transcriptPane.parentElement;
+  const viewMain = document.getElementById('view-main');
   const side = viewContent.querySelector('.side');
+  const liveDock = document.getElementById('live-transcript-dock');
+  const virtualMicrophoneRail = document.getElementById('virtual-microphone-rail');
   const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
   const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
   const microphoneName = document.getElementById('microphone-name');
-  const viewButtons = Array.from(document.querySelectorAll('.view-nav [data-view]'));
+  const settingsNav = document.getElementById('nav-settings');
+  const settingsHeader = document.getElementById('settings-header');
+  const viewButtons = Array.from(document.querySelectorAll('.rail [data-view], .tabs [data-view]'));
   const viewPanels = Array.from(document.querySelectorAll('[data-panel]'));
+  const settingsViews = new Set(['outgoing-view', 'incoming-view', 'hotkeys-view', 'voices-view', 'general-view']);
 
   const nowWords = {
     'off': 'call hears nothing',
@@ -49,7 +56,12 @@
   const modeIntents = new Set();
   const testIntents = new Set();
   const emptyConversationIntents = new Set();
+  const confirmedSettingIntents = new Set();
   let nextIntent = 1;
+  let activeView = 'session-view';
+  let lastSettingsView = 'outgoing-view';
+  let currentMode = 'off';
+  let headphoneTestActive = false;
   const audioDevices = makeAudioDevicesView(postIntent);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
@@ -66,41 +78,71 @@
     return id;
   }
 
-  function openView(view) {
+  // Shared confirmed-setting save helper: takes an explicit intent name (never derived from control.id),
+  // routes each answer once, and surfaces refused saves on #save-feedback.
+  function postConfirmedSetting(intentName, args) {
+    const id = postIntent(intentName, args);
+    confirmedSettingIntents.add(id);
+    return id;
+  }
+
+  function syncLiveDock() {
+    const onSession = activeView === 'session-view';
+    side.hidden = !onSession;
+    viewContent.classList.toggle('is-single', !onSession);
+    const destination = onSession ? viewContent : liveDock;
+    if (transcriptPane.parentElement !== destination) {
+      if (onSession) {
+        viewContent.prepend(transcriptPane);
+      } else {
+        liveDock.append(transcriptPane);
+      }
+    }
+    const needsDock = !onSession && (currentMode === 'translating' || headphoneTestActive || shown.size > 0);
+    liveDock.hidden = !needsDock;
+    viewMain.classList.toggle('has-dock', needsDock);
+  }
+
+  function openView(requested) {
+    const view = requested === 'settings' ? lastSettingsView : requested;
+    activeView = view;
+    const isSettings = settingsViews.has(view);
+    if (isSettings) {
+      lastSettingsView = view;
+    }
     if (view !== 'engines-view') {
       engines.clearEntry();
     }
     if (view !== 'hotkeys-view') {
       hotkeys.leave();
     }
+    settingsHeader.hidden = !isSettings;
+    settingsNav.setAttribute('aria-controls', lastSettingsView);
     for (const button of viewButtons) {
-      if (button.dataset.view === view) {
+      const current = button === settingsNav ? isSettings : button.dataset.view === view;
+      button.classList.toggle('is-current', current);
+      if (current) {
         button.setAttribute('aria-current', 'page');
       } else {
         button.removeAttribute('aria-current');
       }
     }
-    // Every view shows the same live transcript so navigating keeps the words about to be voiced on screen.
-    const destination = view === 'session-view' ? viewContent : side;
-    if (transcriptPane.parentElement !== destination) {
-      if (destination === side) {
-        // Keep the virtual microphone status at the top even when the settings view scrolls.
-        side.append(transcriptPane);
-      } else {
-        viewContent.prepend(transcriptPane);
-      }
-    }
     for (const panel of viewPanels) {
       panel.hidden = panel.dataset.panel !== view;
     }
-    const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .translated');
-    if (pendingTranslation) {
-      revealTranslation(pendingTranslation);
-    } else {
-      transcript.scrollTop = transcript.scrollHeight;
+    syncLiveDock();
+    if (activeView === 'session-view' || !liveDock.hidden) {
+      const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .translated');
+      if (pendingTranslation) {
+        revealTranslation(pendingTranslation);
+      } else {
+        transcript.scrollTop = transcript.scrollHeight;
+      }
     }
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
+
+  window.tpShell = { postConfirmedSetting, openView };
 
   function element(tag, className, text) {
     const made = document.createElement(tag);
@@ -196,6 +238,8 @@
     }
     const outgoing = view.outgoing;
     const mode = outgoing.mode;
+    currentMode = mode;
+    headphoneTestActive = Boolean(view.headphoneTest && view.headphoneTest.active);
     for (const button of modeButtons) {
       button.disabled = false;
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -207,6 +251,7 @@
     showSetback(refusal, outgoing.setback);
     showCaptureStyle(outgoing, view.outgoingSettings);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
+    syncLiveDock();
     emptyConversation.disabled = false;
     detectionFailure.hidden = !outgoing.speechDetectionFailure;
     detectionFailure.textContent = outgoing.speechDetectionFailure
@@ -217,12 +262,14 @@
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
+    virtualMicrophoneRail.classList.toggle('is-missing', !view.virtualMicrophone.present);
     fillRemedy(virtualMicrophoneRemedy, view.virtualMicrophone);
     const microphone = view.microphone.name;
     const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
     microphoneName.textContent = microphone === null ? 'No microphone is chosen.' : microphone + (microphoneMissing ? ' · not connected' : '');
     microphoneName.className = 'says' + (microphoneMissing ? ' is-missing' : '');
 
+    engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
     engineName.textContent = view.engine.label;
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
@@ -239,7 +286,7 @@
     if (general.exportAnswered(answer) || general.importAnswered(answer) || incoming.modeAnswered(answer)) {
       return;
     }
-    if (profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
+    if (confirmedSettingIntents.delete(answer.id) || profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
       if (!answer.accepted) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }
@@ -360,6 +407,8 @@
       shown.set(entry.number, { revision: entry.revision, row, entry });
       transcriptEmpty.hidden = true;
       copyTranscript.disabled = false;
+      // Unhide the non-Session dock before scrolling and acknowledging so the translated text is visible first (G18).
+      syncLiveDock();
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
       const translation = row.querySelector('.translated');
       if (translation && !current?.row.querySelector('.translated')) {

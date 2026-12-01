@@ -14,30 +14,57 @@ internal sealed class EnginePreparation
 
     public static void Start(IEngine engine, CancellationToken abandon, Func<Action, bool> handBack, Action<StepFailure?> completed)
     {
-        _ = Task.Run(async () =>
+        // Run preparation on its own background thread so ThreadPool load cannot stall engine startup or switches.
+        var thread = new Thread(() => RunPreparation(engine, abandon, handBack, completed))
         {
-            StepFailure? failure;
-            try
-            {
-                abandon.ThrowIfCancellationRequested();
-                failure = await engine.Prepare(abandon).ConfigureAwait(false);
-            }
-            catch (Exception thrown) when (thrown is not OutOfMemoryException)
-            {
-                failure = StepFailure.EngineStopped;
-            }
+            IsBackground = true,
+            Name = "TranslationPortal.EnginePreparation",
+        };
+        thread.Start();
+    }
 
-            if (!abandon.IsCancellationRequested)
+    private static void RunPreparation(IEngine engine, CancellationToken abandon, Func<Action, bool> handBack, Action<StepFailure?> completed)
+    {
+        Task<StepFailure?> task;
+        try
+        {
+            abandon.ThrowIfCancellationRequested();
+            task = engine.Prepare(abandon);
+        }
+        catch (Exception thrown) when (thrown is not OutOfMemoryException)
+        {
+            Deliver(abandon, handBack, completed, StepFailure.EngineStopped);
+            return;
+        }
+
+        if (task.IsCompleted)
+        {
+            Deliver(abandon, handBack, completed, ResultOf(task));
+            return;
+        }
+
+        _ = task.ContinueWith(
+            finished => Deliver(abandon, handBack, completed, ResultOf(finished)),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    private static StepFailure? ResultOf(Task<StepFailure?> task) =>
+        task.IsCompletedSuccessfully ? task.Result : StepFailure.EngineStopped;
+
+    private static void Deliver(CancellationToken abandon, Func<Action, bool> handBack, Action<StepFailure?> completed, StepFailure? failure)
+    {
+        if (!abandon.IsCancellationRequested)
+        {
+            handBack(() =>
             {
-                handBack(() =>
+                if (!abandon.IsCancellationRequested)
                 {
-                    if (!abandon.IsCancellationRequested)
-                    {
-                        completed(failure);
-                    }
-                });
-            }
-        });
+                    completed(failure);
+                }
+            });
+        }
     }
 }
 

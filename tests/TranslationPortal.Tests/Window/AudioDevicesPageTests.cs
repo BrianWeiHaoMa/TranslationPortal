@@ -30,7 +30,8 @@ public sealed class AudioDevicesPageTests
 
         var pending = Run(select);
         Assert.True(pending.IsShown(Devices));
-        Assert.True(pending.IsShown(TranscriptPane));
+        // Idle non-Session views use the full view width instead of showing an empty transcript sidebar; live sessions and entries unhide the dock.
+        Assert.False(pending.IsShown(TranscriptPane));
         Assert.Equal(old.Endpoint.Id, pending.SelectedValues[Microphone]);
         var ask = Assert.Single(Posts(pending, "intent"));
         Assert.Equal("choose-microphone", (string?)ask["name"]);

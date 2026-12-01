@@ -32,6 +32,7 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
   listeningIndicator.hidden = !incoming.listeningActive;
 
   const appName = incoming.callApp.name;
+  let missing = false;
   if (incoming.on) {
     incomingNow.textContent = '· you hear ' + (appName ?? 'the call app') + ' and the translation';
   } else if (incoming.pending) {
@@ -40,12 +41,16 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
     incomingNow.textContent = appName ? '· ' + appName + ' unchanged' : '· listening';
   } else if (appName && incoming.callApp.state === 'not-running') {
     incomingNow.textContent = '· ' + appName + ' not running';
+    missing = true;
   } else if (appName && incoming.callApp.state === 'started-translation-portal') {
     incomingNow.textContent = '· ' + appName + ' started TranslationPortal';
+    missing = true;
   } else {
     incomingNow.textContent = appName ? '· you hear ' + appName + ' unchanged' : '· off';
   }
-  incomingNow.className = 'now' + (incoming.on || incoming.listeningActive ? ' is-incoming' : '');
+  incomingNow.className = 'now'
+    + (incoming.on || incoming.listeningActive ? ' is-incoming' : '')
+    + (missing ? ' is-missing' : '');
 }
 
 function renderIncomingSummary(incoming, summaryCallApp, summaryStatus) {

@@ -99,7 +99,8 @@ public sealed partial class DirectionsPart : IDisposable
     public Task<IntentAnswer> HandIntent(Intent intent)
     {
         ArgumentNullException.ThrowIfNull(intent);
-        var answer = new TaskCompletionSource<IntentAnswer>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Let WindowHost.WhenAnswered's ExecuteSynchronously continuation post directly to the window thread instead of queueing on the ThreadPool.
+        var answer = new TaskCompletionSource<IntentAnswer>();
         if (!thread.Post(() => answer.SetResult(OnIntent(intent))))
         {
             answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));

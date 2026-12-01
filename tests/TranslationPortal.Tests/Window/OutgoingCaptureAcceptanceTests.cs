@@ -152,9 +152,10 @@ public sealed class OutgoingCaptureAcceptanceTests
         app.PageSays("""{"type":"intent","id":13,"name":"set-open-mic-pause","arguments":{"value":"12"}}""");
         app.PageSays("""{"type":"intent","id":14,"name":"set-monitor-volume","arguments":{"value":"1.15"}}""");
         var before = app.Sent.Count;
-        PageStep[] start = [.. app.Sent.Select(Deliver), Click(Outgoing), RevealNearest("start-headphone-test"), Click("start-headphone-test")];
+        // Idle non-Session views omit the empty transcript sidebar; start the test from Session, then open Outgoing with notices visible.
+        PageStep[] start = [.. app.Sent.Select(Deliver), RevealNearest("start-headphone-test"), Click("start-headphone-test")];
         Assert.Equal(1, SendIntents(app, RunAtSize(800, 560, start), 15));
-        var opened = RunAtSize(800, 560, [.. start, .. app.Sent.Skip(before).Select(Deliver), TextInView("headphone-test-status")]);
+        var opened = RunAtSize(800, 560, [.. start, Click(Outgoing), .. app.Sent.Skip(before).Select(Deliver), TextInView("headphone-test-status")]);
         Assert.Contains("Speak", opened.TextOf("headphone-test-status"), StringComparison.Ordinal);
     }
 

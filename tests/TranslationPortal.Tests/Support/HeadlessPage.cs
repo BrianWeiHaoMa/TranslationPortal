@@ -16,7 +16,7 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 public static class HeadlessPage
 {
-    private const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+    internal const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     private const string PageScriptTag = "<script src=\"page.js\"></script>";
 
     /// <summary>The page files the build copied into the app folder.</summary>
@@ -77,26 +77,36 @@ public static class HeadlessPage
     /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
     public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
 
+    internal static string PreparePageFolder(string destination, PageStep[] steps, bool appendReportElements = true)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(PageFolder))
+        {
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
+        }
+
+        var indexPath = Path.Combine(destination, "index.html");
+        var index = File.ReadAllText(indexPath);
+        Assert.Contains(PageScriptTag, index, StringComparison.Ordinal);
+        File.WriteAllText(
+            indexPath,
+            index.Replace(PageScriptTag, "<script src=\"host-stand-in.js\"></script>" + PageScriptTag + "<script src=\"steps.js\"></script>", StringComparison.Ordinal));
+        File.WriteAllText(Path.Combine(destination, "host-stand-in.js"), HostStandIn);
+        File.WriteAllText(
+            Path.Combine(destination, "steps.js"),
+            $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\nconst appendReport = {(appendReportElements ? "true" : "false")};\n{HeadlessPageInspection.HandlerScript}\n{TakeSteps}");
+        return indexPath;
+    }
+
     private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
-        var page = Path.Combine(scratch.Path, "page");
-        Directory.CreateDirectory(page);
-        foreach (var file in Directory.EnumerateFiles(PageFolder))
-        {
-            File.Copy(file, Path.Combine(page, Path.GetFileName(file)));
-        }
+        var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: true);
 
-        var index = File.ReadAllText(Path.Combine(page, "index.html"));
-        Assert.Contains(PageScriptTag, index, StringComparison.Ordinal);
-        File.WriteAllText(
-            Path.Combine(page, "index.html"),
-            index.Replace(PageScriptTag, "<script src=\"host-stand-in.js\"></script>" + PageScriptTag + "<script src=\"steps.js\"></script>", StringComparison.Ordinal));
-        File.WriteAllText(Path.Combine(page, "host-stand-in.js"), HostStandIn);
-        File.WriteAllText(Path.Combine(page, "steps.js"), $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\n{TakeSteps}");
-
-        var dom = DumpDom(Path.Combine(page, "index.html"), Path.Combine(scratch.Path, "profile"), size, systemDark);
+        var dom = DumpDom(indexPath, Path.Combine(scratch.Path, "profile"), size, systemDark);
+        var stepError = Regex.Match(dom, "<pre id=\"stand-in-error\">(.*?)</pre>", RegexOptions.Singleline);
+        Assert.False(stepError.Success, $"Page step failed: {WebUtility.HtmlDecode(stepError.Groups[1].Value)}");
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.True(posted.Success, $"The page did not finish its steps:\n{dom}");
         var messages = JsonSerializer.Deserialize<List<string>>(WebUtility.HtmlDecode(posted.Groups[1].Value))!;
@@ -213,6 +223,7 @@ public static class HeadlessPage
 
     private const string TakeSteps = """
         window.standInStyles = {};
+        try {
         for (const [kind, value] of steps) {
           if (kind === 'deliver') {
             window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: JSON.parse(value) }));
@@ -298,31 +309,41 @@ public static class HeadlessPage
             if (!window.standInTextVisible(document.getElementById(value))) {
               throw new Error('Text clipped in #' + value);
             }
+          } else {
+            runInspectionStep(kind, value);
           }
         }
-        const controls = document.createElement('pre');
-        controls.id = 'stand-in-controls';
-        function isVisible(item) {
-          const box = item.getBoundingClientRect();
-          return box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0
-            && box.left < innerWidth && box.top < innerHeight && getComputedStyle(item).visibility === 'visible';
+        if (appendReport) {
+          const controls = document.createElement('pre');
+          controls.id = 'stand-in-controls';
+          function isVisible(item) {
+            const box = item.getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && box.right > 0 && box.bottom > 0
+              && box.left < innerWidth && box.top < innerHeight && getComputedStyle(item).visibility === 'visible';
+          }
+          controls.textContent = JSON.stringify({
+            VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
+            SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
+            FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'checkbox' ? String(item.checked) : item.type === 'password' && item.value ? 'nonempty' : item.value])),
+            Styles: window.standInStyles,
+            Clipboard: window.standInClipboard,
+            SystemPrefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
+            FocusedId: document.activeElement ? document.activeElement.id : '',
+          });
+          const posted = document.createElement('pre');
+          posted.id = 'stand-in-posted';
+          posted.textContent = JSON.stringify(window.standInPosted);
+          const shown = document.createElement('pre');
+          shown.id = 'stand-in-shown';
+          shown.textContent = JSON.stringify(window.standInShown);
+          document.body.append(posted, shown, controls);
         }
-        controls.textContent = JSON.stringify({
-          VisibleIds: Array.from(document.querySelectorAll('[id]')).filter(isVisible).map((item) => item.id),
-          SelectedValues: Object.fromEntries(Array.from(document.querySelectorAll('select[id]'), (item) => [item.id, item.value])),
-          FieldValues: Object.fromEntries(Array.from(document.querySelectorAll('input[id]'), (item) => [item.id, item.type === 'checkbox' ? String(item.checked) : item.type === 'password' && item.value ? 'nonempty' : item.value])),
-          Styles: window.standInStyles,
-          Clipboard: window.standInClipboard,
-          SystemPrefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
-          FocusedId: document.activeElement ? document.activeElement.id : '',
-        });
-        const posted = document.createElement('pre');
-        posted.id = 'stand-in-posted';
-        posted.textContent = JSON.stringify(window.standInPosted);
-        const shown = document.createElement('pre');
-        shown.id = 'stand-in-shown';
-        shown.textContent = JSON.stringify(window.standInShown);
-        document.body.append(posted, shown, controls);
+        } catch (err) {
+          const failure = document.createElement('pre');
+          failure.id = 'stand-in-error';
+          failure.textContent = err && err.message ? err.message : String(err);
+          document.body.append(failure);
+        }
         """;
 }
 

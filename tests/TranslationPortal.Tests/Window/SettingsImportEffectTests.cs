@@ -75,16 +75,30 @@ public sealed class SettingsImportEffectTests : IDisposable
     }
 
     [Fact]
-    public void An_engine_the_file_changes_takes_effect_when_its_preparation_ends_and_empties_the_conversation_then()
+    public async Task An_engine_the_file_changes_takes_effect_when_its_preparation_ends_and_empties_the_conversation_then()
+    {
+        await RunEngineImportPreparationCheckAsync();
+    }
+
+    [Fact]
+    public async Task An_engine_the_file_changes_takes_effect_deterministically_under_thread_pool_load()
+    {
+        // Run six concurrent engine-import preparation flows in parallel to exercise concurrent scheduling without starving sibling test collections.
+        var runs = Enumerable.Range(0, 6).Select(_ => Task.Run(RunEngineImportPreparationCheckAsync)).ToArray();
+        await Task.WhenAll(runs);
+    }
+
+    private async Task RunEngineImportPreparationCheckAsync()
     {
         using var app = Translating();
         app.Gemini.SetReady(true);
         app.Settle();
         Voice(app, First);
         var file = ExportEdited(app, json => json["engine"] = "gemini");
-        var preparation = app.Gemini.HoldPreparation();
+        using var preparation = app.Gemini.HoldPreparation();
 
         Import(app, file);
+        await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
 
         Assert.Equal(EngineName.Gemini, app.Settings.Current.Engine);
         Assert.Equal("local", (string?)app.View["engine"]!["name"]);

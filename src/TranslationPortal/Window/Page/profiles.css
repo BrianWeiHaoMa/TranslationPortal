@@ -56,18 +56,3 @@
 .profile-primary { background: var(--teal-fill); color: var(--teal-ink); }
 .profile-danger { border-color: var(--red); color: var(--red); }
 .profile-delete p { margin-top: 8px; overflow-wrap: anywhere; }
-@media (max-width: 1000px) {
-  .status .engine { min-width: 0; }
-  .status-label .now { white-space: normal; }
-}
-@media (max-width: 740px) {
-  .window { grid-template-rows: auto minmax(0, 1fr); }
-  .status {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 8rem) max-content;
-    gap: 8px 12px;
-    padding: 8px 14px;
-  }
-  .status .brand { grid-column: 1 / -1; }
-  .status .spacer { display: none; }
-}
