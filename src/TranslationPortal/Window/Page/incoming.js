@@ -3,15 +3,6 @@
 // The Incoming header switch, Listening indicator, setback banners, and Incoming settings view
 // (G13, G14, G15, G21, G25, G31, P2). Session's Incoming card lives in session.js.
 
-function incomingInUnits(value, places) {
-  const [coefficient, power = '0'] = String(value).split('e');
-  return Number(coefficient + 'e' + (Number(power) + places));
-}
-
-function incomingLagLimitValue(milliseconds) {
-  return milliseconds === null ? 'none' : String(milliseconds);
-}
-
 function incomingCallAppOptions(choices) {
   const counts = new Map();
   for (const choice of choices) {
@@ -53,18 +44,6 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
     + (missing ? ' is-missing' : '');
 }
 
-function renderIncomingLagLimit(lagLimit, next) {
-  const offered = ['none', ...next.lagLimitChoicesMilliseconds.map(String)];
-  const current = incomingLagLimitValue(next.lagLimitMilliseconds);
-  const values = offered.includes(current) ? offered : [...offered, current];
-  if (Array.from(lagLimit.options, (option) => option.value).join() !== values.join()) {
-    lagLimit.replaceChildren(...values.map((value) =>
-      new Option(value === 'none' ? 'None' : Number(value) / 1000 + ' seconds', value)));
-  }
-  lagLimit.value = current;
-  lagLimit.disabled = false;
-}
-
 function renderCallAppStatus(callApp, callAppStatus) {
   let statusText = '';
   let missing = false;
@@ -83,7 +62,7 @@ function renderCallAppStatus(callApp, callAppStatus) {
   callAppStatus.classList.toggle('is-missing', missing);
 }
 
-function makeIncomingView(postIntent, showSetback) {
+function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
   const incomingNow = document.getElementById('incoming-now');
   const listeningIndicator = document.getElementById('listening-indicator');
   const switchButtons = Array.from(document.querySelectorAll('.incoming-mode [data-incoming]'));
@@ -92,22 +71,28 @@ function makeIncomingView(postIntent, showSetback) {
   const detectionFailure = document.getElementById('incoming-speech-detection-failure');
   const callAppSelect = document.getElementById('call-app-choice');
   const callAppStatus = document.getElementById('call-app-status');
-  const lagLimit = document.getElementById('incoming-lag-limit');
   const listening = document.getElementById('listening');
-  const fields = [
-    ['incoming-pause', 'pauseMilliseconds', -3, 'minPauseMilliseconds', 'maxPauseMilliseconds'],
-    ['incoming-maximum', 'maximumMilliseconds', -3, 'minMaximumMilliseconds', 'maxMaximumMilliseconds'],
-    ['incoming-voice-volume', 'voiceVolume', 2, 'minVoiceVolume'],
-  ].map(([id, key, units, min, max]) => ({ input: document.getElementById(id), key, units, min, max }));
 
   const modeIntents = new Set();
-  const pendingSaves = new Set();
   const editing = new Set();
   let choosingCallApp = null;
   let selectedCallAppPath = '';
   let hasCallAppOptions = false;
   let renderedCallAppOptions = '';
   let settings = null;
+  const getSettings = () => settings;
+
+  const numericControls = [
+    { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
+    { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
+    { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: 'set-incoming-voice-volume', units: 2, minKey: 'minVoiceVolume', slider: document.getElementById('slider-incoming-voice-volume'), sliderWrap: document.getElementById('incoming-voice-slider-wrap') },
+  ].map((config) => bindConfirmedNumericField({ ...config, getSettings, editing, postConfirmedSetting }));
+
+  const lagControl = bindConfirmedLagLimit(
+    document.getElementById('incoming-lag-limit'),
+    'set-incoming-lag-limit',
+    getSettings,
+    postConfirmedSetting);
 
   function showCallApp(callApp) {
     // Only treat the running option as selected when Audio confirmed the saved identity is present (P2, G31).
@@ -131,11 +116,6 @@ function makeIncomingView(postIntent, showSetback) {
     renderCallAppStatus(callApp, callAppStatus);
   }
 
-  function saveSetting(control, proposed, confirmed) {
-    control.value = confirmed;
-    pendingSaves.add(postIntent('set-' + control.id, { value: String(proposed) }));
-  }
-
   for (const button of switchButtons) {
     button.addEventListener('click', () => {
       modeIntents.add(postIntent('incoming-mode', { mode: button.dataset.incoming }));
@@ -151,36 +131,14 @@ function makeIncomingView(postIntent, showSetback) {
     }
   });
 
-  lagLimit.addEventListener('change', () =>
-    saveSetting(lagLimit, lagLimit.value, incomingLagLimitValue(settings.lagLimitMilliseconds)));
   listening.addEventListener('change', () => {
-    const proposed = listening.checked;
-    listening.checked = settings.listening;
-    pendingSaves.add(postIntent('set-listening', { value: String(proposed) }));
-  });
-
-  for (const { input, key, units } of fields) {
-    function commit() {
-      if (editing.delete(input)) {
-        const proposed = input.validity.valid ? incomingInUnits(input.valueAsNumber, -units) : NaN;
-        saveSetting(input, proposed, incomingInUnits(settings[key], units));
-      }
+    if (!settings) {
+      return;
     }
-
-    input.addEventListener('input', () => editing.add(input));
-    input.addEventListener('change', () => {
-      if (document.activeElement !== input) {
-        commit();
-      }
-    });
-    input.addEventListener('blur', commit);
-    input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter') {
-        event.preventDefault();
-        commit();
-      }
-    });
-  }
+    const proposed = listening.checked;
+    listening.checked = Boolean(settings.listening);
+    postConfirmedSetting('set-listening', { value: String(proposed) });
+  });
 
   return {
     show(view) {
@@ -199,24 +157,11 @@ function makeIncomingView(postIntent, showSetback) {
       showCallApp(incoming.callApp);
 
       const next = incoming.settings;
-      if (!settings || next.lagLimitMilliseconds !== settings.lagLimitMilliseconds) {
-        renderIncomingLagLimit(lagLimit, next);
-      }
+      lagControl.show(next, settings);
       listening.checked = Boolean(next.listening);
       listening.disabled = false;
-      for (const { input, key, units, min, max } of fields) {
-        if (!settings) {
-          if (min) {
-            input.min = incomingInUnits(next[min], units);
-          }
-          if (max) {
-            input.max = incomingInUnits(next[max], units);
-          }
-          input.disabled = false;
-        }
-        if ((!settings || next[key] !== settings[key]) && !editing.has(input)) {
-          input.value = incomingInUnits(next[key], units);
-        }
+      for (const control of numericControls) {
+        control.show(next, settings);
       }
       settings = next;
     },
@@ -229,7 +174,7 @@ function makeIncomingView(postIntent, showSetback) {
         callAppSelect.disabled = !hasCallAppOptions;
         return true;
       }
-      return pendingSaves.delete(answer.id);
+      return false;
     },
     hasVisibleSetback() {
       return !refusal.hidden || !listeningMissing.hidden || !detectionFailure.hidden;

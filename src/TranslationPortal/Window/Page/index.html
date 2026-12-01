@@ -115,100 +115,104 @@
         <ol class="transcript" id="transcript" hidden></ol>
       </section>
       <section class="outgoing-view" id="outgoing-view" data-panel="outgoing-view" aria-labelledby="outgoing-title" hidden>
-        <h1 id="outgoing-title">Outgoing</h1>
-        <p class="outgoing-edit-note">To save a number, press Enter or leave the field.</p>
-        <div class="outgoing-cards">
-          <section class="outgoing-card" aria-labelledby="capture-title">
-            <h2 id="capture-title">Capture</h2>
-            <div class="outgoing-setting">
-              <label for="outgoing-capture-style">Capture style</label>
-              <select id="outgoing-capture-style" disabled>
-                <option value="push-to-talk">Push-to-talk</option>
-                <option value="open-mic">Open mic</option>
-              </select>
+        <div class="page">
+          <div class="page-head"><h1 id="outgoing-title">Outgoing</h1><span class="muted">Press Enter or leave a number field to save</span></div>
+          <div class="columns outgoing-columns">
+            <section class="card outgoing-card" aria-labelledby="capture-title">
+              <div class="card-head"><i class="icon i-mic" aria-hidden="true"></i><h2 id="capture-title">Capture</h2></div>
+              <div class="choices two" id="outgoing-capture-style" role="radiogroup" aria-label="Capture style">
+                <button type="button" class="choice" id="outgoing-capture-push-to-talk" role="radio" data-capture-style="push-to-talk" aria-checked="false" disabled><span class="radio" aria-hidden="true"></span><div><div class="choice-title">Push-to-talk</div><p class="choice-text">An utterance is everything you say while you hold <span id="outgoing-ptt-key-wrap">your push-to-talk key</span>, pauses included.</p></div></button>
+                <button type="button" class="choice" id="outgoing-capture-open-mic" role="radio" data-capture-style="open-mic" aria-checked="false" disabled><span class="radio" aria-hidden="true"></span><div><div class="choice-title">Open mic</div><p class="choice-text">An utterance starts when you speak and ends at a pause.</p></div></button>
+              </div>
+              <div class="divider"></div>
+              <div class="field">
+                <label class="field-label" for="open-mic-pause">Open mic pause length</label>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic pause length"><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="-1" aria-label="Decrease pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-pause" step="0.001" aria-describedby="open-mic-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="1" aria-label="Increase pause length" disabled>+</button></div></div>
+                <p class="hint" id="open-mic-pause-hint">A pause this long ends the utterance. Shorter: the translation starts sooner, but a sentence may be split.</p>
+              </div>
+              <div class="field">
+                <label class="field-label" for="open-mic-maximum">Open mic maximum utterance length</label>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic maximum utterance length"><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="-1" aria-label="Decrease maximum utterance length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-maximum" step="0.001" aria-describedby="open-mic-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="1" aria-label="Increase maximum utterance length" disabled>+</button></div></div>
+                <p class="hint" id="open-mic-maximum-hint">At this length the utterance ends and is translated, and capture goes on as a new one. Shorter: long speech is voiced in smaller, sooner pieces.</p>
+              </div>
+            </section>
+            <div class="stack">
+              <section class="card outgoing-card" aria-labelledby="outgoing-sound-title">
+                <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="outgoing-sound-title">What the call hears while translating</h2></div>
+                <div class="field">
+                  <label class="field-label" for="outgoing-voice-volume">Translated voice</label>
+                  <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-label="Translated voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <p class="hint">How loud the synthesized voice is on the virtual microphone.</p>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="outgoing-original-volume">Your own voice <span class="muted" id="outgoing-original-state">· Silent</span></label>
+                  <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-label="Your own voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <p class="hint" id="outgoing-original-hint">Above silent (0%), the call also hears your microphone beside the translation: while you hold <span id="outgoing-own-voice-ptt-wrap">your push-to-talk key</span> in push-to-talk, all the time in open mic.</p>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="outgoing-lag-limit">Lag limit</label>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Outgoing lag limit"><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="-1" aria-label="Decrease outgoing lag limit" disabled>−</button><select class="stepper-select" id="outgoing-lag-limit" aria-describedby="outgoing-lag-hint" disabled><option value="none">None</option></select><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="1" aria-label="Increase outgoing lag limit" disabled>+</button></div></div>
+                  <p class="hint" id="outgoing-lag-hint">With a limit, a translation that would start later than this after you stop speaking is skipped and marked Not voiced. It does not make translating faster.</p>
+                </div>
+              </section>
+              <section class="card outgoing-card" aria-labelledby="outgoing-monitor-title">
+                <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2 id="outgoing-monitor-title">What you hear of it</h2></div>
+                <div class="field">
+                  <label class="field-label" for="monitor-volume">Hear it yourself <span class="muted" id="monitor-volume-state">· Off</span></label>
+                  <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-label="Hear it yourself slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <p class="hint" id="outgoing-monitor-hint">Plays each translation in your headphones as the call hears it, so you know when it has been said.</p>
+                </div>
+              </section>
             </div>
-            <div class="outgoing-setting">
-              <label for="open-mic-pause">Pause length <span>(seconds)</span></label>
-              <input type="number" id="open-mic-pause" step="0.001" aria-describedby="open-mic-timing" disabled>
-            </div>
-            <div class="outgoing-setting">
-              <label for="open-mic-maximum">Maximum utterance length <span>(seconds)</span></label>
-              <input type="number" id="open-mic-maximum" step="0.001" aria-describedby="open-mic-timing" disabled>
-            </div>
-            <p class="outgoing-hint" id="open-mic-timing">Open mic ends an utterance at a pause or at the maximum length. These limits apply in Open mic.</p>
-          </section>
-          <section class="outgoing-card" aria-labelledby="outgoing-sound-title">
-            <h2 id="outgoing-sound-title">Sound while translating</h2>
-            <div class="outgoing-setting">
-              <label for="outgoing-voice-volume">Translated voice <span>(%)</span></label>
-              <input type="number" id="outgoing-voice-volume" max="100" step="any" disabled>
-            </div>
-            <div class="outgoing-setting">
-              <label for="outgoing-original-volume">Your own voice <span>(%)</span></label>
-              <input type="number" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint" disabled>
-            </div>
-            <p class="outgoing-hint" id="outgoing-original-hint">Above 0%, the call hears your microphone during a push-to-talk hold or continuously in Open mic.</p>
-            <div class="outgoing-setting">
-              <label for="monitor-volume">Hear it yourself <span>(%)</span></label>
-              <input type="number" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled>
-            </div>
-            <p class="outgoing-hint" id="outgoing-monitor-hint">Plays the translation in your headphones while the call hears it.</p>
-            <div class="outgoing-setting">
-              <label for="outgoing-lag-limit">Lag limit</label>
-              <select id="outgoing-lag-limit" aria-describedby="outgoing-lag-hint" disabled>
-                <option value="none">None</option>
-              </select>
-            </div>
-            <p class="outgoing-hint" id="outgoing-lag-hint">With a limit, a translation that would start later than this after its utterance ends (when you release the push-to-talk key, or when Open mic detects the pause) is skipped and marked Not voiced. A change applies from your next utterance. It does not make translating faster.</p>
-          </section>
+          </div>
         </div>
       </section>
       <section class="incoming-view" id="incoming-view" data-panel="incoming-view" aria-labelledby="incoming-title" hidden>
-        <h1 id="incoming-title">Incoming</h1>
-        <p class="incoming-edit-note">To save a number, press Enter or leave the field.</p>
-        <div class="incoming-cards">
-          <section class="incoming-card" aria-labelledby="call-app-title">
-            <h2 id="call-app-title">Call app</h2>
-            <div class="incoming-setting">
-              <label for="call-app-choice">Running program</label>
-              <select id="call-app-choice" aria-describedby="call-app-status call-app-unchanged-note" disabled>
-                <option value="" disabled selected>Waiting for programs…</option>
-              </select>
+        <div class="page">
+          <div class="page-head"><h1 id="incoming-title">Incoming</h1><span class="muted">Press Enter or leave a number field to save</span></div>
+          <div class="columns incoming-columns">
+            <section class="card incoming-card" aria-labelledby="call-app-title">
+              <div class="card-head"><i class="icon i-app" aria-hidden="true"></i><h2 id="call-app-title">Call app and what you hear</h2></div>
+              <div class="field">
+                <label class="field-label" for="call-app-choice">Call app</label>
+                <select class="select" id="call-app-choice" aria-describedby="call-app-status call-app-unchanged-note" disabled><option value="" disabled selected>Waiting for programs…</option></select>
+                <p class="incoming-status" id="call-app-status"></p>
+                <p class="hint">Choose the running app whose speech you want to translate or listen to.</p>
+              </div>
+              <div class="divider"></div>
+              <div class="field">
+                <label class="field-label" for="incoming-voice-volume">Translated voice</label>
+                <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-label="Incoming translated voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                <p class="hint">How loud the translation is in your headphones.</p>
+              </div>
+              <div class="divider"></div>
+              <div class="unchanged-box"><i class="icon i-info" aria-hidden="true"></i><p class="hint dim" id="call-app-unchanged-note">The call app's own sound always plays unchanged. TranslationPortal never changes any program's volume or mute.</p></div>
+            </section>
+            <div class="stack">
+              <section class="card incoming-card" aria-labelledby="incoming-capture-title">
+                <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="incoming-capture-title">Incoming timing</h2></div>
+                <div class="field">
+                  <label class="field-label" for="incoming-pause">Pause length</label>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming pause length"><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="-1" aria-label="Decrease incoming pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-pause" step="0.001" aria-describedby="incoming-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="1" aria-label="Increase incoming pause length" disabled>+</button></div></div>
+                  <p class="hint" id="incoming-pause-hint">A pause this long ends the utterance. Shorter: translation starts sooner, but a sentence may be split.</p>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="incoming-maximum">Maximum utterance length</label>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming maximum utterance length"><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="-1" aria-label="Decrease incoming maximum utterance length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-maximum" step="0.001" aria-describedby="incoming-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="1" aria-label="Increase incoming maximum utterance length" disabled>+</button></div></div>
+                  <p class="hint" id="incoming-maximum-hint">At this length, capture continues as a new utterance. Shorter: long speech is voiced in smaller, sooner pieces.</p>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="incoming-lag-limit">Lag limit</label>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming lag limit"><button type="button" class="btn-step" data-lag-target="incoming-lag-limit" data-step-dir="-1" aria-label="Decrease incoming lag limit" disabled>−</button><select class="stepper-select" id="incoming-lag-limit" aria-describedby="incoming-lag-hint" disabled><option value="none">None</option></select><button type="button" class="btn-step" data-lag-target="incoming-lag-limit" data-step-dir="1" aria-label="Increase incoming lag limit" disabled>+</button></div></div>
+                  <p class="hint" id="incoming-lag-hint">Lower: you hear less stale speech, but more is skipped. It does not make translating faster.</p>
+                </div>
+              </section>
+              <section class="card incoming-card" aria-labelledby="listening-title">
+                <div class="card-head"><i class="icon i-ear" aria-hidden="true"></i><h2 id="listening-title">Listening</h2></div>
+                <label class="toggle-row listening-toggle-row" for="listening"><div class="text"><div class="title">Listen while Incoming is off</div><p class="sub" id="listening-hint">While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</p></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></label>
+              </section>
             </div>
-            <p class="incoming-status" id="call-app-status"></p>
-            <p class="incoming-hint" id="call-app-unchanged-note">The call app's own sound always plays unchanged. TranslationPortal never changes any program's volume or mute.</p>
-          </section>
-          <section class="incoming-card" aria-labelledby="incoming-capture-title">
-            <h2 id="incoming-capture-title">Speech detection</h2>
-            <div class="incoming-setting">
-              <label for="incoming-pause">Pause length <span>(seconds)</span></label>
-              <input type="number" id="incoming-pause" step="0.001" aria-describedby="incoming-timing-hint" disabled>
-            </div>
-            <div class="incoming-setting">
-              <label for="incoming-maximum">Maximum utterance length <span>(seconds)</span></label>
-              <input type="number" id="incoming-maximum" step="0.001" aria-describedby="incoming-timing-hint" disabled>
-            </div>
-            <p class="incoming-hint" id="incoming-timing-hint">Incoming speech ends an utterance at a pause or at the maximum length.</p>
-          </section>
-          <section class="incoming-card" aria-labelledby="incoming-sound-title">
-            <h2 id="incoming-sound-title">Sound in headphones</h2>
-            <div class="incoming-setting">
-              <label for="incoming-voice-volume">Translated voice <span>(%)</span></label>
-              <input type="number" id="incoming-voice-volume" max="100" step="any" disabled>
-            </div>
-            <div class="incoming-setting">
-              <label for="incoming-lag-limit">Lag limit</label>
-              <select id="incoming-lag-limit" aria-describedby="incoming-lag-hint" disabled>
-                <option value="none">None</option>
-              </select>
-            </div>
-            <p class="incoming-hint" id="incoming-lag-hint">With a limit, an incoming translation that would start later than this after its utterance ends is skipped and marked Not voiced. A change applies from the next utterance. It does not make translating faster.</p>
-          </section>
-          <section class="incoming-card" aria-labelledby="listening-title">
-            <h2 id="listening-title">Listening while Incoming is off</h2>
-            <label class="incoming-toggle" for="listening"><input type="checkbox" id="listening" aria-describedby="listening-hint" disabled> Listen to the call app for recent conversation</label>
-            <p class="incoming-hint" id="listening-hint">While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</p>
-          </section>
+          </div>
         </div>
       </section>
       <section class="audio-devices" id="audio-devices-view" data-panel="audio-devices-view" aria-labelledby="audio-devices-title" hidden>
@@ -388,16 +392,22 @@
         </section>
       </section>
       <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="voices-title" hidden>
-        <h1 id="voices-title">Voices</h1>
-        <div class="voice-sample-feedback" role="status">
-          <p id="voice-sample-status" hidden></p>
-          <div class="refusal" id="voice-sample-setback" hidden>
-            <strong id="voice-sample-setback-title"></strong>
-            <ul class="lacks" id="voice-sample-setback-items"></ul>
+        <div class="page">
+          <div class="page-head"><h1 id="voices-title">Voices</h1></div>
+          <div class="voice-sample-feedback" role="status">
+            <p class="banner note" id="voice-sample-status" hidden></p>
+            <section class="banner danger refusal" id="voice-sample-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><strong class="refusal-title" id="voice-sample-setback-title"></strong><ul class="lacks" id="voice-sample-setback-items"></ul></div></section>
+            <p class="banner danger refusal" id="voice-sample-refusal" role="alert" hidden></p>
           </div>
-          <p class="refusal" id="voice-sample-refusal" hidden></p>
+          <div class="columns-wide voices-columns">
+            <div class="voice-languages" id="voice-languages"></div>
+            <section class="card voices-summary-card" id="voices-used-now" aria-labelledby="voices-used-now-title">
+              <div class="card-head"><i class="icon i-profile" aria-hidden="true"></i><h2 id="voices-used-now-title">Used now</h2></div>
+              <dl class="voices-used-dl" id="voices-used-now-list"><div class="kv"><dt>The call hears you in</dt><dd id="voices-used-outgoing">—</dd></div><div class="kv"><dt>You hear the call in</dt><dd id="voices-used-incoming">—</dd></div></dl>
+              <div class="divider"></div><p class="hint" id="voices-used-now-engine">Samples play in your headphones only.</p>
+            </section>
+          </div>
         </div>
-        <div class="voice-languages" id="voice-languages"></div>
       </section>
       <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
         <h1 id="general-title">General</h1>

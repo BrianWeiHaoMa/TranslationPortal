@@ -293,7 +293,7 @@ a { color: var(--teal); }
 /* Shared notices and setbacks */
 .setbacks { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; max-height: 30vh; overflow-y: auto; }
 .setbacks .refusal { flex: 0 0 auto; overflow-wrap: anywhere; }
-.refusal, .own-voice, .note {
+.refusal, .banner.own-voice, .note {
   padding: 10px 14px;
   border: 1px solid var(--red-line);
   border-radius: var(--radius);
@@ -304,7 +304,7 @@ a { color: var(--teal); }
 .refusal-title { font-weight: 600; }
 .lacks { margin: 6px 0 0; padding-left: 18px; }
 .lacks .remedy { color: var(--text-2); }
-.own-voice { border-color: var(--amber-line); background: var(--amber-soft); }
+.banner.own-voice { border-color: var(--amber-line); background: var(--amber-soft); }
 .note { border-color: var(--border-strong); background: var(--surface); }
 .note.is-error { border-color: var(--red-line); background: var(--red-soft); }
 #save-feedback { white-space: pre-line; }
@@ -371,7 +371,7 @@ a { color: var(--teal); }
   .status-label .now { max-width: 240px; }
   .view { padding: 8px 12px; gap: 6px; }
   .tabs .tab { padding: 5px 10px 6px; font-size: 13px; }
-  .refusal, .own-voice, .note { padding: 5px 10px; font-size: 13px; }
+  .refusal, .banner.own-voice, .note { padding: 5px 10px; font-size: 13px; }
   .setbacks { max-height: 26vh; }
   .view-main { min-height: 170px; }
   .view-main.has-dock { grid-template-columns: minmax(0, 1fr) minmax(240px, 46%); min-height: 224px; }

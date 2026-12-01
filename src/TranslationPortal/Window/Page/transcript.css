@@ -117,7 +117,7 @@
 
 /* Toggle switch inside a Session control row */
 .switch-wrap { position: relative; display: inline-flex; align-items: center; width: 34px; height: 20px; }
-.switch-input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch-input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .switch-track { width: 34px; height: 20px; border-radius: 999px; background: var(--surface-3); border: 1px solid var(--edge); position: relative; transition: background .12s ease; }
 .switch-track::after { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: var(--thumb); }
 .switch-input:checked + .switch-track { background: var(--violet-fill); border-color: var(--violet-fill); }

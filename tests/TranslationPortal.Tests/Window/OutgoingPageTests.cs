@@ -21,7 +21,7 @@ public sealed class OutgoingPageTests
             var defaults = Run(Show(app), Click(Outgoing));
             AssertValues(defaults, "push-to-talk", "0.8", "15", "100", "0", "0");
 
-            var edit = Run(Show(app), Click(Outgoing), ChooseOption(Style, "open-mic"),
+            var edit = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
                 ChangeValue(Pause, "0.201"), ChangeValue(Maximum, "2.375"),
                 ChangeValue(Voice, "71.5"), ChangeValue(Original, "30"), ChangeValue(MonitorVolume, "42"));
             AssertValues(edit, "push-to-talk", "0.8", "15", "100", "0", "0");
@@ -51,7 +51,7 @@ public sealed class OutgoingPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        string[] ids = [Style, Pause, Maximum, Voice, Original, MonitorVolume];
+        string[] ids = [StylePushToTalk, StyleOpenMic, Pause, Maximum, Voice, Original, MonitorVolume];
         var page = RunAtSize(800, 560, [Show(app), Click(Outgoing),
             .. ids.SelectMany(id => new[] { Reveal(id), WithinViewport(id) })]);
         AssertValues(page, "push-to-talk", "0.8", "15", "100", "0", "0");
@@ -158,7 +158,7 @@ public sealed class OutgoingPageTests
         var savedBefore = File.ReadAllBytes(path);
         var shown = Show(app);
         var before = app.Sent.Count;
-        var attempt = Run(shown, Click(Outgoing), ChooseOption(Style, "open-mic"));
+        var attempt = Run(shown, Click(Outgoing), ChooseCaptureStyle("open-mic"));
         var posted = Assert.Single(Intents(attempt));
         using (denyCreate ? app.DenyCreatingSettingsFiles() : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
@@ -171,8 +171,8 @@ public sealed class OutgoingPageTests
         Assert.Equal(saveFailure, (string?)refusal["reason"]);
         var replies = app.Sent.Skip(before).ToArray();
         Assert.DoesNotContain(replies, item => (string?)JsonNode.Parse(item)!["type"] == WindowMessages.ViewType);
-        var replay = Run([shown, Click(Outgoing), ChooseOption(Style, "open-mic"), .. replies.Select(Deliver)]);
-        Assert.Equal("push-to-talk", replay.SelectedValues[Style]);
+        var replay = Run([shown, Click(Outgoing), ChooseCaptureStyle("open-mic"), .. replies.Select(Deliver)]);
+        Assert.Equal("push-to-talk", SelectedCaptureStyle(replay));
         Assert.True(replay.IsShown("save-feedback"));
         Assert.Equal(saveFailure, replay.TextOf("save-feedback"));
 
@@ -197,11 +197,11 @@ public sealed class OutgoingPageTests
         Assert.True((bool)app.PageAsks("translating", id: 10)["accepted"]!);
         app.Keyboard.Down(KeyboardKey.F8);
         app.Advance(TimeSpan.FromMilliseconds(100));
-        var edit = Run(Show(app), Click(Outgoing), ChooseOption(Style, "open-mic"));
+        var edit = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"));
         Assert.Equal(1, SendIntents(app, edit));
 
         var pending = Run(Show(app), Click(Outgoing), Click("nav-session"));
-        Assert.Equal("open-mic", pending.SelectedValues[Style]);
+        Assert.Equal("open-mic", SelectedCaptureStyle(pending));
         Assert.Contains("push-to-talk", pending.TextOf(CaptureStatus), StringComparison.OrdinalIgnoreCase);
         app.Keyboard.Up(KeyboardKey.F8);
         app.Advance(TimeSpan.FromMilliseconds(100));
@@ -216,13 +216,13 @@ public sealed class OutgoingPageTests
         app.MakeEverythingPresent();
         app.MakeHeadphonesPresent();
         app.PageLoaded();
-        Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseOption(Style, "open-mic"))));
+        Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"))));
         Assert.Equal(1, SendIntents(app, Run(Show(app), Click("start-headphone-test")), 10));
         Assert.Contains("Speak", Run(Show(app)).TextOf("headphone-test-status"), StringComparison.Ordinal);
 
         // The armed detector is still waiting for the audio block that reaches the save instant.
         app.Clock.Advance(TimeSpan.FromMilliseconds(5));
-        Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseOption(Style, "push-to-talk")), 20));
+        Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseCaptureStyle("push-to-talk")), 20));
         var waiting = Run(Show(app)).TextOf("headphone-test-status");
         Assert.Contains("Switching to Push-to-talk", waiting, StringComparison.Ordinal);
         Assert.DoesNotContain("speak", waiting, StringComparison.OrdinalIgnoreCase);
@@ -233,7 +233,7 @@ public sealed class OutgoingPageTests
 
     private static void AssertValues(PageRun page, string style, string pause, string maximum, string voice, string original, string monitor)
     {
-        Assert.Equal(style, page.SelectedValues[Style]);
+        Assert.Equal(style, SelectedCaptureStyle(page));
         Assert.Equal(pause, page.FieldValues[Pause]);
         Assert.Equal(maximum, page.FieldValues[Maximum]);
         Assert.Equal(voice, page.FieldValues[Voice]);

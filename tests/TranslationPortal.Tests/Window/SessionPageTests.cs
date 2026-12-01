@@ -259,7 +259,7 @@ public sealed class SessionPageTests
         Assert.Contains("id=\"session-capture-open-mic\" data-session-capture-style=\"open-mic\" aria-pressed=\"true\"", syncedSession.Dom, StringComparison.Ordinal);
 
         var syncedSettings = RunAtSize(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-outgoing")]);
-        Assert.Equal("open-mic", syncedSettings.SelectedValues["outgoing-capture-style"]);
+        Assert.Equal("open-mic", OutgoingControlsPage.SelectedCaptureStyle(syncedSettings));
         Assert.Equal("40", syncedSettings.FieldValues["outgoing-original-volume"]);
         Assert.Equal("50", syncedSettings.FieldValues["monitor-volume"]);
         Assert.Equal("true", syncedSettings.FieldValues["listening"]);

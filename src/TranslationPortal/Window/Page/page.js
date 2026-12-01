@@ -69,11 +69,11 @@
   const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
-  const outgoingSettings = makeOutgoingSettingsView(postIntent);
-  const incoming = makeIncomingView(postIntent, showSetback);
+  const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting);
+  const incoming = makeIncomingView(postIntent, postConfirmedSetting, showSetback);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
-  const voices = makeVoicesView(postIntent);
+  const voices = makeVoicesView(postIntent, element);
   const session = makeSessionView(postConfirmedSetting, element);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   let importInFlight = false;
@@ -418,7 +418,7 @@
     const message = event.data;
     if (message.type === 'view') {
       showView(message);
-      voices.show(message.voices);
+      voices.show(message);
     } else if (message.type === 'answer') {
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
@@ -431,6 +431,7 @@
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
       session.showHotkeys(message);
+      outgoingSettings.showHotkeys(message);
     } else if (message.type === 'settings-import') {
       general.showImport(message);
     } else if (message.type === 'entry') {

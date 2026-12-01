@@ -67,6 +67,9 @@ public class ScriptedEngine(EngineName name) : IEngine
     /// <summary>Put before each voice's name, so two engines can offer voices of different names.</summary>
     public string VoicePrefix { get; init; } = "";
 
+    /// <summary>How many synthetic voices to offer per language.</summary>
+    public int VoiceCount { get; init; } = 2;
+
     public bool PreparesAutomatically
     {
         get
@@ -114,7 +117,7 @@ public class ScriptedEngine(EngineName name) : IEngine
         ReadinessChanged?.Invoke();
     }
 
-    public IReadOnlyList<string> Voices(Language language) => [VoiceName(language, 1), VoiceName(language, 2)];
+    public IReadOnlyList<string> Voices(Language language) => [.. Enumerable.Range(1, VoiceCount).Select(n => VoiceName(language, n))];
 
     public string DefaultVoice(Language language) => VoiceName(language, 1);
 

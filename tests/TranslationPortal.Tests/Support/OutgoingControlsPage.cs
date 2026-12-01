@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using TranslationPortal.Engines;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
@@ -9,6 +10,8 @@ namespace TranslationPortal.Tests.Support;
 public static class OutgoingControlsPage
 {
     public const string Style = "outgoing-capture-style";
+    public const string StylePushToTalk = "outgoing-capture-push-to-talk";
+    public const string StyleOpenMic = "outgoing-capture-open-mic";
     public const string Pause = "open-mic-pause";
     public const string Maximum = "open-mic-maximum";
     public const string Voice = "outgoing-voice-volume";
@@ -17,6 +20,27 @@ public static class OutgoingControlsPage
     public const string LagLimit = "outgoing-lag-limit";
     public const string Outgoing = "nav-outgoing";
     public const string CaptureStatus = "capture-style-status";
+
+    public static PageStep ChooseCaptureStyle(string style) => Click($"outgoing-capture-{style}");
+
+    public static string SelectedCaptureStyle(PageRun page)
+    {
+        var matches = Regex.Matches(page.Dom, """<button\b[^>]*data-capture-style="([^"]+)"[^>]*>""");
+        var selected = new List<string>();
+        foreach (Match match in matches)
+        {
+            var tag = match.Value;
+            var isChecked = tag.Contains("aria-checked=\"true\"", StringComparison.Ordinal);
+            var hasSelectedClass = Regex.IsMatch(tag, "class=\"[^\"]*\\bis-selected\\b[^\"]*\"");
+            Assert.Equal(isChecked, hasSelectedClass);
+            if (isChecked)
+            {
+                selected.Add(match.Groups[1].Value);
+            }
+        }
+
+        return Assert.Single(selected);
+    }
 
     public static PageStep Show(AppRig app) => Deliver(app.View.ToJsonString());
 

@@ -38,6 +38,22 @@ public static class HeadlessPageInspection
     public static PageStep TranscriptScrollsCleanly(string firstElementId) => new("transcript-scrolls", firstElementId);
 
     /// <summary>
+    /// Simulates a pointer click on the first element matching <paramref name="selector"/>: dispatches cancelable
+    /// <c>mousedown</c>, blurs the active element only when <c>mousedown</c> was not prevented, then clicks.
+    /// </summary>
+    public static PageStep PointerClick(string selector) => new("pointer-click", selector);
+
+    /// <summary>Focuses the element with <paramref name="id"/>.</summary>
+    public static PageStep FocusId(string id) => new("focus-id", id);
+
+    /// <summary>
+    /// Asserts every visible container matching <paramref name="selector"/> is vertically scrollable, bounded to at most
+    /// <paramref name="maxClientHeight"/> CSS pixels, overflows vertically, and has zero horizontal overflow.
+    /// </summary>
+    public static PageStep ScrollableContainerBounded(string selector, int maxClientHeight) =>
+        new("scrollable-bounded", JsonSerializer.Serialize(new object[] { selector, maxClientHeight }));
+
+    /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.
     /// </summary>
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
@@ -204,6 +220,44 @@ public static class HeadlessPageInspection
             const firstBox = first.getBoundingClientRect();
             if (firstBox.top < paneBox.top - 1 || firstBox.bottom > paneBox.bottom + 1) {
               throw new Error('Scrolling #transcript to top did not reveal #' + value + ': item=[' + firstBox.top.toFixed(1) + ',' + firstBox.bottom.toFixed(1) + '], pane=[' + paneBox.top.toFixed(1) + ',' + paneBox.bottom.toFixed(1) + ']');
+            }
+          } else if (kind === 'pointer-click') {
+            const target = document.querySelector(value);
+            if (!target) {
+              throw new Error('No element matches ' + value);
+            }
+            const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+            target.dispatchEvent(down);
+            if (!down.defaultPrevented && document.activeElement && document.activeElement !== target && typeof document.activeElement.blur === 'function') {
+              document.activeElement.blur();
+            }
+            target.click();
+          } else if (kind === 'focus-id') {
+            const target = document.getElementById(value);
+            if (!target) {
+              throw new Error('Missing #' + value);
+            }
+            target.focus();
+          } else if (kind === 'scrollable-bounded') {
+            const [selector, maxHeight] = JSON.parse(value);
+            const containers = Array.from(document.querySelectorAll(selector)).filter(isRenderedVisible);
+            if (containers.length === 0) {
+              throw new Error('No visible container matched ' + selector);
+            }
+            for (const container of containers) {
+              const style = getComputedStyle(container);
+              if (style.overflowY !== 'auto' && style.overflowY !== 'scroll') {
+                throw new Error('Container ' + selector + ' is not scrollable: overflow-y=' + style.overflowY);
+              }
+              if (container.clientHeight > maxHeight + 1) {
+                throw new Error('Container ' + selector + ' exceeded max height ' + maxHeight + ': clientHeight=' + container.clientHeight);
+              }
+              if (container.scrollHeight <= container.clientHeight + 1) {
+                throw new Error('Container ' + selector + ' did not overflow vertically: scrollHeight=' + container.scrollHeight + ', clientHeight=' + container.clientHeight);
+              }
+              if (container.scrollWidth > container.clientWidth + 1) {
+                throw new Error('Container ' + selector + ' overflowed horizontally: scrollWidth=' + container.scrollWidth + ' > clientWidth=' + container.clientWidth);
+              }
             }
           }
         }

@@ -182,7 +182,7 @@ public sealed class LagLimitAcceptanceTests
         using var app = new AppRig();
         var microphone = app.MakeEverythingPresent();
         app.PageLoaded();
-        Assert.Equal(2, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseOption(Style, "open-mic"), ChooseOption(LagLimit, "2000"))));
+        Assert.Equal(2, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"), ChooseOption(LagLimit, "2000"))));
         StartTranslatingFromPage(app);
 
         SayOpenMicSentence(app, microphone);

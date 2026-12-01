@@ -1,33 +1,43 @@
-.outgoing-view { min-height: 0; overflow-y: auto; padding: 2px 2px 12px; }
-.outgoing-view h1 { margin: 0 0 4px; font-size: 20px; }
-.outgoing-edit-note { margin: 0 0 14px; color: var(--text-2); font-size: 13px; }
-.outgoing-cards { display: grid; gap: 10px; }
+.outgoing-view {
+  min-height: 0;
+  overflow-y: auto;
+}
+.outgoing-view .page {
+  padding: 8px 4px 16px;
+}
 .outgoing-card {
-  display: grid;
-  gap: 10px;
-  padding: 14px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-}
-.outgoing-card h2 { margin: 0; font-size: 15px; }
-.outgoing-setting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6.5rem, 9rem);
-  align-items: center;
-  gap: 10px;
-}
-.outgoing-setting span, .outgoing-hint { color: var(--text-2); font-size: 13px; }
-.outgoing-setting :is(input, select) {
-  box-sizing: border-box;
-  width: 100%;
   min-width: 0;
-  padding: 6px 9px;
-  border: 1px solid var(--edge);
-  border-radius: 7px;
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
 }
-.outgoing-setting :is(input, select):focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-.capture-style-status { color: var(--text-2); }
+.outgoing-card .choices .choice {
+  min-width: 0;
+}
+.outgoing-card .choice-text {
+  overflow-wrap: anywhere;
+}
+.outgoing-card .field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.outgoing-card .field-label .muted.is-own-voice {
+  color: var(--amber);
+  font-weight: 600;
+}
+.outgoing-card .hint {
+  overflow-wrap: anywhere;
+}
+.view-main.has-dock .outgoing-columns,
+.view-main.has-dock .outgoing-card .choices.two {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 960px) {
+  .outgoing-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 680px) {
+  .outgoing-card .choices.two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

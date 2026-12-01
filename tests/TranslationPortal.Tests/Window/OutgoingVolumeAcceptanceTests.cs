@@ -17,7 +17,7 @@ public sealed class OutgoingVolumeAcceptanceTests
         var headphones = app.MakeHeadphonesPresent();
         Assert.True(app.Settings.SetModeSoundsSilenced(true).IsSaved);
         app.PageLoaded();
-        var edit = Run(Show(app), Click(Outgoing), ChooseOption(Style, "open-mic"),
+        var edit = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
             ChangeValue(Voice, "40"), ChangeValue(Original, "50"), ChangeValue(MonitorVolume, "60"));
         Assert.Equal(4, SendIntents(app, edit));
 
