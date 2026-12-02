@@ -59,6 +59,23 @@ public sealed partial class PublishedArchiveTests
     }
 
     [Fact]
+    public void Setup_uses_the_shipped_navigation_and_distinguishes_the_two_spoken_test_controls()
+    {
+        var setup = Regex.Replace(Section("Set up"), @"\s+", " ");
+        Assert.DoesNotContain("Audio Devices", UserText, StringComparison.OrdinalIgnoreCase);
+        foreach (var tab in new[] { "Outgoing", "Incoming", "Hotkeys & sounds", "Voices" })
+        {
+            Assert.Contains($"In Settings, use {tab}", setup, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("first profile you create is selected automatically", setup, StringComparison.Ordinal);
+        Assert.Contains("Saving the key selects Gemini if the selected Local engine is unready", setup, StringComparison.Ordinal);
+        Assert.Contains("Test without a call on Session when the transcript is empty", setup, StringComparison.Ordinal);
+        Assert.Contains("Test in headphones above an existing transcript", setup, StringComparison.Ordinal);
+        Assert.Contains("without VB-CABLE", setup, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_text_says_how_to_remove_the_folder_the_app_writes_and_both_crash_report_exclusions_it_adds()
     {
         var remove = Section("Remove TranslationPortal");

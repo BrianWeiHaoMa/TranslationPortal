@@ -56,7 +56,7 @@
     </div>
     <div class="status-group has-menu">
       <span class="status-label">Engine</span>
-      <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span><i class="icon i-chevron" aria-hidden="true"></i></button>
+      <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="engine-detail"><span class="tag" id="engine-kind"></span><span id="engine-readiness" hidden>Not ready</span></span><i class="icon i-chevron" aria-hidden="true"></i></button>
       <div class="chip-menu" id="engine-menu" role="menu" aria-label="Engine menu" hidden></div>
     </div>
     <div class="status-group profile-summary has-menu">
@@ -107,8 +107,9 @@
         <div class="transcript-empty" id="transcript-empty">
           <div class="transcript-empty-inner">
             <i class="icon i-session empty-icon" aria-hidden="true"></i>
-            <p class="big">Nothing said yet this run</p>
+            <p class="big" id="transcript-empty-title">Nothing said yet this run</p>
             <p id="transcript-empty-hint">Press your pass-through key in any program to start translating, then hold your push-to-talk key and speak.</p>
+            <ul id="session-readiness" aria-label="Session setup" hidden></ul>
             <div class="actions" id="transcript-empty-actions">
               <button type="button" class="btn btn-primary" id="start-headphone-test" hidden disabled><i class="icon i-test" aria-hidden="true"></i><span id="start-headphone-test-label">Test without a call</span></button>
             </div>

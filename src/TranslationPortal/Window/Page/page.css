@@ -311,6 +311,9 @@ a { color: var(--teal); }
 .chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip .pair { flex: none; max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-2); }
 .chip.engine { width: var(--engine-width); }
+.engine-detail { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.engine-detail:has(#engine-readiness:not([hidden])) .tag { padding-block: 0; line-height: 14px; }
+#engine-readiness { color: var(--amber); font-size: 11px; line-height: 14px; }
 .chip.profile { width: var(--profile-width); }
 .chip-menu { position: fixed; z-index: 25; width: min(312px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto; }
 .chip-menu .menu { margin-top: 0; }
@@ -465,7 +468,7 @@ a { color: var(--teal); }
   .rail { grid-row: 2; }
 }
 @media (width < 440px) {
-  .status { --engine-width: 42vw; --outgoing-width: 54%; }
+  .status { --engine-width: max(162px, 42vw); --outgoing-width: max(var(--engine-width), 54%); }
   .status-label:has(.now) { flex-direction: column; align-items: flex-start; gap: 0; height: 34px; }
   .status .mode .seg { padding-inline: 3px; }
   .status .mode .icon, .status .chip > .icon:first-child { display: none; }

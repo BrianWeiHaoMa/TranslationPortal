@@ -34,22 +34,34 @@ Starting TranslationPortal.exe again while it runs brings its window forward ins
 Set up
 ------
 
-- Audio Devices: choose your microphone and headphones. Watch the level move as you speak, and play the test sound.
-- Engines: download the local models (the size and reference hardware are shown first; they run on this PC), or enter
-  an API key from Google AI Studio to use Gemini (what you say, and what Gemini hears from the call app when Incoming
-  or Listening is on, is then sent to Google).
-- Profiles: create a profile with your language, the call's language, and a few words about the situation, and select
-  it. One profile governs both directions unless you select a second profile for the incoming direction.
-- Outgoing: choose push-to-talk or open mic, and set voice volumes or a lag limit if wanted.
-- Incoming: choose your running call app so TranslationPortal can capture its speech while leaving its own sound
-  unchanged, set the incoming voice volume, speech-detection timing, and lag limit, and optionally turn on Listening.
-- Hotkeys & sounds: push-to-talk is F8 and pass-through is F9 until you change them; Off, Cancel, and Incoming hotkeys
-  can also be assigned. They work while another program, such as a game, has the keyboard, unless that program runs as
-  administrator.
-- Voices: listen to the voices and choose one for each language.
+With outgoing Off and an empty transcript, Session shows Set up your session if anything still needs attention.
+The Virtual microphone and Microphone & headphones rows open Audio. The Engine row opens Engines for a missing key
+or models, or Profiles for unsupported languages. The Profile row opens Profiles. When all four are ready, the
+list closes and Session shows the speaking instructions.
 
-With the outgoing direction off, Test in headphones on Session lets you hear a translation in your own headphones
-before anyone else does.
+- In Audio, choose your microphone and headphones. Watch the level move as you speak, then choose Play test sound.
+- In Engines, choose Download models on the Local engine card. The card shows the download size and reference
+  hardware. The models run on this PC. To use Gemini, enter a Google AI Studio API key and choose Check and save key.
+  Saving the key selects Gemini if the selected Local engine is unready. If Local is ready, choose Select on the
+  Gemini card to switch. The header shows the selected engine and whether it is Local or Cloud. It also shows
+  Not ready if the selected engine is unready. Gemini sends your speech and speech it captures from the call app
+  when Incoming or Listening is on to Google.
+- In Profiles, choose New profile. Enter a Profile name, set your language and the call's language, add any context,
+  and choose Save profile. The first profile you create is selected automatically. To switch to another profile,
+  choose Select, or Use for Outgoing if you have selected a separate incoming profile.
+- In Settings, use Outgoing to choose push-to-talk or open mic, and set voice volumes or a lag limit if wanted.
+- In Settings, use Incoming to choose your running call app so TranslationPortal can capture its speech while leaving
+  its own sound unchanged. Set the incoming voice volume, speech-detection timing, and lag limit, and optionally
+  turn on Listening.
+- In Settings, use Hotkeys & sounds to change the default F8 push-to-talk and F9 pass-through keys or assign Off,
+  Cancel, and Incoming hotkeys. They work while another program, such as a game, has the keyboard, unless that
+  program runs as administrator.
+- In Settings, use Voices to listen to the voices and choose one for each language.
+
+With outgoing Off, choose Test without a call on Session when the transcript is empty, or Test in headphones above
+an existing transcript. The test needs your microphone, headphones, a ready engine, and a selected profile whose
+languages the engine offers. You can run it without VB-CABLE. Speak one utterance as prompted to hear its translation
+only in your headphones.
 
 
 Point your call app at TranslationPortal
@@ -83,11 +95,10 @@ TranslationPortal downloads, with each one's licence. The licence texts it names
 Remove TranslationPortal
 ------------------------
 
-1. Close TranslationPortal.
+1. To keep your profiles and settings, use Export in Settings under General. Close TranslationPortal.
 2. Delete this folder.
 3. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
-   settings and profiles, your Gemini key, the downloaded models, and the window's own data. To keep your profiles
-   and settings, first use Export on General.
+   settings and profiles, your Gemini key, the downloaded models, and the window's own data.
 4. When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of
    TranslationPortal.exe, and, once it first tries to start the local models, of TranslationPortal.EngineHost.exe. To
    remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:

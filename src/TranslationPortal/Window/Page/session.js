@@ -8,6 +8,34 @@ function captureStyleName(style) {
 
 function makeSessionView(postConfirmedSetting, makeEl) {
   const emptyHint = document.getElementById('transcript-empty-hint');
+  const emptyTitle = document.getElementById('transcript-empty-title');
+  const readiness = document.getElementById('session-readiness');
+  function readinessRow(id, label) {
+    const row = makeEl('li');
+    const words = makeEl('div');
+    const state = makeEl('span');
+    const button = makeEl('button', 'btn btn-small');
+    button.id = 'setup-' + id;
+    button.type = 'button';
+    state.id = button.id + '-state';
+    button.setAttribute('aria-describedby', state.id);
+    button.addEventListener('click', () => openMessageView(button.dataset.destination));
+    words.append(makeEl('strong', null, label), state);
+    row.append(words, button);
+    readiness.append(row);
+    return (ready, detail, lack) => {
+      const [view, name] = fixingView(lack);
+      state.textContent = detail;
+      row.classList.toggle('is-ready', ready);
+      button.textContent = name;
+      button.dataset.destination = view;
+      button.setAttribute('aria-label', 'Open ' + name + ' · ' + label);
+    };
+  }
+  const cableRow = readinessRow('virtual-microphone', 'Virtual microphone');
+  const devicesRow = readinessRow('devices', 'Microphone & headphones');
+  const engineRow = readinessRow('engine', 'Engine');
+  const profileRow = readinessRow('profile', 'Profile');
 
   // Outgoing card
   const outSpeak = document.getElementById('session-outgoing-speak');
@@ -64,11 +92,36 @@ function makeSessionView(postConfirmedSetting, makeEl) {
     return wrap;
   }
 
-  function renderEmptyHint(view) {
-    if (!emptyHint) {
+  function renderReadiness(view) {
+    const cable = view.virtualMicrophone;
+    const devicesReady = view.microphone.present && view.headphones.present;
+    const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
+    const engineReady = view.engine.ready && !languageMismatch;
+    const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
+    readiness.hidden = view.headphoneTest.active || view.outgoing.mode === 'translating'
+      || Boolean(cable.present && devicesReady && engineReady && profile);
+    emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
+    if (readiness.hidden) {
       return;
     }
-    emptyHint.hidden = Boolean(view?.headphoneTest?.active || view?.outgoing.speechDetectionFailure);
+    cableRow(cable.present, cable.present ? 'Ready' : cable.remedy, 'virtual-microphone');
+    const missingDevices = [];
+    for (const [label, device] of [['Microphone', view.microphone], ['Headphones', view.headphones]]) {
+      if (!device.present) {
+        missingDevices.push(label + (device.name ? ': ' + device.name + ' is not connected' : ' not chosen'));
+      }
+    }
+    devicesRow(devicesReady, devicesReady ? 'Ready' : missingDevices.join(' · '), 'microphone');
+    const fixLanguages = view.engine.ready && languageMismatch;
+    const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
+    engineRow(engineReady, fixLanguages ? 'Profile language not supported' : engineState,
+      fixLanguages ? 'engine-language' : 'engine-not-ready');
+    const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
+    profileRow(Boolean(profile), profile ? 'Ready · ' + profile.name : profilePrompt, 'profile');
+  }
+
+  function renderEmptyHint(view) {
+    emptyHint.hidden = !readiness.hidden || view.headphoneTest.active || Boolean(view.outgoing.speechDetectionFailure);
     const passKey = hotkeyWords.get('pass-through') || 'your pass-through key';
     const pttKey = hotkeyWords.get('push-to-talk') || 'your push-to-talk key';
     const translating = view?.outgoing.mode === 'translating';
@@ -350,6 +403,7 @@ function makeSessionView(postConfirmedSetting, makeEl) {
       const outgoing = view.outgoing;
       const settings = view.outgoingSettings;
       renderOutgoingSpeak(view);
+      renderReadiness(view);
       renderEmptyHint(view);
 
       if (settings) {

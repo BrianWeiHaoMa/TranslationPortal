@@ -24,6 +24,26 @@
 /* Rich empty state */
 .transcript-empty { flex: 1; display: grid; place-items: center; min-height: 0; overflow-y: auto; text-align: center; color: var(--text-2); padding: 20px 24px; }
 .transcript-empty-inner { max-width: 420px; }
+.transcript-empty:has(#session-readiness:not([hidden])) { align-items: safe center; grid-template-columns: minmax(0, 1fr); }
+.transcript-empty-inner:has(#session-readiness:not([hidden])) { width: 100%; min-width: 0; }
+.transcript-empty-inner:has(#session-readiness:not([hidden])) > .empty-icon { display: none; }
+#session-readiness { padding: 0; margin: 6px 0 0; list-style: none; text-align: left; }
+#session-readiness li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border); }
+#session-readiness strong, #session-readiness span { display: block; overflow-wrap: anywhere; }
+#session-readiness strong { color: var(--text); }
+#session-readiness span { font-size: 12px; }
+#session-readiness .is-ready span { color: var(--teal); }
+#session-readiness button { flex: none; }
+/* A monitor-clamped Session can be narrower than its side cards alone. */
+@media (width < 700px) {
+  .view-content:has(> .transcript-pane) {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .view-content:has(> .transcript-pane) > :is(.transcript-pane, .side) { flex: none; }
+  .view-content > .transcript-pane:has(.transcript:not([hidden])) { height: 100%; min-height: 16rem; }
+}
 .transcript-empty .empty-icon { width: 34px; height: 34px; color: var(--border-strong); margin-bottom: 10px; }
 .transcript-empty .big { color: var(--text); font-size: 16px; font-weight: 600; margin-bottom: 6px; }
 .transcript-empty .actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }

@@ -70,6 +70,7 @@ public static class WindowMessages
     public static string View(DirectionsView view)
     {
         ArgumentNullException.ThrowIfNull(view);
+        var engineReady = !view.TranslatingLacks.HasFlag(OutgoingLacks.EngineNotReady);
         var message = new JsonObject
         {
             ["type"] = ViewType,
@@ -137,6 +138,8 @@ public static class WindowMessages
                 ["name"] = view.Engine.Name(),
                 ["label"] = EngineLabel(view.Engine),
                 ["isLocal"] = view.EngineIsLocal,
+                ["ready"] = engineReady,
+                ["unreadyReason"] = engineReady ? null : LackWords.Missing(OutgoingLacks.EngineNotReady, view).Says,
                 ["savedName"] = view.SavedEngine.Name(),
             },
             ["profiles"] = Profiles(view.Profiles),

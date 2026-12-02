@@ -9,6 +9,7 @@
   const outgoingNow = document.getElementById('outgoing-now');
   const engineIcon = document.getElementById('engine-icon');
   const engineName = document.getElementById('engine-name');
+  const engineReadiness = document.getElementById('engine-readiness');
   const engineKind = document.getElementById('engine-kind');
   const setbacks = document.getElementById('setbacks');
   const saveFeedback = document.getElementById('save-feedback');
@@ -129,10 +130,9 @@
     placeHeadphoneTestButton();
   }
 
-  // Keep #session-microphone-reading inside Outgoing's live .speak box on Session while unscrolled,
-  // and sticky at top of .view when scrolled or on other views so it stays visible during capture (G33).
+  // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).
   function placeSessionMeter() {
-    if (activeView === 'session-view' && side.scrollTop === 0 && speakMeterSlot) {
+    if (activeView === 'session-view' && side.scrollTop === 0 && getComputedStyle(viewContent).display === 'grid') {
       if (sessionMicReading.parentElement !== speakMeterSlot) {
         speakMeterSlot.append(sessionMicReading);
       }
@@ -155,7 +155,7 @@
       startTestLabel.textContent = 'Test without a call';
     } else {
       if (startTest.parentElement !== paneActions) {
-        paneActions.insertBefore(startTest, cancel);
+        paneActions.prepend(startTest);
       }
       startTest.className = 'btn btn-small';
       startTestLabel.textContent = 'Test in headphones';
@@ -245,7 +245,7 @@
 
   function showHeadphoneTest(mode, test, settings) {
     const previousPrompt = testStatus.textContent;
-    startTest.hidden = mode !== 'off' || test.active;
+    startTest.hidden = mode !== 'off' || test.active || test.lacks.length > 0;
     startTest.disabled = startTest.hidden;
     cancel.disabled = mode !== 'translating' && !test.active;
     testStatus.hidden = !test.active;
@@ -317,6 +317,7 @@
 
     engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
     engineName.textContent = view.engine.label;
+    engineReadiness.hidden = view.engine.ready;
     engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     engines.show(view);
@@ -474,5 +475,6 @@
   });
 
   side.addEventListener('scroll', placeSessionMeter);
+  window.addEventListener('resize', placeSessionMeter);
   webview.postMessage({ type: 'loaded' });
 })();

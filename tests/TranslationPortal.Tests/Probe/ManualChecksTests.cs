@@ -96,6 +96,19 @@ public sealed class ManualChecksTests
     }
 
     [Fact]
+    public void Fresh_setup_checks_automatic_selection_and_both_spoken_test_labels()
+    {
+        var entries = Regex.Split(List, @"^## ", RegexOptions.Multiline);
+        var setup = entries.Single(entry => entry.StartsWith("Fresh setup, Gemini translation", StringComparison.Ordinal));
+        Assert.Contains("Saving the key automatically selects Gemini", setup, StringComparison.Ordinal);
+        Assert.Contains("first profile is selected automatically", setup, StringComparison.Ordinal);
+        Assert.Contains("**Not ready**", setup, StringComparison.Ordinal);
+        var spoken = entries.Single(entry => entry.StartsWith("A spoken test in headphones", StringComparison.Ordinal));
+        Assert.Contains("transcript empty, choose **Test without a call**", spoken, StringComparison.Ordinal);
+        Assert.Contains("**Test in headphones** above the transcript", spoken, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_signed_in_gemini_key_check_filters_only_gemini_tests_and_never_matches_the_opt_in_real_engine_check()
     {
         var section = Regex.Split(List, @"^## ", RegexOptions.Multiline)

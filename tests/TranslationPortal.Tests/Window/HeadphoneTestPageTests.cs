@@ -77,6 +77,7 @@ public sealed class HeadphoneTestPageTests
         rig.PageLoaded();
         var armed = HeadlessPage.Run(ShowView(rig));
         Assert.False(armed.IsShown("start-headphone-test"));
+        Assert.False(armed.IsShown("session-readiness"));
         Assert.True(armed.IsShown("headphone-test-status"));
         Assert.Contains("push-to-talk", armed.TextOf("headphone-test-status"), StringComparison.OrdinalIgnoreCase);
         Assert.False(armed.IsDisabled("cancel"));
@@ -130,8 +131,9 @@ public sealed class HeadphoneTestPageTests
         }
 
         rig.PageLoaded();
-        var page = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
-        rig.PageSays(IntentPost(page, "start-headphone-test"));
+        var page = HeadlessPage.Run(ShowView(rig));
+        Assert.False(page.IsShown("start-headphone-test"));
+        rig.PageSays("""{"type":"intent","id":1,"name":"start-headphone-test","arguments":{}}""");
         rig.PageFails();
         rig.PageLoaded();
 
@@ -232,15 +234,12 @@ public sealed class HeadphoneTestPageTests
         Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice("missing-headphones", longName)).IsSaved);
         rig.PageLoaded();
         Assert.False((bool)rig.PageAsks("translating")["accepted"]!);
-        var attempt = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
-        var post = JsonNode.Parse(IntentPost(attempt, "start-headphone-test"))!.AsObject();
-        post["id"] = 2;
-        rig.PageSays(post.ToJsonString());
+        rig.PageSays("""{"type":"intent","id":2,"name":"start-headphone-test","arguments":{}}""");
 
         var shown = HeadlessPage.RunAtSize(800, 560, ShowView(rig));
         Assert.False(shown.IsHidden("headphone-test-refusal"));
         Assert.False(shown.IsHidden("refusal"));
-        Assert.True(shown.IsShown("start-headphone-test"));
+        Assert.False(shown.IsShown("start-headphone-test"));
     }
 
     [Fact]

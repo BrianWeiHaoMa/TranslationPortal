@@ -14,6 +14,66 @@ public sealed class StatusHeaderPageTests
     private const string LongOutgoing = "Outgoing worldwide customer support with simultaneous interpretation";
     private const string LongIncoming = "Incoming international technical support and escalations in Mandarin";
 
+    [Theory]
+    [InlineData(320, 310)]
+    [InlineData(374, 142)]
+    [InlineData(384, 384)]
+    [InlineData(512, 384)]
+    [InlineData(678, 384)]
+    [InlineData(800, 580)]
+    [InlineData(960, 720)]
+    [InlineData(1080, 800)]
+    [InlineData(1280, 800)]
+    public async Task Changing_engine_readiness_keeps_its_name_kind_and_header_geometry(int width, int height)
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        List<PageStep> steps = [];
+        void Observe(string label, string kind, bool ready)
+        {
+            rig.Settle();
+            Assert.Equal(ready, (bool)rig.View["engine"]!["ready"]!);
+            steps.AddRange([Deliver(rig.View.ToJsonString()), TextInView("engine-name"), TextInView("engine-kind"),
+                Inspect(new { label, kind, ready })]);
+            if (!ready)
+            {
+                steps.Add(TextInView("engine-readiness"));
+            }
+        }
+
+        Observe("Local engine", "Local", false);
+        rig.Local.SetReady(true);
+        Observe("Local engine", "Local", true);
+        rig.Local.SetReady(false);
+        rig.Gemini.SetReady(true);
+        using var preparation = rig.Gemini.HoldPreparation();
+        rig.PageChoosesEngine(EngineName.Gemini, 1);
+        await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        rig.WaitForView(view => (string?)view["engine"]!["savedName"] == "gemini");
+        Observe("Local engine", "Local", false);
+        preparation.Finish();
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        Observe("Gemini", "Cloud", true);
+        rig.Gemini.SetReady(false);
+        Observe("Gemini", "Cloud", false);
+        RunInFrame(width, height, [.. steps], """
+            let geometry;
+            function inspectPage({label, kind, ready}) {
+              const chip = document.getElementById('engine-chip');
+              const mark = chip.querySelector('#engine-readiness');
+              const status = document.querySelector('.status').getBoundingClientRect();
+              const rect = chip.getBoundingClientRect();
+              const position = [status.x, status.y, status.width, status.height, rect.x, rect.y, rect.width, rect.height].join(',');
+              if (geometry && geometry !== position) throw Error('Header moved from ' + geometry + ' to ' + position);
+              geometry = position;
+              if (chip.querySelector('#engine-name').textContent !== label || chip.querySelector('#engine-kind').textContent !== kind)
+                throw Error('Engine name or kind changed: ' + chip.innerText);
+              if (Boolean(mark.getClientRects().length) !== !ready || (!ready && mark.innerText !== 'Not ready'))
+                throw Error('Wrong engine readiness: ' + chip.innerText);
+            }
+            """);
+    }
+
     private static readonly string[] Navigation =
     [
         "nav-profiles", "nav-engines", "nav-audio-devices", "nav-settings", "nav-outgoing", "nav-incoming",

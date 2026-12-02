@@ -105,6 +105,28 @@ public sealed class SessionPageTests
         Assert.Equal("Capturing", capturing.TextOf("session-outgoing-speak-title"));
     }
 
+    [Fact]
+    public void Narrow_session_keeps_the_microphone_meter_visible_when_capturing_beside_transcript_history()
+    {
+        using var rig = new AppRig { AcknowledgeEachEntry = true };
+        var microphone = rig.MakeEverythingPresent();
+        microphone.Sound = _ => 0.65f;
+        rig.PageLoaded();
+        Assert.True((bool)rig.PageAsks("translating")["accepted"]!);
+        rig.Hold();
+        rig.Steps.EndRecognize("こんにちは");
+        rig.Steps.EndTranslate("Hello");
+        rig.Steps.EndSynthesize();
+        rig.Advance(TimeSpan.FromSeconds(1));
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        rig.Advance(TimeSpan.FromMilliseconds(150));
+
+        var page = RunInFrame(699, 580, [.. rig.Sent.Select(Deliver),
+            ControlsFit("#session-microphone-reading", "#session-microphone-level")]);
+        Assert.True(page.IsShown("entry-1-outcome"));
+    }
+
     [Theory]
     [InlineData(1280, 800)]
     [InlineData(800, 560)]
@@ -194,6 +216,8 @@ public sealed class SessionPageTests
                 Click("start-headphone-test"),
             ]);
         Assert.True(offWithHistory.IsShown("start-headphone-test"));
+        RunInFrame(384, 384, [.. rig.Sent.Select(Deliver), RevealNearest("start-headphone-test"),
+            ControlsFit("#session-pane-actions", "#start-headphone-test")]);
         Assert.True(offWithHistory.IsHidden("transcript-empty"));
         var startIntent = Assert.Single(Intents(offWithHistory));
         Assert.Equal("start-headphone-test", (string?)startIntent["name"]);
@@ -213,6 +237,8 @@ public sealed class SessionPageTests
         Assert.False(onSession.IsShown("start-headphone-test"));
         Assert.True(onSession.IsShown("headphone-test-status"));
         Assert.False(onSession.IsDisabled("cancel"));
+        RunInFrame(384, 310, [.. rig.Sent.Select(Deliver), RevealNearest("cancel"),
+            ControlsFit("#session-pane-actions", "#cancel")]);
 
         var onProfilesDock = RunAtSize(
             800,
@@ -232,6 +258,12 @@ public sealed class SessionPageTests
         cancelIntent["id"] = 4;
         rig.PageSays(cancelIntent.ToJsonString());
         Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
+
+        headphones.Remove();
+        rig.Settle();
+        var missingOutput = Run([.. rig.Sent.Select(Deliver)]);
+        Assert.True(missingOutput.IsHidden("transcript-empty"));
+        Assert.False(missingOutput.IsShown("start-headphone-test"));
     }
 
     [Fact]
@@ -352,13 +384,16 @@ public sealed class SessionPageTests
                 ControlsFit(".status", ".seg, .chip"),
                 ControlsFit(".pane-head", ".btn"),
                 WithinViewport("setbacks"),
-                ControlsFit("#session-view", "#start-headphone-test"),
+                RevealNearest("setup-profile"),
+                ControlsFit("#transcript-empty", "#setup-profile"),
+                RevealNearest("setup-virtual-microphone"),
+                ControlsFit("#transcript-empty", "#setup-virtual-microphone"),
             ]);
         Assert.False(page.IsHidden("refusal"));
         Assert.False(page.IsHidden("incoming-refusal"));
         Assert.False(page.IsHidden("listening-missing"));
         Assert.False(page.IsHidden("headphone-test-refusal"));
-        Assert.True(page.IsShown("start-headphone-test"));
+        Assert.False(page.IsShown("start-headphone-test"));
     }
 
     [Fact]
@@ -366,7 +401,6 @@ public sealed class SessionPageTests
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
-        rig.MakeHeadphonesPresent();
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.004).IsSaved);
         Assert.True(rig.Settings.SetMonitorVolume(0.004).IsSaved);
         rig.PageLoaded();
@@ -392,6 +426,7 @@ public sealed class SessionPageTests
             ]);
 
         // While already translating, the empty prompt never directs the user to press pass-through (G11).
+        Assert.True(page.IsShown("transcript-empty-hint"));
         Assert.DoesNotContain("to start translating", page.TextOf("transcript-empty-hint"), StringComparison.OrdinalIgnoreCase);
         // Fractional nonzero volumes never display as Silent or Off (G26, G28).
         Assert.Equal("0.4%", page.TextOf("session-original-volume-value"));
