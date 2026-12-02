@@ -33,8 +33,7 @@ public sealed class WindowHost : IDirectionsListener
     private DirectionsView? viewSent;
     private bool awaitingLoad;
     private long pageGeneration;
-    private readonly Dictionary<string, string> saveRefusals = new(StringComparer.Ordinal);
-    private string? saveConfirmation;
+    private readonly SaveFeedback saveFeedback = new();
     private IntentAnswer? keyFeedback;
 
     /// <param name="toWindowThread">
@@ -176,9 +175,10 @@ public sealed class WindowHost : IDirectionsListener
         // Read on the window thread, so each view carries the theme in effect when it reaches the page (the G32 entry).
         toWindowThread(() =>
         {
-            var previousRelocationFailure = viewSent?.Incoming.CallApp.RelocationSaveFailure;
+            var previousCallApp = viewSent?.Incoming.CallApp;
             viewSent = view;
-            if (!string.Equals(previousRelocationFailure, view.Incoming.CallApp.RelocationSaveFailure, StringComparison.Ordinal))
+            if (previousCallApp?.RelocationSaveFailure != view.Incoming.CallApp.RelocationSaveFailure
+                || (previousCallApp?.RelocationFailureOccurrence ?? 0) != view.Incoming.CallApp.RelocationFailureOccurrence)
             {
                 // Send save feedback before the view so the page already holds the failure when it observes the view.
                 SendSaveFeedback();
@@ -213,7 +213,7 @@ public sealed class WindowHost : IDirectionsListener
 
     private void PageHasLoaded()
     {
-        if (saveRefusals.Count > 0 || saveConfirmation is not null || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
+        if (saveFeedback.HasFeedback || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
         {
             SendSaveFeedback();
         }
@@ -327,26 +327,11 @@ public sealed class WindowHost : IDirectionsListener
 
     private void RememberSave(string name, IntentAnswer answer)
     {
-        // An unrelated save can finish while the page is gone. Keep the refusal until its own operation succeeds.
-        saveConfirmation = answer.Accepted ? answer.Reason : null;
-        if (answer.Accepted)
-        {
-            saveRefusals.Remove(name);
-        }
-        else
-        {
-            saveRefusals[name] = answer.Reason!;
-        }
-
+        saveFeedback.Remember(name, answer);
         SendSaveFeedback();
     }
 
-    private void SendSaveFeedback()
-    {
-        var relocationFailure = viewSent?.Incoming.CallApp.RelocationSaveFailure;
-        var refusals = relocationFailure is null ? (IEnumerable<string>)saveRefusals.Values : saveRefusals.Values.Append(relocationFailure);
-        SendIfLoaded(WindowMessages.SaveFeedback(refusals, saveConfirmation));
-    }
+    private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));
 
     private void AskForKeyChange(long id, Intent intent, long generation, GeminiKeyIntents? gemini)
     {

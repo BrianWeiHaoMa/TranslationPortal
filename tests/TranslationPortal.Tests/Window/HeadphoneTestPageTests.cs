@@ -141,6 +141,13 @@ public sealed class HeadphoneTestPageTests
         Assert.Contains("headphones", words, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(previouslyChosen ? "Connect" : "Choose", words, StringComparison.Ordinal);
         Assert.DoesNotContain("VB-CABLE", words, StringComparison.OrdinalIgnoreCase);
+
+        rig.MakeHeadphonesPresent();
+        var ready = HeadlessPage.Run(ShowView(rig), HeadlessPageInspection.PointerClick("#headphone-test-refusal .message-retry:not([hidden])"));
+        var retry = JsonNode.Parse(IntentPost(ready, "start-headphone-test"))!.AsObject();
+        retry["id"] = 2;
+        rig.PageSays(retry.ToJsonString());
+        Assert.True((bool)rig.View["headphoneTest"]!["active"]!);
     }
 
     [Fact]

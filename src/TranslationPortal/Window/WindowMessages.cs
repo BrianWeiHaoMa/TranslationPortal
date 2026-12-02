@@ -84,6 +84,7 @@ public static class WindowMessages
                         ["mode"] = OutgoingModeNames.Name(setback.Mode),
                         ["refused"] = setback.Refused,
                         ["lacked"] = Lacks(setback.Lacked),
+                        ["occurrence"] = view.SetbackOccurrence,
                         ["title"] = SetbackTitle(setback),
                         ["items"] = LackItems(LackWords.For(setback, view)),
                     }
@@ -108,6 +109,7 @@ public static class WindowMessages
                     ? new JsonObject
                     {
                         ["title"] = testSetback.Refused ? "Headphone test refused" : "Headphone test ended",
+                        ["occurrence"] = view.HeadphoneTest.SetbackOccurrence,
                         ["items"] = LackItems(LackWords.For(testSetback, view)),
                     }
                     : null,
@@ -248,17 +250,20 @@ public static class WindowMessages
             ["id"] = id,
             ["accepted"] = answer.Accepted,
             ["reason"] = answer.Reason,
+            ["coveredBySetback"] = answer.CoveredBySetback,
         };
         return message.ToJsonString();
     }
 
-    internal static string SaveFeedback(IEnumerable<string> refusals, string? confirmation)
+    internal static string SaveFeedback(IEnumerable<(string Reason, string Occurrence)> refusals, string? confirmation)
     {
-        var words = refusals.Distinct(StringComparer.Ordinal).ToList();
+        var active = refusals.ToList();
+        var words = active.Select(item => item.Reason).Distinct(StringComparer.Ordinal).ToList();
         return new JsonObject
         {
             ["type"] = SaveFeedbackType,
             ["accepted"] = words.Count == 0,
+            ["refusalOccurrences"] = new JsonArray([.. active.Select(item => (JsonNode)JsonValue.Create(item.Occurrence))]),
             ["text"] = string.Join("\n", confirmation is null ? words : words.Append(confirmation)),
         }.ToJsonString();
     }
@@ -370,10 +375,10 @@ public static class WindowMessages
     private static JsonArray Lacks(OutgoingLacks lacks) =>
         new([.. LackNames.Where(entry => lacks.HasFlag(entry.Value)).Select(entry => (JsonNode)JsonValue.Create(entry.Name))]);
 
-    private static string LackName(OutgoingLacks lack) => LackNames.First(entry => entry.Value == lack).Name;
+    internal static string LackName(OutgoingLacks lack) => LackNames.First(entry => entry.Value == lack).Name;
 
-    private static JsonArray LackItems(IEnumerable<(OutgoingLacks Lack, Words Words)> items) =>
-        new([.. items.Select(item => (JsonNode)Said(item.Words, LackName(item.Lack)))]);
+    private static JsonArray LackItems(IEnumerable<(OutgoingLacks Lack, Words Words, bool Missing)> items) =>
+        new([.. items.Select(item => (JsonNode)Said(item.Words, LackName(item.Lack), new JsonObject { ["missing"] = item.Missing }))]);
 
     private static string SetbackTitle(OutgoingSetback setback)
     {

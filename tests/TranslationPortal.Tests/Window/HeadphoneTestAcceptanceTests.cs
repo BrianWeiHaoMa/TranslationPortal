@@ -485,9 +485,10 @@ public sealed class HeadphoneTestAcceptanceTests
         {
             AssertTestOutcome(rig, "cut-short");
             var setback = Assert.IsType<JsonObject>(rig.View["headphoneTest"]!["setback"]);
-            var reason = Assert.Single(setback["items"]!.AsArray());
-            Assert.Equal("The headphone output became unavailable or changed.", (string?)reason!["says"]);
-            Assert.Equal("Start another test.", (string?)reason!["remedy"]);
+            var reason = Assert.IsType<JsonObject>(Assert.Single(setback["items"]!.AsArray()));
+            Assert.False((bool)reason["missing"]!);
+            Assert.Equal("The headphone output became unavailable or changed.", (string?)reason["says"]);
+            Assert.Equal("Start another test.", (string?)reason["remedy"]);
             Assert.Empty(PlayedNonSilent(second));
         }
         else
@@ -498,6 +499,39 @@ public sealed class HeadphoneTestAcceptanceTests
         }
 
         AssertCableSilent(rig);
+    }
+
+    [Fact]
+    public void Restoring_headphones_after_interrupted_test_playback_reports_the_restoration()
+    {
+        using var rig = NewRig();
+        rig.MakeEverythingPresent();
+        var headphones = rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        Assert.True((bool)StartTest(rig)["accepted"]!);
+        rig.Hold();
+        CompleteSpeech(rig, 2 * Second);
+        rig.Acknowledge(1);
+        rig.Advance(TimeSpan.FromMilliseconds(150));
+        Assert.NotEmpty(PlayedNonSilent(headphones));
+
+        var viewsBeforeLoss = rig.ViewsSent.Count;
+        headphones.Remove();
+        rig.Settle();
+        AssertTestOutcome(rig, "cut-short");
+        var setback = Assert.IsType<JsonObject>(rig.View["headphoneTest"]!["setback"]);
+        var loss = Assert.IsType<JsonObject>(Assert.Single(setback["items"]!.AsArray()));
+        Assert.True((bool)loss["missing"]!);
+        Assert.All(rig.ViewsSent.Skip(viewsBeforeLoss).Select(view => view["headphoneTest"]!["setback"]).OfType<JsonObject>(),
+            view => Assert.True((bool)Assert.Single(view["items"]!.AsArray())!["missing"]!));
+
+        headphones.Return();
+        rig.Settle();
+        var restored = Assert.IsType<JsonObject>(rig.View["headphoneTest"]!["setback"]);
+        Assert.Equal((long)setback["occurrence"]!, (long)restored["occurrence"]!);
+        var item = Assert.IsType<JsonObject>(Assert.Single(restored["items"]!.AsArray()));
+        Assert.False((bool)item["missing"]!);
+        Assert.Equal("Your headphones were missing; they are there now.", (string?)item["says"]);
     }
 
     [Fact]

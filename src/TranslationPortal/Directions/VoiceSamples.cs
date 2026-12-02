@@ -23,7 +23,8 @@ internal sealed record VoiceSampleView(Language Language, string Voice, bool Pla
 /// A sample of a voice of <see cref="Engine"/> that could not play: refused or ended for what it <see cref="Lacked"/>, or
 /// failed with the engine's <see cref="Failure"/> sentence.
 /// </summary>
-internal sealed record VoiceSampleSetback(EngineName Engine, Language Language, string Voice, OutgoingLacks Lacked, string? Failure);
+internal sealed record VoiceSampleSetback(
+    EngineName Engine, Language Language, string Voice, OutgoingLacks Lacked, string? Failure, HeadphoneOutput? LostOutput = null);
 
 /// <summary>
 /// The Voices view: for the effective engine, each language it offers with its voices; the sample in progress; and the
@@ -31,11 +32,16 @@ internal sealed record VoiceSampleSetback(EngineName Engine, Language Language, 
 /// </summary>
 internal sealed record VoicesView(EngineName Engine, ImmutableArray<LanguageVoices> Languages, VoiceSampleView? Sample, VoiceSampleSetback? Setback)
 {
+    public OutgoingLacks SampleLacks { get; init; }
+    public bool SetbackOutputChanged { get; init; }
+    public long SetbackOccurrence { get; init; }
+
     public bool Equals(VoicesView? other) =>
         other is not null && Engine == other.Engine && Sample == other.Sample && Setback == other.Setback
+        && SampleLacks == other.SampleLacks && SetbackOutputChanged == other.SetbackOutputChanged && SetbackOccurrence == other.SetbackOccurrence
         && Languages.SequenceEqual(other.Languages);
 
-    public override int GetHashCode() => HashCode.Combine(Engine, Sample, Setback, Languages.Length);
+    public override int GetHashCode() => HashCode.Combine(Engine, Sample, Setback, SampleLacks, SetbackOutputChanged, SetbackOccurrence, Languages.Length);
 }
 
 /// <summary>
@@ -67,20 +73,30 @@ public sealed partial class DirectionsPart
     private VoicesView VoicesState()
     {
         var languages = ImmutableArray<LanguageVoices>.Empty;
-        if (engines.GetValueOrDefault(effectiveEngine) is { } engine)
+        var engine = engines.GetValueOrDefault(effectiveEngine);
+        if (engine is not null)
         {
             var offered = engine.Languages;
             languages = [.. Enum.GetValues<Language>().Where(offered.Contains).Select(language => new LanguageVoices(
                 language, [.. engine.Voices(language)], UtteranceStamp.VoiceInUse(document!, engine, language), engine.DefaultVoice(language)))];
         }
 
+        // A setback belongs to the engine whose voice was sampled. Only its own voice list can show it.
+        var shownSetback = sampleSetback?.Engine == effectiveEngine ? sampleSetback : null;
         return new VoicesView(
             effectiveEngine,
             languages,
             sample is { } current ? new VoiceSampleView(current.Language, current.Voice, current.ClipId is not null) : null,
-            // A setback about another engine's voice, which the view no longer lists, would be said in this engine's words.
-            sampleSetback?.Engine == effectiveEngine ? sampleSetback : null);
+            shownSetback)
+        {
+            SampleLacks = sampleSetback is { } last ? VoiceSampleLacks(engines.GetValueOrDefault(last.Engine), last.LostOutput) : OutgoingLacks.None,
+            SetbackOutputChanged = headphones.WorkingOutputChanged(shownSetback?.LostOutput),
+        };
     }
+
+    private OutgoingLacks VoiceSampleLacks(IEngine? engine, HeadphoneOutput? lostOutput = null) =>
+        (engine is { IsReady: true } ? OutgoingLacks.None : OutgoingLacks.EngineNotReady)
+        | (headphones.IsPresent && !headphones.LostOutputStillReported(lostOutput) ? OutgoingLacks.None : OutgoingLacks.Headphones);
 
     private IntentAnswer SampleVoice(Intent intent)
     {
@@ -103,13 +119,12 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No($"{EngineWords(engineName)} offers no voice named \"{voice}\" for that language.");
         }
 
-        var lacks = (engine.IsReady ? OutgoingLacks.None : OutgoingLacks.EngineNotReady)
-            | (headphones.IsPresent ? OutgoingLacks.None : OutgoingLacks.Headphones);
+        var lacks = VoiceSampleLacks(engine);
         if (lacks != OutgoingLacks.None)
         {
             sampleSetback = new VoiceSampleSetback(engineName, language, voice, lacks, null);
             Publish();
-            return IntentAnswer.No(OutgoingNeeds.Describe("A voice sample", lacks));
+            return IntentAnswer.WithSetback(OutgoingNeeds.Describe("A voice sample", lacks));
         }
 
         SupersedeSample();
@@ -175,6 +190,7 @@ public sealed partial class DirectionsPart
         var clip = result!.Value!;
         var owner = new SampleClipOwner(this, asked);
         asked.ClipId = clips.Take(owner);
+        asked.PlayingOn = headphones.Output;
         Publish();
         router!.PlayOnHeadphones(new Clip(asked.ClipId.Value, clip.Samples, clip.SampleRate, document!.OutgoingVoiceVolume));
     }
@@ -189,7 +205,8 @@ public sealed partial class DirectionsPart
         sample = null;
         if (end == ClipEnd.LostWithEndpoint)
         {
-            sampleSetback = new VoiceSampleSetback(ended.Engine.Name, ended.Language, ended.Voice, OutgoingLacks.Headphones, null);
+            sampleSetback = new VoiceSampleSetback(ended.Engine.Name, ended.Language, ended.Voice, OutgoingLacks.Headphones,
+                null, LostOutput: ended.PlayingOn);
         }
 
         Publish();
@@ -207,6 +224,7 @@ public sealed partial class DirectionsPart
 
         /// <summary>Its clip's identifier once handed to the headphones.</summary>
         public long? ClipId { get; set; }
+        public HeadphoneOutput PlayingOn { get; set; }
     }
 
     private sealed class SampleClipOwner(DirectionsPart part, VoiceSample owned) : IClipOwner

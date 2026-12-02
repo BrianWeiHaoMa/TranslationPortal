@@ -1,18 +1,26 @@
+using TranslationPortal.Audio;
+
 namespace TranslationPortal.Directions;
 
 public sealed partial class DirectionsPart
 {
     private bool headphoneTestArmed;
     private HeadphoneTestSetback? headphoneTestSetback;
+    private HeadphoneOutput headphoneTestOutput;
 
     private bool HeadphoneTestActive => mode == OutgoingMode.Off && (headphoneTestArmed || outgoing.HasActiveTest);
 
-    private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts) =>
-        new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
+    private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts)
+    {
+        var lost = headphoneTestSetback?.LostOutput;
+        return new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
             headphoneTestArmed && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
         {
             AwaitingSpeech = headphoneTestArmed && OpenMicEffective,
+            SetbackOutputStillReported = headphones.LostOutputStillReported(lost),
+            SetbackOutputChanged = headphones.WorkingOutputChanged(lost),
         };
+    }
 
     private OutgoingLacks HeadphoneTestLacks(OutgoingFacts facts) => OutgoingNeeds.HeadphoneTestLacks(facts, headphones.IsPresent);
 
@@ -34,7 +42,7 @@ public sealed partial class DirectionsPart
         {
             headphoneTestSetback = new HeadphoneTestSetback(Refused: true, lacks);
             Publish();
-            return IntentAnswer.No(OutgoingNeeds.Describe("The headphone test", lacks));
+            return IntentAnswer.WithSetback(OutgoingNeeds.Describe("The headphone test", lacks));
         }
 
         speechDetectionFailure = null;
@@ -93,14 +101,23 @@ public sealed partial class DirectionsPart
         }
     }
 
+    private void PlayHeadphoneTestClip(Clip clip)
+    {
+        headphoneTestOutput = headphones.Output;
+        router!.PlayOnHeadphones(clip);
+    }
+
     private void HeadphoneTestFinished(bool lostHeadphones)
     {
-        // Audio can report the clip lost before it reports the headphones missing.
         if (lostHeadphones)
         {
-            headphoneTestSetback = new HeadphoneTestSetback(Refused: false, OutgoingLacks.Headphones);
+            headphoneTestSetback = new HeadphoneTestSetback(Refused: false, OutgoingLacks.Headphones)
+            {
+                LostOutput = headphoneTestOutput,
+            };
         }
 
+        headphoneTestOutput = default;
         Publish();
     }
 }

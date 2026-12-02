@@ -47,7 +47,8 @@ public sealed record CallAppView(
     CallAppChoice? Choice,
     CallAppState? State,
     ImmutableArray<CallAppChoice> Options,
-    string? RelocationSaveFailure)
+    string? RelocationSaveFailure,
+    long RelocationFailureOccurrence = 0)
 {
     public static readonly CallAppView Empty = new(null, null, [], null);
 }
@@ -81,6 +82,9 @@ public sealed record IncomingView(
     bool ListeningPending = false,
     IncomingLacks ListeningLacks = IncomingLacks.None)
 {
+    internal long SetbackOccurrence { get; init; }
+    internal bool CaptureFailureRecovered { get; init; }
+
     public static readonly IncomingView Empty = new(
         false,
         false,

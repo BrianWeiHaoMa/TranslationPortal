@@ -63,25 +63,57 @@ function renderCallAppStatus(callApp, callAppStatus) {
   callAppStatus.classList.toggle('is-missing', missing);
 }
 
-function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
+function makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks) {
   const incomingNow = document.getElementById('incoming-now');
   const listeningIndicator = document.getElementById('listening-indicator');
+  const listeningSummary = document.getElementById('listening-blocked-summary');
+  const listeningCause = document.getElementById('listening-blocked-cause');
   const switchButtons = Array.from(document.querySelectorAll('.incoming-mode [data-incoming]'));
-  const refusal = document.getElementById('incoming-refusal');
-  const listeningMissing = document.getElementById('listening-missing');
-  const detectionFailure = document.getElementById('incoming-speech-detection-failure');
   const callAppSelect = document.getElementById('call-app-choice');
   const callAppStatus = document.getElementById('call-app-status');
   const listening = document.getElementById('listening');
 
-  const modeIntents = new Set();
   const editing = new Set();
   let choosingCallApp = null;
   let selectedCallAppPath = '';
   let hasCallAppOptions = false;
   let renderedCallAppOptions = '';
   let settings = null;
+  let listeningProblem = null;
   const getSettings = () => settings;
+  const focusIncoming = () => switchButtons.find((button) => button.getAttribute('aria-pressed') === 'true');
+  const showRefusal = makeSetback('incoming-refusal', 'Incoming message', {
+    focusReturn: focusIncoming,
+    onDismiss: syncSetbacks,
+  });
+  const showListeningSetback = makeSetback('listening-missing', 'Listening message', {
+    focusReturn: focusIncoming,
+    onDismiss: () => {
+      showListeningCause(false);
+      syncSetbacks();
+    },
+  });
+  const showDetectionFailure = makeFeedback('incoming-speech-detection-failure', 'Incoming speech detection failure', {
+    focusReturn: focusIncoming,
+    onDismiss: syncSetbacks,
+  });
+
+  function showListeningCause(bannerVisible) {
+    const blocked = Boolean(listeningProblem) && !bannerVisible;
+    const words = blocked ? listeningProblem.items.map((item) => item.says).join(' ') : '';
+    if (!blocked && document.activeElement === listeningSummary) {
+      focusIncoming()?.focus({ preventScroll: true });
+    }
+    listeningSummary.hidden = !blocked;
+    listeningSummary.title = words;
+    listeningSummary.setAttribute('aria-label', words ? 'Listening paused. ' + words + ' Open Settings → Incoming.' : 'Listening paused');
+    if (listeningCause.textContent !== words) {
+      listeningCause.textContent = words;
+    }
+    listeningCause.hidden = !blocked;
+  }
+
+  listeningSummary.addEventListener('click', () => openMessageView('incoming-view'));
 
   const numericControls = [
     { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
@@ -119,7 +151,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
 
   for (const button of switchButtons) {
     button.addEventListener('click', () => {
-      modeIntents.add(postIntent('incoming-mode', { mode: button.dataset.incoming }));
+      postIntent('incoming-mode', { mode: button.dataset.incoming });
     });
   }
 
@@ -148,12 +180,18 @@ function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
         return;
       }
       renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchButtons);
-      showSetback(refusal, incoming.setback);
-      showSetback(listeningMissing, incoming.listeningBlocked);
-      detectionFailure.hidden = !incoming.speechDetectionFailure;
-      detectionFailure.textContent = incoming.speechDetectionFailure
+      showRefusal(incoming.setback, {
+        currentLacks: incoming.lacks,
+        restoredTitle: 'Incoming is ready',
+        retryAction: !incoming.on && !incoming.pending
+          ? { label: 'Turn Incoming on', run: () => postIntent('incoming-mode', { mode: 'on' }) }
+          : null,
+      });
+      listeningProblem = incoming.listeningBlocked;
+      showListeningCause(showListeningSetback(listeningProblem));
+      showDetectionFailure(incoming.speechDetectionFailure
         ? incoming.speechDetectionFailure + (incoming.on ? ' Turn Incoming off and on again to retry capture.' : ' Toggle Listening off and on again to retry capture.')
-        : '';
+        : '', { occurrence: incoming.speechDetectionFailure });
 
       showCallApp(incoming.callApp);
 
@@ -166,9 +204,6 @@ function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
       }
       settings = next;
     },
-    modeAnswered(answer) {
-      return modeIntents.delete(answer.id) && (answer.accepted || !refusal.hidden);
-    },
     answer(answer) {
       if (choosingCallApp === answer.id) {
         choosingCallApp = null;
@@ -176,9 +211,6 @@ function makeIncomingView(postIntent, postConfirmedSetting, showSetback) {
         return true;
       }
       return false;
-    },
-    hasVisibleSetback() {
-      return !refusal.hidden || !listeningMissing.hidden || !detectionFailure.hidden;
     },
   };
 }

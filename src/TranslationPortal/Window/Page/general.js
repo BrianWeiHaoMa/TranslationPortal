@@ -8,9 +8,7 @@ function makeGeneralView(postIntent) {
   const theme = document.getElementById('theme-choice');
   const themeCards = Array.from(document.querySelectorAll('[data-theme-choice]'));
   const exportButton = document.getElementById('export-settings');
-  const exportFeedback = document.getElementById('export-feedback');
   const importButton = document.getElementById('import-settings');
-  const importFeedback = document.getElementById('import-feedback');
   const importScrim = document.getElementById('import-pending-scrim');
   const importPending = document.getElementById('import-pending');
   const importTitle = document.getElementById('import-pending-title');
@@ -125,25 +123,27 @@ function makeGeneralView(postIntent) {
     });
   }
 
+  const showExportFeedback = makeFeedback('export-feedback', 'export feedback', { focusReturn: () => exportButton });
+  const showImportFeedback = makeFeedback('import-feedback', 'import feedback', { focusReturn: () => importButton });
+
   exportButton.addEventListener('click', () => {
     // The host asks Windows for the file; the page sends no path and is sent none.
     exportButton.disabled = true;
-    exportFeedback.hidden = true;
-    exportFeedback.textContent = '';
+    showExportFeedback('');
     pendingExport = postIntent('export-settings', {});
   });
 
   function sayImport(answer) {
-    importFeedback.hidden = !answer.reason;
-    importFeedback.textContent = answer.reason ?? '';
-    importFeedback.classList.toggle('is-error', !answer.accepted);
+    showImportFeedback(answer.coveredBySetback === true ? '' : answer.reason, {
+      error: !answer.accepted,
+      occurrence: answer.id,
+    });
   }
 
   importButton.addEventListener('click', () => {
     // The host asks Windows for the file and reads it; the page is sent only its name and what it would replace.
     importButton.disabled = true;
-    importFeedback.hidden = true;
-    importFeedback.textContent = '';
+    showImportFeedback('');
     pendingImportRead = postIntent('import-settings', {});
   });
 
@@ -182,7 +182,7 @@ function makeGeneralView(postIntent) {
         importSame.hidden = hasDifferences;
         confirmImport.disabled = pendingImportAnswer !== null;
         cancelImport.disabled = pendingImportAnswer !== null;
-        importFeedback.hidden = true;
+        showImportFeedback('');
         if (wasClosed) {
           importDialog.open(cancelImport, 'import-settings');
         }
@@ -222,9 +222,10 @@ function makeGeneralView(postIntent) {
       }
       pendingExport = null;
       exportButton.disabled = false;
-      exportFeedback.hidden = !answer.reason;
-      exportFeedback.textContent = answer.reason ?? '';
-      exportFeedback.classList.toggle('is-error', !answer.accepted);
+      showExportFeedback(answer.coveredBySetback === true ? '' : answer.reason, {
+        error: !answer.accepted,
+        occurrence: answer.id,
+      });
       return true;
     },
     show(view) {

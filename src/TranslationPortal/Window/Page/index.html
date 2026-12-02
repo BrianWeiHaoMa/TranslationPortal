@@ -8,6 +8,7 @@
 <script src="theme-init.js"></script>
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="controls.css">
+<link rel="stylesheet" href="messages.css">
 <link rel="stylesheet" href="transcript.css">
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
@@ -50,6 +51,7 @@
           <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
         </div>
         <span class="listening" id="listening-indicator" hidden>Listening</span>
+        <button type="button" class="btn btn-ghost" id="listening-blocked-summary" hidden>Listening paused</button>
       </div>
     </div>
     <div class="status-group has-menu">
@@ -87,9 +89,8 @@
       <p class="banner danger refusal" id="speech-detection-failure" role="alert" hidden></p>
       <p class="banner danger refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
     </div>
-    <p class="banner note" id="note" hidden></p>
+    <p class="banner note" id="note" role="status" hidden></p>
     <p class="banner note" id="save-feedback" role="status" hidden></p>
-    <p class="banner note" id="key-feedback" role="status" hidden></p>
     <div class="view-main" id="view-main">
     <div class="view-content">
       <section class="transcript-pane" id="session-view" aria-label="Transcript">
@@ -212,6 +213,7 @@
               <section class="card incoming-card" aria-labelledby="listening-title">
                 <div class="card-head"><i class="icon i-ear" aria-hidden="true"></i><h2 id="listening-title">Listening</h2></div>
                 <label class="toggle-row listening-toggle-row" for="listening"><div class="text"><div class="title">Listen while Incoming is off</div><p class="sub" id="listening-hint">While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</p></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></label>
+                <p class="hint is-error" id="listening-blocked-cause" role="status" hidden></p>
               </section>
             </div>
           </div>
@@ -299,6 +301,7 @@
                   <span class="hint dim">Your saved key is readable only by your Windows account.</span>
                 </div>
                 <p class="gemini-key-status" id="gemini-key-status" role="status">Loading API key status…</p>
+                <p class="banner note" id="key-feedback" role="status" hidden></p>
                 <form class="gemini-key-form" id="gemini-key-form" autocomplete="off">
                   <div class="field"><label class="field-label" for="gemini-key" id="gemini-key-label">Google AI Studio API key</label><input class="input" id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required disabled><span class="hint">Checked with Google when you save.</span></div>
                   <div class="row"><button type="submit" class="btn btn-primary" id="save-gemini-key" disabled>Check and save key</button></div>
@@ -313,7 +316,7 @@
       <section class="profiles-view" id="profiles-view" data-panel="profiles-view" aria-labelledby="profiles-title" hidden>
         <div class="page" id="profiles-page">
           <div class="page-head"><h1 id="profiles-title">Profiles</h1><div class="actions"><button type="button" class="btn" id="clear-incoming-profile" hidden disabled>Use one profile for both</button><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
-          <p class="banner note" id="profile-catalogue-note" hidden></p>
+          <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
           <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p></section>
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
           <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-btn incoming" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
@@ -472,6 +475,8 @@
   </main>
 </div>
 <script src="shell-overlays.js"></script>
+<script src="messages.js"></script>
+<script src="setbacks.js"></script>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>

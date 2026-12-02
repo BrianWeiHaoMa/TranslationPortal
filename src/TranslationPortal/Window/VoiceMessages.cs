@@ -49,16 +49,22 @@ internal static class VoiceMessages
             items.Add(new JsonObject { ["says"] = failure, ["remedy"] = "Try the sample again." });
         }
 
-        foreach (var lack in new[] { OutgoingLacks.Headphones, OutgoingLacks.EngineNotReady }.Where(lack => setback.Lacked.HasFlag(lack)))
+        foreach (var (lack, words, missing) in LackWords.For(setback, view))
         {
-            var words = LackWords.Missing(lack, view);
-            items.Add(new JsonObject { ["says"] = words.Says, ["remedy"] = words.Remedy });
+            items.Add(new JsonObject
+            {
+                ["lack"] = WindowMessages.LackName(lack),
+                ["missing"] = missing,
+                ["says"] = words.Says,
+                ["remedy"] = words.Remedy,
+            });
         }
 
         return new JsonObject
         {
             ["language"] = setback.Language.Name(),
             ["voice"] = setback.Voice,
+            ["occurrence"] = view.Voices.SetbackOccurrence,
             ["title"] = $"The sample of {setback.Voice} could not play",
             ["items"] = items,
         };

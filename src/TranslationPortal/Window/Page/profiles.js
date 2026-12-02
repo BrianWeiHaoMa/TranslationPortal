@@ -10,7 +10,7 @@ function makeProfilesView(postIntent) {
   const profilesPage = document.getElementById('profiles-page');
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
-  const catalogueNote = document.getElementById('profile-catalogue-note');
+  const showCatalogueNote = makeFeedback('profile-catalogue-note', 'profile languages notice');
   const clearIncoming = document.getElementById('clear-incoming-profile');
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
@@ -337,8 +337,7 @@ function makeProfilesView(postIntent) {
     add.disabled = busy || !hasCatalogue;
     empty.hidden = state.items.length > 0;
     list.hidden = state.items.length === 0;
-    catalogueNote.hidden = hasCatalogue;
-    catalogueNote.textContent = hasCatalogue ? '' : 'Choose an available engine in Engines to choose profile languages.';
+    showCatalogueNote(hasCatalogue ? '' : 'Choose an available engine in Engines to choose profile languages.');
     const selected = state.items.find((profile) => profile.id === state.selectedId);
     const incoming = state.items.find((profile) => profile.id === state.incomingId);
     const separateActive = Boolean(incoming) || separateModeRequested;

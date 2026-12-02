@@ -32,6 +32,9 @@ function makeEnginesView(postIntent) {
   const engineChip = document.getElementById('engine-chip');
   const engineMenu = document.getElementById('engine-menu');
 
+  const keyNotice = document.getElementById('key-feedback');
+  const showKeyFeedback = makeFeedback('key-feedback', 'Gemini key feedback', { focusReturn: () => input });
+
   let models = null;
   let changingModels = null;
   let effective = null;
@@ -39,6 +42,14 @@ function makeEnginesView(postIntent) {
   let choosing = null;
   let changingKey = null;
   let key = null;
+  let unreadVerdict = false;
+
+  function revealKeyVerdict() {
+    if (unreadVerdict && keyNotice.getClientRects().length) {
+      keyNotice.scrollIntoView({ block: 'nearest' });
+      unreadVerdict = false;
+    }
+  }
 
   function isReady(name) {
     return name === 'local' ? Boolean(models?.ready) : Boolean(key?.stored);
@@ -263,9 +274,13 @@ function makeEnginesView(postIntent) {
       saved = view.engine.savedName;
       showChoices();
     },
+    revealKeyVerdict,
     showKey(state) {
+      unreadVerdict = Boolean(state.feedback) && (unreadVerdict || !key?.feedback);
       key = state;
       showKeyControls();
+      showKeyFeedback(key.feedback?.text, { error: key.feedback?.accepted === false });
+      revealKeyVerdict();
     },
     showModels(state) {
       models = state;
@@ -287,7 +302,10 @@ function makeEnginesView(postIntent) {
       if (changingKey === answer.id) {
         changingKey = null;
         showKeyControls();
-        return Boolean(key?.feedback);
+        if (!key?.feedback && !answer.accepted) {
+          showKeyFeedback(answer.reason, { error: true, occurrence: answer.id });
+        }
+        return true;
       }
       return false;
     },

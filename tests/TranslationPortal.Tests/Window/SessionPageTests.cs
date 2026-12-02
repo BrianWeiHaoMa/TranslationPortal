@@ -22,6 +22,26 @@ public sealed class SessionPageTests
     private static readonly AudioFormat Mono16k = new(Rate, 1);
     private static readonly CallAppChoice Discord = new(@"C:\Apps\Discord\Discord.exe", "Discord", "Discord Inc.");
 
+    [Fact]
+    public void A_restored_pass_through_refusal_resumes_pass_through_without_a_ready_engine()
+    {
+        using var app = new AppRig();
+        var microphone = app.MakeEverythingPresent();
+        app.Local.SetReady(false);
+        microphone.Remove();
+        app.Settle();
+        app.PageLoaded();
+        Assert.False((bool)app.PageAsks("pass-through", id: 40)["accepted"]!);
+        microphone.Return();
+        app.Settle();
+
+        var retry = Run(Deliver(app.View.ToJsonString()), PointerClick("#refusal .message-retry:not([hidden])"));
+        var intent = Assert.Single(OutgoingControlsPage.Intents(retry));
+        Assert.Contains("Switch to Pass-through", retry.TextOf("refusal"), StringComparison.Ordinal);
+        app.PageSays(intent);
+        Assert.Equal("pass-through", app.Mode);
+    }
+
     [Theory]
     [InlineData(1280, 800, ThemeChoice.Dark)]
     [InlineData(1280, 800, ThemeChoice.Light)]

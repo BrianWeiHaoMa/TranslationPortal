@@ -2,7 +2,7 @@
 
 function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const test = document.getElementById('headphone-test');
-  const feedback = document.getElementById('device-feedback');
+  const showFeedback = makeFeedback('device-feedback', 'audio feedback', { focusReturn: () => test });
   const vmState = document.getElementById('audio-virtual-mic-state');
   const vmPresentBox = document.getElementById('audio-virtual-mic-present-box');
   const vmName = document.getElementById('audio-virtual-mic-name');
@@ -18,12 +18,6 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found');
   let pending = null;
   let currentVirtualMicName = '';
-
-  function showFeedback(message, error = false) {
-    feedback.hidden = !message;
-    feedback.textContent = message;
-    feedback.classList.toggle('is-error', error);
-  }
 
   function showCopyFeedback(message, error = false, title = '') {
     vmCopyFeedback.hidden = !message;
@@ -143,7 +137,7 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
         return false;
       }
       if (pending.playingTest) {
-        showFeedback(answer.accepted ? 'Test sound started.' : answer.reason, !answer.accepted);
+        showFeedback(answer.accepted ? 'Test sound started.' : answer.reason, { error: !answer.accepted, occurrence: answer.id });
       } else {
         showFeedback('');
       }

@@ -93,7 +93,7 @@ public sealed partial class DirectionsPart
         {
             RefuseSwitch(target, lacks);
             Publish();
-            return IntentAnswer.No(OutgoingNeeds.Describe(target, lacks));
+            return IntentAnswer.WithSetback(OutgoingNeeds.Describe(target, lacks));
         }
 
         if (target == OutgoingMode.Translating && target != mode)

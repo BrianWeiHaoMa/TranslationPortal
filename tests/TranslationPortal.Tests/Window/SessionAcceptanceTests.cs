@@ -119,10 +119,10 @@ public sealed class SessionAcceptanceTests
         var items = refused.TextOf("refusal-items");
         foreach (var words in new[]
         {
-            "No microphone is chosen.", "Choose your microphone.",
+            "No microphone is chosen.", "Choose your microphone in Audio.",
             "No VB-CABLE was found, so there is no virtual microphone.",
-            "No profile is selected for the outgoing direction.", "Create a profile, or select one.",
-            "The local engine is not ready: its models are not downloaded.", "Download the local engine's models.",
+            "No profile is selected for the outgoing direction.", "Create a profile, or select one in Profiles.",
+            "The local engine is not ready: its models are not downloaded.", "Download the local engine's models in Engines.",
         })
         {
             Assert.Contains(words, items, StringComparison.Ordinal);

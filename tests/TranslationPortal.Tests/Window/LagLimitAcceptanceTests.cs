@@ -103,7 +103,7 @@ public sealed class LagLimitAcceptanceTests
         Assert.DoesNotContain(replies, reply => (string?)JsonNode.Parse(reply)!["type"] == WindowMessages.ViewType);
         var replay = Run([shown, Click(Outgoing), ChooseOption(LagLimit, "2000"), .. replies.Select(Deliver)]);
         Assert.Equal("none", replay.SelectedValues[LagLimit]);
-        Assert.Equal("The change could not be saved.", replay.TextOf("save-feedback"));
+        Assert.Equal("The change could not be saved.", replay.TextOf("save-feedback-text"));
 
         StartTranslatingFromPage(app);
         var released = HoldAndRelease(app);

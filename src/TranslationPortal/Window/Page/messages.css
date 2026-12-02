@@ -1,0 +1,47 @@
+.message-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.message-words {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.message-close.btn {
+  flex: none;
+  width: 26px;
+  height: 24px;
+  min-height: 0;
+  padding: 0;
+  margin: -2px 0;
+}
+
+.message-close .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.message-action.btn {
+  height: auto;
+  min-height: 24px;
+  max-width: 100%;
+  padding-block: 2px;
+  white-space: normal;
+  text-align: start;
+}
+
+.lack + .lack { margin-top: 4px; }
+.lack > .message-action { margin-inline-start: 4px; }
+.message-retry { margin-top: 6px; }
+
+#listening-blocked-summary {
+  min-height: 24px;
+  height: 24px;
+  padding-inline: 6px;
+  font-size: 11px;
+  color: var(--red);
+}

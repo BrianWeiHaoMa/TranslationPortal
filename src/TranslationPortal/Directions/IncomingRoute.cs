@@ -25,6 +25,7 @@ public sealed partial class DirectionsPart
     private ImmutableArray<CallAppChoice> callAppOptions = [];
     private CallAppCapture? callAppCapture;
     private string? callAppRelocationSaveFailure;
+    private long relocationFailureOccurrence;
     private (CallAppChoice Stored, string NewPath)? relocationInFlight;
     private List<(CallAppPresenceReport Report, long? Stream)>? callAppAnswersDuringChoice;
 
@@ -44,7 +45,7 @@ public sealed partial class DirectionsPart
             preparingRoute is { IncomingRequested: true },
             IncomingNeeds.Lacks(facts),
             incomingSetback,
-            new CallAppView(saved.CallApp, callAppState, callAppOptions, callAppRelocationSaveFailure),
+            new CallAppView(saved.CallApp, callAppState, callAppOptions, callAppRelocationSaveFailure, relocationFailureOccurrence),
             new IncomingSettingsView(
                 saved.IncomingVoiceVolume,
                 saved.IncomingPauseMilliseconds,
@@ -79,7 +80,7 @@ public sealed partial class DirectionsPart
             {
                 RefuseIncomingSwitch(lacks);
                 Publish();
-                return IntentAnswer.No(IncomingNeeds.Describe(lacks));
+                return IntentAnswer.WithSetback(IncomingNeeds.Describe(lacks));
             }
 
             if (incomingOn)
@@ -371,6 +372,7 @@ public sealed partial class DirectionsPart
                 if (result.Outcome == SettingsOutcome.NotSaved && document?.CallApp == stored)
                 {
                     callAppRelocationSaveFailure = result.Reason;
+                    relocationFailureOccurrence++;
                     Publish();
                 }
             });

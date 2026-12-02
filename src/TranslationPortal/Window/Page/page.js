@@ -11,17 +11,11 @@
   const engineName = document.getElementById('engine-name');
   const engineKind = document.getElementById('engine-kind');
   const setbacks = document.getElementById('setbacks');
-  const refusal = document.getElementById('refusal');
-  const testRefusal = document.getElementById('headphone-test-refusal');
-  const detectionFailure = document.getElementById('speech-detection-failure');
-  const note = document.getElementById('note');
   const saveFeedback = document.getElementById('save-feedback');
-  const keyFeedback = document.getElementById('key-feedback');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
   const dockOpenSession = document.getElementById('dock-open-session');
   const emptyConversation = document.getElementById('empty-conversation');
-  const conversationFeedback = document.getElementById('conversation-feedback');
   const startTest = document.getElementById('start-headphone-test');
   const startTestLabel = document.getElementById('start-headphone-test-label');
   const paneActions = document.getElementById('session-pane-actions');
@@ -30,7 +24,6 @@
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
   const copyTranscript = document.getElementById('copy-transcript');
-  const copyFeedback = document.getElementById('copy-feedback');
   const transcriptPane = document.getElementById('session-view');
   const viewContent = transcriptPane.parentElement;
   const viewMain = document.getElementById('view-main');
@@ -56,9 +49,6 @@
 
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
-  // Switches asked here: a refusal of one is shown by the view's setback, not by its answer.
-  const modeIntents = new Set();
-  const testIntents = new Set();
   const emptyConversationIntents = new Set();
   const confirmedSettingIntents = new Set();
   let nextIntent = 1;
@@ -72,12 +62,29 @@
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting);
-  const incoming = makeIncomingView(postIntent, postConfirmedSetting, showSetback);
+  const incoming = makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
   const session = makeSessionView(postConfirmedSetting, element);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
+  const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
+    focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
+    onDismiss: syncSetbacks,
+  });
+  const showTestSetback = makeSetback('headphone-test-refusal', 'headphone test message', {
+    focusReturn: () => startTest,
+    onDismiss: syncSetbacks,
+  });
+  const showDetectorFailure = makeFeedback('speech-detection-failure', 'speech detection failure', {
+    onDismiss: syncSetbacks,
+  });
+  const showNote = makeFeedback('note', 'answer');
+  const showSaveFeedback = makeSaveFeedback();
+  const showConversationFeedback = makeFeedback('conversation-feedback', 'recent conversation feedback', {
+    focusReturn: () => emptyConversation,
+  });
+  const copyFeedback = document.getElementById('copy-feedback');
   let importInFlight = false;
 
   function postIntent(name, args) {
@@ -87,7 +94,7 @@
   }
 
   // Shared confirmed-setting save helper: takes an explicit intent name (never derived from control.id),
-  // routes each answer once, and surfaces refused saves on #save-feedback.
+  // routes each answer once and brings save feedback into view when a save is refused.
   function postConfirmedSetting(intentName, args) {
     const id = postIntent(intentName, args);
     confirmedSettingIntents.add(id);
@@ -191,6 +198,9 @@
       panel.hidden = panel.dataset.panel !== view;
     }
     syncLiveDock();
+    if (view === 'engines-view') {
+      engines.revealKeyVerdict();
+    }
     if (activeView === 'session-view' || !liveDock.hidden) {
       const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .translated');
       if (pendingTranslation) {
@@ -226,39 +236,16 @@
     return made;
   }
 
-  // A remedy as text, the web address the host names in it, if any, as a link; the host's navigation rule sends a web
-  // address to the user's browser and lets nothing else leave the app's own files.
-  function fillRemedy(target, words) {
-    target.replaceChildren();
-    const address = typeof words.address === 'string' ? words.address : null;
-    const at = address ? words.remedy.indexOf(address) : -1;
-    if (at < 0) {
-      target.textContent = words.remedy;
-      return;
+  function syncSetbacks() {
+    const hidden = !setbacks.querySelector(':scope > :not([hidden])');
+    if (hidden && document.activeElement === setbacks) {
+      focusMessageReturn();
     }
-    const link = element('a', null, address);
-    link.href = address;
-    target.append(words.remedy.slice(0, at), link, words.remedy.slice(at + address.length));
+    setbacks.hidden = hidden;
   }
 
-  function showSetback(panel, setback) {
-    const title = panel.querySelector('.refusal-title');
-    const items = panel.querySelector('.lacks');
-    panel.hidden = !setback;
-    items.replaceChildren();
-    if (!setback) {
-      title.textContent = '';
-      return;
-    }
-    title.textContent = setback.title;
-    for (const item of setback.items) {
-      const row = element('li', 'lack');
-      row.dataset.lack = item.lack;
-      const remedy = element('span', 'remedy');
-      fillRemedy(remedy, item);
-      row.append(element('span', 'says', item.says), ' ', remedy);
-      items.append(row);
-    }
+  function startHeadphoneTest() {
+    postIntent('start-headphone-test', {});
   }
 
   function showHeadphoneTest(mode, test, settings) {
@@ -278,7 +265,13 @@
     } else {
       testStatus.textContent = 'Headphone test in progress.';
     }
-    showSetback(testRefusal, test.setback);
+    showTestSetback(test.setback, {
+      currentLacks: test.lacks,
+      restoredTitle: mode === 'off' ? 'Headphone test requirements are ready' : 'Switch Outgoing to Off to run another headphone test',
+      retryAction: mode === 'off' && !test.active
+        ? { label: 'Start another test', run: startHeadphoneTest }
+        : null,
+    });
     if ((test.awaitingHold || test.awaitingSpeech) && testStatus.textContent !== previousPrompt) {
       testStatus.scrollIntoView({ block: 'nearest' });
     }
@@ -302,17 +295,25 @@
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
     outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call also hears your own voice' : nowWords[mode]);
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
-    showSetback(refusal, outgoing.setback);
+    const requestedMode = outgoing.setback?.mode;
+    const passThrough = requestedMode === 'pass-through';
+    showOutgoingSetback(outgoing.setback, {
+      currentLacks: passThrough ? outgoing.passThroughLacks : outgoing.translatingLacks,
+      restoredTitle: passThrough ? 'Pass-through is ready' : 'Translating is ready',
+      retryAction: requestedMode && mode !== requestedMode
+        ? { label: passThrough ? 'Switch to Pass-through' : 'Switch to Translating',
+            run: () => postIntent('outgoing-mode', { mode: requestedMode }) }
+        : null,
+    });
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     syncLiveDock();
     emptyConversation.disabled = false;
-    detectionFailure.hidden = !outgoing.speechDetectionFailure;
-    detectionFailure.textContent = outgoing.speechDetectionFailure
+    showDetectorFailure(outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
-      : '';
+      : '', { occurrence: outgoing.speechDetectionFailure });
     incoming.show(view);
     session.show(view);
-    setbacks.hidden = refusal.hidden && testRefusal.hidden && detectionFailure.hidden && !incoming.hasVisibleSetback();
+    syncSetbacks();
 
     virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
     virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
@@ -333,11 +334,11 @@
   }
 
   function showAnswer(answer) {
-    if (general.exportAnswered(answer) || general.importAnswered(answer) || incoming.modeAnswered(answer)) {
+    if (general.exportAnswered(answer) || general.importAnswered(answer)) {
       return;
     }
     if (confirmedSettingIntents.delete(answer.id) || profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
-      if (!answer.accepted) {
+      if (!answer.accepted && !saveFeedback.hidden) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }
       return;
@@ -346,18 +347,12 @@
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
-      showFeedback(conversationFeedback, { accepted: answer.accepted, text: answer.reason });
+      showConversationFeedback(answer.reason, { error: !answer.accepted, occurrence: answer.id });
       return;
     }
-    const covered = modeIntents.delete(answer.id) || (testIntents.delete(answer.id) && !testRefusal.hidden);
-    note.hidden = answer.accepted || covered;
-    note.textContent = note.hidden ? '' : answer.reason;
-  }
-
-  function showFeedback(target, feedback) {
-    target.hidden = !feedback?.text;
-    target.textContent = feedback?.text ?? '';
-    target.classList.toggle('is-error', feedback?.accepted === false);
+    if (!answer.coveredBySetback) {
+      showNote(answer.accepted ? '' : answer.reason, { error: true, occurrence: answer.id });
+    }
   }
 
   // The text goes from the page's memory to the clipboard and nowhere else (N3).
@@ -446,10 +441,9 @@
     } else if (message.type === 'answer') {
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
-      showFeedback(saveFeedback, message);
+      showSaveFeedback(message);
     } else if (message.type === 'gemini-key') {
       engines.showKey(message);
-      showFeedback(keyFeedback, message.feedback);
     } else if (message.type === 'local-models') {
       engines.showModels(message);
     } else if (message.type === 'hotkeys') {
@@ -467,7 +461,7 @@
 
   for (const button of modeButtons) {
     button.addEventListener('click', () => {
-      modeIntents.add(postIntent('outgoing-mode', { mode: button.dataset.mode }));
+      postIntent('outgoing-mode', { mode: button.dataset.mode });
     });
   }
 
@@ -478,7 +472,7 @@
   cancel.addEventListener('click', () => postIntent('cancel', {}));
   dockOpenSession.addEventListener('click', () => openView('session-view'));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
-  startTest.addEventListener('click', () => testIntents.add(postIntent('start-headphone-test', {})));
+  startTest.addEventListener('click', startHeadphoneTest);
   copyTranscript.addEventListener('click', () => {
     const entries = Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number);
     copyText(transcriptText(entries), 'Transcript copied.');

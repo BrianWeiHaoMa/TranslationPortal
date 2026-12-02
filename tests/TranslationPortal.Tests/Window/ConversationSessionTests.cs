@@ -240,7 +240,7 @@ public sealed class ConversationSessionTests
         Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
 
         var cleared = Run([.. click, .. app.Sent.Skip(before.Length).Select(Deliver)]);
-        Assert.Equal("Recent conversation emptied.", cleared.TextOf("conversation-feedback"));
+        Assert.Equal("Recent conversation emptied.", cleared.TextOf("conversation-feedback-text"));
         return cleared;
     }
 

@@ -5,32 +5,26 @@
 function makeVoicesView(postIntent, makeEl) {
   const title = document.getElementById('voices-title');
   const languages = document.getElementById('voice-languages');
-  const status = document.getElementById('voice-sample-status');
-  const setback = document.getElementById('voice-sample-setback');
-  const setbackTitle = document.getElementById('voice-sample-setback-title');
-  const setbackItems = document.getElementById('voice-sample-setback-items');
-  const refusal = document.getElementById('voice-sample-refusal');
   const usedNowTitle = document.getElementById('voices-used-now-title');
   const usedOutgoing = document.getElementById('voices-used-outgoing');
   const usedIncoming = document.getElementById('voices-used-incoming');
   const usedEngine = document.getElementById('voices-used-now-engine');
 
   let shownStructure = '';
-  let shownSetback = '';
   let latestSample = null;
+  let lastSampleControl = null;
   // Map of language code -> Map of voice name -> { row, use, sample, label } for in-place updates.
   const rowsByLanguage = new Map();
   // Intents asked here: a choice's refusal reaches the page's save feedback, a sample's is shown beside the voices.
   const asked = new Set();
-
-  function showLine(line, words) {
-    line.textContent = words;
-    line.hidden = !words;
-  }
+  const focusReturn = () => lastSampleControl;
+  const status = document.getElementById('voice-sample-status');
+  const showRefusal = makeFeedback('voice-sample-refusal', 'voice sample answer', { focusReturn });
+  const showSetback = makeSetback('voice-sample-setback', 'voice sample message', { focusReturn });
 
   function ask(name, args) {
     if (name === 'sample-voice') {
-      showLine(refusal, '');
+      showRefusal('');
     }
     const id = postIntent(name, args);
     asked.add(id);
@@ -74,7 +68,10 @@ function makeVoicesView(postIntent, makeEl) {
     const playIcon = makeEl('i', 'icon i-play');
     playIcon.setAttribute('aria-hidden', 'true');
     sample.append(playIcon, 'Sample');
-    sample.addEventListener('click', () => ask('sample-voice', args));
+    sample.addEventListener('click', () => {
+      lastSampleControl = sample;
+      ask('sample-voice', args);
+    });
 
     const entry = { row, use, sample, label: language.label };
     voiceMap.set(voice, entry);
@@ -159,22 +156,17 @@ function makeVoicesView(postIntent, makeEl) {
     const words = sample?.playing
       ? 'Playing a sample of ' + sample.voice + ' in your headphones'
       : sample ? 'Preparing a sample of ' + sample.voice + '…' : '';
+    status.hidden = !words;
     if (status.textContent !== words) {
-      showLine(status, words);
+      status.textContent = words;
     }
-
-    const setbackKey = JSON.stringify(problem);
-    if (setbackKey === shownSetback) {
-      return;
-    }
-    shownSetback = setbackKey;
-    setback.hidden = !problem;
-    setbackTitle.textContent = problem?.title ?? '';
-    setbackItems.replaceChildren(...(problem?.items ?? []).map((item) => {
-      const row = makeEl('li', '', item.says + ' ');
-      row.append(makeEl('span', 'remedy', item.remedy));
-      return row;
-    }));
+    const sampleControl = rowsByLanguage.get(problem?.language)?.get(problem?.voice)?.sample;
+    showSetback(problem, {
+      restoredTitle: 'The voice sample is ready to try again',
+      retryAction: sampleControl && !sample
+        ? { label: 'Try the sample again', run: () => sampleControl.click() }
+        : null,
+    });
   }
 
   return {
@@ -183,8 +175,11 @@ function makeVoicesView(postIntent, makeEl) {
       if (!asked.delete(answer.id)) {
         return false;
       }
-      if (answer.id === latestSample && !answer.accepted) {
-        showLine(refusal, answer.reason);
+      if (answer.id === latestSample) {
+        showRefusal(answer.coveredBySetback === true ? '' : answer.reason, {
+          error: !answer.accepted,
+          occurrence: answer.id,
+        });
       }
       return true;
     },

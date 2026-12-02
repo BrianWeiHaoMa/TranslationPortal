@@ -174,7 +174,7 @@ public sealed class OutgoingPageTests
         var replay = Run([shown, Click(Outgoing), ChooseCaptureStyle("open-mic"), .. replies.Select(Deliver)]);
         Assert.Equal("push-to-talk", SelectedCaptureStyle(replay));
         Assert.True(replay.IsShown("save-feedback"));
-        Assert.Equal(saveFailure, replay.TextOf("save-feedback"));
+        Assert.Equal(saveFailure, replay.TextOf("save-feedback-text"));
 
         var speech = SpeechSamples.Vowels(2 * CapturedBlock.SampleRate);
         microphone.Feed(speech);

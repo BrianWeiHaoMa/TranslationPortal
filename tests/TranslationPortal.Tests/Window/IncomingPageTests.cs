@@ -273,7 +273,7 @@ public sealed class IncomingPageTests
         var movedPath = @"C:\Apps\Discord\app-2.0\Discord.exe";
         using (app.DenyCreatingSettingsFiles())
         {
-            app.Edge.AddProcess(102, 0, 202, movedPath, Discord.ProductName, Discord.CompanyName, format: Mono16k);
+            var moved = app.Edge.AddProcess(102, 0, 202, movedPath, Discord.ProductName, Discord.CompanyName, format: Mono16k);
             app.WaitForView(view => view["incoming"]!["callApp"]!["relocationSaveFailure"] is not null);
             var feedback = LatestSaveFeedback(app);
             Assert.False((bool)feedback["accepted"]!);
@@ -290,6 +290,13 @@ public sealed class IncomingPageTests
                 .Last(message => (string?)message["type"] == WindowMessages.SaveFeedbackType);
             Assert.False((bool)reloadedFeedback["accepted"]!);
             Assert.Contains("could not be saved", (string?)reloadedFeedback["text"], StringComparison.OrdinalIgnoreCase);
+            var first = Assert.Single(feedback["refusalOccurrences"]!.AsArray())!.GetValue<string>();
+            Assert.Equal(first, Assert.Single(reloadedFeedback["refusalOccurrences"]!.AsArray())!.GetValue<string>());
+
+            app.Edge.RemoveProcess(moved);
+            app.Settle();
+            app.Edge.AddProcess(103, 0, 203, movedPath, Discord.ProductName, Discord.CompanyName, format: Mono16k);
+            app.WaitForView(_ => LatestSaveFeedback(app)["refusalOccurrences"]![0]!.GetValue<string>() != first);
         }
 
         // Once unlocked, choosing the relocated running program succeeds and clears relocation failure.

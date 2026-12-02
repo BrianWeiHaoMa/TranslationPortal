@@ -555,6 +555,7 @@ public sealed partial class DirectionsPart : IDisposable
             Voices = VoicesState(),
             Incoming = IncomingState(),
         };
+        view = WithSetbackOccurrences(view);
         if (view != lastView)
         {
             lastView = view;
@@ -609,7 +610,7 @@ public sealed partial class DirectionsPart : IDisposable
 
         public void PlayOnVirtualMicrophone(Clip clip, long monitorId) => part.router!.Play(clip, monitorId);
 
-        public void PlayOnHeadphones(Clip clip) => part.router!.PlayOnHeadphones(clip);
+        public void PlayOnHeadphones(Clip clip) => part.PlayHeadphoneTestClip(clip);
 
         public void StopOnVirtualMicrophone(long clipId) => part.router!.Stop(clipId);
 

@@ -43,13 +43,20 @@ public enum OutgoingLacks
 /// </summary>
 public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLacks Lacked);
 
-/// <summary>A headphone test was refused or interrupted because something it needed was missing.</summary>
-public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked);
+/// <summary>A headphone test was refused or interrupted, with the prerequisites involved.</summary>
+public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked)
+{
+    internal HeadphoneOutput? LostOutput { get; init; }
+}
 
 /// <summary>The spoken test's current activity, prerequisites, and latest setback.</summary>
 public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingLacks Lacks, HeadphoneTestSetback? Setback)
 {
     internal bool AwaitingSpeech { get; init; }
+    internal bool SetbackOutputStillReported { get; init; }
+    internal bool SetbackOutputChanged { get; init; }
+    internal long SetbackOccurrence { get; init; }
+    internal OutgoingLacks SetbackLacks => SetbackOutputStillReported ? Lacks | OutgoingLacks.Headphones : Lacks;
 }
 
 /// <summary>
@@ -86,6 +93,13 @@ public sealed record DirectionsView(
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
     internal VoicesView Voices { get; init; } = new(EngineName.Local, [], null, null);
     public IncomingView Incoming { get; init; } = IncomingView.Empty;
+    internal long SetbackOccurrence { get; init; }
+    internal OutgoingLacks LacksFor(OutgoingMode target) => target switch
+    {
+        OutgoingMode.PassThrough => PassThroughLacks,
+        OutgoingMode.Translating => TranslatingLacks,
+        _ => OutgoingLacks.None,
+    };
 }
 
 internal sealed record OutgoingSettingsView(

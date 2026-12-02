@@ -129,7 +129,7 @@ public sealed class SessionViewTests
         Assert.Equal(["microphone", "engine-not-ready"], items.Select(item => (string)item!["lack"]!));
         Assert.Equal("Your microphone was missing; it is there now.", (string)items[0]!["says"]!);
         Assert.NotEqual("Switch again.", (string)items[0]!["remedy"]!);
-        Assert.Equal("Download the local engine's models.", (string)items[1]!["remedy"]!);
+        Assert.Equal("Download the local engine's models in Engines.", (string)items[1]!["remedy"]!);
 
         rig.Local.SetReady(true);
         rig.Settle();

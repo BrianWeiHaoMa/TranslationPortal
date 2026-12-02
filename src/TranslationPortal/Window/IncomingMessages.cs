@@ -17,7 +17,7 @@ public static class IncomingMessages
         (IncomingLacks.CallAppNotRunning, "call-app-not-running", "The chosen call app was not running; it is running now."),
         (IncomingLacks.CallAppStartedTranslationPortal, "call-app-started-translation-portal", "The chosen call app had started TranslationPortal; another call app is ready now."),
         (IncomingLacks.CallAppCaptureFailed, "call-app-capture-failed", null),
-        (IncomingLacks.Headphones, "headphones", "Your headphones were missing; they are there now."),
+        (IncomingLacks.Headphones, "headphones", LackWords.HeadphonesRestored),
         (IncomingLacks.Profile, "profile", "A profile was missing; it is there now."),
         (IncomingLacks.EngineNotReady, "engine-not-ready", "A ready engine was missing; it is there now."),
         (IncomingLacks.EngineLanguage, "engine-language", "An engine offering both of the profile's languages was missing; it is there now."),
@@ -38,6 +38,7 @@ public static class IncomingMessages
                 {
                     ["refused"] = setback.Refused,
                     ["lacked"] = Lacks(setback.Lacked),
+                    ["occurrence"] = incoming.SetbackOccurrence,
                     ["title"] = SetbackTitle(setback),
                     ["items"] = LackItems(For(setback, view)),
                 }
@@ -59,14 +60,14 @@ public static class IncomingMessages
     }
 
     /// <summary>The words for what listening lacks while enabled and incoming is off (G25).</summary>
-    public static IEnumerable<(IncomingLacks Lack, Words Words)> ForListening(IncomingLacks lacks, DirectionsView view)
+    public static IEnumerable<(IncomingLacks Lack, Words Words, bool Missing)> ForListening(IncomingLacks lacks, DirectionsView view)
     {
         ArgumentNullException.ThrowIfNull(view);
         foreach (var (lack, _, _) in LackEntries)
         {
             if (lacks.HasFlag(lack))
             {
-                yield return (lack, MissingForListening(lack, view));
+                yield return (lack, MissingForListening(lack, view), true);
             }
         }
     }
@@ -75,12 +76,14 @@ public static class IncomingMessages
     /// The words for an incoming setback, in one fixed order, as things stand in <paramref name="view"/>: each thing
     /// that lacked then and each thing incoming lacks now (G21).
     /// </summary>
-    public static IEnumerable<(IncomingLacks Lack, Words Words)> For(IncomingSetback setback, DirectionsView view)
+    public static IEnumerable<(IncomingLacks Lack, Words Words, bool Missing)> For(IncomingSetback setback, DirectionsView view)
     {
         ArgumentNullException.ThrowIfNull(setback);
         ArgumentNullException.ThrowIfNull(view);
         var now = view.Incoming.Lacks;
         var combined = setback.Lacked | now;
+        var captureUnconfirmed = setback.Lacked.HasFlag(IncomingLacks.CallAppCaptureFailed) && !view.Incoming.CaptureFailureRecovered;
+        var ready = now == IncomingLacks.None && !captureUnconfirmed;
         foreach (var (lack, _, restored) in LackEntries)
         {
             if (!combined.HasFlag(lack))
@@ -90,21 +93,21 @@ public static class IncomingMessages
 
             if (now.HasFlag(lack))
             {
-                yield return (lack, Missing(lack, view));
+                yield return (lack, Missing(lack, view), true);
             }
-            else if (restored is null)
+            else if (restored is null && captureUnconfirmed)
             {
-                // Capture open failure is only re-tested when turning Incoming on again.
+                // Incoming can reuse a capture that Listening has successfully opened.
                 var failed = Missing(lack, view);
                 yield return (lack, now == IncomingLacks.None
                     ? failed
-                    : failed with { Remedy = "Once nothing else is missing, check that the call app is playing sound in shared mode and turn Incoming on again." });
+                    : failed with { Remedy = "Once nothing else is missing, check that the call app is playing sound in shared mode and turn Incoming on again." }, true);
             }
             else
             {
                 yield return (lack, new Words(
-                    restored,
-                    now == IncomingLacks.None ? "Turn Incoming on again." : "Once nothing else is missing, turn Incoming on again."));
+                    restored ?? "Capture of the call app has succeeded since the failed attempt.",
+                    ready ? "Turn Incoming on again." : "Once nothing else is missing, turn Incoming on again."), false);
             }
         }
     }
@@ -116,13 +119,13 @@ public static class IncomingMessages
         {
             IncomingLacks.CallAppNotChosen => new Words(
                 "No call app is chosen.",
-                "Choose a running call app in Incoming."),
+                "Choose a running call app in Settings → Incoming."),
             IncomingLacks.CallAppNotRunning => new Words(
                 $"{callAppName} is not running.",
-                "Start the call app, or choose another running program in Incoming."),
+                "Start the call app, or choose another running program in Settings → Incoming."),
             IncomingLacks.CallAppStartedTranslationPortal => new Words(
                 $"{callAppName} started TranslationPortal and cannot be captured.",
-                "Start TranslationPortal outside that program, or choose another running call app in Incoming."),
+                "Start TranslationPortal outside that program, or choose another running call app in Settings → Incoming."),
             IncomingLacks.CallAppCaptureFailed => new Words(
                 $"TranslationPortal could not capture sound from {callAppName}.",
                 "Check that the call app is running and playing sound in shared mode, then turn Incoming on again."),
@@ -146,7 +149,7 @@ public static class IncomingMessages
                 "Check that the call app is running and playing sound in shared mode, then turn Listening off and on again."),
             IncomingLacks.EngineLanguage => new Words(
                 "The selected engine does not offer the incoming profile's call language.",
-                "Select an engine that offers that language, or change the profile in Profiles."),
+                "Select an engine that offers that language in Engines, or change the profile in Profiles."),
             _ => Missing(lack, view),
         };
     }
@@ -190,10 +193,11 @@ public static class IncomingMessages
 
     private static string LackName(IncomingLacks lack) => LackEntries.First(entry => entry.Value == lack).Name;
 
-    private static JsonArray LackItems(IEnumerable<(IncomingLacks Lack, Words Words)> items) =>
+    private static JsonArray LackItems(IEnumerable<(IncomingLacks Lack, Words Words, bool Missing)> items) =>
         new([.. items.Select(item => (JsonNode)new JsonObject
         {
             ["lack"] = LackName(item.Lack),
+            ["missing"] = item.Missing,
             ["says"] = item.Words.Says,
             ["remedy"] = item.Words.Remedy,
             ["address"] = item.Words.Address,

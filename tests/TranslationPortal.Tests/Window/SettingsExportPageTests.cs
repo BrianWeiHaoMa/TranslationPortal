@@ -62,7 +62,7 @@ public sealed partial class SettingsExportPageTests : IDisposable
         var shown = Export(app, accepted: true);
 
         Assert.True(shown.IsHidden(Feedback));
-        Assert.Equal("", shown.TextOf(Feedback));
+        Assert.Equal("", shown.TextOf("export-feedback-text"));
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere.Path));
     }
 

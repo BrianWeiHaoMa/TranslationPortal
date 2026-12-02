@@ -2,6 +2,7 @@ using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -101,7 +102,7 @@ public sealed class VoicesPageTests
     }
 
     [Fact]
-    public void A_refused_sample_shows_the_missing_headphones_and_clears_its_answer_on_the_next_ask()
+    public void A_refused_sample_shows_one_message_then_offers_the_original_voice_when_headphones_return()
     {
         using var app = new AppRig();
         Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
@@ -125,13 +126,74 @@ public sealed class VoicesPageTests
         Assert.Equal("The sample of en-voice-2 could not play", page.TextOf("voice-sample-setback-title"));
         var items = page.TextOf("voice-sample-setback-items");
         Assert.Contains("No headphones are chosen.", items, StringComparison.Ordinal);
-        Assert.Contains("Choose your headphones in Audio Devices.", items, StringComparison.Ordinal);
-        Assert.False(page.IsHidden("voice-sample-refusal"));
-        Assert.Equal(reason, page.TextOf("voice-sample-refusal"));
+        Assert.Contains("Choose your headphones in Audio.", items, StringComparison.Ordinal);
+        Assert.True(page.IsHidden("voice-sample-refusal"));
         Assert.True(page.IsHidden("note"));
 
-        var retry = Run([.. refused, Click(SampleEnglishSecond)]);
-        Assert.True(retry.IsHidden("voice-sample-refusal"));
+        var fix = Run([.. refused, PointerClick("#voice-sample-setback-items button")]);
+        Assert.True(fix.IsShown("audio-devices-view"));
+
+        var headphones = app.MakeHeadphonesPresent();
+        var restoredView = Deliver(app.View.ToJsonString());
+        var restored = Run([.. refused, restoredView]);
+        var restoredItems = restored.TextOf("voice-sample-setback-items");
+        Assert.Contains("Your headphones were missing; they are there now.", restoredItems, StringComparison.Ordinal);
+        Assert.DoesNotContain("<button", restoredItems, StringComparison.Ordinal);
+        var replay = Run([.. refused, restoredView, PointerClick("#voice-sample-setback .message-retry:not([hidden])")]);
+        var intents = replay.Posted.Select(text => JsonNode.Parse(text)!).Where(message => (string?)message["type"] == "intent").ToArray();
+        Assert.Equal(2, intents.Length);
+        Assert.Equal("sample-voice", (string?)intents[1]["name"]);
+        Assert.True(JsonNode.DeepEquals(intents[0]["arguments"], intents[1]["arguments"]));
+
+        headphones.Remove();
+        app.Settle();
+        var missingAgain = Run([.. refused, restoredView, PointerClick("#voice-sample-setback .message-close"),
+            Deliver(app.View.ToJsonString()), PointerClick("#voice-sample-setback-items button")]);
+        Assert.True(missingAgain.IsShown("audio-devices-view"));
+    }
+
+    [Fact]
+    public void Closing_a_refused_sample_returns_visible_focus_to_the_original_voice()
+    {
+        using var app = new AppRig();
+        app.Local.SetReady(true);
+        app.PageLoaded();
+        PageStep[] request = [.. app.Sent.Select(Deliver), Click(OpenVoices), Click("sample-voice-zh-zh-voice-2")];
+        var intent = Assert.Single(Run(request).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");
+        var before = app.Sent.Count;
+        app.PageSays(intent);
+        PageStep[] refused = [.. request, .. app.Sent.Skip(before).Select(Deliver)];
+        RunAtCssViewport(800, 580, [.. refused, Inspect(new { })], """
+            function inspectPage() {
+              const close = document.querySelector('#voice-sample-setback .message-close');
+              close.scrollIntoView({ block: 'start' });
+              close.focus();
+              close.click();
+              const sample = document.getElementById('sample-voice-zh-zh-voice-2');
+              const box = sample.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              if (document.activeElement !== sample || !sample.contains(hit)) throw new Error('Sample focus is clipped');
+            }
+            """);
+    }
+
+    [Fact]
+    public void A_dismissed_sample_message_stays_closed_when_its_engine_is_selected_again()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        Assert.False(VoicesPage.Accepted(VoicesPage.Sample(app, "local", "en", "en-voice-2", id: 1)));
+        var before = app.Sent.Count;
+        PageStep[] closed = [.. app.Sent.Select(Deliver), Click(OpenVoices), PointerClick("#voice-sample-setback .message-close")];
+
+        app.PageChoosesEngine(EngineName.Gemini, 2);
+        VoicesPage.WaitForVoices(app, voices => (string?)voices["engine"] == "gemini");
+        app.PageChoosesEngine(EngineName.Local, 3);
+        VoicesPage.WaitForVoices(app, voices => (string?)voices["engine"] == "local");
+        var returned = Run([.. closed, .. app.Sent.Skip(before).Select(Deliver)]);
+        Assert.True(returned.IsHidden("voice-sample-setback"));
     }
 
     private static string VoiceIntent(PageRun page, string name, string engine)

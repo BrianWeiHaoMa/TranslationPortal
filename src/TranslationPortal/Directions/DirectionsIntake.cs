@@ -37,7 +37,11 @@ public sealed record IntentAnswer(bool Accepted, string? Reason)
 {
     public static readonly IntentAnswer Yes = new(true, null);
 
+    internal bool CoveredBySetback { get; init; }
+
     public static IntentAnswer No(string reason) => new(false, reason);
+
+    internal static IntentAnswer WithSetback(string reason) => new(false, reason) { CoveredBySetback = true };
 }
 
 public static class OutgoingModeNames
