@@ -58,6 +58,12 @@ function makeGeneralView(postIntent) {
     }
   }
 
+  // Native disabling blurs the active control. Leave it focusable during a save; the request guards reject repeats.
+  function setSaveAvailability(control, unavailable, saving) {
+    control.disabled = unavailable || (saving && control !== document.activeElement);
+    control.setAttribute('aria-disabled', String(unavailable || saving));
+  }
+
   function syncThemeVisuals() {
     const disabled = confirmedTheme === null || pendingTheme !== null;
     theme.disabled = disabled;
@@ -69,26 +75,33 @@ function makeGeneralView(postIntent) {
       if (radio) {
         radio.classList.toggle('is-on', selected);
       }
-      card.disabled = disabled;
+      setSaveAvailability(card, confirmedTheme === null, pendingTheme !== null);
     }
   }
 
   function syncLengthVisuals() {
-    const busy = confirmed === null || pending !== null;
     const numeric = Number(confirmed);
-    length.disabled = busy;
     for (const button of lengthStepButtons) {
       const dir = Number(button.dataset.lengthStep);
-      button.disabled = busy || (dir < 0 ? numeric <= minLength : numeric >= maxLength);
+      const atLimit = dir < 0 ? numeric <= minLength : numeric >= maxLength;
+      if (confirmed !== null && atLimit && button === document.activeElement) {
+        length.disabled = false;
+        length.focus({ preventScroll: true });
+      }
+      setSaveAvailability(button, confirmed === null || atLimit, pending !== null);
     }
+    setSaveAvailability(length, confirmed === null, pending !== null);
   }
 
   function requestLength(proposed) {
-    if (confirmed === null || pending !== null) {
+    if (confirmed === null) {
       return;
     }
     // A refused save may send no view. Keep the report of the saved value visible while waiting.
     length.value = confirmed;
+    if (pending !== null) {
+      return;
+    }
     pending = postIntent('set-recent-conversation-length', { value: String(proposed) });
     syncLengthVisuals();
   }
@@ -103,6 +116,19 @@ function makeGeneralView(postIntent) {
     syncThemeVisuals();
   }
 
+  // A popup opened while saving could commit its stale selection after the host replies.
+  length.addEventListener('keydown', (event) => {
+    const opensPopup = event.key === ' ' || event.key === 'Enter' || event.key === 'F4'
+      || (event.altKey && (event.key === 'ArrowUp' || event.key === 'ArrowDown'));
+    if (pending !== null && opensPopup) {
+      event.preventDefault();
+    }
+  });
+  length.addEventListener('mousedown', (event) => {
+    if (pending !== null) {
+      event.preventDefault();
+    }
+  });
   length.addEventListener('change', () => requestLength(length.value));
 
   for (const button of lengthStepButtons) {
@@ -130,6 +156,9 @@ function makeGeneralView(postIntent) {
         return;
       }
       event.preventDefault();
+      if (pendingTheme !== null) {
+        return;
+      }
       const target = themeCards[(index + step + themeCards.length) % themeCards.length];
       target.focus();
       requestTheme(target.dataset.themeChoice);

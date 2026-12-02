@@ -122,6 +122,57 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         Assert.True(app.Sent.Count > atAccepted);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void General_selections_keep_keyboard_focus_across_a_save_and_respect_focus_moved_while_waiting(bool appearance)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        const string length = "recent-conversation-length";
+        const string light = "theme-option-light";
+        var target = appearance ? light : length;
+        PageStep[] edit = [
+            Deliver(app.View.ToJsonString()), Click("nav-general"),
+            FocusId(appearance ? "theme-option-match-windows" : length),
+            appearance ? PressKey("theme-option-match-windows", "ArrowRight") : ChooseOption(length, "9"),
+        ];
+        var pending = Run(edit);
+        Assert.Equal(target, pending.FocusedId);
+        Assert.False(pending.IsDisabled(target));
+        var repeated = Run([.. edit, PressKey(target, appearance ? "ArrowRight" : " ")]);
+        Assert.Single(ParsedIntents(repeated));
+        Assert.DoesNotContain(repeated.Posted, text => text.Contains("stand-in-key-passed", StringComparison.Ordinal));
+        var request = Assert.Single(ParsedIntents(pending));
+        var before = app.Sent.Count;
+        app.PageSays(request.ToJsonString());
+        var replies = app.Sent.Skip(before).Select(Deliver).ToArray();
+        var saved = Run([.. edit, .. replies]);
+        Assert.Equal(target, saved.FocusedId);
+        var next = Run([.. edit, .. replies, appearance ? PressKey(light, "ArrowRight") : ChooseOption(length, "10")]);
+        Assert.Equal(2, ParsedIntents(next).Count());
+        Assert.Equal(appearance ? "dark" : "10", (string?)ParsedIntents(next).Last()["arguments"]![appearance ? "theme" : "value"]);
+        Assert.Equal("export-settings", Run([.. edit, FocusId("export-settings"), .. replies]).FocusedId);
+    }
+
+    [Theory]
+    [InlineData(1, "recent-conversation-decrease", "0")]
+    [InlineData(19, "recent-conversation-increase", "20")]
+    public void Stepping_to_a_length_limit_leaves_focus_on_the_selector(int initial, string button, string limit)
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetRecentConversationLength(initial).IsSaved);
+        app.PageLoaded();
+        PageStep[] step = [Deliver(app.View.ToJsonString()), Click("nav-general"), PressKey(button, " ")];
+        var request = Assert.Single(ParsedIntents(Run(step)));
+        var before = app.Sent.Count;
+        app.PageSays(request.ToJsonString());
+        var saved = Run([.. step, .. app.Sent.Skip(before).Select(Deliver)]);
+        Assert.Equal(limit, saved.SelectedValues["recent-conversation-length"]);
+        Assert.True(saved.IsDisabled(button));
+        Assert.Equal("recent-conversation-length", saved.FocusedId);
+    }
+
     [Fact]
     public void Appearance_swatches_and_recent_conversation_stepper_sync_and_roll_back_on_refused_save()
     {
