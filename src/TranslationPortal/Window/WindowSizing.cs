@@ -67,6 +67,50 @@ public static class WindowSizing
         return new Rectangle(x, y, size.Width, size.Height);
     }
 
+    /// <summary>
+    /// Preserves the OS-suggested origin during a DPI change while clamping only the outer size to stay between
+    /// <paramref name="minimumOuterSize"/> and <paramref name="workingArea"/>, so a cross-monitor drag does not snap
+    /// away from the pointer or bounce back across the monitor boundary.
+    /// </summary>
+    public static Rectangle ClampDpiChangedBounds(Rectangle suggestedBounds, Size minimumOuterSize, Rectangle workingArea)
+    {
+        var size = ClampOuterSize(suggestedBounds.Size, minimumOuterSize, workingArea);
+        return new Rectangle(suggestedBounds.Location, size);
+    }
+
+    /// <summary>
+    /// Chooses which monitor working area governs a DPI change: outside a pointer drag the monitor matching the
+    /// suggested rectangle governs; during a pointer drag, whichever of the suggested monitor or pointer monitor moved
+    /// off <paramref name="previousWorkingArea"/> is the destination, handling both drags where the pointer crosses
+    /// first and drags where the window's majority crosses first.
+    /// </summary>
+    public static Rectangle SelectDpiChangeWorkingArea(
+        bool isPointerDrag,
+        Rectangle previousWorkingArea,
+        Rectangle pointerMonitorWorkingArea,
+        Rectangle suggestedMonitorWorkingArea)
+    {
+        if (!isPointerDrag)
+        {
+            return suggestedMonitorWorkingArea;
+        }
+
+        if (!previousWorkingArea.IsEmpty)
+        {
+            if (suggestedMonitorWorkingArea != previousWorkingArea)
+            {
+                return suggestedMonitorWorkingArea;
+            }
+
+            if (pointerMonitorWorkingArea != previousWorkingArea)
+            {
+                return pointerMonitorWorkingArea;
+            }
+        }
+
+        return pointerMonitorWorkingArea;
+    }
+
     private static int NormalizeDpi(int dpi) => dpi > 0 ? dpi : BaseDpi;
 
     private static int ScaleDimension(int cssPixels, int dpi) =>

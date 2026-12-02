@@ -1,4 +1,5 @@
 using System.Drawing;
+using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
@@ -116,6 +117,77 @@ public sealed class WindowSizingTests
         Assert.Equal(new Rectangle(1920, 0, 1600, 900), clamped);
     }
 
+    [Theory]
+    [InlineData(1330, 100)]
+    [InlineData(800, 100)]
+    public void Dpi_change_bounds_preserve_straddling_origin_when_size_fits_destination_monitor(int suggestedX, int suggestedY)
+    {
+        var destinationWorkingArea = new Rectangle(1920, 0, 2560, 1380);
+        var minOuter = WindowSizing.ComputeMinimumOuterSize(144, new Size(24, 59), destinationWorkingArea);
+        var suggested = new Rectangle(suggestedX, suggestedY, 1944, 1258);
+
+        var clamped = WindowSizing.ClampDpiChangedBounds(suggested, minOuter, destinationWorkingArea);
+
+        Assert.Equal(suggested, clamped);
+    }
+
+    [Fact]
+    public void Dpi_change_bounds_clamp_only_size_when_straddling_window_exceeds_or_falls_below_destination_limits()
+    {
+        var destinationWorkingArea = new Rectangle(1920, 0, 1600, 900);
+        var minOuter = WindowSizing.ComputeMinimumOuterSize(144, new Size(24, 59), destinationWorkingArea);
+        var straddlingOrigin = new Point(1330, 100);
+
+        var oversized = WindowSizing.ClampDpiChangedBounds(
+            new Rectangle(straddlingOrigin, new Size(1944, 1258)),
+            minOuter,
+            destinationWorkingArea);
+        var undersized = WindowSizing.ClampDpiChangedBounds(
+            new Rectangle(straddlingOrigin, new Size(900, 600)),
+            minOuter,
+            destinationWorkingArea);
+
+        Assert.Equal(new Rectangle(straddlingOrigin, destinationWorkingArea.Size), oversized);
+        Assert.Equal(new Rectangle(straddlingOrigin, minOuter), undersized);
+    }
+
+    [Fact]
+    public void Dpi_change_working_area_selects_destination_monitor_for_straddling_drags_and_suggested_monitor_otherwise()
+    {
+        var sourceMonitor = new Rectangle(0, 0, 1024, 728);
+        var destinationMonitor = new Rectangle(1024, 0, 2560, 1380);
+
+        // Pointer crossed onto destination while suggested rectangle still has more area on source.
+        var pointerCrossedFirst = WindowSizing.SelectDpiChangeWorkingArea(
+            isPointerDrag: true,
+            previousWorkingArea: sourceMonitor,
+            pointerMonitorWorkingArea: destinationMonitor,
+            suggestedMonitorWorkingArea: sourceMonitor);
+        // Window majority crossed onto destination while pointer on left title bar is still on source.
+        var windowCrossedFirst = WindowSizing.SelectDpiChangeWorkingArea(
+            isPointerDrag: true,
+            previousWorkingArea: sourceMonitor,
+            pointerMonitorWorkingArea: sourceMonitor,
+            suggestedMonitorWorkingArea: destinationMonitor);
+        // Non-drag DPI change (Win+Shift+Arrow or Windows Settings scale change) ignores a stationary pointer on source.
+        var nonDragWithPointerOnSource = WindowSizing.SelectDpiChangeWorkingArea(
+            isPointerDrag: false,
+            previousWorkingArea: sourceMonitor,
+            pointerMonitorWorkingArea: sourceMonitor,
+            suggestedMonitorWorkingArea: destinationMonitor);
+        // Return drag from destination back to source where pointer crossed first.
+        var returnDragPointerCrossedFirst = WindowSizing.SelectDpiChangeWorkingArea(
+            isPointerDrag: true,
+            previousWorkingArea: destinationMonitor,
+            pointerMonitorWorkingArea: sourceMonitor,
+            suggestedMonitorWorkingArea: destinationMonitor);
+
+        Assert.Equal(destinationMonitor, pointerCrossedFirst);
+        Assert.Equal(destinationMonitor, windowCrossedFirst);
+        Assert.Equal(destinationMonitor, nonDragWithPointerOnSource);
+        Assert.Equal(sourceMonitor, returnDragPointerCrossedFirst);
+    }
+
     [Fact]
     public void Moving_from_a_clamped_small_monitor_to_a_larger_equal_dpi_monitor_restores_the_full_minimum()
     {
@@ -158,4 +230,156 @@ public sealed class WindowSizingTests
         Assert.Equal(AutoScaleMode.Dpi, mode);
         Assert.Equal(new SizeF(96F, 96F), dimensions);
     }
+
+    [Fact]
+    public void Main_window_dpi_change_preserves_suggested_origin_and_clamps_only_size()
+    {
+        Exception? failure = null;
+        Rectangle expectedFitting = default;
+        Rectangle actualFitting = default;
+        Rectangle expectedOversized = default;
+        Rectangle actualOversized = default;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
+                using (var fittingWindow = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath()))
+                {
+                    var handle = fittingWindow.Handle;
+                    var workingArea = Screen.FromHandle(handle).WorkingArea;
+                    var targetDpi = fittingWindow.DeviceDpi == 96 ? 144 : 96;
+                    var frame = fittingWindow.Size - fittingWindow.ClientSize;
+                    var minOuter = WindowSizing.ComputeMinimumOuterSize(targetDpi, frame, workingArea);
+
+                    var fittingSize = new Size(
+                        Math.Min(workingArea.Width, Math.Max(minOuter.Width, 900)),
+                        Math.Min(workingArea.Height, Math.Max(minOuter.Height, 640)));
+                    var straddlingOrigin = new Point(workingArea.Left - 200, workingArea.Top + 20);
+                    var fittingSuggested = new Rectangle(straddlingOrigin, fittingSize);
+                    expectedFitting = fittingSuggested;
+                    SendEnterSizeMove(handle);
+                    SendDpiChanged(handle, targetDpi, fittingSuggested);
+                    actualFitting = fittingWindow.Bounds;
+                    SendExitSizeMove(handle);
+                }
+
+                // Use a fresh window so e.DeviceDpiNew != e.DeviceDpiOld and WinForms executes OnDpiChanged.
+                using (var oversizedWindow = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath()))
+                {
+                    var handle = oversizedWindow.Handle;
+                    var workingArea = Screen.FromHandle(handle).WorkingArea;
+                    var targetDpi = oversizedWindow.DeviceDpi == 96 ? 144 : 96;
+                    var straddlingOrigin = new Point(workingArea.Left - 200, workingArea.Top + 20);
+                    var oversizedSuggested = new Rectangle(
+                        straddlingOrigin,
+                        new Size(workingArea.Width + 200, workingArea.Height + 200));
+                    expectedOversized = new Rectangle(straddlingOrigin, workingArea.Size);
+                    SendEnterSizeMove(handle);
+                    SendDpiChanged(handle, targetDpi, oversizedSuggested);
+                    actualOversized = oversizedWindow.Bounds;
+                    SendExitSizeMove(handle);
+                }
+            }
+            catch (Exception e)
+            {
+                failure = e;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(failure);
+        Assert.Equal(expectedFitting.Location, actualFitting.Location);
+        Assert.Equal(expectedFitting.Size, actualFitting.Size);
+        Assert.Equal(expectedOversized.Location, actualOversized.Location);
+        Assert.Equal(expectedOversized.Size, actualOversized.Size);
+    }
+
+    [Fact]
+    public void Main_window_non_drag_dpi_change_clamps_bounds_inside_working_area()
+    {
+        Exception? failure = null;
+        Rectangle workingArea = default;
+        Rectangle actualBounds = default;
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
+                using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath());
+                var handle = window.Handle;
+                workingArea = Screen.FromHandle(handle).WorkingArea;
+                var targetDpi = window.DeviceDpi == 96 ? 144 : 96;
+                var offEdgeSuggested = new Rectangle(
+                    workingArea.Left + 100,
+                    workingArea.Top + 30,
+                    workingArea.Width + 200,
+                    workingArea.Height + 200);
+                SendDpiChanged(handle, targetDpi, offEdgeSuggested);
+                actualBounds = window.Bounds;
+            }
+            catch (Exception e)
+            {
+                failure = e;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        Assert.Null(failure);
+        Assert.True(workingArea.Contains(actualBounds), $"Non-drag DPI bounds {actualBounds} escaped {workingArea}.");
+        Assert.Equal(workingArea, actualBounds);
+    }
+
+    private static void SendEnterSizeMove(nint handle)
+    {
+        const uint wmEnterSizeMove = 0x0231;
+        SendMessage(handle, wmEnterSizeMove, 0, 0);
+    }
+
+    private static void SendExitSizeMove(nint handle)
+    {
+        const uint wmExitSizeMove = 0x0232;
+        SendMessage(handle, wmExitSizeMove, 0, 0);
+    }
+
+    private static void SendDpiChanged(nint handle, int dpi, Rectangle suggested)
+    {
+        const uint wmDpiChanged = 0x02E0;
+        var rect = new NativeRect
+        {
+            Left = suggested.Left,
+            Top = suggested.Top,
+            Right = suggested.Right,
+            Bottom = suggested.Bottom,
+        };
+        var lParam = Marshal.AllocHGlobal(Marshal.SizeOf<NativeRect>());
+        try
+        {
+            Marshal.StructureToPtr(rect, lParam, false);
+            var wParam = (nint)((dpi << 16) | (dpi & 0xFFFF));
+            SendMessage(handle, wmDpiChanged, wParam, lParam);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(lParam);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct NativeRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", SetLastError = false)]
+    private static extern nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
 }

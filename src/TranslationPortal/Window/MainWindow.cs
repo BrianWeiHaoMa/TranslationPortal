@@ -18,6 +18,7 @@ public sealed class MainWindow : Form
     private readonly string dataFolder;
     private int lastMinimumDpi;
     private Rectangle lastMinimumWorkingArea;
+    private bool inSizeMove;
 
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
@@ -72,21 +73,36 @@ public sealed class MainWindow : Form
         ApplyStartupLayout();
     }
 
+    protected override void OnResizeBegin(EventArgs e)
+    {
+        inSizeMove = true;
+        base.OnResizeBegin(e);
+    }
+
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
-        RefreshMinimumSizeForCurrentMonitor();
+        if (!inSizeMove)
+        {
+            RefreshMinimumSizeForCurrentMonitor();
+        }
     }
 
     protected override void OnResizeEnd(EventArgs e)
     {
+        inSizeMove = false;
         base.OnResizeEnd(e);
         RefreshMinimumSizeForCurrentMonitor();
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
-        var workingArea = Screen.FromRectangle(e.SuggestedRectangle).WorkingArea;
+        var pointerPosition = Cursor.Position;
+        var workingArea = WindowSizing.SelectDpiChangeWorkingArea(
+            inSizeMove && Control.MouseButtons != MouseButtons.None,
+            lastMinimumWorkingArea,
+            Screen.FromPoint(pointerPosition).WorkingArea,
+            Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
         // Clear the prior DPI's minimum before WinForms applies the suggested rectangle so moving to a lower-DPI monitor can shrink.
         MinimumSize = Size.Empty;
         base.OnDpiChanged(e);
@@ -97,10 +113,23 @@ public sealed class MainWindow : Form
         MinimumSize = minimumOuter;
         if (WindowState == FormWindowState.Normal)
         {
-            var clampedBounds = WindowSizing.ClampBoundsToWorkingArea(Bounds, minimumOuter, workingArea);
-            if (Bounds != clampedBounds)
+            if (inSizeMove)
             {
-                Bounds = clampedBounds;
+                // Keep the OS-suggested origin during a cross-monitor drag so the window never snaps away from the pointer or oscillates.
+                var clampedBounds = WindowSizing.ClampDpiChangedBounds(Bounds, minimumOuter, workingArea);
+                if (Size != clampedBounds.Size)
+                {
+                    Size = clampedBounds.Size;
+                }
+            }
+            else
+            {
+                // Outside a drag (e.g., Windows display scale change), keep the resized window wholly inside the monitor working area.
+                var clampedBounds = WindowSizing.ClampBoundsToWorkingArea(Bounds, minimumOuter, workingArea);
+                if (Bounds != clampedBounds)
+                {
+                    Bounds = clampedBounds;
+                }
             }
         }
     }
@@ -137,17 +166,19 @@ public sealed class MainWindow : Form
             return;
         }
 
-        // Moving between equal-DPI monitors with different working areas does not fire WM_DPICHANGED.
+        // Moving between equal-DPI monitors with different working areas does not fire WM_DPICHANGED, and WinForms
+        // can also constrain MinimumSize while straddling during OnDpiChanged; re-apply whenever the stored value differs.
         var dpi = DeviceDpi;
         var workingArea = Screen.FromHandle(Handle).WorkingArea;
-        if (dpi == lastMinimumDpi && workingArea == lastMinimumWorkingArea)
+        var minimumOuter = WindowSizing.ComputeMinimumOuterSize(dpi, NonClientFrame(), workingArea);
+        if (dpi == lastMinimumDpi && workingArea == lastMinimumWorkingArea && MinimumSize == minimumOuter)
         {
             return;
         }
 
         lastMinimumDpi = dpi;
         lastMinimumWorkingArea = workingArea;
-        MinimumSize = WindowSizing.ComputeMinimumOuterSize(dpi, NonClientFrame(), workingArea);
+        MinimumSize = minimumOuter;
     }
 
     private Size NonClientFrame()
