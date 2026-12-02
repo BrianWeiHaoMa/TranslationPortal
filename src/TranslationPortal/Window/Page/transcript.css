@@ -175,9 +175,9 @@
   .mini-range { width: 56px; }
   .ctl .value { min-width: 30px; font-size: 11px; }
   .segmented.small .seg { height: 18px; padding: 0 5px; font-size: 10.5px; }
-  .switch-wrap, .switch-track { width: 28px; height: 15px; }
-  .switch-track::after { width: 9px; height: 9px; top: 2px; left: 2px; }
-  .switch-input:checked + .switch-track::after { left: 15px; }
+  .side-card .switch-wrap, .side-card .switch-track { width: 28px; height: 15px; }
+  .side-card .switch-track::after { width: 9px; height: 9px; top: 2px; left: 2px; }
+  .side-card .switch-input:checked + .switch-track::after { left: 15px; }
   .keys-line { margin-top: 2px; padding-top: 2px; gap: 2px 8px; font-size: 10px; }
   .keys-line .kbd { font-size: 10px; line-height: 13px; }
   .side-foot { margin-top: 2px; font-size: 10px; }

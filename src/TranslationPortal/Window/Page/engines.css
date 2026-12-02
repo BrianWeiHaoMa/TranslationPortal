@@ -89,10 +89,6 @@
   .engines-view .page-head h1 {
     font-size: 19px;
   }
-  .engines-view .page-head .lede {
-    margin-top: 2px;
-    font-size: 12.5px;
-  }
   .engine-columns {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

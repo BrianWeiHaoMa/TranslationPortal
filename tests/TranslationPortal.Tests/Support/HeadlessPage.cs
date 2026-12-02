@@ -119,9 +119,12 @@ public static class HeadlessPage
     }
 
     // A frame can match a monitor-clamped WebView even below Edge's minimum outer window width.
-    internal static PageRun RunInFrame(int width, int height, params PageStep[] steps)
+    internal static PageRun RunInFrame(int width, int height, params PageStep[] steps) =>
+        RunInFrame(width, height, steps, "");
+
+    internal static PageRun RunInFrame(int width, int height, PageStep[] steps, string inspectionScript)
     {
-        var run = Run(null, null, steps, frame: (width, height));
+        var run = Run(null, null, steps, inspectionScript: inspectionScript, frame: (width, height));
         Assert.Equal(width, run.ViewportWidth);
         Assert.Equal(height, run.ViewportHeight);
         return run;

@@ -63,7 +63,7 @@ function renderCallAppStatus(callApp, callAppStatus) {
   callAppStatus.classList.toggle('is-missing', missing);
 }
 
-function makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks) {
+function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks) {
   const incomingNow = document.getElementById('incoming-now');
   const listeningIndicator = document.getElementById('listening-indicator');
   const listeningSummary = document.getElementById('listening-blocked-summary');
@@ -73,7 +73,6 @@ function makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks) {
   const callAppStatus = document.getElementById('call-app-status');
   const listening = document.getElementById('listening');
 
-  const editing = new Set();
   let choosingCallApp = null;
   let selectedCallAppPath = '';
   let hasCallAppOptions = false;
@@ -119,7 +118,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks) {
     { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
     { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
     { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: 'set-incoming-voice-volume', units: 2, minKey: 'minVoiceVolume', slider: document.getElementById('slider-incoming-voice-volume'), sliderWrap: document.getElementById('incoming-voice-slider-wrap') },
-  ].map((config) => bindConfirmedNumericField({ ...config, getSettings, editing, postConfirmedSetting }));
+  ].map((config) => new NumericSettingField(config, { postConfirmedSetting, pendingSettingValue }));
 
   const lagControl = bindConfirmedLagLimit(
     document.getElementById('incoming-lag-limit'),
@@ -200,7 +199,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks) {
       listening.checked = Boolean(next.listening);
       listening.disabled = false;
       for (const control of numericControls) {
-        control.show(next, settings);
+        control.show(next);
       }
       settings = next;
     },

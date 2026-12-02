@@ -79,7 +79,7 @@ public static class LackWords
         {
             return new Words(
                 $"The virtual microphone is {microphone.Name ?? "VB-CABLE's recording device"}.",
-                "Choose it as the microphone in your call app.");
+                string.Empty);
         }
 
         if (!microphone.CableListed)

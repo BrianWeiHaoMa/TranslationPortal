@@ -147,7 +147,7 @@ public sealed class SessionViewTests
         rig.Settle();
         var named = Run([.. rig.Sent.Select(Deliver)]);
         Assert.Equal("The virtual microphone is Call microphone (VB-Audio Virtual Cable).", named.TextOf("virtual-microphone-says"));
-        Assert.Equal("Choose it as the microphone in your call app.", named.TextOf("virtual-microphone-remedy"));
+        Assert.Empty(named.TextOf("virtual-microphone-remedy"));
 
         // Listed, but its stream failed: not working, not something to install.
         playback.FailStream();

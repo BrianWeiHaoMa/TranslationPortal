@@ -113,6 +113,7 @@ public sealed partial class ThemePageTests
                 .Where(literal => !sets.Any(set => literal.Index >= set.Index && literal.Index < set.Index + set.Length))
                 .Select(literal => $"{Path.GetFileName(path)}: {literal.Value}"));
             Assert.DoesNotMatch("prefers-color-scheme", css);
+            Assert.DoesNotMatch(@"scrollbar-(?:width|color)\s*:", css);
         }
 
         Assert.Empty(outside);

@@ -343,7 +343,10 @@ public sealed class IncomingPageTests
 
             // Silent incoming voice volume (0%) is refused (G13).
             var silent = Run([.. app.Sent.Select(Deliver), Click(NavIncoming), ChangeValue(Voice, "0")]);
-            Assert.Equal(1, SendIntents(app, silent, firstId: 10));
+            Assert.Empty(Intents(silent));
+            Assert.True(silent.IsShown(Voice + "-error"));
+            Assert.True(silent.IsHidden("save-feedback"));
+            app.PageSays("""{"type":"intent","id":10,"name":"set-incoming-voice-volume","arguments":{"value":"0"}}""");
             Assert.False((bool)Answer(app, 10)["accepted"]!);
             Assert.Equal(0.65, app.Settings.Current.IncomingVoiceVolume);
 

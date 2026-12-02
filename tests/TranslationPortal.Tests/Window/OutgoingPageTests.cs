@@ -121,27 +121,17 @@ public sealed class OutgoingPageTests
         app.PageLoaded();
         Assert.Equal(2, SendIntents(app, Run(Show(app), Click(Outgoing), ChangeValue(Original, "50"), ChangeValue(Voice, "40")), 10));
         PageStep[] attempt = [Show(app), Click(Outgoing), ChangeValue(Original, "-1e-322"), ChangeValue(Voice, "100.00000000000001")];
-        var before = app.Sent.Count;
-        foreach (var intent in Intents(Run(attempt)))
-        {
-            app.PageSays(intent);
-        }
-        Assert.False((bool)Answer(app, 1)["accepted"]!);
-        Assert.False((bool)Answer(app, 2)["accepted"]!);
-        Assert.Equal((0.5, 0.4), (app.Settings.Current.OutgoingOriginalVolume, app.Settings.Current.OutgoingVoiceVolume));
+        var invalid = Run(attempt);
+        Assert.Empty(Intents(invalid));
+        Assert.True(invalid.IsShown(Original + "-error"));
+        Assert.True(invalid.IsShown(Voice + "-error"));
+        Assert.True(invalid.IsHidden("save-feedback"));
 
-        var corrected = Run([.. attempt, .. app.Sent.Skip(before).Select(Deliver),
-            ChangeValue(Original, "50.0"), ChangeValue(Voice, "40.0")]);
-        var corrections = Intents(corrected).Skip(2).ToArray();
-        Assert.Equal(2, corrections.Length);
-        foreach (var correction in corrections)
-        {
-            app.PageSays(correction);
-        }
-        Assert.True((bool)Answer(app, 3)["accepted"]!);
-        Assert.True((bool)Answer(app, 4)["accepted"]!);
-        var feedback = JsonNode.Parse(app.Sent.Last(message => message.Contains("save-feedback", StringComparison.Ordinal)))!;
-        Assert.Equal("", (string?)feedback["text"]);
+        var corrected = Run([.. attempt, ChangeValue(Original, "50.0"), ChangeValue(Voice, "40.0")]);
+        Assert.Equal(2, SendIntents(app, corrected, firstId: 20));
+        Assert.True(corrected.IsHidden(Original + "-error"));
+        Assert.True(corrected.IsHidden(Voice + "-error"));
+        Assert.Equal((0.5, 0.4), (app.Settings.Current.OutgoingOriginalVolume, app.Settings.Current.OutgoingVoiceVolume));
     }
 
     [Theory]

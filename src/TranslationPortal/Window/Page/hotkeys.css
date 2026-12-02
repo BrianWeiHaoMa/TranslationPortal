@@ -94,13 +94,6 @@
 .sounds-list.is-silenced {
   opacity: .55;
 }
-.sound-item {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-}
 .sound-always {
   display: flex;
   flex-direction: column;

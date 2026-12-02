@@ -50,7 +50,7 @@
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
   const emptyConversationIntents = new Set();
-  const confirmedSettingIntents = new Set();
+  const { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered } = makeSettingSaves(postIntent);
   let nextIntent = 1;
   let activeView = 'session-view';
   let lastSettingsView = 'outgoing-view';
@@ -61,8 +61,8 @@
   const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
-  const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting);
-  const incoming = makeIncomingView(postIntent, postConfirmedSetting, syncSetbacks);
+  const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
+  const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
@@ -90,14 +90,6 @@
   function postIntent(name, args) {
     const id = nextIntent++;
     webview.postMessage({ type: 'intent', id, name, arguments: args });
-    return id;
-  }
-
-  // Shared confirmed-setting save helper: takes an explicit intent name (never derived from control.id),
-  // routes each answer once and brings save feedback into view when a save is refused.
-  function postConfirmedSetting(intentName, args) {
-    const id = postIntent(intentName, args);
-    confirmedSettingIntents.add(id);
     return id;
   }
 
@@ -190,6 +182,9 @@
       button.classList.toggle('is-current', current);
       if (current) {
         button.setAttribute('aria-current', 'page');
+        if (settingsHeader.contains(button)) {
+          button.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
+        }
       } else {
         button.removeAttribute('aria-current');
       }
@@ -337,7 +332,7 @@
     if (general.exportAnswered(answer) || general.importAnswered(answer)) {
       return;
     }
-    if (confirmedSettingIntents.delete(answer.id) || profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
+    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
       if (!answer.accepted && !saveFeedback.hidden) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }

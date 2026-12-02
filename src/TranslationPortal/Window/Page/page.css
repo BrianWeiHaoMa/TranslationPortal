@@ -3,6 +3,10 @@
 
 :root {
   color-scheme: dark;
+  --scroll-track: transparent;
+  --scroll-thumb: rgba(170, 180, 192, .52);
+  --scroll-thumb-hover: rgba(170, 180, 192, .72);
+  --scroll-thumb-active: rgba(170, 180, 192, .92);
   --bg: #0f1318;
   --rail: #0b0e12;
   --surface: #161b22;
@@ -119,6 +123,10 @@
 /* The host resolves the theme and the page sets data-theme from the view (G32): no rule reads the system's preference. */
 :root[data-theme="light"] {
   color-scheme: light;
+  --scroll-track: transparent;
+  --scroll-thumb: rgba(70, 83, 100, .52);
+  --scroll-thumb-hover: rgba(70, 83, 100, .72);
+  --scroll-thumb-active: rgba(70, 83, 100, .92);
   --bg: #f3f5f8;
   --rail: #e9edf2;
   --surface: #ffffff;
@@ -180,6 +188,22 @@
   --shadow-menu: 0 12px 28px rgba(23, 32, 43, .16);
   --shadow-dialog: 0 20px 48px rgba(23, 32, 43, .2);
 }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--scroll-track); }
+::-webkit-scrollbar-thumb {
+  background: var(--scroll-thumb);
+  border: 2px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--scroll-thumb-hover); }
+::-webkit-scrollbar-thumb:active { background-color: var(--scroll-thumb-active); }
+::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
+.rail, .view, .setbacks, .side, .transcript, .transcript-empty,
+[data-panel]:not(.profiles-view, .general-view), .profiles-view > .page, .general-view > .page,
+.voice-list, .dialog, .import-differences { scrollbar-gutter: stable; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -299,8 +323,8 @@ a { color: var(--teal); }
 .tag-missing { background: var(--red-soft); color: var(--red); }
 .tag-plain { background: var(--surface-3); color: var(--text-2); }
 
-/* View area */
-.view { grid-column: 2; position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 24px; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+/* The stable 8px gutter completes the right inset at both padding sizes. */
+.view { grid-column: 2; position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px 16px 16px 24px; min-width: 0; min-height: 0; overflow-y: auto; overflow-x: hidden; }
 .settings-shell { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; }
 
 /* Shared notices and setbacks */
@@ -348,8 +372,8 @@ a { color: var(--teal); }
   min-height: 0;
 }
 .view-content.is-single {
+  /* Each panel owns its scrollbar and takes the full container width. */
   grid-template-columns: minmax(0, 1fr);
-  overflow-y: auto;
 }
 .live-transcript-dock {
   display: flex;
@@ -397,6 +421,7 @@ a { color: var(--teal); }
     /* Keep a field reachable when the test prompt wraps. Both rows can be scrolled into view. */
     &:has(.headphone-test-status:not([hidden])) {
       --panel-min: 6rem;
+      scrollbar-gutter: stable;
       overflow-y: auto;
     }
   }
@@ -422,7 +447,7 @@ a { color: var(--teal); }
   .rail { padding: 14px 6px 12px; }
   .nav-item { padding: 8px; gap: 9px; font-size: 13px; }
   .status { padding: 6px 14px; column-gap: 10px; row-gap: 6px; min-height: 54px; }
-  .view { padding: 8px 12px; gap: 6px; }
+  .view { padding: 8px 4px 8px 12px; gap: 6px; }
   .tabs .tab { padding: 5px 10px 6px; font-size: 13px; }
   .refusal, .note { padding: 5px 10px; font-size: 13px; }
   .setbacks { max-height: 26vh; }
