@@ -36,8 +36,3 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (max-width: 680px) {
-  .outgoing-card .choices.two {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}

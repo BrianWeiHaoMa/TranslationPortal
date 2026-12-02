@@ -16,6 +16,8 @@ public sealed class MainWindow : Form
     private readonly WindowHost host;
     private readonly string pageFolder;
     private readonly string dataFolder;
+    private int lastMinimumDpi;
+    private Rectangle lastMinimumWorkingArea;
 
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
@@ -24,10 +26,11 @@ public sealed class MainWindow : Form
         this.host = host;
         this.pageFolder = pageFolder;
         this.dataFolder = dataFolder;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleDimensions = new SizeF(WindowSizing.BaseDpi, WindowSizing.BaseDpi);
         Text = "TranslationPortal";
-        ClientSize = new Size(1280, 800);
-        MinimumSize = new Size(800, 560);
-        StartPosition = FormStartPosition.CenterScreen;
+        ClientSize = WindowSizing.TargetStartupClientCssSize;
+        StartPosition = FormStartPosition.Manual;
         Controls.Add(control);
         Load += async (_, _) => await ShowPage();
     }
@@ -63,10 +66,94 @@ public sealed class MainWindow : Form
         Activate();
     }
 
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        ApplyStartupLayout();
+    }
+
+    protected override void OnMove(EventArgs e)
+    {
+        base.OnMove(e);
+        RefreshMinimumSizeForCurrentMonitor();
+    }
+
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        RefreshMinimumSizeForCurrentMonitor();
+    }
+
+    protected override void OnDpiChanged(DpiChangedEventArgs e)
+    {
+        var workingArea = Screen.FromRectangle(e.SuggestedRectangle).WorkingArea;
+        // Clear the prior DPI's minimum before WinForms applies the suggested rectangle so moving to a lower-DPI monitor can shrink.
+        MinimumSize = Size.Empty;
+        base.OnDpiChanged(e);
+        var frame = NonClientFrame();
+        var minimumOuter = WindowSizing.ComputeMinimumOuterSize(e.DeviceDpiNew, frame, workingArea);
+        lastMinimumDpi = e.DeviceDpiNew;
+        lastMinimumWorkingArea = workingArea;
+        MinimumSize = minimumOuter;
+        if (WindowState == FormWindowState.Normal)
+        {
+            var clampedBounds = WindowSizing.ClampBoundsToWorkingArea(Bounds, minimumOuter, workingArea);
+            if (Bounds != clampedBounds)
+            {
+                Bounds = clampedBounds;
+            }
+        }
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         host.DisconnectPage();
         base.OnFormClosed(e);
+    }
+
+    private void ApplyStartupLayout()
+    {
+        // Select the monitor under the pointer (matching CenterScreen) so launching from a secondary display sizes for it.
+        var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        MinimumSize = Size.Empty;
+        if (Screen.FromHandle(Handle).WorkingArea != workingArea)
+        {
+            Location = workingArea.Location;
+        }
+
+        var dpi = DeviceDpi;
+        var frame = NonClientFrame();
+        var layout = WindowSizing.ComputeStartup(dpi, frame, workingArea);
+        lastMinimumDpi = dpi;
+        lastMinimumWorkingArea = workingArea;
+        Bounds = layout.StartupBounds;
+        MinimumSize = layout.MinimumOuterSize;
+    }
+
+    private void RefreshMinimumSizeForCurrentMonitor()
+    {
+        if (!IsHandleCreated)
+        {
+            return;
+        }
+
+        // Moving between equal-DPI monitors with different working areas does not fire WM_DPICHANGED.
+        var dpi = DeviceDpi;
+        var workingArea = Screen.FromHandle(Handle).WorkingArea;
+        if (dpi == lastMinimumDpi && workingArea == lastMinimumWorkingArea)
+        {
+            return;
+        }
+
+        lastMinimumDpi = dpi;
+        lastMinimumWorkingArea = workingArea;
+        MinimumSize = WindowSizing.ComputeMinimumOuterSize(dpi, NonClientFrame(), workingArea);
+    }
+
+    private Size NonClientFrame()
+    {
+        var frame = Size - ClientSize;
+        return new Size(Math.Max(0, frame.Width), Math.Max(0, frame.Height));
     }
 
     private async Task ShowPage()

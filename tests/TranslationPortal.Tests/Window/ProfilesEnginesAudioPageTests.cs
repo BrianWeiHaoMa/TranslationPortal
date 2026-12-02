@@ -373,7 +373,7 @@ public sealed class ProfilesEnginesAudioPageTests
     [Theory]
     [InlineData(1280, 800, 30)]
     [InlineData(800, 560, 30)]
-    [InlineData(680, 560, 26)]
+    [InlineData(680, 560, 30)]
     public void Header_chips_keep_height_and_line_height_tall_enough_for_descenders(
         int width, int height, double expectedChipHeight)
     {

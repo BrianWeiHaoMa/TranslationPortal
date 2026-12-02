@@ -130,12 +130,25 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   1. Start `TranslationPortal.exe`.
   2. Click Translating.
   3. Minimize the window, then start `TranslationPortal.exe` again while the first is running.
-  4. Resize the window: at its first size (1280 × 800) and at its smallest (800 × 560), read every part of it.
+  4. Resize the window: at its first size (1280 × 800, or clamped to the monitor's working area) and at its smallest (800 × 580), read every part of it.
   5. Start recording "CABLE Output", then close the window.
   6. From a terminal on that desktop, at the repository root: `dotnet test --filter FullyQualifiedName~MainWindowTests`.
 - **Pass:** step 1 shows the Session view: the outgoing direction Off, the engine as "Local engine" marked Local, and the virtual microphone's name or the words to install VB-CABLE. Step 2 shows the refusal with what is missing, and the mode stays Off. In step 3 the minimized window is restored and comes forward (at least to the top of the others), and Task Manager still shows one TranslationPortal. Step 4 shows nothing cut off or overlapping. In step 5 the recording is silent throughout, Off before closing and nothing after, and the process and its Microsoft Edge WebView2 processes end within seconds. Step 6 passes and is not reported skipped.
 - **Failure:** any of these not so: a second copy running, the window not shown, a process left behind after closing, sound on "CABLE Output" after closing.
 - **Settles:** G22, G1 ("the main window always shows which engine is selected"), G20, G21's naming of what is missing, G6 ("in off, the virtual microphone is silent").
+
+## Minimum window size and scaling across two monitors
+
+- **Needs:** a signed-in Windows 11 desktop with two monitors set to different Windows display scales (for example, 100 % on one monitor and 150 % on the other) and the app built.
+- **Do:**
+  1. Start `TranslationPortal.exe` on the 100 % monitor. Check that the whole window fits inside the monitor's working area without sitting behind the taskbar.
+  2. Drag the window's edges inward until Windows stops shrinking it, and note the layout of the rail, status header, and Session view at that smallest size (800 × 580 CSS pixels).
+  3. Drag the window from the 100 % monitor onto the 150 % monitor, then back to the 100 % monitor, repeating twice.
+  4. On the 150 % monitor, drag the window's edges inward again until Windows stops shrinking it, and compare its layout with step 2.
+  5. Close the app, move the mouse or primary display to the 150 % monitor (or a smaller high-scale monitor where 1280 × 800 CSS would exceed the screen), and start `TranslationPortal.exe` there.
+- **Pass:** at every scale the window opens wholly inside the monitor's working area and never overflows behind the taskbar. At its smallest size on the 150 % monitor, the page holds the same 800 × 580 CSS layout as on the 100 % monitor (unless clamped by a smaller working area, in which case it stays inside the working area with no horizontal overflow). Dragging between the 100 % and 150 % monitors preserves the window's CSS size and returns to the same size on the 100 % monitor without shrinking or growing across repeated drags.
+- **Failure:** the window shrinks to a cramped sub-800 CSS layout on the 150 % monitor when that monitor's working area can hold 800 × 580 CSS, fails to resize when dragged between monitors, drifts in size after repeated drags, or opens larger than the monitor's working area.
+- **Settles:** F2, F3, and per-monitor DPI scaling and working-area clamping of the 800 × 580 CSS minimum and 1280 × 800 CSS startup window size.
 
 ## The page's process ended, and the transcript coming back
 

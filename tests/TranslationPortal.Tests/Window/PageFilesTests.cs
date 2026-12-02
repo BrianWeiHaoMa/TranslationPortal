@@ -88,7 +88,26 @@ public sealed partial class PageFilesTests
         Assert.Contains("IsPasswordAutosaveEnabled = false", window, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Page_stylesheets_contain_no_unreachable_sub_700_media_queries_while_keeping_dock_rules()
+    {
+        var cssFiles = Directory.EnumerateFiles(Page, "*.css").ToList();
+        Assert.NotEmpty(cssFiles);
+
+        var sub700Rules = cssFiles
+            .SelectMany(path => MaxWidthMedia().Matches(File.ReadAllText(path))
+                .Where(match => double.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) <= 700.0)
+                .Select(match => $"{Path.GetFileName(path)}: {match.Value}"))
+            .ToList();
+
+        Assert.Empty(sub700Rules);
+        Assert.Contains(".view-main.has-dock", File.ReadAllText(Path.Combine(Page, "page.css")), StringComparison.Ordinal);
+    }
+
     // A scheme with an address, or a protocol-relative address, in markup, script, or style.
     [GeneratedRegex(@"(?i)\b(?:https?|wss?|ftp)://|(?:src|href|action)\s*=\s*[""']?//|url\(\s*[""']?//|@import")]
     private static partial Regex OutsideAddress();
+
+    [GeneratedRegex(@"@media[^{]*(?:max-width\s*:\s*|width\s*<=\s*)(\d+(?:\.\d+)?)px")]
+    private static partial Regex MaxWidthMedia();
 }

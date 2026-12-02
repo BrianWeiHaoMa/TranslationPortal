@@ -18,6 +18,7 @@ public static class HeadlessPage
 {
     internal const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     private const string PageScriptTag = "<script src=\"page.js\"></script>";
+    private static readonly Lazy<(int Width, int Height)> HeadlessChromeDelta = new(MeasureHeadlessChromeDelta);
 
     /// <summary>The page files the build copied into the app folder.</summary>
     public static string PageFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Page");
@@ -74,6 +75,19 @@ public static class HeadlessPage
 
     public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), null, steps);
 
+    /// <summary>
+    /// Runs at an exact CSS-pixel viewport by compensating for headless Edge's outer window chrome at scale 1 and
+    /// asserting that the measured <c>window.innerWidth</c> and <c>window.innerHeight</c> match.
+    /// </summary>
+    public static PageRun RunAtCssViewport(int width, int height, params PageStep[] steps)
+    {
+        var (deltaWidth, deltaHeight) = HeadlessChromeDelta.Value;
+        var run = Run((width + deltaWidth, height + deltaHeight), null, steps, forceScaleOne: true);
+        Assert.Equal(width, run.ViewportWidth);
+        Assert.Equal(height, run.ViewportHeight);
+        return run;
+    }
+
     /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
     public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
 
@@ -98,13 +112,13 @@ public static class HeadlessPage
         return indexPath;
     }
 
-    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps)
+    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
         var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: true);
 
-        var dom = DumpDom(indexPath, Path.Combine(scratch.Path, "profile"), size, systemDark);
+        var dom = DumpDom(indexPath, Path.Combine(scratch.Path, "profile"), size, systemDark, forceScaleOne);
         var stepError = Regex.Match(dom, "<pre id=\"stand-in-error\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.False(stepError.Success, $"Page step failed: {WebUtility.HtmlDecode(stepError.Groups[1].Value)}");
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
@@ -121,8 +135,29 @@ public static class HeadlessPage
             Clipboard = state.Clipboard,
             SystemPrefersDark = state.SystemPrefersDark,
             FocusedId = state.FocusedId,
+            ViewportWidth = state.ViewportWidth,
+            ViewportHeight = state.ViewportHeight,
         };
     }
+
+    private static (int Width, int Height) MeasureHeadlessChromeDelta()
+    {
+        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
+        const int probeWidth = 800;
+        const int probeHeight = 600;
+        using var scratch = new ScratchFolder();
+        var probePath = Path.Combine(scratch.Path, "probe.html");
+        File.WriteAllText(
+            probePath,
+            "<!doctype html><html><body><pre id=\"vp\"></pre><script>document.getElementById('vp').textContent=JSON.stringify({Width:innerWidth,Height:innerHeight});</script></body></html>");
+        var dom = DumpDom(probePath, Path.Combine(scratch.Path, "profile"), (probeWidth, probeHeight), null, forceScaleOne: true);
+        var match = Regex.Match(dom, "<pre id=\"vp\">(.*?)</pre>", RegexOptions.Singleline);
+        Assert.True(match.Success, $"Could not measure headless Edge viewport chrome:\n{dom}");
+        var measured = JsonSerializer.Deserialize<ViewportDimensions>(WebUtility.HtmlDecode(match.Groups[1].Value))!;
+        return (probeWidth - measured.Width, probeHeight - measured.Height);
+    }
+
+    private sealed record ViewportDimensions(int Width, int Height);
 
     private sealed record PostDisplay(string Text, bool TranslationVisible);
 
@@ -133,9 +168,11 @@ public static class HeadlessPage
         Dictionary<string, string> Styles,
         string[] Clipboard,
         bool SystemPrefersDark,
-        string FocusedId);
+        string FocusedId,
+        int ViewportWidth,
+        int ViewportHeight);
 
-    private static string DumpDom(string index, string profile, (int Width, int Height)? size, bool? systemDark)
+    private static string DumpDom(string index, string profile, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false)
     {
         var start = new ProcessStartInfo(EdgePath)
         {
@@ -145,6 +182,11 @@ public static class HeadlessPage
             RedirectStandardError = true,
             UseShellExecute = false,
         };
+        if (forceScaleOne)
+        {
+            start.ArgumentList.Add("--force-device-scale-factor=1");
+        }
+
         if (size is { } window)
         {
             start.ArgumentList.Add($"--window-size={window.Width},{window.Height}");
@@ -329,6 +371,8 @@ public static class HeadlessPage
             Clipboard: window.standInClipboard,
             SystemPrefersDark: matchMedia('(prefers-color-scheme: dark)').matches,
             FocusedId: document.activeElement ? document.activeElement.id : '',
+            ViewportWidth: innerWidth,
+            ViewportHeight: innerHeight,
           });
           const posted = document.createElement('pre');
           posted.id = 'stand-in-posted';
@@ -374,6 +418,12 @@ public sealed record PageRun(
 
     /// <summary>The id of the element holding focus once the steps ended, empty when it has none.</summary>
     public string FocusedId { get; init; } = "";
+
+    /// <summary>The measured CSS viewport width (<c>window.innerWidth</c>) at the end of the run.</summary>
+    public int ViewportWidth { get; init; }
+
+    /// <summary>The measured CSS viewport height (<c>window.innerHeight</c>) at the end of the run.</summary>
+    public int ViewportHeight { get; init; }
 
     public int AcknowledgmentIndex(int number, int revision) => Enumerable.Range(0, Posted.Count).Single(index =>
         JsonNode.Parse(Posted[index]) is JsonObject message

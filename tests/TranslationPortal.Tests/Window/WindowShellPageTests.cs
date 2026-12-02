@@ -352,6 +352,66 @@ public sealed partial class WindowShellPageTests
         Assert.Equal(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A }, bytes[..8]);
     }
 
+    [Theory]
+    [InlineData(800, 580, ThemeChoice.Dark)]
+    [InlineData(800, 580, ThemeChoice.Light)]
+    [InlineData(680, 480, ThemeChoice.Dark)]
+    [InlineData(680, 480, ThemeChoice.Light)]
+    public void Shell_and_views_fit_without_horizontal_overflow_at_asserted_minimum_and_clamped_css_viewports(
+        int cssWidth, int cssHeight, ThemeChoice theme)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        Assert.True(rig.Settings.ChooseTheme(theme).IsSaved);
+        rig.PageLoaded();
+        rig.Settle();
+
+        var run = RunAtCssViewport(
+            cssWidth,
+            cssHeight,
+            [
+                .. rig.Sent.Select(Deliver),
+                NoHorizontalOverflow(),
+                ControlsFit(".rail", ".nav-item"),
+                ControlsFit(".status", ".seg, .chip"),
+                Click("nav-profiles"),
+                NoHorizontalOverflow(),
+                Click("nav-engines"),
+                NoHorizontalOverflow(),
+                Click("nav-audio-devices"),
+                NoHorizontalOverflow(),
+                Click("nav-settings"),
+                NoHorizontalOverflow(),
+                Click("nav-incoming"),
+                NoHorizontalOverflow(),
+                Click("nav-hotkeys"),
+                NoHorizontalOverflow(),
+                Click("nav-voices"),
+                NoHorizontalOverflow(),
+                Click("nav-general"),
+                NoHorizontalOverflow(),
+            ]);
+
+        Assert.Equal(cssWidth, run.ViewportWidth);
+        Assert.Equal(cssHeight, run.ViewportHeight);
+    }
+
+    [Fact]
+    public void Removing_sub_700_media_rules_eliminates_the_700_to_704_header_layout_cliff()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.PageLoaded();
+        rig.Settle();
+
+        var at700 = RunAtCssViewport(700, 580, [.. rig.Sent.Select(Deliver), ReadStyle(".status", "height"), ReadStyle("#engine-chip", "height")]);
+        var at704 = RunAtCssViewport(704, 580, [.. rig.Sent.Select(Deliver), ReadStyle(".status", "height"), ReadStyle("#engine-chip", "height")]);
+
+        Assert.Equal(at700.Styles["#engine-chip height"], at704.Styles["#engine-chip height"]);
+        Assert.Equal(at700.Styles[".status height"], at704.Styles[".status height"]);
+    }
+
     private static double ContrastRatio(string hexA, string hexB)
     {
         var a = Luminance(hexA);

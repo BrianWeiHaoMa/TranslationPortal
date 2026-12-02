@@ -19,6 +19,7 @@ public sealed class ManualChecksTests
     [InlineData("The audio edge: VB-CABLE recognised, and devices that come and go")]
     [InlineData("A hotkey acting while a full-screen game has focus")]
     [InlineData("The app's window, a second start, and closing")]
+    [InlineData("Minimum window size and scaling across two monitors")]
     [InlineData("The page's process ended, and the transcript coming back")]
     [InlineData("Device choices, microphone level, and headphone test sound")]
     [InlineData("Pass-through, off, and warning sounds during a call")]
