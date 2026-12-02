@@ -7,6 +7,59 @@ namespace TranslationPortal.Tests.Window;
 
 public sealed class HeadphoneTestPageTests
 {
+    [Theory]
+    [InlineData(384, 310, true, false)]
+    [InlineData(384, 310, true, true)]
+    [InlineData(384, 384, true, false)]
+    [InlineData(384, 384, true, true)]
+    [InlineData(667, 325, true, false)]
+    [InlineData(667, 325, true, true)]
+    [InlineData(800, 580, true, false)]
+    [InlineData(800, 580, true, true)]
+    [InlineData(667, 325, false, false)]
+    [InlineData(800, 580, false, false)]
+    public void Spoken_test_in_the_profiles_dock_is_readable_before_playback(int width, int height, bool edit, bool oversized)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        var ready = ShowView(rig);
+        var start = HeadlessPage.RunInFrame(width, height, ready, HeadlessPage.Click("start-headphone-test"));
+        rig.PageSays(IntentPost(start, "start-headphone-test"));
+        var armed = ShowView(rig);
+        var beforeHold = rig.Sent.Count;
+        rig.Hold();
+        rig.Steps.EndRecognize("Good morning");
+        var translation = oversized ? string.Join("\n", Enumerable.Range(1, 40).Select(n => $"Line {n}")) : "Hello";
+        rig.Steps.EndTranslate(translation);
+        rig.Steps.EndSynthesize();
+        rig.Settle();
+
+        PageStep[] openEditor = edit
+            ? [HeadlessPage.Click("edit-profile-0"), HeadlessPage.Reveal("profile-name"), HeadlessPage.Reveal("save-profile")]
+            : [];
+        var page = HeadlessPage.RunInFrame(width, height, [
+            ready, armed, HeadlessPage.Click("nav-profiles"), .. openEditor,
+            .. rig.Sent.Skip(beforeHold).Select(HeadlessPage.Deliver),
+            HeadlessPageInspection.ControlsFit("#session-view", "#cancel, #headphone-test-status"),
+            HeadlessPageInspection.ScrollToTranslationEnd("entry-1-translated"),
+            HeadlessPage.Reveal(edit ? "save-profile" : "edit-profile-0"),
+        ]);
+        Assert.Equal(!edit, page.IsHidden("profile-editor"));
+        Assert.False(page.IsHidden("headphone-test-status"));
+        Assert.Equal(translation, page.TextOf("entry-1-translated").ReplaceLineEndings("\n"));
+        var ack = page.AcknowledgmentIndex(1, (int)rig.Entry(1)["revision"]!);
+        Assert.True(page.TranslationStartVisibleWhenPosted[ack], "Headphone test acknowledged a clipped first line.");
+        if (!oversized)
+        {
+            Assert.True(page.TranslationVisibleWhenPosted[ack], "Headphone test acknowledged a clipped translation.");
+        }
+        rig.PageSays(page.Posted[ack]);
+        rig.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.Equal("voiced", (string?)rig.Entry(1)["outcome"]);
+    }
+
     [Fact]
     public void The_session_offers_one_spoken_test_and_replays_its_controls_meter_and_transcript()
     {

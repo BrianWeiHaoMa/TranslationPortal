@@ -157,6 +157,7 @@ public static class HeadlessPage
         return new PageRun(dom[..posted.Index], messages, displayWhenPosted.Select(post => post.Text).ToArray(),
             displayWhenPosted.Select(post => post.TranslationVisible).ToArray(), state.VisibleIds, state.SelectedValues, state.FieldValues)
         {
+            TranslationStartVisibleWhenPosted = displayWhenPosted.Select(post => post.TranslationStartVisible).ToArray(),
             Styles = state.Styles,
             Clipboard = state.Clipboard,
             SystemPrefersDark = state.SystemPrefersDark,
@@ -185,7 +186,7 @@ public static class HeadlessPage
 
     private sealed record ViewportDimensions(int Width, int Height);
 
-    private sealed record PostDisplay(string Text, bool TranslationVisible);
+    private sealed record PostDisplay(string Text, bool TranslationVisible, bool TranslationStartVisible);
 
     private sealed record ControlState(
         string[] VisibleIds,
@@ -262,7 +263,7 @@ public static class HeadlessPage
           },
         });
         (() => {
-          function textVisible(line) {
+          function textVisible(line, fragment = 'all') {
             if (!line) {
               return false;
             }
@@ -270,7 +271,8 @@ public static class HeadlessPage
             text.selectNodeContents(line);
             // A visible fragment can leave the rest of a wrapped translation clipped.
             const boxes = Array.from(text.getClientRects()).filter((box) => box.width > 0 && box.height > 0);
-            return boxes.length > 0 && boxes.every((box) => {
+            const checkedBoxes = fragment === 'first' ? boxes.slice(0, 1) : fragment === 'last' ? boxes.slice(-1) : boxes;
+            return checkedBoxes.length > 0 && checkedBoxes.every((box) => {
               const inset = 0.5;
               return [box.left + inset, box.right - inset].every((x) =>
                 [box.top + inset, box.bottom - inset].every((y) =>
@@ -282,7 +284,8 @@ public static class HeadlessPage
           webview.postMessage = (message) => {
             window.standInPosted.push(JSON.stringify(message));
             const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
-            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: textVisible(line) });
+            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: textVisible(line),
+              TranslationStartVisible: textVisible(line, 'first') });
           };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;
@@ -437,6 +440,8 @@ public sealed record PageRun(
 {
     /// <summary>Each <see cref="HeadlessPage.ReadStyle"/> value, keyed by its selector, a space, and its property.</summary>
     public IReadOnlyDictionary<string, string> Styles { get; init; } = new Dictionary<string, string>();
+
+    public IReadOnlyList<bool> TranslationStartVisibleWhenPosted { get; init; } = [];
 
     /// <summary>Every text the page wrote to the clipboard, in order, by the end of the run's steps.</summary>
     public IReadOnlyList<string> Clipboard { get; init; } = [];

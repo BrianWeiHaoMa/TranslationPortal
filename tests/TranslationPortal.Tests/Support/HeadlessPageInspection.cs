@@ -37,6 +37,8 @@ public static class HeadlessPageInspection
     /// </summary>
     public static PageStep TranscriptScrollsCleanly(string firstElementId) => new("transcript-scrolls", firstElementId);
 
+    public static PageStep ScrollToTranslationEnd(string id) => new("scroll-to-translation-end", id);
+
     /// <summary>
     /// Simulates a pointer click on the first element matching <paramref name="selector"/>: dispatches cancelable
     /// <c>mousedown</c>, blurs the active element only when <c>mousedown</c> was not prevented, then clicks.
@@ -199,6 +201,16 @@ public static class HeadlessPageInspection
             }
           } else if (kind === 'fits-without-clipping') {
             checkFitsWithoutClipping(value);
+          } else if (kind === 'scroll-to-translation-end') {
+            const line = document.getElementById(value);
+            const list = document.getElementById('transcript');
+            if (!window.standInTextVisible(line, 'first')) {
+              throw new Error('The first line of #' + value + ' is clipped before scrolling');
+            }
+            list.scrollTop += Math.max(0, line.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom);
+            if (!window.standInTextVisible(line, 'last')) {
+              throw new Error('Cannot scroll to the final line of #' + value);
+            }
           } else if (kind === 'transcript-scrolls') {
             const list = document.getElementById('transcript');
             const first = document.getElementById(value);

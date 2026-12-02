@@ -380,20 +380,33 @@ a { color: var(--teal); }
   .view-main.has-dock {
     --dock-strip-height: clamp(76px, 34vh, 184px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(var(--panel-min, 0px), 1fr) minmax(var(--dock-strip-min, 0px), var(--dock-strip-height));
     gap: 10px;
     min-height: 224px;
   }
   .view-main.has-dock .live-transcript-dock > .transcript-pane {
     flex: 0 0 auto;
     min-height: 0;
-    height: var(--dock-strip-height);
+    height: 100%;
+  }
+  .live-transcript-dock .headphone-test-status {
+    padding: 2px 8px;
   }
   .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
-    grid-template-rows: minmax(0, 1fr) min(var(--dock-strip-height), max(76px, 34%));
+    --dock-strip-height: clamp(76px, 34%, min(34vh, 184px));
+    /* Keep a field reachable when the test prompt wraps. Both rows can be scrolled into view. */
+    &:has(.headphone-test-status:not([hidden])) {
+      --panel-min: 6rem;
+      overflow-y: auto;
+    }
   }
-  .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) .live-transcript-dock > .transcript-pane {
-    height: 100%;
+  /* If the controls wrap, grow the test dock by their actual height plus space for readable text. */
+  .view-main.has-dock:has(.headphone-test-status:not([hidden])) {
+    --dock-strip-min: min-content;
+  }
+  .live-transcript-dock .transcript-pane:has(.headphone-test-status:not([hidden])) > :is(.transcript, .transcript-empty) {
+    contain: size;
+    min-height: 2lh;
   }
   @media (max-height: 400px) {
     .view-main.has-dock {
