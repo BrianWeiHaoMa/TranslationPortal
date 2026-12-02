@@ -38,9 +38,6 @@
   -webkit-mask: var(--ic-check) center / contain no-repeat;
   mask: var(--ic-check) center / contain no-repeat;
 }
-.engine-card .card-head {
-  flex-wrap: wrap;
-}
 .local-model-progress {
   -webkit-appearance: none;
   appearance: none;
@@ -84,7 +81,7 @@
   width: 100%;
   min-width: 0;
 }
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .engines-view .page {
     padding: 4px 2px 12px;
     gap: 10px;

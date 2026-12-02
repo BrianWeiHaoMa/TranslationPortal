@@ -20,6 +20,7 @@
   const keyFeedback = document.getElementById('key-feedback');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
+  const dockOpenSession = document.getElementById('dock-open-session');
   const emptyConversation = document.getElementById('empty-conversation');
   const conversationFeedback = document.getElementById('conversation-feedback');
   const startTest = document.getElementById('start-headphone-test');
@@ -66,6 +67,8 @@
   let lastSettingsView = 'outgoing-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
+  let incomingOn = false;
+  let listeningActive = false;
   const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
@@ -92,6 +95,15 @@
     return id;
   }
 
+  function hasPendingEntry() {
+    for (const item of shown.values()) {
+      if (item.entry.outcome === null || item.entry.outcome === undefined) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function syncLiveDock() {
     const onSession = activeView === 'session-view';
     side.hidden = !onSession;
@@ -104,9 +116,17 @@
         liveDock.append(transcriptPane);
       }
     }
-    const needsDock = !onSession && (currentMode === 'translating' || headphoneTestActive || shown.size > 0);
+    // Show the dock on non-Session views whenever speech can be voiced or heard, or an entry still awaits a terminal outcome (G18, G25).
+    const needsDock = !onSession && (
+      currentMode === 'translating'
+      || headphoneTestActive
+      || incomingOn
+      || listeningActive
+      || hasPendingEntry()
+    );
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
+    dockOpenSession.hidden = onSession;
     placeSessionMeter();
     placeHeadphoneTestButton();
   }
@@ -274,6 +294,8 @@
     const mode = outgoing.mode;
     currentMode = mode;
     headphoneTestActive = Boolean(view.headphoneTest && view.headphoneTest.active);
+    incomingOn = Boolean(view.incoming && view.incoming.on);
+    listeningActive = Boolean(view.incoming && view.incoming.listeningActive);
     for (const button of modeButtons) {
       button.disabled = false;
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -401,7 +423,8 @@
       syncLiveDock();
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
       const translation = row.querySelector('.translated');
-      if (translation && !current?.row.querySelector('.translated')) {
+      const justStartedVoicing = current?.entry.delayMilliseconds === null && entry.delayMilliseconds !== null;
+      if (translation && (!current?.row.querySelector('.translated') || justStartedVoicing)) {
         revealTranslation(translation);
       } else if (translation && current && current.entry.translated === entry.translated && translation.offsetHeight > transcript.clientHeight) {
         transcript.scrollTop = previousScroll;
@@ -455,6 +478,7 @@
   }
 
   cancel.addEventListener('click', () => postIntent('cancel', {}));
+  dockOpenSession.addEventListener('click', () => openView('session-view'));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', () => testIntents.add(postIntent('start-headphone-test', {})));
   copyTranscript.addEventListener('click', () => {

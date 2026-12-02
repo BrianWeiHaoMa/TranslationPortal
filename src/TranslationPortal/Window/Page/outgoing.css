@@ -14,6 +14,10 @@
 .outgoing-card .choice-text {
   overflow-wrap: anywhere;
 }
+.outgoing-card .kbd {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .outgoing-card .field-label {
   display: inline-flex;
   align-items: center;
@@ -27,12 +31,13 @@
 .outgoing-card .hint {
   overflow-wrap: anywhere;
 }
-.view-main.has-dock .outgoing-columns,
-.view-main.has-dock .outgoing-card .choices.two {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .outgoing-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container view-content (max-width: 600px) {
+  .outgoing-card .choices.two {
     grid-template-columns: minmax(0, 1fr);
   }
 }

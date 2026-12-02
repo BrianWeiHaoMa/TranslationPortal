@@ -52,10 +52,10 @@
   padding: 18px 20px;
 }
 .card.is-selected { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
-.card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-.card-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; }
+.card-head h2 { font-size: 15px; font-weight: 600; margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .card-head .icon { width: 18px; height: 18px; color: var(--text-2); }
-.card-head .end { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.card-head .end { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; }
 .card p + p { margin-top: 8px; }
 .divider { height: 1px; background: var(--border); margin: 16px 0; }
 

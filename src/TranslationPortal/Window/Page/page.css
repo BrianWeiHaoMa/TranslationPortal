@@ -324,6 +324,8 @@ a { color: var(--teal); }
   min-height: 224px;
 }
 .view-content {
+  container-type: inline-size;
+  container-name: view-content;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 304px;
   gap: 14px;
@@ -358,6 +360,34 @@ a { color: var(--teal); }
   .status .spacer { display: none; }
   .status .chip.engine, .status .chip.profile { width: auto; max-width: 210px; }
 }
+@media (max-width: 1099.98px) {
+  .view-main.has-dock {
+    --dock-strip-height: clamp(76px, 34vh, 184px);
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 10px;
+    min-height: 224px;
+  }
+  .view-main.has-dock .live-transcript-dock > .transcript-pane {
+    flex: 0 0 auto;
+    min-height: 0;
+    height: var(--dock-strip-height);
+  }
+  .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) min(var(--dock-strip-height), max(76px, 34%));
+  }
+  .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) .live-transcript-dock > .transcript-pane {
+    height: 100%;
+  }
+  @media (max-height: 400px) {
+    .view-main.has-dock {
+      gap: 6px;
+    }
+    .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
+      min-height: 0;
+    }
+  }
+}
 @media (max-width: 960px) {
   .window { grid-template-columns: 168px minmax(0, 1fr); }
   .rail { padding: 14px 6px 12px; }
@@ -369,6 +399,5 @@ a { color: var(--teal); }
   .refusal, .banner.own-voice, .note { padding: 5px 10px; font-size: 13px; }
   .setbacks { max-height: 26vh; }
   .view-main { min-height: 170px; }
-  .view-main.has-dock { grid-template-columns: minmax(0, 1fr) minmax(240px, 46%); min-height: 224px; }
   .view-content { grid-template-columns: minmax(0, 1fr) 232px; gap: 10px; }
 }

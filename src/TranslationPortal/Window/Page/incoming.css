@@ -46,10 +46,7 @@
 .listening-toggle-row {
   cursor: pointer;
 }
-.view-main.has-dock .incoming-columns {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .incoming-columns {
     grid-template-columns: minmax(0, 1fr);
   }

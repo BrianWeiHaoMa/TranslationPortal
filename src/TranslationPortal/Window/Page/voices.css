@@ -83,10 +83,6 @@
   position: sticky;
   top: 0;
 }
-.voices-summary-card .card-head h2 {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
 .voices-used-dl {
   margin: 0;
 }
@@ -97,13 +93,7 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.view-main.has-dock .voices-columns {
-  grid-template-columns: minmax(0, 1fr);
-}
-.view-main.has-dock .voices-summary-card {
-  position: static;
-}
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .voices-columns {
     grid-template-columns: minmax(0, 1fr);
   }

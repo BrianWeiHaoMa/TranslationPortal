@@ -86,12 +86,13 @@
   margin-top: 4px;
   flex-wrap: wrap;
 }
-.view-main.has-dock .general-columns,
-.view-main.has-dock .choices.three.theme-choices {
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .general-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container view-content (max-width: 600px) {
+  .choices.three.theme-choices {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -113,3 +113,8 @@
 .menu-switch-dot.is-on::after {
   transform: translateX(12px);
 }
+@container view-content (max-width: 560px) {
+  .profile-editor .profile-languages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

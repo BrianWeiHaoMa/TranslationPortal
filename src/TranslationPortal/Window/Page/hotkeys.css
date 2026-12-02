@@ -26,6 +26,10 @@
 .hotkey-row {
   flex-wrap: wrap;
 }
+.hotkey-row .text {
+  flex-basis: 10rem;
+  overflow-wrap: anywhere;
+}
 .hotkey-row .hotkey {
   width: auto;
   min-width: 196px;
@@ -105,15 +109,14 @@
 .sound-always + .sound-always {
   margin-top: 8px;
 }
-.view-main.has-dock .hotkeys-columns {
-  grid-template-columns: minmax(0, 1fr);
-}
-.view-main.has-dock .hotkey-row .hotkey {
-  min-width: 0;
-  width: 100%;
-}
-@media (max-width: 960px) {
+@container view-content (max-width: 720px) {
   .hotkeys-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container view-content (max-width: 600px) {
+  .hotkey-row .hotkey {
+    min-width: 0;
+    width: 100%;
   }
 }
