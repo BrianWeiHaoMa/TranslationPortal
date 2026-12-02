@@ -12,7 +12,7 @@ public sealed class ScrollbarPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        string[] panes = [".rail", ".view", ".side", ".transcript", ".transcript-empty", ".import-differences"];
+        string[] panes = [".rail", ".view", ".side", ".transcript", ".transcript-empty", "#import-pending .dialog-body"];
         var page = RunAtCssViewport(800, 580, [
             Deliver(app.View.ToJsonString()), .. panes.Select(pane => ReadStyle(pane, "scrollbar-gutter")),
         ]);

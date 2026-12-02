@@ -27,7 +27,6 @@ function makeProfilesView(postIntent) {
   const cancelEdit = document.getElementById('cancel-profile-edit');
   const deletionScrim = document.getElementById('profile-delete-scrim');
   const deletion = document.getElementById('profile-delete');
-  const deletionTitle = document.getElementById('profile-delete-title');
   const deletionName = document.getElementById('delete-profile-name');
   const confirmDeletion = document.getElementById('confirm-profile-deletion');
   const cancelDeletion = document.getElementById('cancel-profile-deletion');
@@ -42,16 +41,8 @@ function makeProfilesView(postIntent) {
   let separateModeRequested = false;
   let pendingRowFocus = null;
 
-  const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, profilesPage, () => {
-    if (pending === null) {
-      closeForms(true);
-    }
-  });
-  const deleteDialog = window.tpOverlays.bindPanelDialog(deletionScrim, deletion, profilesPage, () => {
-    if (pending === null) {
-      closeForms(true);
-    }
-  });
+  const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, profilesPage, () => closeForms(true));
+  const deleteDialog = window.tpOverlays.bindPanelDialog(deletionScrim, deletion, profilesPage, () => closeForms(true));
 
   function isImportLocked() {
     return Boolean(window.tpShell && window.tpShell.isImportInFlight());
@@ -76,7 +67,7 @@ function makeProfilesView(postIntent) {
       separateModeRequested = true;
       showList();
       if (fromMenu) {
-        window.tpShell.openView('profiles-view');
+        window.tpShell.openView('profiles-view', true);
       }
     }
   }
@@ -195,10 +186,12 @@ function makeProfilesView(postIntent) {
       for (const [index, profile] of items.entries()) {
         const isSelected = profile === selected;
         const pair = document.createTextNode(langCode(profile.userLanguage) + ' ⇄ ' + langCode(profile.callLanguage));
-        box.append(menuButton('profile-menu-item-' + index, isSelected ? 'i-check' : 'i-profile', profile.name, pair, isSelected, busy || isSelected, () => {
-          menuControl.close(false);
+        const choice = menuButton('profile-menu-item-' + index, isSelected ? 'i-check' : 'i-profile', profile.name, pair, isSelected, busy || isSelected, () => {
+          menuControl.close(true);
           ask('select-profile', { id: profile.id });
-        }));
+        });
+        choice.dataset.focusKey = profile.id;
+        box.append(choice);
       }
     }
 
@@ -208,7 +201,7 @@ function makeProfilesView(postIntent) {
     const dot = document.createElement('span');
     dot.className = 'menu-switch-dot' + (separateActive ? ' is-on' : '');
     const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for incoming', dot, false, busy || !canUseSeparate(items, incoming), () => {
-      menuControl.close(false);
+      menuControl.close(true);
       toggleSeparateMode(true);
     });
     separateBtn.setAttribute('role', 'menuitemcheckbox');
@@ -221,7 +214,7 @@ function makeProfilesView(postIntent) {
     if (selected && state.languages.length > 0) {
       box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, busy, () => {
         menuControl.close(false);
-        window.tpShell.openView('profiles-view');
+        window.tpShell.openView('profiles-view', true);
         if (!editor.hidden && editing && editing.profile.id === selected.id) {
           name.focus();
           return;
@@ -231,7 +224,7 @@ function makeProfilesView(postIntent) {
     }
     box.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
       menuControl.close(false);
-      window.tpShell.openView('profiles-view');
+      window.tpShell.openView('profiles-view', true);
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';
@@ -374,9 +367,7 @@ function makeProfilesView(postIntent) {
         : rowEl?.querySelector('.end button:not(:disabled)') ?? null;
       nextFocus?.focus();
     }
-    if (!profileMenu.hidden) {
-      renderProfileMenu();
-    }
+    menuControl.refresh();
   }
 
   function openEditor(profile, triggerId) {
@@ -426,7 +417,6 @@ function makeProfilesView(postIntent) {
       closeForms(false);
     }
     deleting = profile;
-    deletionTitle.textContent = 'Delete ' + profile.name + '?';
     deletionName.textContent = 'This removes “' + profile.name + '”, including its languages and context.';
     deleteDialog.open(cancelDeletion, triggerId);
     showList();
@@ -488,6 +478,7 @@ function makeProfilesView(postIntent) {
   });
 
   return {
+    leave: () => closeForms(false),
     show(view) {
       const prevIncomingId = state?.incomingId ?? null;
       state = view.profiles;

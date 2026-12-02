@@ -43,6 +43,7 @@ function makeEnginesView(postIntent) {
   let changingKey = null;
   let key = null;
   let unreadVerdict = false;
+  let renderedMenuState = null;
 
   function revealKeyVerdict() {
     if (unreadVerdict && keyNotice.getClientRects().length) {
@@ -73,9 +74,7 @@ function makeEnginesView(postIntent) {
       button.className = 'btn' + (isSelectedBadge ? ' is-selected-badge' : !button.disabled && (action === 'Keep selected' || isReady(name)) ? ' btn-primary' : '');
       cards[name].classList.toggle('is-selected', selected);
     }
-    if (!engineMenu.hidden) {
-      renderEngineMenu();
-    }
+    menuControl.refresh();
   }
 
   function showKeyControls() {
@@ -175,7 +174,10 @@ function makeEnginesView(postIntent) {
   }
 
   function renderEngineMenu() {
-    const focusedId = engineMenu.contains(document.activeElement) ? document.activeElement.id : null;
+    // Progress reports must leave a pressed button in place until the user's click or Space release.
+    const menuState = JSON.stringify([effective, saved, choosing !== null, isReady('local'), isReady('gemini')]);
+    if (menuState === renderedMenuState) return;
+    renderedMenuState = menuState;
     const box = document.createElement('div');
     box.className = 'menu';
     const label = document.createElement('div');
@@ -205,11 +207,11 @@ function makeEnginesView(postIntent) {
         selected,
         disabled,
         () => {
-          menuControl.close(false);
+          menuControl.close(ready || keepSelected);
           if (ready || keepSelected) {
             chooseEngine(item.name);
           } else {
-            window.tpShell.openView('engines-view');
+            window.tpShell.openView('engines-view', true);
           }
         },
       ));
@@ -220,19 +222,13 @@ function makeEnginesView(postIntent) {
     box.append(rule);
     box.append(menuButton('engine-menu-manage', 'i-engine', 'Manage engines…', '', '', false, false, () => {
       menuControl.close(false);
-      window.tpShell.openView('engines-view');
+      window.tpShell.openView('engines-view', true);
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';
     note.textContent = 'Applies from the next utterance and empties Recent conversation.';
     box.append(note);
     engineMenu.replaceChildren(box);
-    if (focusedId) {
-      const next = document.getElementById(focusedId);
-      if (next && !next.disabled) {
-        next.focus();
-      }
-    }
   }
 
   const menuControl = window.tpOverlays.bindChipMenu(engineChip, engineMenu, renderEngineMenu);

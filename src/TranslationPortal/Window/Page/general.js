@@ -11,7 +11,7 @@ function makeGeneralView(postIntent) {
   const importButton = document.getElementById('import-settings');
   const importScrim = document.getElementById('import-pending-scrim');
   const importPending = document.getElementById('import-pending');
-  const importTitle = document.getElementById('import-pending-title');
+  const importFilename = document.getElementById('import-filename');
   const importLede = document.getElementById('import-pending-lede');
   const importDifferences = document.getElementById('import-differences');
   const importSame = document.getElementById('import-same');
@@ -22,6 +22,8 @@ function makeGeneralView(postIntent) {
   // The import intents waiting for their answers: the file being named and read, then the confirmation or the cancel.
   let pendingImportRead = null;
   let pendingImportAnswer = null;
+  let abandonedRead = false;
+  let fileWaiting = false;
   let confirmInFlight = false;
   let minLength = null;
   let maxLength = null;
@@ -30,11 +32,22 @@ function makeGeneralView(postIntent) {
   let confirmedTheme = null;
   let pendingTheme = null;
 
-  const importDialog = window.tpOverlays.bindPanelDialog(importScrim, importPending, generalPage, () => {
-    if (pendingImportAnswer === null && !importPending.hidden) {
+  const importDialog = window.tpOverlays.bindPanelDialog(importScrim, importPending, generalPage, () => abandonImport(true));
+
+  function syncImportButton() {
+    importButton.disabled = fileWaiting || pendingImportRead !== null || pendingImportAnswer !== null;
+  }
+
+  function abandonImport(restoreFocus) {
+    // A queued file read belongs to the General visit that asked for it, even if the user returns before it finishes.
+    if (pendingImportRead !== null || fileWaiting) {
+      abandonedRead = true;
+    }
+    if (fileWaiting && pendingImportAnswer === null) {
       answerImport('cancel-import');
     }
-  });
+    importDialog.close(restoreFocus, exportButton);
+  }
 
   function clearConfirmInFlight() {
     if (confirmInFlight) {
@@ -143,6 +156,7 @@ function makeGeneralView(postIntent) {
   importButton.addEventListener('click', () => {
     // The host asks Windows for the file and reads it; the page is sent only its name and what it would replace.
     importButton.disabled = true;
+    abandonedRead = false;
     showImportFeedback('');
     pendingImportRead = postIntent('import-settings', {});
   });
@@ -160,17 +174,22 @@ function makeGeneralView(postIntent) {
   }
 
   confirmImport.addEventListener('click', () => answerImport('confirm-import'));
-  cancelImport.addEventListener('click', () => answerImport('cancel-import'));
+  cancelImport.addEventListener('click', () => abandonImport(true));
 
   return {
+    leave: () => abandonImport(false),
     // The import's state: the file waiting for an answer with what it would replace, or none, and why one ended unanswered.
     showImport(state) {
       const waiting = state.pending;
-      importButton.disabled = Boolean(waiting) || pendingImportRead !== null;
+      fileWaiting = Boolean(waiting);
+      syncImportButton();
       if (waiting) {
+        if (abandonedRead || generalPage.closest('[data-panel]').hidden) {
+          abandonImport(false);
+          return;
+        }
         const wasClosed = importPending.hidden;
-        importTitle.textContent = `Import ${waiting.file}?`;
-        importTitle.title = importTitle.textContent;
+        importFilename.textContent = waiting.file;
         importDifferences.replaceChildren(...waiting.differences.map((line) => {
           const item = document.createElement('li');
           item.textContent = line;
@@ -187,7 +206,7 @@ function makeGeneralView(postIntent) {
           importDialog.open(cancelImport, 'import-settings');
         }
       } else {
-        importDialog.close(true, importButton);
+        importDialog.close(true, importButton.disabled ? exportButton : importButton);
         if (state.notice) {
           sayImport({ accepted: false, reason: state.notice });
         }
@@ -197,7 +216,7 @@ function makeGeneralView(postIntent) {
     importAnswered(answer) {
       if (answer.id === pendingImportRead) {
         pendingImportRead = null;
-        importButton.disabled = !importPending.hidden;
+        syncImportButton();
         if (!answer.accepted) {
           sayImport(answer);
         }
@@ -207,6 +226,7 @@ function makeGeneralView(postIntent) {
         return false;
       }
       pendingImportAnswer = null;
+      syncImportButton();
       confirmImport.disabled = false;
       cancelImport.disabled = false;
       // The host drains Directions and publishes any resulting view before answering confirm-import,

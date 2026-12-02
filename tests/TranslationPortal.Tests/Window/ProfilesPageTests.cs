@@ -103,6 +103,32 @@ public sealed class ProfilesPageTests
         Assert.Empty(app.Settings.Current.Profiles);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Navigating_away_closes_the_dialog_while_its_submitted_profile_change_finishes(bool delete)
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.CreateProfile("Before", Language.English, Language.Japanese, "").IsSaved);
+        app.PageLoaded();
+        var dialog = delete ? "profile-delete" : "profile-editor";
+        PageStep[] open = [Deliver(app.View.ToJsonString()), Click(OpenProfiles),
+            Click(delete ? "delete-profile-0" : "edit-profile-0"), Click(OpenProfiles)];
+        Assert.False(Run(open).IsHidden(dialog));
+        PageStep[] submit = delete ? [Click("confirm-profile-deletion")] : [TypeIn(Name, "After"), Click(Save)];
+        PageStep[] away = [.. open, .. submit, Click("nav-session")];
+        var waiting = Run([.. away, Click(OpenProfiles)]);
+        Assert.True(waiting.IsHidden(dialog));
+        Assert.True(waiting.IsDisabled("new-profile"));
+        var at = app.Sent.Count;
+        app.PageSays(Assert.Single(Posts(waiting, "intent")).ToJsonString());
+        app.Settle();
+        var finished = Run([.. away, .. app.Sent.Skip(at).Select(Deliver), Click(OpenProfiles)]);
+        Assert.False(finished.IsDisabled("new-profile"));
+        Assert.True(finished.IsHidden(dialog));
+        Assert.Equal(delete ? [] : new[] { "After" }, app.Settings.Current.Profiles.Select(profile => profile.Name));
+    }
+
     [Fact]
     public void The_profile_and_engine_status_fit_beside_the_own_voice_mode_in_a_narrow_view()
     {

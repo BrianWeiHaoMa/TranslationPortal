@@ -164,8 +164,12 @@
     }
   }
 
-  function openView(requested) {
+  function openView(requested, focusPanel = false) {
     const view = requested === 'settings' ? lastSettingsView : requested;
+    if (activeView !== view) {
+      if (activeView === 'general-view') general.leave();
+      if (activeView === 'profiles-view') profiles.leave();
+    }
     activeView = view;
     const isSettings = settingsViews.has(view);
     if (isSettings) {
@@ -207,8 +211,9 @@
       }
     }
     if (window.tpOverlays) {
-      window.tpOverlays.closeChipMenus(null);
+      window.tpOverlays.closeChipMenus();
     }
+    if (focusPanel) document.getElementById(view).focus();
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
 
@@ -239,6 +244,11 @@
       focusMessageReturn();
     }
     setbacks.hidden = hidden;
+    if (!hidden && setbacks.scrollHeight > setbacks.clientHeight) {
+      setbacks.tabIndex = 0;
+    } else {
+      setbacks.removeAttribute('tabindex');
+    }
   }
 
   function startHeadphoneTest() {
@@ -427,7 +437,7 @@
       copyTranscript.disabled = false;
       // Close any fixed chip menu and unhide the non-Session dock before scrolling and acknowledging so the translated text is unobstructed (G18).
       if (window.tpOverlays) {
-        window.tpOverlays.closeChipMenus(null);
+        window.tpOverlays.closeChipMenus();
       }
       syncLiveDock();
       // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
@@ -502,5 +512,6 @@
 
   side.addEventListener('scroll', placeSessionMeter);
   window.addEventListener('resize', placeSessionMeter);
+  new ResizeObserver(syncSetbacks).observe(setbacks);
   webview.postMessage({ type: 'loaded' });
 })();

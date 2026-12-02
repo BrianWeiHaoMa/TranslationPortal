@@ -94,6 +94,29 @@ public sealed partial class WindowShellPageTests
     }
 
     [Theory]
+    [InlineData(300, true)]
+    [InlineData(1600, false)]
+    public void Direction_problems_enter_the_tab_order_only_when_shown_and_scrollable(int height, bool overflows)
+    {
+        using var rig = new AppRig(withCable: false);
+        rig.PageLoaded();
+        PageStep[] initial = [.. rig.Sent.Select(Deliver)];
+        Assert.False((bool)rig.PageAsks("translating", 1)["accepted"]!);
+        rig.Settle();
+        RunInFrame(800, height, [.. initial, new("inspect", "null"), Deliver(rig.View.ToJsonString()),
+            new("inspect", overflows ? "true" : "false")], """
+            function inspectPage(expected) {
+              const region = document.getElementById('setbacks');
+              const scrolls = region.scrollHeight > region.clientHeight;
+              if (expected === null ? !region.hidden : region.hidden || scrolls !== expected)
+                throw Error('Unexpected direction problems layout: ' + region.scrollHeight + '/' + region.clientHeight);
+              if ((region.getAttribute('tabindex') === '0') !== (expected === true))
+                throw Error('Unexpected direction problems tab stop: ' + region.getAttribute('tabindex'));
+            }
+            """);
+    }
+
+    [Theory]
     [InlineData(1280, 800)]
     [InlineData(800, 580)]
     public void Duplicate_in_page_brand_is_absent_and_rail_fits_with_a_long_endpoint_name(int cssWidth, int cssHeight)

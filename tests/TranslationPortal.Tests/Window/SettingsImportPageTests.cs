@@ -43,7 +43,7 @@ public sealed partial class SettingsImportPageTests : IDisposable
         var (steps, shown) = Ask(app, [Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
 
         Assert.False(shown.IsHidden(Pending));
-        Assert.Contains("moved.tpsettings", shown.TextOf("import-pending-title"), StringComparison.Ordinal);
+        Assert.Equal("moved.tpsettings", shown.TextOf("import-filename"));
         var differences = shown.TextOf("import-differences");
         Assert.Contains("Profile “Only here” is deleted (", differences, StringComparison.Ordinal);
         Assert.Contains("Profile “Apex” is added", differences, StringComparison.Ordinal);
@@ -113,8 +113,47 @@ public sealed partial class SettingsImportPageTests : IDisposable
         Assert.Same(before, app.Settings.Current);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Leaving_general_cancels_a_late_file_read_once_even_when_the_user_returns(bool returnBeforeRead)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        app.FileNaming.NamedFileToRead = ExportFrom(settings => Assert.True(settings.ChooseTheme(ThemeChoice.Light).IsSaved));
+        var initial = app.Sent.Select(Deliver).ToArray();
+        PageStep[] leave = [.. initial, Click(General), Click(Button), Click("nav-profiles")];
+        var (steps, abandoned) = Ask(app, returnBeforeRead ? [.. leave, Click(General)] : leave,
+            SettingsFileIntents.ImportName, accepted: true);
+        Assert.True(abandoned.IsHidden(Pending));
+        Assert.Single(abandoned.Posted, post => post.Contains("\"cancel-import\"", StringComparison.Ordinal));
+        Assert.True(abandoned.IsDisabled(Button));
+        var (_, cancelled) = Ask(app, [.. steps, Click(General)], SettingsImportIntents.CancelName, accepted: true);
+        Assert.False(cancelled.IsDisabled(Button));
+        Assert.True(cancelled.IsHidden(Pending));
+        Assert.Equal(ThemeChoice.MatchWindows, app.Settings.Current.Theme);
+    }
+
     [Fact]
-    public void A_profile_editor_left_open_closes_when_an_import_replaces_its_profile()
+    public void Leaving_an_open_comparison_cancels_it_only_once_even_if_its_state_is_replayed()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        app.FileNaming.NamedFileToRead = ExportFrom(settings => Assert.True(settings.ChooseTheme(ThemeChoice.Light).IsSaved));
+        var (open, shown) = Ask(app, [Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
+        Assert.False(shown.IsHidden(Pending));
+        var comparison = app.Sent.Last(text => (string?)JsonNode.Parse(text)!["type"] == "settings-import");
+        PageStep[] leave = [.. open, Click(General), Click("nav-profiles"), Deliver(comparison), Click(General)];
+        var abandoned = Run(leave);
+        Assert.True(abandoned.IsHidden(Pending));
+        Assert.Single(abandoned.Posted, post => post.Contains("\"cancel-import\"", StringComparison.Ordinal));
+        var (_, returned) = Ask(app, leave, SettingsImportIntents.CancelName, accepted: true);
+        Assert.False(returned.IsDisabled(Button));
+        Assert.Equal(ThemeChoice.MatchWindows, app.Settings.Current.Theme);
+    }
+
+    [Fact]
+    public void A_submitted_import_completes_after_leaving_general_and_invalidates_an_active_stale_editor()
     {
         using var app = new AppRig();
         Assert.True(app.Settings.CreateProfile("Game", Language.Japanese, Language.English, "As exported").IsSaved);
@@ -125,14 +164,23 @@ public sealed partial class SettingsImportPageTests : IDisposable
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = file;
         var (steps, editing) = Ask(
-            app, [Click("nav-profiles"), Click("edit-profile-0"), Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
-        Assert.False(editing.IsHidden("profile-editor"));
+            app, [Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
+        Assert.False(editing.IsHidden(Pending));
 
-        var (_, confirmed) = Ask(app, [.. steps, Click("confirm-import")], SettingsImportIntents.ConfirmName, accepted: true);
-
-        // Its fields still held this PC's earlier context: saving them would undo the import.
-        Assert.True(confirmed.IsHidden("profile-editor"));
+        PageStep[] submitted = [.. steps, Click(General), Click("confirm-import"), Click("nav-profiles")];
+        var locked = Run(submitted);
+        Assert.True(locked.IsHidden(Pending));
+        Assert.True(locked.IsDisabled("edit-profile-0"));
+        var beforeConfirm = app.Sent.Count;
+        var (_, confirmed) = Ask(app, submitted, SettingsImportIntents.ConfirmName, accepted: true);
+        Assert.False(confirmed.IsDisabled("edit-profile-0"));
         Assert.Equal("As exported", app.Settings.Current.Profiles[0].Context);
+
+        // Replay the replacement view while editing its old profile on the active Profiles panel.
+        PageStep[] edit = [.. app.Sent.Take(beforeConfirm).Where(text =>
+            (string?)JsonNode.Parse(text)!["type"] == "view").Select(Deliver), Click("nav-profiles"), Click("edit-profile-0")];
+        Assert.False(Run(edit).IsHidden("profile-editor"));
+        Assert.True(Run([.. edit, .. app.Sent.Skip(beforeConfirm).Select(Deliver)]).IsHidden("profile-editor"));
     }
 
     // The page's steps, the host's handling of the one intent they post last, and the page shown the replies. A first ask

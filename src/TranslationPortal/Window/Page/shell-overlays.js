@@ -3,17 +3,14 @@
 // Shared overlay helpers for header chip .menu popovers and panel-scoped .scrim/.dialog modals.
 // Keeps .rail, .status, and #live-transcript-dock interactive and unobstructed while a panel dialog is open (G18, G31).
 window.tpOverlays = (() => {
-  const chipMenus = [];
+  let activePopover = null;
+  let dismissDialog = null;
 
-  function closeChipMenus(except) {
-    for (const entry of chipMenus) {
-      if (entry.menu !== except && !entry.menu.hidden) {
-        entry.close(false);
-      }
-    }
+  function closeChipMenus() {
+    activePopover?.close(activePopover.panel.contains(document.activeElement));
   }
 
-  function bindChipMenu(chip, menu, onBeforeOpen) {
+  function bindPopover(chip, menu, onOpen) {
     function position() {
       const rect = chip.getBoundingClientRect();
       const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -32,6 +29,7 @@ window.tpOverlays = (() => {
       if (menu.hidden) {
         return;
       }
+      activePopover = null;
       menu.hidden = true;
       chip.classList.remove('is-open');
       chip.setAttribute('aria-expanded', 'false');
@@ -39,39 +37,70 @@ window.tpOverlays = (() => {
         chip.focus();
       }
     }
-    function open() {
-      closeChipMenus(menu);
-      if (onBeforeOpen) {
-        onBeforeOpen();
+    const entry = { trigger: chip, panel: menu, close, position };
+    chip.addEventListener('click', () => {
+      if (!menu.hidden) {
+        close(true);
+        return;
       }
+      activePopover?.close(false);
+      activePopover = entry;
       menu.hidden = false;
       chip.classList.add('is-open');
       chip.setAttribute('aria-expanded', 'true');
+      onOpen?.();
       position();
-      const first = menu.querySelector('button:not(:disabled)');
-      if (first) {
-        first.focus();
-      }
-    }
-    chip.addEventListener('click', () => (menu.hidden ? open() : close(false)));
-    menu.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close(true);
-      }
     });
-    const entry = { chip, menu, close, position };
-    chipMenus.push(entry);
-    return { close };
+    return { close, position };
+  }
+
+  function bindChipMenu(chip, menu, render) {
+    const items = () => Array.from(menu.querySelectorAll(':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'));
+    const key = (item) => item.dataset.focusKey ?? item.id;
+    function refresh() {
+      if (menu.hidden) return;
+      const focused = menu.contains(document.activeElement) ? key(document.activeElement) : null;
+      render();
+      const enabled = items();
+      for (const item of enabled) item.tabIndex = -1;
+      popover.position();
+      if (focused !== null) (enabled.find(item => key(item) === focused) ?? enabled[0])?.focus();
+    }
+    const popover = bindPopover(chip, menu, () => {
+      refresh();
+      items()[0]?.focus();
+    });
+    menu.addEventListener('keydown', (event) => {
+      if (event.key === 'Tab') {
+        // Let the browser continue from the trigger in the requested direction.
+        popover.close(true);
+        return;
+      }
+      const enabled = items();
+      const index = enabled.indexOf(document.activeElement);
+      let next;
+      switch (event.key) {
+        case 'Home': next = 0; break;
+        case 'End': next = enabled.length - 1; break;
+        case 'ArrowDown': next = (index + 1) % enabled.length; break;
+        case 'ArrowUp': next = (index - 1 + enabled.length) % enabled.length; break;
+        default: return;
+      }
+      event.preventDefault();
+      enabled[next]?.focus();
+    });
+    return { close: popover.close, refresh };
   }
 
   function bindPanelDialog(scrim, dialog, pageBody, onDismiss) {
     let returnFocusId = null;
     function open(focusTarget, triggerId) {
       returnFocusId = triggerId || document.activeElement?.id || null;
+      dismissDialog = onDismiss;
       pageBody.inert = true;
       scrim.hidden = false;
       dialog.hidden = false;
+      dialog.querySelector('.dialog-body').scrollTop = 0;
       if (focusTarget) {
         focusTarget.focus();
       }
@@ -80,6 +109,7 @@ window.tpOverlays = (() => {
       const wasOpen = !scrim.hidden || !dialog.hidden;
       const focusId = returnFocusId;
       returnFocusId = null;
+      if (dismissDialog === onDismiss) dismissDialog = null;
       scrim.hidden = true;
       dialog.hidden = true;
       pageBody.inert = false;
@@ -94,40 +124,34 @@ window.tpOverlays = (() => {
         }
       }
     }
-    scrim.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && !scrim.hidden) {
-        event.preventDefault();
-        onDismiss();
-      }
-    });
     return { open, close };
   }
 
   document.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape') {
-      return;
+    if (event.key !== 'Escape' || (!activePopover && !dismissDialog)) return;
+    event.preventDefault();
+    if (activePopover) activePopover.close(true);
+    else dismissDialog();
+  }, true);
+
+  function closeOutside(target) {
+    if (activePopover && !activePopover.trigger.contains(target) && !activePopover.panel.contains(target)) {
+      activePopover.close(false);
     }
-    for (const entry of chipMenus) {
-      if (!entry.menu.hidden) {
-        event.preventDefault();
-        entry.close(true);
-      }
-    }
+  }
+  document.addEventListener('focusin', event => closeOutside(event.target));
+  document.addEventListener('focusout', event => {
+    // Replacing a focused menu item also blurs it. Let its render restore focus first.
+    if (activePopover && !event.relatedTarget) queueMicrotask(() => closeOutside(document.activeElement));
   });
-  document.addEventListener('click', (event) => {
-    for (const entry of chipMenus) {
-      if (!entry.menu.hidden && !entry.chip.contains(event.target) && !entry.menu.contains(event.target)) {
-        entry.close(false);
-      }
-    }
-  });
+  document.addEventListener('click', event => closeOutside(event.target));
+  window.addEventListener('blur', () => activePopover?.close(false));
   window.addEventListener('resize', () => {
-    for (const entry of chipMenus) {
-      if (!entry.menu.hidden) {
-        entry.position();
-      }
-    }
+    if (!activePopover) return;
+    activePopover.position();
+    const focused = document.activeElement;
+    if (activePopover.panel.contains(focused)) focused.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
 
-  return { bindChipMenu, bindPanelDialog, closeChipMenus };
+  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus };
 })();

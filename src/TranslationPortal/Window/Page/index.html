@@ -80,7 +80,7 @@
       <span>Capturing</span>
       <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
     </div>
-    <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" tabindex="0" hidden>
+    <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" hidden>
       <section class="banner danger refusal" id="refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></div></section>
       <section class="banner danger refusal" id="incoming-refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></div></section>
       <section class="banner danger refusal" id="listening-missing" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="listening-missing-title"></p><ul class="lacks" id="listening-missing-items"></ul></div></section>
@@ -258,7 +258,7 @@
           </div>
         </div>
       </section>
-      <section class="engines-view" id="engines-view" data-panel="engines-view" aria-labelledby="engines-title" hidden>
+      <section class="engines-view" id="engines-view" data-panel="engines-view" tabindex="-1" aria-labelledby="engines-title" hidden>
         <div class="page">
           <div class="page-head"><h1 id="engines-title">Engines</h1></div>
           <div class="columns engine-columns">
@@ -308,7 +308,7 @@
           <div class="banner"><i class="icon i-info" aria-hidden="true"></i><div class="banner-body"><div class="banner-title">Changing engines</div><p class="banner-text">Applies from the next utterance · Empties Recent conversation. Each engine has its own voices.</p></div></div>
         </div>
       </section>
-      <section class="profiles-view" id="profiles-view" data-panel="profiles-view" aria-labelledby="profiles-title" hidden>
+      <section class="profiles-view" id="profiles-view" data-panel="profiles-view" tabindex="-1" aria-labelledby="profiles-title" hidden>
         <div class="page" id="profiles-page">
           <div class="page-head"><h1 id="profiles-title">Profiles</h1><div class="actions"><button type="button" class="btn" id="clear-incoming-profile" hidden disabled>Use one profile for both</button><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
           <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
@@ -317,19 +317,23 @@
           <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-btn incoming" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
         <div class="scrim" id="profile-editor-scrim" hidden>
-          <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-modal="true" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
+          <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
             <h2 id="profile-editor-title">New profile</h2>
-            <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
-            <div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div>
-            <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
-            <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="counter" id="profile-context-limit"></span></div></div>
+            <div class="dialog-body">
+              <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
+              <div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div>
+              <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
+              <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="counter" id="profile-context-limit"></span></div></div>
+            </div>
             <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
           </form>
         </div>
         <div class="scrim" id="profile-delete-scrim" hidden>
-          <section class="dialog profile-card profile-delete" id="profile-delete" role="dialog" aria-modal="true" aria-labelledby="profile-delete-title" hidden>
+          <section class="dialog profile-card profile-delete" id="profile-delete" role="dialog" aria-labelledby="profile-delete-title" aria-describedby="delete-profile-name" hidden>
             <h2 id="profile-delete-title">Delete profile?</h2>
-            <p id="delete-profile-name"></p>
+            <div class="dialog-body">
+              <p id="delete-profile-name"></p>
+            </div>
             <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-deletion">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-profile-deletion"><i class="icon i-trash" aria-hidden="true"></i>Delete profile</button></div>
           </section>
         </div>
@@ -430,11 +434,14 @@
           </div>
         </div>
         <div class="scrim" id="import-pending-scrim" hidden>
-          <section class="dialog wide import-pending" id="import-pending" role="dialog" aria-modal="true" aria-labelledby="import-pending-title" hidden>
-            <h2 id="import-pending-title"></h2>
-            <p class="dim" id="import-pending-lede">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
-            <ul class="import-differences" id="import-differences"></ul>
-            <p class="dim" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
+          <section class="dialog wide import-pending" id="import-pending" role="dialog" aria-labelledby="import-pending-title" aria-describedby="import-filename" hidden>
+            <h2 id="import-pending-title">Import settings?</h2>
+            <div class="dialog-body">
+              <strong id="import-filename"></strong>
+              <p class="dim" id="import-pending-lede">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
+              <ul class="import-differences" id="import-differences"></ul>
+              <p class="dim" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
+            </div>
             <div class="dialog-actions"><button type="button" class="btn" id="cancel-import">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-import">Replace and import</button></div>
           </section>
         </div>

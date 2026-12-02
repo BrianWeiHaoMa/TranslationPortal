@@ -203,7 +203,7 @@
 
 .rail, .view, .setbacks, .side, .transcript, .transcript-empty,
 [data-panel]:not(.profiles-view, .general-view), .profiles-view > .page, .general-view > .page,
-.voice-list, .dialog, .import-differences { scrollbar-gutter: stable; }
+.voice-list, .dialog-body { scrollbar-gutter: stable; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -396,7 +396,7 @@ a { color: var(--teal); }
   .view-main.has-dock {
     --dock-strip-height: clamp(76px, 34vh, 184px);
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(var(--panel-min, 0px), 1fr) minmax(var(--dock-strip-min, 0px), var(--dock-strip-height));
+    grid-template-rows: minmax(var(--panel-min, 0px), 1fr) minmax(var(--dock-strip-min, var(--dialog-dock-min, 0px)), var(--dock-strip-height));
     gap: 10px;
     min-height: 224px;
   }
@@ -410,12 +410,11 @@ a { color: var(--teal); }
   }
   .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
     --dock-strip-height: clamp(76px, 34%, min(34vh, 184px));
-    /* Keep a field reachable when the test prompt wraps. Both rows can be scrolled into view. */
-    &:has(.headphone-test-status:not([hidden])) {
-      --panel-min: 6rem;
-      scrollbar-gutter: stable;
-      overflow-y: auto;
-    }
+    --dialog-dock-min: 76px;
+    /* On a short monitor, scroll the rows into reach instead of squeezing out the dialog's fields. */
+    --panel-min: 9rem;
+    scrollbar-gutter: stable;
+    overflow-y: auto;
   }
   /* If the controls wrap, grow the test dock by their actual height plus space for readable text. */
   .view-main.has-dock:has(.headphone-test-status:not([hidden])) {
@@ -425,13 +424,22 @@ a { color: var(--teal); }
     contain: size;
     min-height: 2lh;
   }
+  @media (min-width: 600px) and (max-height: 440px) {
+    /* Share the width on short monitors so revealing a translation keeps the dialog controls in view. */
+    .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
+      grid-template-columns: minmax(0, 1fr) minmax(200px, 39%);
+      grid-template-rows: minmax(0, 1fr);
+      min-height: 120px;
+      overflow: hidden;
+      scrollbar-gutter: auto;
+    }
+  }
   @media (max-height: 400px) {
     .view-main.has-dock {
       gap: 6px;
     }
-    .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) {
-      min-height: 0;
-    }
+    .view-main:has([data-panel]:not([hidden]) > .scrim:not([hidden])) { min-height: 120px; }
+    .view-main.has-dock:has([data-panel]:not([hidden]) > .scrim:not([hidden])) { --panel-min: 120px; }
   }
 }
 @media (max-width: 960px) {

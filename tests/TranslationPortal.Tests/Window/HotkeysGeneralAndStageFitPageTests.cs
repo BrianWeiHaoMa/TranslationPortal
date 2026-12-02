@@ -239,14 +239,14 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         var importReplies = app.Sent.Skip(beforeImportReplies).Select(Deliver).ToArray();
 
         // At 800x560 with #live-transcript-dock visible: #general-page is inert, .rail/.status/#live-transcript-dock stay unobstructed,
-        // #import-differences scrolls cleanly inside .dialog.wide, and #confirm-import + #cancel-import are hit-testable inside the viewport.
+        // The comparison scrolls between the fixed title and actions, and both actions are hit-testable inside the viewport.
         var modalOpen = RunAtSize(800, 560, [
             .. app.Sent.Take(beforeImportReplies).Select(Deliver),
             Click("nav-general"),
             FitsWithoutClipping(".theme-choice-card .choice-title"),
             .. importReplies,
             NoHorizontalOverflow(),
-            ScrollableContainerBounded("#import-differences", 300),
+            ScrollableContainerBounded("#import-pending .dialog-body", 300),
             ControlsFit(".rail", ".nav-item"),
             ControlsFit(".status", "button:not(:disabled)"),
             ControlsFit("#import-pending", "button:not(:disabled)"),
@@ -269,7 +269,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         var cancelIntent = Assert.Single(ParsedIntents(escapeRun));
         Assert.Equal(SettingsImportIntents.CancelName, (string?)cancelIntent["name"]);
 
-        // Confirm-import in-flight guard: with #profile-editor open, clicking #confirm-import blocks stale profile edits until view+answer arrive.
+        // Leaving Profiles closes its editor. Returning during a confirmed import cannot reopen it or submit the stale draft.
         var inFlightRun = Run([
             .. app.Sent.Take(beforeImportReplies).Select(Deliver),
             Click("nav-profiles"),
@@ -278,15 +278,18 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             .. importReplies,
             Click("confirm-import"),
             Click("nav-profiles"),
+            Click("edit-profile-0"),
             Click("save-profile"),
         ]);
+        Assert.True(inFlightRun.IsHidden("profile-editor"));
+        Assert.True(inFlightRun.IsDisabled("edit-profile-0"));
         Assert.True(inFlightRun.IsDisabled("save-profile"));
         Assert.DoesNotContain(ParsedIntents(inFlightRun), intent => (string?)intent["name"] == "edit-profile");
 
         // Intervening save while import is waiting ends the pending import and shows the host's notice with .is-error.
         Assert.True(app.Settings.SetRecentConversationLength(4).IsSaved);
         app.Settle();
-        var intervening = Run([.. app.Sent.Select(Deliver), Click("nav-general")]);
+        var intervening = Run([Click("nav-general"), .. app.Sent.Select(Deliver)]);
         Assert.True(intervening.IsHidden("import-pending"));
         Assert.True(intervening.IsHidden("import-pending-scrim"));
         Assert.False(HasAttribute(intervening.Dom, "general-page", "inert"));
@@ -299,13 +302,13 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             Assert.True(settings.CreateProfile("Existing Profile", Language.Japanese, Language.English, "Old context").IsSaved);
             Assert.True(settings.SetRecentConversationLength(4).IsSaved);
         });
-        var unchangedAsk = Run([.. app.Sent.Select(Deliver), Click("nav-general"), Click("import-settings")]);
+        var unchangedAsk = Run([Click("nav-general"), .. app.Sent.Select(Deliver), Click("import-settings")]);
         var unchangedRead = Assert.Single(ParsedIntents(unchangedAsk));
         var beforeUnchangedRead = app.Sent.Count;
         unchangedRead["id"] = 60;
         app.PageSays(unchangedRead.ToJsonString());
         app.Settle();
-        var confirmUnchangedAsk = Run([.. app.Sent.Select(Deliver), Click("nav-general"), Click("confirm-import")]);
+        var confirmUnchangedAsk = Run([Click("nav-general"), .. app.Sent.Select(Deliver), Click("confirm-import")]);
         var confirmUnchangedIntent = Assert.Single(ParsedIntents(confirmUnchangedAsk));
         var pageConfirmId = (long)confirmUnchangedIntent["id"]!;
         var beforeUnchangedConfirm = app.Sent.Count;
@@ -318,7 +321,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             reply["id"] = pageConfirmId;
         }
 
-        var unlocked = Run([.. app.Sent.Take(beforeUnchangedConfirm).Select(Deliver), Click("nav-general"), Click("confirm-import"), .. confirmReplies.Select(m => Deliver(m.ToJsonString())), Click("nav-profiles")]);
+        var unlocked = Run([Click("nav-general"), .. app.Sent.Take(beforeUnchangedConfirm).Select(Deliver), Click("confirm-import"), Click("nav-profiles"), .. confirmReplies.Select(m => Deliver(m.ToJsonString()))]);
         Assert.False(unlocked.IsDisabled("new-profile"));
         Assert.True(beforeUnchangedRead > 0);
     }

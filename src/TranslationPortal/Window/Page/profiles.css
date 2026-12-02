@@ -56,16 +56,7 @@
   border-color: transparent;
   border-style: solid;
 }
-.profile-editor,
-.profile-delete {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-.profile-editor h2,
-.profile-delete h2 {
-  overflow-wrap: anywhere;
-}
+.profile-editor .dialog-body { gap: 14px; }
 .profile-editor .field + .field {
   margin-top: 0;
 }
@@ -77,11 +68,6 @@
 }
 .profile-editor .textarea {
   min-height: 96px;
-}
-.profile-editor .dialog-actions,
-.profile-delete .dialog-actions {
-  margin-top: 6px;
-  flex-wrap: wrap;
 }
 .profile-delete p {
   margin: 0;
