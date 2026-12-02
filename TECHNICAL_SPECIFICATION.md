@@ -16,7 +16,7 @@ One main process runs the audio threads, the one thread that owns the product's 
 - **Window.** One WebView2 control on the Evergreen runtime (S9). The interface is HTML, CSS, and JavaScript files in the app folder, written with no JavaScript build step and no package manager.
 - **Audio.** WASAPI in shared mode through NAudio 3, which includes process loopback capture.
 - **Local inference.** whisper.cpp through Whisper.net and llama.cpp through LLamaSharp 0.30 or later (its llama.cpp loads the translation model), each shipped as its CPU build and its CUDA 12 build, with NVIDIA's CUDA 12 runtime libraries (`cudart`, `cublas`, `cublasLt`) and Microsoft's C++ runtime in the app folder. ONNX Runtime's CPU build runs the speech detector (Silero VAD) and the voice model (Kokoro, with MisakiSharp's text front ends).
-- **Storage.** Plain files under `%LOCALAPPDATA%\TranslationPortal\`: `settings.json`, the cloud key file, the `models` folder, and WebView2's own data folder. No database, and no registry values but the Windows Error Reporting exclusion (S13).
+- **Storage.** Plain files under `%LOCALAPPDATA%\TranslationPortal\`: `settings.json`, the window-placement file, the cloud key file, the `models` folder, and WebView2's own data folder. No database, and no registry values but the Windows Error Reporting exclusion (S13).
 - **Packaging.** The published folder; how it reaches a PC is T4.
 
 ## Composition
@@ -64,7 +64,7 @@ Owns `settings.json`, one document holding everything G23 covers and nothing els
 
 ### Window
 
-Owns the WebView2 control. The page sends intents, each a name with arguments, answered as accepted or refused with a reason. The host sends the whole view state whenever it changes, transcript entries whole by number and revision (a later revision of the same number replaces the earlier), and the microphone level; the page acknowledges each entry by its number and revision. The host defines every message's shape. The page shows only what it was sent, keeps nothing between runs, and loads only files from the app folder.
+Owns the WebView2 control. The page sends intents, each a name with arguments, answered as accepted or refused with a reason. The host sends the whole view state whenever it changes, transcript entries whole by number and revision (a later revision of the same number replaces the earlier), and the microphone level; the page acknowledges each entry by its number and revision. The host defines every message's shape. The page shows only what it was sent, keeps nothing between runs, and loads only files from the app folder. Window also owns the window-placement file.
 
 ## State
 
@@ -72,6 +72,7 @@ Owns the WebView2 control. The page sends intents, each a name with arguments, a
 - **Export and import.** The document carries the version of the build that wrote it. An export file is the document's UTF-8 JSON text, one line feed, and the lowercase hexadecimal SHA-256 of every byte before that line feed. Import refuses a file whose hash does not match or whose version is greater than the build's, and upgrades an older one as it reads. Settings reads and checks the file once, hands Window that document to show against the current one, and on confirmation replaces `settings.json` with exactly that document by the same move. Directions takes it as one new document and then acts as G16, G21, and G24 say for what differs.
 - **Models.** The local engine is ready exactly when every file the manifest names is present under its final name. A download writes under a temporary name and renames the file once its SHA-256 matches, so a cancelled or killed download leaves the engine not ready. Removing the models ends the engine host and deletes the files.
 - **Cloud key.** The key file is replaced the way `settings.json` is and deleted when the user removes the key; a replacement file a kill left beside it is deleted at the next start.
+- **Window placement.** The window-placement file holds the main window's size and place on this PC, and no export holds it. At start Window restores them only when they fit the current monitors.
 - **Everything else** (modes, utterances, the transcript, the recent conversation, captured sound) lives only in memory. When the main process dies, Windows ends the engine host (S5), the virtual microphone carries nothing, the call app plays on untouched, and the next run starts with both directions off.
 
 ## How the guarantees hold
