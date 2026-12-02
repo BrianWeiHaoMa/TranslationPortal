@@ -8,6 +8,7 @@
   min-height: 0;
   padding: 20px 28px;
 }
+.page > * { flex-shrink: 0; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .page-head .lede { margin-top: 4px; color: var(--text-2); max-width: 680px; }
@@ -386,7 +387,7 @@
 .level .bar::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--v); border-radius: 3px; background: var(--green); }
 
 /* Lists with rows */
-.list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+.list { flex-shrink: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
 .list-row { display: flex; align-items: center; gap: 14px; padding: 12px 18px; border-top: 1px solid var(--border); }
 .list-row:first-child { border-top: 0; }
 .list-row.is-selected { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--teal); }

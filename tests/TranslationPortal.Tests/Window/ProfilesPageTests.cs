@@ -1,7 +1,10 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -124,25 +127,33 @@ public sealed class ProfilesPageTests
         Assert.True(app.Settings.SelectProfile(p1).IsSaved);
         app.PageLoaded();
 
-        // Initially one shared profile: header shows P1 and clear button is hidden.
+        // Initially one shared profile: header shows P1, clear button is hidden, ghost selection buttons and Use for Incoming are absent.
         var shared = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
         Assert.Equal("Apex – Japanese", shared.TextOf("active-profile"));
         Assert.True(shared.IsHidden("clear-incoming-profile"));
+        Assert.False(shared.Has("select-profile-0"));
+        Assert.False(shared.Has("select-incoming-profile-0"));
+        Assert.False(shared.Has("select-incoming-profile-1"));
+        Assert.True(shared.Has("select-profile-1"));
+        Assert.False(shared.IsDisabled("separate-incoming-toggle"));
 
-        // Click "Use for incoming" on the second profile.
-        var choosing = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("select-incoming-profile-1"));
+        // Turn on separate-profile mode, then click "Use for Incoming" on the second profile.
+        var choosing = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("separate-incoming-toggle"), Click("select-incoming-profile-1"));
         var selectIntent = Assert.Single(Posts(choosing, "intent"));
         Assert.Equal("select-incoming-profile", (string?)selectIntent["name"]);
         Assert.Equal(p2, (string?)selectIntent["arguments"]!["id"]);
         app.PageSays(selectIntent.ToJsonString());
         app.Settle();
 
-        // Header shows both outgoing and incoming profiles; clear button is visible and enabled.
+        // Header shows both outgoing and incoming profiles; clear button is visible and enabled; no disabled ghost buttons remain.
         var separate = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
         Assert.Contains("Apex – Japanese", separate.TextOf("active-profile"), StringComparison.Ordinal);
         Assert.Contains("Study – Mandarin", separate.TextOf("active-profile"), StringComparison.Ordinal);
         Assert.False(separate.IsHidden("clear-incoming-profile"));
-        Assert.True(separate.IsDisabled("select-incoming-profile-1"));
+        Assert.False(separate.Has("select-profile-0"));
+        Assert.False(separate.Has("select-incoming-profile-0"));
+        Assert.False(separate.Has("select-incoming-profile-1"));
+        Assert.True(separate.Has("select-profile-1"));
 
         // Click "Use one profile for both" to return to one shared profile.
         var clearing = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("clear-incoming-profile"));
@@ -156,7 +167,233 @@ public sealed class ProfilesPageTests
         var backToShared = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
         Assert.Equal("Apex – Japanese", backToShared.TextOf("active-profile"));
         Assert.True(backToShared.IsHidden("clear-incoming-profile"));
+        Assert.False(backToShared.Has("select-incoming-profile-1"));
         Assert.Null(app.Settings.Current.IncomingProfileId);
+    }
+
+    [Theory]
+    [InlineData(800, 580, false)]
+    [InlineData(800, 580, true)]
+    [InlineData(1280, 800, false)]
+    [InlineData(1280, 800, true)]
+    public void Twelve_profiles_scroll_without_clipping_and_rows_keep_readable_main_width_idle_and_docked(
+        int width, int height, bool docked)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        var firstId = app.Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "Casual Japanese callouts.").ProfileId!;
+        for (var i = 1; i < 12; i++)
+        {
+            Assert.True(app.Settings.CreateProfile($"Profile {i:D2} – Team Practice", Language.MandarinChinese, Language.English, "Keep callouts concise.").IsSaved);
+        }
+
+        Assert.True(app.Settings.SelectProfile(firstId).IsSaved);
+        app.PageLoaded();
+
+        string? entry = null;
+        if (docked)
+        {
+            app.Tap(KeyboardKey.F9);
+            app.Hold();
+            app.Steps.EndRecognize("テスト");
+            app.Steps.EndTranslate("Docked live transcript");
+            app.Steps.EndSynthesize();
+            app.Settle();
+            entry = app.EntriesSent.Last().ToJsonString();
+        }
+
+        var steps = new List<PageStep>
+        {
+            Deliver(app.View.ToJsonString()),
+            Click(OpenProfiles),
+        };
+        if (entry is not null)
+        {
+            steps.Add(Deliver(entry));
+        }
+
+        steps.AddRange([
+            NoHorizontalOverflow(),
+            ReadStyle("#profile-list .list-row:nth-child(1) .main", "width"),
+            ReadStyle("#profile-list .list-row:nth-child(2) .main", "width"),
+            Click("separate-incoming-toggle"),
+            NoHorizontalOverflow(),
+            ScrollableContainerBounded("#profiles-page", height),
+            Reveal("select-profile-11"),
+            Reveal("select-incoming-profile-11"),
+            Reveal("edit-profile-11"),
+            Reveal("duplicate-profile-11"),
+            Reveal("delete-profile-11"),
+            Reveal("separate-incoming-toggle"),
+            Reveal("edit-profile-0"),
+            Reveal("delete-profile-0"),
+            ReadStyle("#profile-list .list-row:nth-child(12) .main", "width"),
+        ]);
+
+        var run = RunAtCssViewport(width, height, [.. steps]);
+        Assert.Equal(docked, !run.IsHidden("live-transcript-dock"));
+        Assert.True(ParsePixels(run.Styles["#profile-list .list-row:nth-child(1) .main width"]) >= 200.0);
+        Assert.True(ParsePixels(run.Styles["#profile-list .list-row:nth-child(2) .main width"]) >= 200.0);
+        Assert.True(ParsePixels(run.Styles["#profile-list .list-row:nth-child(12) .main width"]) >= 200.0);
+    }
+
+    [Fact]
+    public void Separate_incoming_mode_gates_eligibility_activates_from_toggle_or_menu_and_resets_when_incoming_profile_clears()
+    {
+        using var app = new AppRig();
+        var p1 = app.Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(p1).IsSaved);
+        app.PageLoaded();
+
+        // With 1 profile, separate-profile controls are disabled and Use for Incoming is absent.
+        var oneProfile = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("profile-chip"));
+        Assert.True(oneProfile.IsDisabled("separate-incoming-toggle"));
+        Assert.True(oneProfile.IsDisabled("profile-menu-separate"));
+        Assert.False(oneProfile.Has("select-incoming-profile-0"));
+
+        // With 3 profiles, activating separate mode from the header profile menu opens Profiles and reveals Use for Incoming only on non-outgoing rows.
+        var p2 = app.Settings.CreateProfile("Study – Mandarin", Language.MandarinChinese, Language.English, "").ProfileId!;
+        var p3 = app.Settings.CreateProfile("Work – English", Language.English, Language.Japanese, "").ProfileId!;
+        app.Settle();
+        var threeSharedView = app.View.ToJsonString();
+
+        var viaMenu = Run(Deliver(threeSharedView), Click("profile-chip"), Click("profile-menu-separate"), Click("profile-chip"));
+        Assert.True(viaMenu.IsShown("profiles-view"));
+        Assert.False(viaMenu.IsDisabled("separate-incoming-toggle"));
+        Assert.Contains("id=\"separate-incoming-toggle\" role=\"switch\" aria-checked=\"true\"", viaMenu.Dom, StringComparison.Ordinal);
+        Assert.Contains("id=\"profile-menu-separate\" role=\"menuitemcheckbox\" aria-checked=\"true\"", viaMenu.Dom, StringComparison.Ordinal);
+        Assert.False(viaMenu.Has("select-incoming-profile-0"));
+        Assert.True(viaMenu.Has("select-incoming-profile-1"));
+        Assert.True(viaMenu.Has("select-incoming-profile-2"));
+
+        // Toggling off before picking an incoming profile hides Use for Incoming again.
+        var toggledOff = Run(Deliver(threeSharedView), Click(OpenProfiles), Click("separate-incoming-toggle"), Click("separate-incoming-toggle"));
+        Assert.Contains("id=\"separate-incoming-toggle\" role=\"switch\" aria-checked=\"false\"", toggledOff.Dom, StringComparison.Ordinal);
+        Assert.False(toggledOff.Has("select-incoming-profile-1"));
+
+        // Select p2 for Incoming, then delete p2 while 2 profiles (p1 and p3) remain: separate mode resets cleanly.
+        Assert.True(app.Settings.SelectIncomingProfile(p2).IsSaved);
+        app.Settle();
+        var withIncomingView = app.View.ToJsonString();
+
+        Assert.True(app.Settings.DeleteProfile(p2).IsSaved);
+        app.Settle();
+        Assert.Null(app.Settings.Current.IncomingProfileId);
+        Assert.Equal([p1, p3], app.Settings.Current.Profiles.Select(p => p.Id));
+        var afterDeleteView = app.View.ToJsonString();
+
+        var afterDelete = Run(
+            Deliver(threeSharedView),
+            Click(OpenProfiles),
+            Click("separate-incoming-toggle"),
+            Deliver(withIncomingView),
+            Deliver(afterDeleteView));
+        Assert.True(afterDelete.IsHidden("clear-incoming-profile"));
+        Assert.Contains("id=\"separate-incoming-toggle\" role=\"switch\" aria-checked=\"false\"", afterDelete.Dom, StringComparison.Ordinal);
+        Assert.False(afterDelete.Has("select-incoming-profile-0"));
+        Assert.False(afterDelete.Has("select-incoming-profile-1"));
+
+        // Replacing settings via a real import resets separate mode even when the switch was armed without a saved incoming profile.
+        using var exportScratch = new ScratchFolder();
+        var exportedPath = Path.Combine(exportScratch.Path, "profiles-import.tpsettings");
+        var sourceStore = SettingsStore.Open(Path.Combine(exportScratch.Path, "source"));
+        var imported1 = sourceStore.CreateProfile("Imported A", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(sourceStore.CreateProfile("Imported B", Language.MandarinChinese, Language.English, "").IsSaved);
+        Assert.True(sourceStore.SelectProfile(imported1).IsSaved);
+        Assert.True(sourceStore.Export(exportedPath).IsSaved);
+        app.FileNaming.NamedFileToRead = exportedPath;
+
+        var startImport = Run(
+            Deliver(threeSharedView),
+            Click(OpenProfiles),
+            Click("separate-incoming-toggle"),
+            Click("nav-general"),
+            Click("import-settings"));
+        app.PageSays(Assert.Single(Posts(startImport, "intent")).ToJsonString());
+        app.Settle();
+
+        var confirmImport = Run([
+            Deliver(threeSharedView),
+            Click(OpenProfiles),
+            Click("separate-incoming-toggle"),
+            Click("nav-general"),
+            .. app.Sent.Select(Deliver),
+            Click("confirm-import"),
+        ]);
+        var confirmIntent = Assert.Single(Posts(confirmImport, "intent"));
+        confirmIntent["id"] = 2;
+        app.PageSays(confirmIntent.ToJsonString());
+        app.Settle();
+
+        var afterImport = Run([
+            Deliver(threeSharedView),
+            Click(OpenProfiles),
+            Click("separate-incoming-toggle"),
+            Click("nav-general"),
+            .. app.Sent.Select(Deliver),
+            Click(OpenProfiles),
+        ]);
+        Assert.True(afterImport.IsHidden("clear-incoming-profile"));
+        Assert.Contains("id=\"separate-incoming-toggle\" role=\"switch\" aria-checked=\"false\"", afterImport.Dom, StringComparison.Ordinal);
+        Assert.False(afterImport.Has("select-incoming-profile-0"));
+        Assert.False(afterImport.Has("select-incoming-profile-1"));
+    }
+
+    [Fact]
+    public void Selected_rows_omit_ghost_selection_buttons_and_preserve_keyboard_focus_on_selection()
+    {
+        using var app = new AppRig();
+        var p1 = app.Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "").ProfileId!;
+        var p2 = app.Settings.CreateProfile("Study – Mandarin", Language.MandarinChinese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(p1).IsSaved);
+        app.PageLoaded();
+        var initialView = app.View.ToJsonString();
+
+        Assert.True(app.Settings.SelectProfile(p2).IsSaved);
+        app.Settle();
+        var p2SelectedView = app.View.ToJsonString();
+
+        var selectOutgoing = Run(
+            Deliver(initialView),
+            Click(OpenProfiles),
+            PressKey("select-profile-1", "Enter"),
+            Deliver(p2SelectedView),
+            Deliver("""{"type":"answer","id":1,"accepted":true}"""));
+        Assert.False(selectOutgoing.Has("select-profile-1"));
+        Assert.True(selectOutgoing.Has("select-profile-0"));
+        Assert.Equal("edit-profile-1", selectOutgoing.FocusedId);
+
+        // Moving focus elsewhere while a selection save is pending is respected when the answer arrives.
+        var focusMovedAway = Run(
+            Deliver(initialView),
+            Click(OpenProfiles),
+            PressKey("select-profile-1", "Enter"),
+            FocusId("profile-chip"),
+            Deliver(p2SelectedView),
+            Deliver("""{"type":"answer","id":1,"accepted":true}"""));
+        Assert.Equal("profile-chip", focusMovedAway.FocusedId);
+
+        Assert.True(app.Settings.SelectIncomingProfile(p1).IsSaved);
+        app.Settle();
+        var p1IncomingView = app.View.ToJsonString();
+
+        var selectIncoming = Run(
+            Deliver(p2SelectedView),
+            Click(OpenProfiles),
+            Click("separate-incoming-toggle"),
+            PressKey("select-incoming-profile-0", "Enter"),
+            Deliver(p1IncomingView),
+            Deliver("""{"type":"answer","id":1,"accepted":true}"""));
+        Assert.False(selectIncoming.Has("select-incoming-profile-0"));
+        Assert.False(selectIncoming.Has("select-profile-1"));
+        Assert.True(selectIncoming.Has("select-profile-0"));
+        Assert.Equal("select-profile-0", selectIncoming.FocusedId);
+    }
+
+    private static double ParsePixels(string cssValue)
+    {
+        Assert.EndsWith("px", cssValue, StringComparison.Ordinal);
+        return double.Parse(cssValue[..^2], CultureInfo.InvariantCulture);
     }
 
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>

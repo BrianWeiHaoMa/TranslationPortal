@@ -271,7 +271,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Needs:** a signed-in desktop with headphones, a microphone, VB-CABLE, a ready engine, a running call app in a call with an English-speaking friend, and the call app chosen in **Incoming** and set to record `CABLE Output`.
 - **Do:**
   1. In **Profiles**, select a Japanese-to-English profile (user's language Japanese, call's language English) with context `Refer to the team lead as Alpha.`
-  2. Create a second profile with user's language Mandarin Chinese, call's language English, and context `Always translate "squad" as 小队.` Select **Use for incoming** on it so it governs the incoming direction.
+  2. Create a second profile with user's language Mandarin Chinese, call's language English, and context `Always translate "squad" as 小队.` Turn on **Use a separate profile for Incoming**, then select **Use for Incoming** on the second profile so it governs the incoming direction.
   3. Turn **Outgoing** to **Translating** and **Incoming** to **On**. Speak a Japanese sentence naming the team lead to the call (holding your push-to-talk hotkey, or speaking in Open mic), and have the friend say an English sentence containing "squad".
   4. In **Profiles**, select **Use one profile for both** so the separate incoming profile is cleared. Have the friend say another English sentence.
 - **Pass:** in step 3 the header shows both profile names (and the profile cards show their language pairs), your Japanese is voiced to the far end in English under the first profile's context ("Alpha"), and the friend's English is voiced in your headphones in Mandarin Chinese under the second profile's context ("小队"). In step 4 the friend's English is voiced in Japanese under the shared profile.

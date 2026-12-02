@@ -6,6 +6,7 @@ function makeProfilesView(postIntent) {
   const statusLabel = document.getElementById('profile-status-label');
   const profileChip = document.getElementById('profile-chip');
   const profileMenu = document.getElementById('profile-menu');
+  const profilesView = document.getElementById('profiles-view');
   const profilesPage = document.getElementById('profiles-page');
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
@@ -39,6 +40,7 @@ function makeProfilesView(postIntent) {
   let editing = null;
   let deleting = null;
   let separateModeRequested = false;
+  let pendingRowFocus = null;
 
   const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, profilesPage, () => {
     if (pending === null) {
@@ -53,6 +55,30 @@ function makeProfilesView(postIntent) {
 
   function isImportLocked() {
     return Boolean(window.tpShell && window.tpShell.isImportInFlight());
+  }
+
+  function canUseSeparate(items, incoming) {
+    return Boolean(incoming) || items.length >= 2;
+  }
+
+  function toggleSeparateMode(fromMenu) {
+    if (!state) {
+      return;
+    }
+    const incoming = state.items.find((profile) => profile.id === state.incomingId);
+    if (incoming) {
+      separateModeRequested = false;
+      ask('clear-incoming-profile', {});
+    } else if (separateModeRequested) {
+      separateModeRequested = false;
+      showList();
+    } else if (state.items.length >= 2) {
+      separateModeRequested = true;
+      showList();
+      if (fromMenu) {
+        window.tpShell.openView('profiles-view');
+      }
+    }
   }
 
   function langCode(id) {
@@ -178,19 +204,16 @@ function makeProfilesView(postIntent) {
 
     const rule1 = document.createElement('div');
     rule1.className = 'menu-rule';
+    const separateActive = Boolean(incoming) || separateModeRequested;
     const dot = document.createElement('span');
-    dot.className = 'menu-switch-dot' + (incoming ? ' is-on' : '');
-    box.append(rule1, menuButton('profile-menu-separate', '', 'Separate profile for incoming', dot, false, busy || items.length === 0, () => {
+    dot.className = 'menu-switch-dot' + (separateActive ? ' is-on' : '');
+    const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for incoming', dot, false, busy || !canUseSeparate(items, incoming), () => {
       menuControl.close(false);
-      if (incoming) {
-        separateModeRequested = false;
-        ask('clear-incoming-profile', {});
-      } else {
-        separateModeRequested = true;
-        showList();
-        window.tpShell.openView('profiles-view');
-      }
-    }));
+      toggleSeparateMode(true);
+    });
+    separateBtn.setAttribute('role', 'menuitemcheckbox');
+    separateBtn.setAttribute('aria-checked', String(separateActive));
+    box.append(rule1, separateBtn);
 
     const rule2 = document.createElement('div');
     rule2.className = 'menu-rule';
@@ -240,6 +263,7 @@ function makeProfilesView(postIntent) {
     const isIncoming = profile === incoming;
     const row = document.createElement('li');
     row.className = 'list-row' + (isOutgoing ? ' is-selected' : '') + (isIncoming ? ' is-incoming' : '');
+    row.dataset.profileId = profile.id;
     const main = document.createElement('div');
     main.className = 'main';
     const titleRow = document.createElement('div');
@@ -281,13 +305,21 @@ function makeProfilesView(postIntent) {
 
     const actions = document.createElement('div');
     actions.className = 'end';
-    const outgoingLabel = separateActive ? (isOutgoing ? 'Outgoing' : 'Use for Outgoing') : (isOutgoing ? 'Selected' : 'Select');
-    const incomingLabel = isIncoming ? 'Incoming' : 'Use for Incoming';
+    if (!isOutgoing) {
+      const outgoingId = 'select-profile-' + index;
+      actions.append(action(outgoingId, separateActive ? 'Use for Outgoing' : 'Select', '', '', profile, () => {
+        pendingRowFocus = { profileId: profile.id, buttonId: outgoingId };
+        ask('select-profile', { id: profile.id });
+      }, busy));
+    }
+    if (separateActive && !isIncoming && !isOutgoing) {
+      const incomingId = 'select-incoming-profile-' + index;
+      actions.append(action(incomingId, 'Use for Incoming', '', '', profile, () => {
+        pendingRowFocus = { profileId: profile.id, buttonId: incomingId };
+        ask('select-incoming-profile', { id: profile.id });
+      }, busy));
+    }
     actions.append(
-      action('select-profile-' + index, outgoingLabel, '', isOutgoing ? 'btn-ghost' : '', profile,
-        () => ask('select-profile', { id: profile.id }), busy || isOutgoing),
-      action('select-incoming-profile-' + index, incomingLabel, '', separateActive && !isIncoming ? '' : 'btn-ghost', profile,
-        () => ask('select-incoming-profile', { id: profile.id }), busy || isIncoming || (!incoming && isOutgoing)),
       action('edit-profile-' + index, 'Edit', 'i-edit', '', profile, () => openEditor(profile, 'edit-profile-' + index), busy || !hasCatalogue),
       action('duplicate-profile-' + index, 'Duplicate', 'i-duplicate', '', profile, () => openDuplicate(profile, 'duplicate-profile-' + index), busy || !hasCatalogue),
       action('delete-profile-' + index, 'Delete', 'i-trash', 'btn-ghost btn-icon', profile, () => confirmProfile(profile, 'delete-profile-' + index), busy, true),
@@ -312,21 +344,44 @@ function makeProfilesView(postIntent) {
     const separateActive = Boolean(incoming) || separateModeRequested;
     clearIncoming.hidden = !incoming;
     clearIncoming.disabled = busy || !incoming;
-    separateToggle.disabled = busy || state.items.length === 0;
+    separateToggle.disabled = busy || !canUseSeparate(state.items, incoming);
     separateToggle.setAttribute('aria-checked', String(separateActive));
     renderProfileHeader(selected, incoming);
+
+    const activeEl = document.activeElement;
+    const liveFocus = activeEl && list.contains(activeEl)
+      ? { profileId: activeEl.closest('.list-row')?.dataset.profileId ?? null, buttonId: activeEl.id || '' }
+      : null;
 
     const rows = document.createDocumentFragment();
     for (const [index, profile] of state.items.entries()) {
       rows.append(buildProfileRow(profile, index, selected, incoming, separateActive, busy, hasCatalogue));
     }
     list.replaceChildren(rows);
+
+    const focusAway = activeEl && activeEl !== document.body && !list.contains(activeEl);
+    if (!busy && pendingRowFocus && focusAway) {
+      pendingRowFocus = null;
+    }
+    const focusTarget = !busy && !profilesView.hidden && !focusAway ? (pendingRowFocus || liveFocus) : null;
+    if (focusTarget) {
+      pendingRowFocus = null;
+      const preferred = focusTarget.buttonId ? document.getElementById(focusTarget.buttonId) : null;
+      const rowEl = focusTarget.profileId
+        ? Array.from(list.children).find((item) => item.dataset.profileId === focusTarget.profileId)
+        : null;
+      const nextFocus = preferred && list.contains(preferred) && !preferred.disabled
+        ? preferred
+        : rowEl?.querySelector('.end button:not(:disabled)') ?? null;
+      nextFocus?.focus();
+    }
     if (!profileMenu.hidden) {
       renderProfileMenu();
     }
   }
 
   function openEditor(profile, triggerId) {
+    pendingRowFocus = null;
     if (!deletion.hidden) {
       closeForms(false);
     }
@@ -350,6 +405,7 @@ function makeProfilesView(postIntent) {
   }
 
   function openDuplicate(profile, triggerId) {
+    pendingRowFocus = null;
     if (!deletion.hidden) {
       closeForms(false);
     }
@@ -366,6 +422,7 @@ function makeProfilesView(postIntent) {
   }
 
   function confirmProfile(profile, triggerId) {
+    pendingRowFocus = null;
     if (!editor.hidden) {
       closeForms(false);
     }
@@ -399,16 +456,7 @@ function makeProfilesView(postIntent) {
     separateModeRequested = false;
     ask('clear-incoming-profile', {});
   });
-  separateToggle.addEventListener('click', () => {
-    const hasIncoming = Boolean(state?.incomingId);
-    if (hasIncoming) {
-      separateModeRequested = false;
-      ask('clear-incoming-profile', {});
-    } else {
-      separateModeRequested = !separateModeRequested;
-      showList();
-    }
-  });
+  separateToggle.addEventListener('click', () => toggleSeparateMode(false));
   add.addEventListener('click', () => openEditor(null, 'new-profile'));
   for (const input of [name, context, userLanguage, callLanguage]) {
     input.addEventListener('input', updateEditor);
@@ -442,13 +490,15 @@ function makeProfilesView(postIntent) {
 
   return {
     show(view) {
+      const prevIncomingId = state?.incomingId ?? null;
       state = view.profiles;
       const key = JSON.stringify(state);
       if (stateKey === key) {
         return;
       }
       stateKey = key;
-      if (!state.incomingId && state.items.length < 2) {
+      const hasIncoming = Boolean(state.items.find((profile) => profile.id === state.incomingId));
+      if (hasIncoming || prevIncomingId || state.items.length < 2) {
         separateModeRequested = false;
       }
       // Invalidate both edit and delete dialogs whenever the target profile was removed or modified (e.g. by an import).
@@ -468,6 +518,9 @@ function makeProfilesView(postIntent) {
       updateEditor();
     },
     syncImportLock() {
+      if (isImportLocked()) {
+        separateModeRequested = false;
+      }
       showList();
       updateEditor();
     },

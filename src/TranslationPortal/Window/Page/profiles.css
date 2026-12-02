@@ -25,6 +25,9 @@
 .profile-list .list-row {
   flex-wrap: wrap;
 }
+.profile-list .list-row .main {
+  flex: 1 1 220px;
+}
 .profile-list .list-row.is-incoming:not(.is-selected) {
   background: var(--surface-2);
   box-shadow: inset 3px 0 0 var(--violet);
