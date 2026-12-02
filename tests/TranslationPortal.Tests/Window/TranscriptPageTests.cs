@@ -106,7 +106,8 @@ public sealed class TranscriptPageTests
         Assert.Equal(capturingOnOutgoing ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5], page.RowNumbers());
         if (withNotices)
         {
-            Assert.True(page.IsShown("own-voice"));
+            Assert.True(page.IsShown("outgoing-now"));
+            Assert.Contains("your own voice", page.TextOf("outgoing-now"), StringComparison.Ordinal);
             Assert.True(page.IsShown("key-feedback"));
             Assert.True(page.IsShown("save-feedback"));
         }

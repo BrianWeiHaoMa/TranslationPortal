@@ -68,6 +68,9 @@ public static class HeadlessPage
     public static PageStep ReadStyle(string selector, string property) =>
         new("read-style", JsonSerializer.Serialize(new[] { selector, property }));
 
+    /// <summary>Checks the current DOM with the viewport run's inspectPage(expected) function.</summary>
+    internal static PageStep Inspect<T>(T expected) => new("inspect", JsonSerializer.Serialize(expected));
+
     /// <summary>From here on the stand-in clipboard refuses every write, as Windows can.</summary>
     public static PageStep RefuseClipboard() => new("refuse-clipboard", "");
 
@@ -79,10 +82,13 @@ public static class HeadlessPage
     /// Runs at an exact CSS-pixel viewport by compensating for headless Edge's outer window chrome at scale 1 and
     /// asserting that the measured <c>window.innerWidth</c> and <c>window.innerHeight</c> match.
     /// </summary>
-    public static PageRun RunAtCssViewport(int width, int height, params PageStep[] steps)
+    public static PageRun RunAtCssViewport(int width, int height, params PageStep[] steps) =>
+        RunAtCssViewport(width, height, steps, "");
+
+    internal static PageRun RunAtCssViewport(int width, int height, PageStep[] steps, string inspectionScript)
     {
         var (deltaWidth, deltaHeight) = HeadlessChromeDelta.Value;
-        var run = Run((width + deltaWidth, height + deltaHeight), null, steps, forceScaleOne: true);
+        var run = Run((width + deltaWidth, height + deltaHeight), null, steps, forceScaleOne: true, inspectionScript: inspectionScript);
         Assert.Equal(width, run.ViewportWidth);
         Assert.Equal(height, run.ViewportHeight);
         return run;
@@ -91,7 +97,7 @@ public static class HeadlessPage
     /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
     public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
 
-    internal static string PreparePageFolder(string destination, PageStep[] steps, bool appendReportElements = true)
+    internal static string PreparePageFolder(string destination, PageStep[] steps, bool appendReportElements = true, string inspectionScript = "")
     {
         Directory.CreateDirectory(destination);
         foreach (var file in Directory.EnumerateFiles(PageFolder))
@@ -108,15 +114,35 @@ public static class HeadlessPage
         File.WriteAllText(Path.Combine(destination, "host-stand-in.js"), HostStandIn);
         File.WriteAllText(
             Path.Combine(destination, "steps.js"),
-            $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\nconst appendReport = {(appendReportElements ? "true" : "false")};\n{HeadlessPageInspection.HandlerScript}\n{TakeSteps}");
+            $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\nconst appendReport = {(appendReportElements ? "true" : "false")};\n{HeadlessPageInspection.HandlerScript}\n{inspectionScript}\n{TakeSteps}");
         return indexPath;
     }
 
-    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false)
+    // A frame can match a monitor-clamped WebView even below Edge's minimum outer window width.
+    internal static PageRun RunInFrame(int width, int height, params PageStep[] steps)
+    {
+        var run = Run(null, null, steps, frame: (width, height));
+        Assert.Equal(width, run.ViewportWidth);
+        Assert.Equal(height, run.ViewportHeight);
+        return run;
+    }
+
+    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false, string inspectionScript = "", (int Width, int Height)? frame = null)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
-        var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: true);
+        var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, inspectionScript: inspectionScript);
+        if (frame is { } viewport)
+        {
+            var folder = Path.GetDirectoryName(indexPath)!;
+            File.AppendAllText(Path.Combine(folder, "steps.js"), "\nparent.postMessage(document.documentElement.outerHTML, '*');");
+            indexPath = Path.Combine(folder, "frame.html");
+            File.WriteAllText(indexPath, $$"""
+                <!doctype html><meta charset="utf-8"><template id="result"></template>
+                <script>onmessage = event => document.getElementById('result').innerHTML = event.data;</script>
+                <iframe src="index.html" width="{{viewport.Width}}" height="{{viewport.Height}}" style="border:0"></iframe>
+                """);
+        }
 
         var dom = DumpDom(indexPath, Path.Combine(scratch.Path, "profile"), size, systemDark, forceScaleOne);
         var stepError = Regex.Match(dom, "<pre id=\"stand-in-error\">(.*?)</pre>", RegexOptions.Singleline);
@@ -338,6 +364,8 @@ public static class HeadlessPage
               }
             }
             target.dispatchEvent(new KeyboardEvent('keyup', { key, bubbles: true, cancelable: true }));
+          } else if (kind === 'inspect') {
+            inspectPage(JSON.parse(value));
           } else if (kind === 'read-style') {
             const [selector, property] = JSON.parse(value);
             const target = document.querySelector(selector);

@@ -115,7 +115,8 @@ public sealed class GeminiKeyPageTests
 
             var engines = Run([.. rig.Sent.Where(IsNotEntry).Select(Deliver), Click(OpenEngines), Deliver(rig.EntriesSent.Last().ToJsonString())]);
             Assert.True(engines.IsShown("engines-view"));
-            Assert.True(engines.IsShown("own-voice"));
+            Assert.True(engines.IsShown("outgoing-now"));
+            Assert.Contains("your own voice", engines.TextOf("outgoing-now"), StringComparison.Ordinal);
             Assert.True(engines.IsShown("engine-name"));
             Assert.Equal("Local", engines.TextOf("engine-kind"));
             var acknowledgment = Assert.Single(engines.Posted, message => message.Contains("\"acknowledged\"", StringComparison.Ordinal));

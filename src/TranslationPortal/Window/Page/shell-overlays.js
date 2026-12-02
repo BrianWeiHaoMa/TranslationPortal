@@ -16,8 +16,12 @@ window.tpOverlays = (() => {
   function bindChipMenu(chip, menu, onBeforeOpen) {
     function position() {
       const rect = chip.getBoundingClientRect();
-      const width = Math.min(312, Math.max(180, window.innerWidth - 16));
-      const left = Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8));
+      const rail = document.querySelector('.rail').getBoundingClientRect();
+      const header = chip.closest('.status').getBoundingClientRect();
+      const minLeft = header.left < rail.right ? rail.right + 8 : 8;
+      menu.style.maxWidth = Math.max(0, window.innerWidth - minLeft - 8) + 'px';
+      const width = menu.offsetWidth;
+      const left = Math.max(minLeft, Math.min(rect.right - width, window.innerWidth - width - 8));
       const top = Math.min(rect.bottom + 4, window.innerHeight - 120);
       menu.style.left = left + 'px';
       menu.style.top = top + 'px';

@@ -442,8 +442,6 @@
 .banner.danger { background: var(--red-soft); border-color: var(--red-line); }
 .banner.danger > .icon { color: var(--red); }
 .banner.warn > .icon { color: var(--text); }
-.banner.pass { background: var(--amber-soft); border-color: var(--amber-line); }
-.banner.pass > .icon { color: var(--amber); }
 .banner.ok { background: var(--green-soft); border-color: var(--green-line); }
 .banner.ok > .icon { color: var(--green); }
 .banner.info { background: var(--blue-soft); border-color: var(--blue-line); }

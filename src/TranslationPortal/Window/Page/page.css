@@ -242,36 +242,52 @@ a { color: var(--teal); }
 .rail-foot .remedy:empty { display: none; }
 
 /* Persistent status header */
-.status { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 8px; min-height: 68px; padding: 8px 20px; border-bottom: 1px solid var(--border); min-width: 0; }
-.status-group { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; flex: 0 0 auto; max-width: 100%; }
-.status-label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
+.status {
+  --outgoing-width: 264px;
+  --engine-width: 192px;
+  --profile-width: 208px;
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: var(--outgoing-width) minmax(0, 1fr) var(--engine-width) var(--profile-width);
+  align-items: start;
+  align-content: center;
+  gap: 8px;
+  min-height: 68px;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.status-group { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.status-label { height: 18px; display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; font-size: 11px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; color: var(--text-3); white-space: nowrap; }
 .status-label .now { min-width: 0; max-width: 100%; font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
 .status-label .now.is-translating { color: var(--teal); }
 .status-label .now.is-own-voice { color: var(--amber); }
 .status-label .now.is-incoming { color: var(--violet); }
 .status-label .now.is-missing { color: var(--red); }
-.spacer { flex: 1 1 8px; min-width: 0; }
 .segmented { display: inline-flex; gap: 2px; padding: 2px; background: var(--surface); border: 1px solid var(--edge); border-radius: 8px; }
 .seg { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 500 13px/1 var(--font); white-space: nowrap; cursor: pointer; }
 .seg .icon { width: 14px; height: 14px; }
 .seg:disabled { cursor: default; opacity: .6; }
 .seg:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .seg[aria-pressed="true"] { background: var(--surface-3); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--edge); }
+.status .seg { padding-inline: 5px; font-weight: 600; }
 .mode .seg-pass[aria-pressed="true"] { background: var(--amber-fill); color: var(--amber-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
 .mode .seg-translate[aria-pressed="true"] { background: var(--teal-fill); color: var(--teal-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
 .incoming-mode .seg-incoming-on[aria-pressed="true"] { background: var(--violet-fill); color: var(--violet-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
+.incoming-controls { display: flex; align-items: center; gap: 6px; }
 .listening { display: inline-flex; align-items: center; gap: 5px; height: 18px; padding: 0 7px; border-radius: 999px; background: var(--violet-soft); color: var(--violet); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
 .listening::before { content: ""; display: inline-block; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--violet); }
 .status-group.has-menu { position: relative; }
-.chip { display: inline-flex; align-items: center; gap: 8px; height: 30px; min-width: 0; max-width: 236px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); font: 500 13px/1.3 var(--font); white-space: nowrap; cursor: pointer; }
+.chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; min-width: 0; max-width: 100%; padding: 0 10px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; color: var(--text); font: 500 13px/1.3 var(--font); white-space: nowrap; cursor: pointer; }
 .chip:hover { border-color: var(--edge); background: var(--surface-2); }
 .chip:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .chip.is-open { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft); }
 .chip .icon { width: 15px; height: 15px; color: var(--text-2); }
 .chip .i-chevron { width: 13px; height: 13px; }
 .chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.chip .pair { flex: none; font-size: 12px; color: var(--text-2); }
-.status .chip.engine, .status .chip.profile { width: auto; max-width: 236px; }
+.chip .pair { flex: none; max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--text-2); }
+.chip.engine { width: var(--engine-width); }
+.chip.profile { width: var(--profile-width); }
 .chip-menu { position: fixed; z-index: 25; width: min(312px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto; }
 .chip-menu .menu { margin-top: 0; }
 .tag { display: inline-block; padding: 1px 6px; border-radius: 4px; font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
@@ -290,7 +306,7 @@ a { color: var(--teal); }
 /* Shared notices and setbacks */
 .setbacks { display: flex; flex: 0 0 auto; flex-direction: column; gap: 8px; max-height: 30vh; overflow-y: auto; }
 .setbacks .refusal { flex: 0 0 auto; overflow-wrap: anywhere; }
-.refusal, .banner.own-voice, .note {
+.refusal, .note {
   padding: 10px 14px;
   border: 1px solid var(--red-line);
   border-radius: var(--radius);
@@ -301,7 +317,6 @@ a { color: var(--teal); }
 .refusal-title { font-weight: 600; }
 .lacks { margin: 6px 0 0; padding-left: 18px; }
 .lacks .remedy { color: var(--text-2); }
-.banner.own-voice { border-color: var(--amber-line); background: var(--amber-soft); }
 .note { border-color: var(--border-strong); background: var(--surface); }
 .note.is-error { border-color: var(--red-line); background: var(--red-soft); }
 #save-feedback { white-space: pre-line; }
@@ -356,9 +371,10 @@ a { color: var(--teal); }
 .button:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .says.is-missing { color: var(--red); }
 
-@media (max-width: 1180px) {
-  .status .spacer { display: none; }
-  .status .chip.engine, .status .chip.profile { width: auto; max-width: 210px; }
+@media (width < 1080px) {
+  .status { grid-template-columns: minmax(var(--outgoing-width), 1fr) minmax(0, 1fr); }
+  /* The shorter Engine chip leaves room to the left when the Incoming column narrows. */
+  .status .profile-summary { justify-self: end; width: max(100%, var(--profile-width)); }
 }
 @media (max-width: 1099.98px) {
   .view-main.has-dock {
@@ -393,11 +409,28 @@ a { color: var(--teal); }
   .rail { padding: 14px 6px 12px; }
   .nav-item { padding: 8px; gap: 9px; font-size: 13px; }
   .status { padding: 6px 14px; column-gap: 10px; row-gap: 6px; min-height: 54px; }
-  .status-label .now { max-width: 240px; }
   .view { padding: 8px 12px; gap: 6px; }
   .tabs .tab { padding: 5px 10px 6px; font-size: 13px; }
-  .refusal, .banner.own-voice, .note { padding: 5px 10px; font-size: 13px; }
+  .refusal, .note { padding: 5px 10px; font-size: 13px; }
   .setbacks { max-height: 26vh; }
   .view-main { min-height: 170px; }
   .view-content { grid-template-columns: minmax(0, 1fr) 232px; gap: 10px; }
+}
+
+/* When the monitor clamps the client this far, the two header rows need the rail's width too. */
+@media (width < 600px) {
+  .status {
+    --profile-width: min(208px, calc(100vw - var(--engine-width) - 38px));
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+  .rail { grid-row: 2; }
+}
+@media (width < 440px) {
+  .status { --engine-width: 42vw; --outgoing-width: 54%; }
+  .status-label:has(.now) { flex-direction: column; align-items: flex-start; gap: 0; height: 34px; }
+  .status .mode .seg { padding-inline: 3px; }
+  .status .mode .icon, .status .chip > .icon:first-child { display: none; }
+  .status .chip { gap: 4px; padding-inline: 6px; }
+  .status .chip .pair { max-width: calc(100% - 42px); }
 }

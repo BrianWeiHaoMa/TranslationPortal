@@ -276,7 +276,8 @@ public sealed class AudioDevicesPageTests
         var translating = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
         Assert.True(translating.IsShown(Devices));
         Assert.Equal(["translating"], translating.ModesPressed());
-        Assert.True(translating.IsShown("own-voice"));
+        Assert.True(translating.IsShown("outgoing-now"));
+        Assert.Contains("your own voice", translating.TextOf("outgoing-now"), StringComparison.Ordinal);
         Assert.False(translating.IsShown("refusal"));
         Assert.Equal("Local", translating.TextOf("engine-kind"));
     }

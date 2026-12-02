@@ -43,13 +43,15 @@
       </div>
     </div>
     <div class="status-group">
-      <span class="status-label">Incoming <span class="listening" id="listening-indicator" hidden>Listening</span><span class="now" id="incoming-now"></span></span>
-      <div class="segmented incoming-mode" role="group" aria-label="Incoming direction">
-        <button type="button" class="seg seg-off" id="incoming-off" data-incoming="off" aria-pressed="false" disabled>Off</button>
-        <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
+      <span class="status-label">Incoming <span class="now" id="incoming-now"></span></span>
+      <div class="incoming-controls">
+        <div class="segmented incoming-mode" role="group" aria-label="Incoming direction">
+          <button type="button" class="seg seg-off" id="incoming-off" data-incoming="off" aria-pressed="false" disabled>Off</button>
+          <button type="button" class="seg seg-incoming-on" id="incoming-on" data-incoming="on" aria-pressed="false" disabled>On</button>
+        </div>
+        <span class="listening" id="listening-indicator" hidden>Listening</span>
       </div>
     </div>
-    <div class="spacer"></div>
     <div class="status-group has-menu">
       <span class="status-label">Engine</span>
       <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span><i class="icon i-chevron" aria-hidden="true"></i></button>
@@ -85,7 +87,6 @@
       <p class="banner danger refusal" id="speech-detection-failure" role="alert" hidden></p>
       <p class="banner danger refusal" id="incoming-speech-detection-failure" role="alert" hidden></p>
     </div>
-    <p class="banner pass own-voice" id="own-voice" hidden>Your own voice reaches the call, beside the translation.</p>
     <p class="banner note" id="note" hidden></p>
     <p class="banner note" id="save-feedback" role="status" hidden></p>
     <p class="banner note" id="key-feedback" role="status" hidden></p>

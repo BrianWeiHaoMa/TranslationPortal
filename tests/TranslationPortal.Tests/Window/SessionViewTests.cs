@@ -175,24 +175,32 @@ public sealed class SessionViewTests
         rig.MakeEverythingPresent();
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         rig.PageLoaded();
-        Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsHidden("own-voice"));
+        Assert.Contains("call hears nothing", Run([.. rig.Sent.Select(Deliver)]).TextOf("outgoing-now"), StringComparison.Ordinal);
 
         rig.Tap(KeyboardKey.F9);
-        Assert.False(Run([.. rig.Sent.Select(Deliver)]).IsHidden("own-voice"));
+        Assert.Contains("your own voice", Run([.. rig.Sent.Select(Deliver)]).TextOf("outgoing-now"), StringComparison.Ordinal);
 
-        rig.Hold();
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
         Assert.True((bool)rig.View["outgoing"]!["carriesOwnVoice"]!);
+        Assert.Contains("your own voice", Run([.. rig.Sent.Select(Deliver)]).TextOf("outgoing-now"), StringComparison.Ordinal);
+        rig.Advance(TimeSpan.FromMilliseconds(300));
+        rig.Keyboard.Up(KeyboardKey.F8);
+        rig.Advance(TimeSpan.FromMilliseconds(50));
+        Assert.True((bool)rig.View["outgoing"]!["carriesOwnVoice"]!);
+        var betweenHolds = Run([.. rig.Sent.Select(Deliver), TextInView("outgoing-now")]);
+        Assert.Contains("your own voice", betweenHolds.TextOf("outgoing-now"), StringComparison.Ordinal);
 
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0).IsSaved);
         rig.Settle();
-        Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsHidden("own-voice"));
+        Assert.Contains("call hears the translation", Run([.. rig.Sent.Select(Deliver)]).TextOf("outgoing-now"), StringComparison.Ordinal);
 
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         rig.Settle();
         Assert.True((bool)rig.View["outgoing"]!["carriesOwnVoice"]!);
         rig.Tap(KeyboardKey.F9);
         Assert.Equal("pass-through", rig.Mode);
-        Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsHidden("own-voice"));
+        Assert.Contains("call hears your own voice", Run([.. rig.Sent.Select(Deliver)]).TextOf("outgoing-now"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -14,7 +14,6 @@
   const refusal = document.getElementById('refusal');
   const testRefusal = document.getElementById('headphone-test-refusal');
   const detectionFailure = document.getElementById('speech-detection-failure');
-  const ownVoice = document.getElementById('own-voice');
   const note = document.getElementById('note');
   const saveFeedback = document.getElementById('save-feedback');
   const keyFeedback = document.getElementById('key-feedback');
@@ -301,9 +300,8 @@
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     }
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
-    outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call hears your own voice and the translation' : nowWords[mode]);
+    outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call also hears your own voice' : nowWords[mode]);
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
-    ownVoice.hidden = !(mode === 'translating' && outgoing.carriesOwnVoice);
     showSetback(refusal, outgoing.setback);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     syncLiveDock();

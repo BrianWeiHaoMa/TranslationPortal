@@ -30,7 +30,7 @@ public sealed class OutgoingVolumeAcceptanceTests
         Assert.False((bool)app.View["microphoneMeter"]!["capturing"]!);
         Assert.Equal(0.0625f, Assert.Single(app.ClipFrames().Distinct()));
         var shown = Run(Show(app), Click(Outgoing));
-        Assert.True(shown.IsShown("own-voice"));
+        Assert.True(shown.IsShown("outgoing-now"));
         Assert.Contains("your own voice", shown.TextOf("outgoing-now"), StringComparison.OrdinalIgnoreCase);
 
         SayOpenMicSentence(app, microphone);
@@ -47,7 +47,7 @@ public sealed class OutgoingVolumeAcceptanceTests
         cableBefore = cable.Handed.Length;
         app.Advance(Period);
         Assert.Empty(Signals.NonSilent(cable.Handed[cableBefore..]));
-        Assert.True(Run(Show(app), Click(Outgoing)).IsHidden("own-voice"));
+        Assert.Contains("call hears the translation", Run(Show(app), Click(Outgoing)).TextOf("outgoing-now"), StringComparison.Ordinal);
 
         SayOpenMicSentence(app, microphone);
         CompleteSpeech(app, "Second sentence.");

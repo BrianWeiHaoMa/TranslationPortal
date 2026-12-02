@@ -99,7 +99,8 @@ public sealed class ProfileIntentTests
         Assert.True(app.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         app.Settle();
         var page = HeadlessPage.Run(HeadlessPage.Deliver(app.View.ToJsonString()), HeadlessPage.Click("nav-profiles"));
-        Assert.True(page.IsShown("own-voice"));
+        Assert.True(page.IsShown("outgoing-now"));
+        Assert.Contains("your own voice", page.TextOf("outgoing-now"), StringComparison.Ordinal);
         Assert.Equal(selected.Name, page.TextOf("active-profile"));
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.All(headphones.HandedToEveryStream[from..], sample => Assert.Equal(0f, sample));
