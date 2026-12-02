@@ -40,7 +40,6 @@ public sealed partial class WindowShellPageTests
             [
                 .. rig.Sent.Select(Deliver),
                 NoHorizontalOverflow(),
-                FitsWithoutClipping(".brand"),
                 ControlsFit(".rail", ".nav-item"),
                 ControlsFit(".status", ".seg, .chip"),
                 IconRendered(".rail .icon"),
@@ -51,7 +50,6 @@ public sealed partial class WindowShellPageTests
                 WithinViewport("active-profile"),
                 Click("nav-settings"),
                 NoHorizontalOverflow(),
-                FitsWithoutClipping(".brand"),
                 ControlsFit(".rail", ".nav-item"),
                 ControlsFit("#settings-tabs", ".tab"),
                 ControlsFit(".status", ".seg, .chip"),
@@ -87,7 +85,6 @@ public sealed partial class WindowShellPageTests
                 .. rig.Sent.Select(Deliver),
                 Click("nav-settings"),
                 NoHorizontalOverflow(),
-                FitsWithoutClipping(".brand"),
                 ControlsFit(".status", ".seg, .chip"),
                 WithinViewport("setbacks"),
             ]);
@@ -96,10 +93,17 @@ public sealed partial class WindowShellPageTests
     }
 
     [Theory]
-    [InlineData(800, 560)]
-    [InlineData(627, 480)]
-    public void Brand_title_fits_even_when_the_rail_scrolls_and_uses_ellipsis_as_narrow_fallback(int width, int height)
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void Duplicate_in_page_brand_is_absent_and_rail_fits_when_scrolling(int cssWidth, int cssHeight)
     {
+        var html = File.ReadAllText(Path.Combine(PageFolder, "index.html"));
+        var css = File.ReadAllText(Path.Combine(PageFolder, "page.css"));
+        Assert.DoesNotContain("class=\"brand\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"logo\"", html, StringComparison.Ordinal);
+        Assert.DoesNotContain(".brand", css, StringComparison.Ordinal);
+        Assert.DoesNotContain(".logo", css, StringComparison.Ordinal);
+
         using var rig = new AppRig(withCable: false, beforeStart: r =>
             r.Edge.AddVirtualCable(
                 StandInAudioEdge.Stereo48k,
@@ -107,18 +111,19 @@ public sealed partial class WindowShellPageTests
         rig.PageLoaded();
         rig.Settle();
 
-        var page = RunAtSize(
-            width,
-            height,
+        var page = RunAtCssViewport(
+            cssWidth,
+            cssHeight,
             [
                 .. rig.Sent.Select(Deliver),
                 NoHorizontalOverflow(),
-                FitsWithoutClipping(".brand"),
-                ReadStyle(".brand > :not(.logo)", "text-overflow"),
-                ReadStyle(".brand > :not(.logo)", "overflow-x"),
+                ControlsFit(".rail", ".nav-item"),
             ]);
-        Assert.Equal("ellipsis", page.Styles[".brand > :not(.logo) text-overflow"]);
-        Assert.Equal("hidden", page.Styles[".brand > :not(.logo) overflow-x"]);
+        Assert.DoesNotContain("class=\"brand\"", page.Dom, StringComparison.Ordinal);
+        Assert.DoesNotContain("class=\"logo\"", page.Dom, StringComparison.Ordinal);
+        Assert.True(page.IsShown("nav-session"));
+        Assert.Equal(cssWidth, page.ViewportWidth);
+        Assert.Equal(cssHeight, page.ViewportHeight);
     }
 
     [Fact]

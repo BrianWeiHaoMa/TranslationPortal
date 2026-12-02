@@ -55,6 +55,21 @@ public sealed class WindowHost : IDirectionsListener
 
     internal IAppColourMode ColourMode { get; }
 
+    /// <summary>On the window's thread: raised when the resolved dark/light theme changes or becomes known at attach (G32).</summary>
+    internal event Action<bool>? ThemeChanged;
+
+    /// <summary>The resolved dark-mode state, falling back to Windows' app colour mode before <see cref="Attach"/> (G32).</summary>
+    internal bool IsDarkTheme
+    {
+        get
+        {
+            lock (gate)
+            {
+                return theme is not null ? theme.State.Dark : ColourMode.IsDark;
+            }
+        }
+    }
+
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
     internal void Attach(
         DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents,
@@ -70,8 +85,8 @@ public sealed class WindowHost : IDirectionsListener
             hotkeyChanges = hotkeyIntents;
             imports = importIntents;
             theme = windowTheme;
-            // A saved choice or a reported change of Windows' mode: the view last sent goes again with the theme now in effect.
-            windowTheme.Changed += () => toWindowThread(SendViewAgain);
+            // A saved choice or a reported change of Windows' mode: native chrome and the view last sent update with the theme now in effect.
+            windowTheme.Changed += () => toWindowThread(OnThemeChanged);
             // A saved document, or an assignment beginning or ending: the page is sent the state read on the window thread.
             hotkeyIntents.Changed += () => toWindowThread(SendHotkeysState);
             // An import read, answered, or ended: queued before its answer, so the page has the comparison when told.
@@ -92,6 +107,8 @@ public sealed class WindowHost : IDirectionsListener
                 toWindowThread(SendImportState);
             }
         }
+
+        toWindowThread(NotifyThemeChanged);
     }
 
     /// <summary>On the window's thread: the page can be sent messages through <paramref name="toPage"/> from now on.</summary>
@@ -448,6 +465,14 @@ public sealed class WindowHost : IDirectionsListener
             return imports;
         }
     }
+
+    private void OnThemeChanged()
+    {
+        NotifyThemeChanged();
+        SendViewAgain();
+    }
+
+    private void NotifyThemeChanged() => ThemeChanged?.Invoke(IsDarkTheme);
 
     private void SendViewAgain()
     {

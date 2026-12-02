@@ -12,10 +12,12 @@ namespace TranslationPortal.Window;
 /// </summary>
 public sealed class MainWindow : Form
 {
-    private WebView2 control = new() { Dock = DockStyle.Fill };
+    private WebView2 control;
     private readonly WindowHost host;
     private readonly string pageFolder;
     private readonly string dataFolder;
+    private readonly Icon appIcon;
+    private readonly Action<nint, bool> setTitleBarDarkMode;
     private int lastMinimumDpi;
     private Rectangle lastMinimumWorkingArea;
     private bool inSizeMove;
@@ -23,16 +25,27 @@ public sealed class MainWindow : Form
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
     public MainWindow(WindowHost host, string pageFolder, string dataFolder)
+        : this(host, pageFolder, dataFolder, null)
+    {
+    }
+
+    internal MainWindow(WindowHost host, string pageFolder, string dataFolder, Action<nint, bool>? setTitleBarDarkMode)
     {
         this.host = host;
         this.pageFolder = pageFolder;
         this.dataFolder = dataFolder;
+        this.setTitleBarDarkMode = setTitleBarDarkMode ?? ((hwnd, dark) => WindowChrome.TrySetTitleBarDarkMode(hwnd, dark));
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(WindowSizing.BaseDpi, WindowSizing.BaseDpi);
         Text = "TranslationPortal";
+        appIcon = WindowChrome.LoadAppIcon();
+        Icon = appIcon;
         ClientSize = WindowSizing.TargetStartupClientCssSize;
         StartPosition = FormStartPosition.Manual;
+        control = CreateWebView(host.IsDarkTheme);
         Controls.Add(control);
+        host.ThemeChanged += ApplyTheme;
+        ApplyTheme(host.IsDarkTheme);
         Load += async (_, _) => await ShowPage();
     }
 
@@ -70,7 +83,20 @@ public sealed class MainWindow : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        ApplyTheme(host.IsDarkTheme);
         ApplyStartupLayout();
+    }
+
+    protected override void SetVisibleCore(bool value)
+    {
+        if (value)
+        {
+            // RunningParts attaches WindowTheme after Handle creation and before Application.Run shows the form:
+            // re-apply synchronously before Windows paints the title bar and background for the first time.
+            ApplyTheme(host.IsDarkTheme);
+        }
+
+        base.SetVisibleCore(value);
     }
 
     protected override void OnResizeBegin(EventArgs e)
@@ -136,8 +162,20 @@ public sealed class MainWindow : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        host.ThemeChanged -= ApplyTheme;
         host.DisconnectPage();
         base.OnFormClosed(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            host.ThemeChanged -= ApplyTheme;
+            appIcon.Dispose();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void ApplyStartupLayout()
@@ -223,7 +261,7 @@ public sealed class MainWindow : Form
                 PageFailed(core, args.ProcessFailedKind);
             };
             host.ConnectPage(text => SendToPage(core, text));
-            core.Navigate(WindowNavigation.PageAddress.AbsoluteUri);
+            core.Navigate(WindowNavigation.PageAddressForTheme(host.IsDarkTheme).AbsoluteUri);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -233,22 +271,55 @@ public sealed class MainWindow : Form
 
     // The page's process failing loses what it showed: the host has it loaded again and, once it says so, Directions sends
     // it everything again (G18).
-    private void PageFailed(CoreWebView2 core, CoreWebView2ProcessFailedKind kind) => host.PageFailed(() =>
+    private void PageFailed(CoreWebView2 core, CoreWebView2ProcessFailedKind kind)
     {
         if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited)
         {
-            core.Navigate(WindowNavigation.PageAddress.AbsoluteUri);
+            host.PageFailed(() => core.Navigate(WindowNavigation.PageAddressForTheme(host.IsDarkTheme).AbsoluteUri));
             return;
         }
 
         // The browser's process took every process of the control with it: only a new control shows the page again.
+        HandleBrowserProcessExited(() => _ = ShowPage());
+    }
+
+    internal void HandleBrowserProcessExited(Action? loadAgain = null) => host.PageFailed(() =>
+    {
         host.DisconnectPage();
         Controls.Remove(control);
         control.Dispose();
-        control = new WebView2 { Dock = DockStyle.Fill };
+        control = CreateWebView(host.IsDarkTheme);
         Controls.Add(control);
-        _ = ShowPage();
+        loadAgain?.Invoke();
     });
+
+    private void ApplyTheme(bool dark)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        var background = WindowChrome.BackgroundColor(dark);
+        BackColor = background;
+        control.BackColor = background;
+        control.DefaultBackgroundColor = background;
+        if (IsHandleCreated)
+        {
+            setTitleBarDarkMode(Handle, dark);
+        }
+    }
+
+    private static WebView2 CreateWebView(bool dark)
+    {
+        var background = WindowChrome.BackgroundColor(dark);
+        return new WebView2
+        {
+            Dock = DockStyle.Fill,
+            BackColor = background,
+            DefaultBackgroundColor = background,
+        };
+    }
 
     // A crashed process of the control can leave a dump of its memory, which holds the transcript's text, in the failure
     // report folder (WebView2 SDK 1.0.4314.35: "Most crashes will generate dumps" there); nothing captured is kept (N3).

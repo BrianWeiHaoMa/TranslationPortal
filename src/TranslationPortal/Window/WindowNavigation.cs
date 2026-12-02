@@ -11,6 +11,10 @@ public static class WindowNavigation
 
     public static readonly Uri PageAddress = new($"https://{PageHost}/index.html");
 
+    /// <summary>The page address carrying the host-resolved initial theme so light startup and recovery never flash dark (G32).</summary>
+    public static Uri PageAddressForTheme(bool dark) =>
+        new($"https://{PageHost}/index.html?theme={(dark ? "dark" : "light")}");
+
     /// <summary>Whether <paramref name="address"/> is one of the page's own files, which the control may load.</summary>
     public static bool IsPageFile(string? address) =>
         Uri.TryCreate(address, UriKind.Absolute, out var uri)

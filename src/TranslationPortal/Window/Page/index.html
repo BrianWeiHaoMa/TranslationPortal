@@ -5,6 +5,7 @@
 <!-- Only the app folder's own files load here, and nothing is fetched from the network (R3). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <title>TranslationPortal</title>
+<script src="theme-init.js"></script>
 <link rel="stylesheet" href="page.css">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="transcript.css">
@@ -21,7 +22,6 @@
 <body>
 <div class="window">
   <nav class="rail" aria-label="Views">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><span>TranslationPortal</span></div>
     <button type="button" class="nav-item is-current" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page"><i class="icon i-session" aria-hidden="true"></i><span>Session</span></button>
     <button type="button" class="nav-item" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view"><i class="icon i-profile" aria-hidden="true"></i><span>Profiles</span></button>
     <button type="button" class="nav-item" id="nav-engines" data-view="engines-view" aria-controls="engines-view"><i class="icon i-engine" aria-hidden="true"></i><span>Engines</span></button>

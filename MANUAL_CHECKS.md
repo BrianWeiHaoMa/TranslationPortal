@@ -150,6 +150,20 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** the window shrinks to a cramped sub-800 CSS layout on the 150 % monitor when that monitor's working area can hold 800 × 580 CSS, fails to resize when dragged between monitors, drifts in size after repeated drags, or opens larger than the monitor's working area.
 - **Settles:** F2, F3, and per-monitor DPI scaling and working-area clamping of the 800 × 580 CSS minimum and 1280 × 800 CSS startup window size.
 
+## Themed title bar, flash-free paint, and window icon
+
+- **Needs:** a signed-in Windows 11 desktop (ideally with monitors at 100 % and 150 % Windows display scales) and the app built.
+- **Do:**
+  1. Set Windows' **Settings > Personalization > Colors > Choose your mode** to **Dark** and start `TranslationPortal.exe` with the theme set to **Match Windows** (or **Dark** in **General**). Watch the window as it opens.
+  2. Resize the window by dragging its edges outward and inward quickly.
+  3. Switch the theme in **General** from **Dark** to **Light**, then to **Match Windows**, and while on **Match Windows** flip Windows' app colour mode between **Dark** and **Light**.
+  4. Restart `TranslationPortal.exe` in **Light** mode and watch the window open and resize.
+  5. In both **Dark** and **Light** modes, end the WebView2 renderer process and then the WebView2 manager (browser) process in Task Manager (as in *The page's process ended, and the transcript coming back*) and watch the window repaint while recovering.
+  6. Inspect the window title bar, taskbar button, Alt+Tab preview, and File Explorer entry for `TranslationPortal.exe` on both 100 % and 150 % monitors (if available), and check the top of the left navigation rail.
+- **Pass:** in Dark mode the native title bar is dark from the first frame, and opening, resizing, and WebView2 recovery paint with the dark `#0f1318` background without flashing white. In Light mode the native title bar is light from the first frame, and opening, resizing, and recovery paint with the light `#f3f5f8` background without flashing dark. Live switches in **General** and Windows colour-mode flips under **Match Windows** update the title bar and window background at once without a restart. The teal-to-violet ring icon appears crisply in the title bar, taskbar, Alt+Tab switcher, and File Explorer across scales (never the generic Windows application icon), and the left navigation rail starts directly with **Session** without a duplicate brand header.
+- **Failure:** a light title bar in Dark mode (or dark title bar in Light mode), a white flash during dark startup/resize/recovery (or dark flash in Light mode), a title bar that stops following live theme or Windows colour-mode switches, a missing or blurry/generic icon in the title bar, taskbar, or File Explorer, or a duplicate brand header still visible in the left rail.
+- **Settles:** F1, F2, F3, G32, S8, and native title-bar theming, flash-free startup/resize/recovery paint, and multi-scale window and executable icon appearance.
+
 ## The page's process ended, and the transcript coming back
 
 - **Needs:** a signed-in desktop and the devices, key and selected profile from steps 1–3 of the Gemini call check below. Restore the key if you have run the removal step.
@@ -474,7 +488,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   4. In **General** choose **Dark**. Set Windows' mode to **Light**.
   5. In **General** choose **Match Windows**. Set Windows' mode to **Dark**, then **Light**.
   6. Close the app and look in `%LOCALAPPDATA%\TranslationPortal\settings.json` for `"theme"`.
-- **Pass:** in step 1 the window is light. In step 2 it turns dark, light and dark with each change, within a moment, with no restart. In step 3 it is light and stays light. In step 4 it is dark and stays dark. In step 5 it is light at once, as Windows is, then follows each change. In every theme each view's text is readable on its background, and the lists, number fields, scrollbars and the microphone meter take the window's theme. `settings.json` says `"theme": "match-windows"`; before step 3 no `settings.json` was written by the start or by Windows' changes.
+- **Pass:** in step 1 the window and its native title bar are light. In step 2 both turn dark, light and dark with each change, within a moment, with no restart. In step 3 both are light and stay light. In step 4 both are dark and stay dark. In step 5 both are light at once, as Windows is, then follow each change. In every theme each view's text is readable on its background, and the lists, number fields, scrollbars and the microphone meter take the window's theme. `settings.json` says `"theme": "match-windows"`; before step 3 no `settings.json` was written by the start or by Windows' changes.
 - **Failure:** the first window does not match Windows' mode, or a change of Windows' mode while matching leaves the window as it was (G32, S8): write down the mode Windows showed and the window's theme. A chosen light or dark theme moves with Windows, or some text or control keeps the other theme's colours: write down the view and the control.
 - **Settles:** product check 13, G32, G23, the technical specification's G32 entry, S8.
 

@@ -9,6 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>TranslationPortal</RootNamespace>
     <StartupObject>TranslationPortal.Start.Program</StartupObject>
+    <ApplicationIcon>Window\TranslationPortal.ico</ApplicationIcon>
     <!-- Older builds reject a newer settings document before they can overwrite choices they cannot read. -->
     <Version>0.2.0</Version>
     <VisualCppRuntimeDirectory Condition="'$(VisualCppRuntimeDirectory)' == ''">$(MSBuildProgramFiles32)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VisualCppRuntimeDirectory>
@@ -28,6 +29,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Multi-size icon embedded as a managed resource for MainWindow.Icon without shipping a loose file in the app folder. -->
+    <EmbeddedResource Include="Window\TranslationPortal.ico" LogicalName="TranslationPortal.Window.TranslationPortal.ico" />
     <!-- The page's files, copied as they are into the app folder's Page folder: no build step (Foundations: Window). -->
     <Content Include="Window\Page\**" Link="Page\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Directions\SpeechDetector\silero_vad.onnx;Directions\SpeechDetector\silero_vad.LICENSE.txt"
