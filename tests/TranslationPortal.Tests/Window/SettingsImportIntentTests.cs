@@ -36,7 +36,7 @@ public sealed class SettingsImportIntentTests : IDisposable
             app.PageSays(AppRig.EnterGeminiKey(1, Key));
             app.PageChoosesEngine(EngineName.Gemini, 2);
             app.FileNaming.NamedPath = file;
-            Assert.True((bool)Ask(app, 3, SettingsFileIntents.ExportName)["accepted"]!);
+            Assert.True((bool)app.PageAsks(3, SettingsFileIntents.ExportName)["accepted"]!);
             var text = Encoding.UTF8.GetString(File.ReadAllBytes(file));
             for (var start = 0; start + 8 <= Key.Length; start++)
             {
@@ -45,16 +45,16 @@ public sealed class SettingsImportIntentTests : IDisposable
 
             var exported = app.Settings.Current;
             var exportedWords = PassThroughWords(app);
-            Assert.True((bool)Ask(app, 4, "delete-profile", new JsonObject { ["id"] = chat })["accepted"]!);
+            Assert.True((bool)app.PageAsks(4, "delete-profile", new JsonObject { ["id"] = chat })["accepted"]!);
             Assert.True(app.Settings.AssignHotkey(HotkeyAction.PassThrough, F6).IsSaved);
             var changedWords = PassThroughWords(app);
-            Assert.True((bool)Ask(app, 5, "choose-theme", new JsonObject { ["theme"] = "dark" })["accepted"]!);
+            Assert.True((bool)app.PageAsks(5, "choose-theme", new JsonObject { ["theme"] = "dark" })["accepted"]!);
             var settingsFile = Path.Combine(app.Settings.Folder, SettingsStore.FileName);
             var beforeImport = File.ReadAllBytes(settingsFile);
             var changed = app.Settings.Current;
             app.FileNaming.NamedFileToRead = file;
 
-            Assert.True((bool)Ask(app, 6, SettingsFileIntents.ImportName)["accepted"]!);
+            Assert.True((bool)app.PageAsks(6, SettingsFileIntents.ImportName)["accepted"]!);
 
             // Shown, and nothing replaced yet.
             var pending = ImportState(app)["pending"]!;
@@ -67,7 +67,7 @@ public sealed class SettingsImportIntentTests : IDisposable
             Assert.Same(changed, app.Settings.Current);
             Assert.Equal(beforeImport, File.ReadAllBytes(settingsFile));
 
-            var answer = Ask(app, 7, SettingsImportIntents.ConfirmName);
+            var answer = app.PageAsks(7, SettingsImportIntents.ConfirmName);
 
             Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
             Assert.Null(ImportState(app)["pending"]);
@@ -84,8 +84,8 @@ public sealed class SettingsImportIntentTests : IDisposable
         {
             second.PageLoaded();
             second.FileNaming.NamedFileToRead = file;
-            Assert.True((bool)Ask(second, 1, SettingsFileIntents.ImportName)["accepted"]!);
-            Assert.True((bool)Ask(second, 2, SettingsImportIntents.ConfirmName)["accepted"]!);
+            Assert.True((bool)second.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
+            Assert.True((bool)second.PageAsks(2, SettingsImportIntents.ConfirmName)["accepted"]!);
 
             var document = second.Settings.Current;
             Assert.Equal(["Apex – Japanese", "Chat"], document.Profiles.Select(profile => profile.Name));
@@ -109,7 +109,7 @@ public sealed class SettingsImportIntentTests : IDisposable
             var settingsFile = Path.Combine(second.Settings.Folder, SettingsStore.FileName);
             var before = File.ReadAllBytes(settingsFile);
 
-            var refused = Ask(second, 4, SettingsFileIntents.ImportName);
+            var refused = second.PageAsks(4, SettingsFileIntents.ImportName);
 
             Assert.False((bool)refused["accepted"]!);
             Assert.Contains("nothing was imported", (string)refused["reason"]!, StringComparison.Ordinal);
@@ -126,10 +126,10 @@ public sealed class SettingsImportIntentTests : IDisposable
         Assert.True(app.Settings.CreateProfile("Apex", Language.Japanese, Language.English, "").IsSaved);
         app.PageLoaded();
         app.FileNaming.NamedPath = elsewhere.File("same.tpsettings");
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ExportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ExportName)["accepted"]!);
         app.FileNaming.NamedFileToRead = elsewhere.File("same.tpsettings");
 
-        Assert.True((bool)Ask(app, 2, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(2, SettingsFileIntents.ImportName)["accepted"]!);
 
         Assert.Empty(ImportState(app)["pending"]!["differences"]!.AsArray());
     }
@@ -143,13 +143,13 @@ public sealed class SettingsImportIntentTests : IDisposable
         var bytes = File.ReadAllBytes(Path.Combine(app.Settings.Folder, SettingsStore.FileName));
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.SetRecentConversationLength(5));
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
 
-        var cancelled = Ask(app, 2, SettingsImportIntents.CancelName);
+        var cancelled = app.PageAsks(2, SettingsImportIntents.CancelName);
 
         Assert.True((bool)cancelled["accepted"]!);
         Assert.Null(ImportState(app)["pending"]);
-        Assert.False((bool)Ask(app, 3, SettingsImportIntents.ConfirmName)["accepted"]!);
+        Assert.False((bool)app.PageAsks(3, SettingsImportIntents.ConfirmName)["accepted"]!);
         Assert.Same(before, app.Settings.Current);
         Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(app.Settings.Folder, SettingsStore.FileName)));
         Assert.Equal(3, (int)app.View["recentConversation"]!["length"]!);
@@ -161,14 +161,14 @@ public sealed class SettingsImportIntentTests : IDisposable
         using var app = new AppRig();
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.ChooseTheme(ThemeChoice.Light));
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
 
-        Assert.True((bool)Ask(app, 2, "set-recent-conversation-length", new JsonObject { ["value"] = "4" })["accepted"]!);
+        Assert.True((bool)app.PageAsks(2, "set-recent-conversation-length", new JsonObject { ["value"] = "4" })["accepted"]!);
 
         var state = ImportState(app);
         Assert.Null(state["pending"]);
         Assert.Contains("nothing was imported", (string)state["notice"]!, StringComparison.Ordinal);
-        Assert.False((bool)Ask(app, 3, SettingsImportIntents.ConfirmName)["accepted"]!);
+        Assert.False((bool)app.PageAsks(3, SettingsImportIntents.ConfirmName)["accepted"]!);
         Assert.Equal(ThemeChoice.MatchWindows, app.Settings.Current.Theme);
         Assert.Equal(4, app.Settings.Current.RecentConversationLength);
     }
@@ -183,7 +183,7 @@ public sealed class SettingsImportIntentTests : IDisposable
         var path = Path.Combine(app.Settings.Folder, SettingsStore.FileName);
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.ChooseTheme(ThemeChoice.Dark));
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
         var before = File.ReadAllBytes(path);
         var current = app.Settings.Current;
         var viewsBefore = app.ViewsSent.Count;
@@ -193,14 +193,14 @@ public sealed class SettingsImportIntentTests : IDisposable
         {
             using (app.DenyCreatingSettingsFiles())
             {
-                answer = Ask(app, 2, SettingsImportIntents.ConfirmName);
+                answer = app.PageAsks(2, SettingsImportIntents.ConfirmName);
             }
         }
         else
         {
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
-                answer = Ask(app, 2, SettingsImportIntents.ConfirmName);
+                answer = app.PageAsks(2, SettingsImportIntents.ConfirmName);
             }
         }
 
@@ -225,8 +225,8 @@ public sealed class SettingsImportIntentTests : IDisposable
         {
             app.PageLoaded();
             app.FileNaming.NamedFileToRead = file;
-            Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
-            Assert.True((bool)Ask(app, 2, SettingsImportIntents.ConfirmName)["accepted"]!);
+            Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
+            Assert.True((bool)app.PageAsks(2, SettingsImportIntents.ConfirmName)["accepted"]!);
         }
 
         using var restarted = new AppRig(storage: data);
@@ -243,15 +243,15 @@ public sealed class SettingsImportIntentTests : IDisposable
 
         foreach (var name in new[] { SettingsFileIntents.ImportName, SettingsImportIntents.ConfirmName, SettingsImportIntents.CancelName })
         {
-            Assert.False((bool)Ask(app, 1, name, new JsonObject { ["path"] = app.FileNaming.NamedFileToRead })["accepted"]!);
+            Assert.False((bool)app.PageAsks(1, name, new JsonObject { ["path"] = app.FileNaming.NamedFileToRead })["accepted"]!);
         }
 
         Assert.Empty(app.FileNaming.AskedToRead);
-        Assert.True((bool)Ask(app, 2, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(2, SettingsFileIntents.ImportName)["accepted"]!);
         Assert.Equal("Window (stand-in)", Assert.Single(app.FileNaming.AskedToRead));
         Assert.All(app.Sent, message => Assert.DoesNotContain(elsewhere.Path.Replace(@"\", @"\\", StringComparison.Ordinal), message, StringComparison.OrdinalIgnoreCase));
         // A second import while one waits is refused before any file is asked for.
-        Assert.False((bool)Ask(app, 3, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.False((bool)app.PageAsks(3, SettingsFileIntents.ImportName)["accepted"]!);
         Assert.Single(app.FileNaming.AskedToRead);
     }
 
@@ -261,20 +261,20 @@ public sealed class SettingsImportIntentTests : IDisposable
         using var app = new AppRig();
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.ChooseTheme(ThemeChoice.Dark));
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
 
         Assert.True(app.Settings.SetRecentConversationLength(2).IsSaved);
         app.Settle();
         Assert.NotNull(ImportState(app)["notice"]);
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.ChooseTheme(ThemeChoice.Dark));
-        Assert.True((bool)Ask(app, 2, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(2, SettingsFileIntents.ImportName)["accepted"]!);
 
         app.PageLoaded();
 
         // Neither the import nor an earlier one's notice is shown to the page loaded again.
         Assert.Null(ImportState(app)["pending"]);
         Assert.Null(ImportState(app)["notice"]);
-        Assert.False((bool)Ask(app, 1, SettingsImportIntents.ConfirmName)["accepted"]!);
+        Assert.False((bool)app.PageAsks(1, SettingsImportIntents.ConfirmName)["accepted"]!);
         Assert.Equal(ThemeChoice.MatchWindows, app.Settings.Current.Theme);
     }
 
@@ -284,7 +284,7 @@ public sealed class SettingsImportIntentTests : IDisposable
         using var app = new AppRig();
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => settings.ChooseTheme(ThemeChoice.Dark));
-        Assert.True((bool)Ask(app, 1, SettingsFileIntents.ImportName)["accepted"]!);
+        Assert.True((bool)app.PageAsks(1, SettingsFileIntents.ImportName)["accepted"]!);
 
         // In one turn of the window's thread: the confirmation arrives, then the page loads again, before the saves thread runs it.
         app.WindowThread.Run(() =>
@@ -294,21 +294,6 @@ public sealed class SettingsImportIntentTests : IDisposable
         });
 
         Assert.True(SpinWait.SpinUntil(() => app.Settings.Current.Theme == ThemeChoice.Dark, TimeSpan.FromSeconds(5)), "The confirmed import was dropped.");
-    }
-
-    internal static JsonObject Ask(AppRig app, long id, string name, JsonObject? arguments = null)
-    {
-        var at = app.Sent.Count;
-        app.PageSays(new JsonObject
-        {
-            ["type"] = WindowMessages.IntentType,
-            ["id"] = id,
-            ["name"] = name,
-            ["arguments"] = arguments ?? new JsonObject(),
-        }.ToJsonString());
-        app.Settle();
-        return app.Sent.Skip(at).Select(text => JsonNode.Parse(text)!.AsObject())
-            .Last(message => (string?)message["type"] == WindowMessages.AnswerType && (long)message["id"]! == id);
     }
 
     internal static JsonObject ImportState(AppRig app) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())

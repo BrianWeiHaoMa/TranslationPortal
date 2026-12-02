@@ -47,8 +47,8 @@ public sealed class ProfilesPageTests
         app.Settle();
         var saved = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
         Assert.Equal("<Draft>", saved.TextOf("profile-title-0"));
-        Assert.Equal("No profile selected", saved.TextOf("active-profile"));
-        Assert.Null(app.Settings.Current.SelectedProfileId);
+        Assert.Equal("<Draft>", saved.TextOf("active-profile"));
+        Assert.Equal(Assert.Single(app.Settings.Current.Profiles).Id, app.Settings.Current.SelectedProfileId);
     }
 
     [Fact]
@@ -56,7 +56,9 @@ public sealed class ProfilesPageTests
     {
         // The production registration now always offers the local engine (G1); the saved engine missing is the scripted rig without it.
         using var app = new AppRig(withLocal: false);
+        var previous = app.Settings.CreateProfile("Previous", Language.Japanese, Language.English, "");
         var profile = app.Settings.CreateProfile("Saved <profile>", Language.MandarinChinese, Language.English, "Saved context");
+        Assert.True(app.Settings.DeleteProfile(previous.ProfileId!).IsSaved);
         app.PageLoaded();
         PageStep[] initial = [Deliver(app.View.ToJsonString()), Click(OpenProfiles)];
         var local = Run([.. initial, Click("new-profile"), Click("edit-profile-0"), Click(Save)]);

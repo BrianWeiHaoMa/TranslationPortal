@@ -11,7 +11,7 @@ public sealed class ProfileIntentTests
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
 
     [Fact]
-    public void Page_creates_and_selects_separately_and_reopens_the_saved_profiles()
+    public void Page_selects_the_first_profile_on_creation_and_reopens_the_saved_profiles()
     {
         using var storage = new ScratchFolder();
         using (var app = new AppRig(storage: storage))
@@ -19,7 +19,7 @@ public sealed class ProfileIntentTests
             app.PageLoaded();
             Assert.True(Ask(app, 1, "create-profile", Fields("First", "ja", "en", "One")));
             var first = Assert.Single(app.Settings.Current.Profiles);
-            Assert.Null(app.Settings.Current.SelectedProfileId);
+            Assert.Equal(first.Id, (string?)app.View["profiles"]!["selectedId"]);
             Assert.True(Ask(app, 2, "create-profile", Fields("Second", "en", "zh", "Two")));
             var second = app.Settings.Current.Profiles[1];
             Assert.True(Ask(app, 3, "select-profile", Target(second.Id)));
@@ -165,8 +165,9 @@ public sealed class ProfileIntentTests
         Assert.False(Ask(app, 6, "edit-profile", Fields("Missing target", "ja", "en", "", "missing")));
         Assert.False(Ask(app, 7, "create-profile", new JsonObject { ["name"] = "Missing fields" }));
         Assert.False(Ask(app, 8, "select-profile", new JsonObject { ["id"] = 42 }));
-        Assert.Equal(context, Assert.Single(app.Settings.Current.Profiles).Context);
-        Assert.Null(app.Settings.Current.SelectedProfileId);
+        var profile = Assert.Single(app.Settings.Current.Profiles);
+        Assert.Equal(context, profile.Context);
+        Assert.Equal(profile.Id, app.Settings.Current.SelectedProfileId);
     }
 
     [Theory]

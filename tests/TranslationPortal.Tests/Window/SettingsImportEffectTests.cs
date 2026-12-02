@@ -6,7 +6,6 @@ using TranslationPortal.Settings;
 using TranslationPortal.Tests.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
-using static TranslationPortal.Tests.Window.SettingsImportIntentTests;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -213,8 +212,8 @@ public sealed class SettingsImportEffectTests : IDisposable
     private static void Import(AppRig app, string file)
     {
         app.FileNaming.NamedFileToRead = file;
-        Assert.True((bool)Ask(app, 901, SettingsFileIntents.ImportName)["accepted"]!);
-        var answer = Ask(app, 902, SettingsImportIntents.ConfirmName);
+        Assert.True((bool)app.PageAsks(901, SettingsFileIntents.ImportName)["accepted"]!);
+        var answer = app.PageAsks(902, SettingsImportIntents.ConfirmName);
         Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
         app.Settle();
     }

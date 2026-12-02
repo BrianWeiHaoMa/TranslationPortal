@@ -20,16 +20,19 @@ public sealed class SettingsChangeTests : IDisposable
 
         using var subscription = settings.Subscribe(handed.Add);
         var id = settings.CreateProfile("Apex", Language.Japanese, Language.English, "").ProfileId!;
-        Assert.True(settings.SelectProfile(id).IsSaved);
+        var second = settings.CreateProfile("Second", Language.English, Language.Japanese, "").ProfileId!;
+        Assert.True(settings.SelectProfile(second).IsSaved);
 
-        Assert.Equal(3, handed.Count);
+        Assert.Equal(4, handed.Count);
         Assert.Equal(0.5, handed[0].OutgoingOriginalVolume);
         Assert.Empty(handed[0].Profiles);
         Assert.Equal(0.5, handed[1].OutgoingOriginalVolume);
         Assert.Single(handed[1].Profiles);
-        Assert.Null(handed[1].SelectedProfileId);
+        Assert.Equal(id, handed[1].SelectedProfileId);
+        Assert.Equal([id, second], handed[2].Profiles.Select(profile => profile.Id));
         Assert.Equal(id, handed[2].SelectedProfileId);
-        Assert.Same(settings.Current, handed[2]);
+        Assert.Equal(second, handed[3].SelectedProfileId);
+        Assert.Same(settings.Current, handed[3]);
     }
 
     [Fact]

@@ -120,7 +120,7 @@ public sealed class RunningParts
             saving = new SettingsIntents(settings, audio!, directions, registered);
             hotkeyChanges = new HotkeyIntents(hotkeys, settings);
             var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
-            var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions);
+            var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions, saving);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             theme = new WindowTheme(settings, host.ColourMode);
             imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);
@@ -160,6 +160,8 @@ public sealed class RunningParts
         hotkeys.Shutdown();
         // Hotkeys' shutdown withdrew any assignment waiting; this waits for one being saved.
         hotkeyChanges.Dispose();
+        // A stored key can still queue an engine choice and drain Directions.
+        keyChanges?.WaitForCompletion();
         // The queued saves still need the Directions catalogue and must hand over their committed documents.
         saving.Dispose();
         // After the saves: a confirmed import in the queue still answers.
@@ -167,7 +169,6 @@ public sealed class RunningParts
         // The host ends first, so no step Directions still holds waits on it; none starts afterwards.
         local?.Shutdown();
         directions.Dispose();
-        keyChanges?.WaitForCompletion();
         // A removal in progress finishes deleting before the store closes.
         modelChanges?.WaitForCompletion();
         models?.Dispose();

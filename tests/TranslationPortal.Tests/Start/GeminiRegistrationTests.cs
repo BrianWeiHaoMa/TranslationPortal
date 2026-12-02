@@ -58,8 +58,10 @@ public sealed class GeminiRegistrationTests
         Assert.Equal(1, checks);
     }
 
-    [Fact]
-    public async Task Closing_stops_pass_through_while_a_key_check_is_outstanding()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Closing_stops_pass_through_while_a_key_check_is_outstanding(bool keySaved)
     {
         var engine = new ScriptedGeminiEngine();
         var checking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,6 +74,7 @@ public sealed class GeminiRegistrationTests
 
         using var rig = new AppRig(gemini: engine);
         var mic = rig.MakeEverythingPresent();
+        rig.Local.SetReady(false);
         mic.Sound = _ => 0.25f;
         rig.PageLoaded();
         Assert.True((bool)rig.PageAsks("pass-through", 71)["accepted"]!);
@@ -91,12 +94,16 @@ public sealed class GeminiRegistrationTests
         }
         finally
         {
-            reply.TrySetResult(new(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged));
+            reply.TrySetResult(keySaved
+                ? new(GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved)
+                : new(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged));
             if (shutdown is not null)
             {
                 await shutdown.WaitAsync(WaitLimit);
             }
         }
+
+        Assert.Equal(keySaved ? EngineName.Gemini : EngineName.Local, SettingsStore.Open(rig.Settings.Folder).Current.Engine);
     }
 
     [CurrentUserDpapiFact]

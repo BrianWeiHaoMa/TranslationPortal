@@ -4,7 +4,7 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Window;
 
 /// <summary>Runs one Gemini credential change at a time, away from the window and Directions threads.</summary>
-internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart directions)
+internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart directions, SettingsIntents saves)
 {
     private Task<IntentAnswer>? pending;
 
@@ -16,7 +16,8 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
     // The window owns the pending slot until it delivers the result, including across page recovery.
     public Task<IntentAnswer> Start(Intent intent)
     {
-        pending = Task.Run(() => Change(intent));
+        var engineChoiceVersion = saves.EngineChoiceVersion;
+        pending = Task.Run(() => Change(intent, engineChoiceVersion));
         return pending;
     }
 
@@ -24,12 +25,12 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
 
     public void WaitForCompletion() => Volatile.Read(ref pending)?.GetAwaiter().GetResult();
 
-    private async Task<IntentAnswer> Change(Intent intent)
+    private async Task<IntentAnswer> Change(Intent intent, long engineChoiceVersion)
     {
         try
         {
             var result = intent.Name == "enter-gemini-key"
-                ? await Enter(intent.Arguments).ConfigureAwait(false)
+                ? await Enter(intent.Arguments, engineChoiceVersion).ConfigureAwait(false)
                 : await Remove(intent.Arguments).ConfigureAwait(false);
 
             // A replacement must not make the engine ready again before Directions handles a removal.
@@ -42,7 +43,7 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
         }
     }
 
-    private async Task<IntentAnswer> Enter(IReadOnlyDictionary<string, string> arguments)
+    private async Task<IntentAnswer> Enter(IReadOnlyDictionary<string, string> arguments, long engineChoiceVersion)
     {
         if (arguments.Count != 1 || !arguments.TryGetValue("key", out var candidate))
         {
@@ -50,7 +51,7 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
         }
 
         var result = await keys.EnterKeyAsync(candidate).ConfigureAwait(false);
-        return (result.Check, result.Change) switch
+        IntentAnswer answer = (result.Check, result.Change) switch
         {
             (GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved) => new(true, "Gemini accepted the API key. The key was saved."),
             (GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed) => IntentAnswer.No("Gemini accepted the API key, but the key could not be saved."),
@@ -61,6 +62,17 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
             (GeminiKeyCheckResult.Rejected, _) => IntentAnswer.No("Gemini rejected the API key. The stored key status is unchanged."),
             _ => IntentAnswer.No("Enter a Gemini API key without spaces."),
         };
+
+        if (result.Change == GeminiKeyChange.Saved)
+        {
+            var selection = await saves.SelectGeminiForSavedKey(engineChoiceVersion).ConfigureAwait(false);
+            if (!selection.Accepted)
+            {
+                return IntentAnswer.No($"{answer.Reason} {selection.Reason}");
+            }
+        }
+
+        return answer;
     }
 
     private async Task<IntentAnswer> Remove(IReadOnlyDictionary<string, string> arguments)

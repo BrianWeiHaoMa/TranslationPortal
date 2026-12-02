@@ -140,7 +140,7 @@ internal sealed class SettingsImportIntents : IDisposable
         }
 
         Changed?.Invoke();
-        return saves.QueueInOrder(intent, () => Confirm(taken));
+        return saves.QueueInOrder(() => Confirm(taken));
     }
 
     /// <summary>

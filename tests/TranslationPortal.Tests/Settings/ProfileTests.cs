@@ -18,7 +18,8 @@ public sealed class ProfileTests : IDisposable
         var created = settings.CreateProfile("Apex", Language.Japanese, Language.English, "Apex Legends.");
         Assert.Equal(SettingsOutcome.Saved, created.Outcome);
         var id = created.ProfileId!;
-        Assert.Null(settings.Current.SelectedProfileId);
+        Assert.Equal(id, settings.Current.SelectedProfileId);
+        Assert.Equal(id, SettingsStore.Open(folder.Path).Current.SelectedProfileId);
 
         Assert.True(settings.EditProfile(id, "Apex – Mandarin", Language.MandarinChinese, Language.English, "Still Apex.").IsSaved);
         Assert.True(settings.SelectProfile(id).IsSaved);
@@ -33,13 +34,37 @@ public sealed class ProfileTests : IDisposable
         var settings = SettingsStore.Open(folder.Path);
         var first = settings.CreateProfile("First", Language.Japanese, Language.English, "").ProfileId!;
         var second = settings.CreateProfile("Second", Language.MandarinChinese, Language.English, "").ProfileId!;
+        Assert.Equal(first, settings.Current.SelectedProfileId);
         Assert.True(settings.SelectProfile(second).IsSaved);
 
         Assert.True(settings.DeleteProfile(second).IsSaved);
 
         Assert.Null(settings.Current.SelectedProfileId);
         Assert.Equal([first], settings.Current.Profiles.Select(profile => profile.Id));
+        Assert.True(settings.CreateProfile("Third", Language.English, Language.Japanese, "").IsSaved);
+        Assert.Null(settings.Current.SelectedProfileId);
         Assert.Null(SettingsStore.Open(folder.Path).Current.SelectedProfileId);
+    }
+
+    [Fact]
+    public void Creating_after_deleting_the_last_profile_selects_only_on_a_successful_save()
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var first = settings.CreateProfile("First", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(settings.DeleteProfile(first).IsSaved);
+        var empty = settings.Current;
+
+        using (folder.DenyCreatingFiles())
+        {
+            Assert.Equal(SettingsOutcome.NotSaved, settings.CreateProfile("Refused", Language.English, Language.Japanese, "").Outcome);
+        }
+
+        Assert.Same(empty, settings.Current);
+        var reopened = SettingsStore.Open(folder.Path);
+        Assert.Empty(reopened.Current.Profiles);
+        Assert.Null(reopened.Current.SelectedProfileId);
+        var next = reopened.CreateProfile("Next", Language.English, Language.Japanese, "").ProfileId!;
+        Assert.Equal(next, SettingsStore.Open(folder.Path).Current.SelectedProfileId);
     }
 
     [Fact]

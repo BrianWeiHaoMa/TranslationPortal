@@ -81,7 +81,7 @@ internal sealed class SettingsFileIntents(IFileNaming naming, Action<Action> toW
                 return;
             }
 
-            var done = exporting ? saves.QueueExport(intent, path) : saves.QueueInOrder(intent, () => imports.Read(path, importFor));
+            var done = exporting ? saves.QueueExport(path) : saves.QueueInOrder(() => imports.Read(path, importFor));
             done.ContinueWith(
                 finished =>
                 {

@@ -271,6 +271,21 @@ public sealed class AppRig : IDisposable
         ["visit"] = visit,
     }.ToJsonString());
 
+    public JsonObject PageAsks(long id, string name, JsonObject? arguments = null)
+    {
+        var at = Sent.Count;
+        PageSays(new JsonObject
+        {
+            ["type"] = WindowMessages.IntentType,
+            ["id"] = id,
+            ["name"] = name,
+            ["arguments"] = arguments ?? new JsonObject(),
+        }.ToJsonString());
+        Settle();
+        return Sent.Skip(at).Select(text => JsonNode.Parse(text)!.AsObject())
+            .Last(message => (string?)message["type"] == WindowMessages.AnswerType && (long)message["id"]! == id);
+    }
+
     /// <summary>The page asks to switch the outgoing mode, as intent <paramref name="id"/>; returns the answer message sent.</summary>
     public JsonObject PageAsks(string mode, long id = 1)
     {

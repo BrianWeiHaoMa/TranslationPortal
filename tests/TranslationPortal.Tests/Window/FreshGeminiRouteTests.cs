@@ -117,16 +117,13 @@ public sealed class FreshGeminiRouteTests
         Send(app, 2, choices[0]);
         Send(app, 3, choices[1]);
 
-        var engine = Run(Deliver(app.View.ToJsonString()), Click("nav-engines"), Click("select-gemini"));
-        Send(app, 4, Assert.Single(Intents(engine)));
+        Assert.Equal(EngineName.Gemini, app.Settings.Current.Engine);
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         var create = Run(Deliver(app.View.ToJsonString()), Click("nav-profiles"), Click("new-profile"),
             TypeIn("profile-name", "First profile"), ChooseOption("profile-user-language", "ja"),
             ChooseOption("profile-call-language", "en"), TypeIn("profile-context", OriginalContext), Click("save-profile"));
         Send(app, 5, Assert.Single(Intents(create)));
-        Assert.Null(app.Settings.Current.SelectedProfileId);
-        var select = Run(Deliver(app.View.ToJsonString()), Click("nav-profiles"), Click("select-profile-0"));
-        Send(app, 6, Assert.Single(Intents(select)));
+        Assert.Equal("First profile", app.Settings.Current.SelectedProfile?.Name);
         return (microphone, headphones);
     }
 

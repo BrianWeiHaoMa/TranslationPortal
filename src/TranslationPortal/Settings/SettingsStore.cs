@@ -114,6 +114,7 @@ public sealed partial class SettingsStore
         var result = Change(document => document with
         {
             Profiles = document.Profiles.Add(new Profile(id, name.Trim(), userLanguage, callLanguage, context)),
+            SelectedProfileId = document.Profiles.IsEmpty ? id : document.SelectedProfileId,
         });
         return result.IsSaved ? result with { ProfileId = id } : result;
     }
@@ -162,9 +163,6 @@ public sealed partial class SettingsStore
 
     public SettingsResult ChooseHeadphones(DeviceChoice headphones) =>
         Change(document => document with { Headphones = headphones });
-
-    public SettingsResult ChooseEngine(EngineName engine) =>
-        Change(document => document with { Engine = engine });
 
     /// <summary>Stores a voice by name; whether the engine offers it is checked where the voice is used.</summary>
     public SettingsResult ChooseVoice(EngineName engine, Language language, string voice) =>
@@ -297,7 +295,8 @@ public sealed partial class SettingsStore
     public SettingsResult Import(SettingsImport import)
     {
         ArgumentNullException.ThrowIfNull(import);
-        var result = Change(document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason));
+        var result = Change(document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason),
+            explicitEngineChoice: true);
         return result.Outcome == SettingsOutcome.NotSaved ? result with { Reason = NotImportedReason } : result;
     }
 
@@ -371,7 +370,7 @@ public sealed partial class SettingsStore
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);
 
-    private SettingsResult Change(Func<SettingsDocument, SettingsDocument> edit)
+    private SettingsResult Change(Func<SettingsDocument, SettingsDocument> edit, bool explicitEngineChoice = false)
     {
         lock (gate)
         {
@@ -403,6 +402,11 @@ public sealed partial class SettingsStore
 
             // Only now, with the new document under settings.json, does anyone see it.
             current = next;
+            if (explicitEngineChoice)
+            {
+                Interlocked.Increment(ref engineChoiceVersion);
+            }
+
             HandOut(subscribers.ToArray(), next);
             return new SettingsResult(SettingsOutcome.Saved);
         }

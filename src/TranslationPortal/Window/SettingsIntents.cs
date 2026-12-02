@@ -14,11 +14,13 @@ internal sealed class SettingsIntents : IDisposable
     private readonly BlockingCollection<RequestedSave> requests = new();
     private readonly Thread worker;
     private readonly SettingsStore settings;
+    private readonly IEngine? local;
 
     public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions, IEnumerable<IEngine> engines)
     {
         this.settings = settings;
         var catalogues = engines.ToDictionary(engine => engine.Name);
+        local = catalogues.GetValueOrDefault(EngineName.Local);
         handlers = new(StringComparer.Ordinal)
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
@@ -49,16 +51,24 @@ internal sealed class SettingsIntents : IDisposable
             return null;
         }
 
-        return Queue(intent, handler);
+        return QueueInOrder(() => handler(intent));
     }
 
     /// <summary>Queues writing everything saved to <paramref name="path"/>, behind every saved change queued before it (G31).</summary>
-    public Task<IntentAnswer> QueueExport(Intent intent, string path) => Queue(intent, _ => Export(path));
+    public Task<IntentAnswer> QueueExport(string path) => QueueInOrder(() => Export(path));
+
+    public long EngineChoiceVersion => settings.EngineChoiceVersion;
+
+    public Task<IntentAnswer> SelectGeminiForSavedKey(long versionAtSubmission) => QueueInOrder(() =>
+    {
+        var result = settings.SelectGeminiForSavedKey(versionAtSubmission, () => local?.IsReady == true);
+        return result is { IsSaved: false }
+            ? IntentAnswer.No("Gemini could not be selected because the engine choice could not be saved.")
+            : IntentAnswer.Yes;
+    });
 
     /// <summary>Queues <paramref name="work"/> on the saves thread, behind every saved change queued before it.</summary>
-    public Task<IntentAnswer> QueueInOrder(Intent intent, Func<IntentAnswer> work) => Queue(intent, _ => work());
-
-    private Task<IntentAnswer> Queue(Intent intent, Func<Intent, IntentAnswer> handler)
+    public Task<IntentAnswer> QueueInOrder(Func<IntentAnswer> work)
     {
         var answer = new TaskCompletionSource<IntentAnswer>();
         lock (requests)
@@ -69,7 +79,7 @@ internal sealed class SettingsIntents : IDisposable
             }
             else
             {
-                requests.Add(new RequestedSave(intent, handler, answer));
+                requests.Add(new RequestedSave(work, answer));
             }
         }
 
@@ -92,7 +102,7 @@ internal sealed class SettingsIntents : IDisposable
         {
             try
             {
-                request.Answer.SetResult(request.Save(request.Intent));
+                request.Answer.SetResult(request.Save());
             }
             catch (Exception failure)
             {
@@ -289,5 +299,5 @@ internal sealed class SettingsIntents : IDisposable
 
     private delegate bool TrySettingValue<T>(string value, out T parsed);
 
-    private sealed record RequestedSave(Intent Intent, Func<Intent, IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);
+    private sealed record RequestedSave(Func<IntentAnswer> Save, TaskCompletionSource<IntentAnswer> Answer);
 }
