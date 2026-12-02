@@ -53,8 +53,10 @@ public sealed partial class PublishedArchiveTests
     [Fact]
     public void The_text_says_how_to_start_point_a_call_app_at_the_virtual_microphone_and_find_the_notices()
     {
-        Assert.Contains("TranslationPortal.exe", Section("Start"), StringComparison.Ordinal);
-        Assert.Contains("the virtual microphone Session names, \"CABLE Output (VB-Audio Virtual Cable)\" as VB-CABLE installs it,", Section("Point your call app at TranslationPortal"), StringComparison.Ordinal);
+        var start = Section("Start");
+        Assert.Contains("TranslationPortal.exe", start, StringComparison.Ordinal);
+        Assert.Contains("navigation rail to open Audio", start, StringComparison.Ordinal);
+        Assert.Contains("the virtual microphone Audio names, \"CABLE Output (VB-Audio Virtual Cable)\" as VB-CABLE installs it,", Section("Point your call app at TranslationPortal"), StringComparison.Ordinal);
         Assert.Contains(ThirdPartyNoticesIndex.FileName, Section("Third-party notices"), StringComparison.Ordinal);
     }
 

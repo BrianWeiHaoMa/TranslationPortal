@@ -500,9 +500,9 @@ public sealed class DockedTranscriptAndContainersPageTests
     private static void AssertDockedLayout(PageRun run, int cssWidth)
     {
         var isSideDock = cssWidth >= 1100;
-        var expectTwoColumns = cssWidth == 1099;
+        var expectTwoColumns = cssWidth is 964 or 1099;
         var expectNarrowInner = cssWidth == 680 || isSideDock;
-        var expectSingleLangColumn = cssWidth == 680 || cssWidth == 1100 || cssWidth == 1164;
+        var expectSingleLangColumn = cssWidth is 1100 or 1164;
 
         Assert.False(run.IsHidden("live-transcript-dock"));
         Assert.Equal(isSideDock ? 2 : 1, TrackCount(run.Styles["#view-main grid-template-columns"]));

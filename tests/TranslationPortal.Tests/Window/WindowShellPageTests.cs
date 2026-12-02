@@ -45,7 +45,7 @@ public sealed partial class WindowShellPageTests
                 ControlsFit(".status", ".seg, .chip"),
                 IconRendered(".rail .icon"),
                 IconRendered(".status .icon"),
-                WithinViewport("virtual-microphone-says"),
+                WithinViewport("virtual-microphone-rail"),
                 WithinViewport("engine-name"),
                 WithinViewport("engine-kind"),
                 WithinViewport("active-profile"),
@@ -96,7 +96,7 @@ public sealed partial class WindowShellPageTests
     [Theory]
     [InlineData(1280, 800)]
     [InlineData(800, 580)]
-    public void Duplicate_in_page_brand_is_absent_and_rail_fits_when_scrolling(int cssWidth, int cssHeight)
+    public void Duplicate_in_page_brand_is_absent_and_rail_fits_with_a_long_endpoint_name(int cssWidth, int cssHeight)
     {
         var html = File.ReadAllText(Path.Combine(PageFolder, "index.html"));
         var css = File.ReadAllText(Path.Combine(PageFolder, "page.css"));

@@ -103,9 +103,11 @@ public sealed class SessionAcceptanceTests
         var fresh = Run([.. rig.Sent.Select(Deliver)]);
 
         Assert.Equal(["off"], fresh.ModesPressed());
-        Assert.Equal("No VB-CABLE was found, so there is no virtual microphone.", fresh.TextOf("virtual-microphone-says"));
-        Assert.Contains("VB-CABLE", fresh.TextOf("virtual-microphone-remedy"), StringComparison.Ordinal);
-        Assert.Contains("<a href=\"https://vb-audio.com/Cable/\">https://vb-audio.com/Cable/</a>", fresh.TextOf("virtual-microphone-remedy"), StringComparison.Ordinal);
+        Assert.Equal("Missing", fresh.TextOf("rail-microphone-state"));
+        var audio = Run([.. rig.Sent.Select(Deliver), Click("virtual-microphone-rail")]);
+        Assert.True(audio.IsShown("audio-devices-view"));
+        Assert.Equal("No VB-CABLE was found, so there is no virtual microphone.", audio.TextOf("audio-virtual-mic-missing-says"));
+        Assert.Contains("<a href=\"https://vb-audio.com/Cable/\">https://vb-audio.com/Cable/</a>", audio.TextOf("audio-virtual-mic-remedy"), StringComparison.Ordinal);
         Assert.Equal("Local engine", fresh.TextOf("engine-name"));
         Assert.Equal("Local", fresh.TextOf("engine-kind"));
         Assert.True(fresh.IsHidden("refusal"));

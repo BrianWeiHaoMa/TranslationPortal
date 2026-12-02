@@ -34,9 +34,6 @@
   const liveDock = document.getElementById('live-transcript-dock');
   const sessionMicReading = document.getElementById('session-microphone-reading');
   const speakMeterSlot = document.getElementById('session-speak-meter');
-  const virtualMicrophoneRail = document.getElementById('virtual-microphone-rail');
-  const virtualMicrophoneSays = document.getElementById('virtual-microphone-says');
-  const virtualMicrophoneRemedy = document.getElementById('virtual-microphone-remedy');
   const settingsNav = document.getElementById('nav-settings');
   const settingsHeader = document.getElementById('settings-header');
   const viewButtons = Array.from(document.querySelectorAll('.rail [data-view], .tabs [data-view]'));
@@ -315,11 +312,6 @@
     session.show(view);
     syncSetbacks();
 
-    virtualMicrophoneSays.textContent = view.virtualMicrophone.says;
-    virtualMicrophoneSays.className = 'says' + (view.virtualMicrophone.present ? '' : ' is-missing');
-    virtualMicrophoneRail.classList.toggle('is-missing', !view.virtualMicrophone.present);
-    fillRemedy(virtualMicrophoneRemedy, view.virtualMicrophone);
-
     engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
     engineName.textContent = view.engine.label;
     engineReadiness.hidden = view.engine.ready;
@@ -494,6 +486,12 @@
   }
 
   cancel.addEventListener('click', () => postIntent('cancel', {}));
+  document.getElementById('virtual-microphone-rail').addEventListener('click', () => {
+    openView('audio-devices-view');
+    const heading = document.getElementById('virtual-microphone-heading');
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ block: 'start' });
+  });
   dockOpenSession.addEventListener('click', () => openView('session-view'));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', startHeadphoneTest);

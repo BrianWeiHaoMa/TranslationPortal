@@ -47,8 +47,9 @@ public sealed class SettingsLayoutPageTests
                   || document.activeElement.id !== 'nav-' + view || document.getElementById(view + '-view').hidden) {
                 throw new Error('Keyboard navigation did not reveal ' + view + ' on a single row');
               }
-              if (nav.scrollWidth <= nav.clientWidth || getComputedStyle(nav).overflowX !== 'auto') {
-                throw new Error('Expected a horizontally scrollable Settings tab row');
+              const needsScroll = innerWidth === 384;
+              if ((nav.scrollWidth > nav.clientWidth) !== needsScroll || getComputedStyle(nav).overflowX !== 'auto') {
+                throw new Error('Settings tabs should scroll only at the narrower viewport');
               }
             }
             """);

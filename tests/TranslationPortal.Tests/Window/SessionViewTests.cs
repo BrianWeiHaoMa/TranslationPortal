@@ -145,9 +145,10 @@ public sealed class SessionViewTests
 
         var playback = rig.Edge.AddVirtualCable(recordingName: "Call microphone (VB-Audio Virtual Cable)");
         rig.Settle();
-        var named = Run([.. rig.Sent.Select(Deliver)]);
-        Assert.Equal("The virtual microphone is Call microphone (VB-Audio Virtual Cable).", named.TextOf("virtual-microphone-says"));
-        Assert.Empty(named.TextOf("virtual-microphone-remedy"));
+        var named = Run([.. rig.Sent.Select(Deliver), Click("virtual-microphone-rail")]);
+        Assert.True(named.IsShown("audio-devices-view"));
+        Assert.Equal("Call microphone (VB-Audio Virtual Cable)", named.TextOf("audio-virtual-mic-name"));
+        Assert.True(named.IsHidden("audio-virtual-mic-missing-box"));
 
         // Listed, but its stream failed: not working, not something to install.
         playback.FailStream();
@@ -163,9 +164,9 @@ public sealed class SessionViewTests
         // Neither side listed: VB-CABLE not found, in words that hold for a cable installed but disabled.
         playback.Remove();
         rig.Settle();
-        var gone = Run([.. rig.Sent.Select(Deliver)]);
-        Assert.Equal("No VB-CABLE was found, so there is no virtual microphone.", gone.TextOf("virtual-microphone-says"));
-        Assert.Contains("If it is installed, turn its devices on in Windows' sound settings.", gone.TextOf("virtual-microphone-remedy"), StringComparison.Ordinal);
+        var gone = Run([.. rig.Sent.Select(Deliver), Click("virtual-microphone-rail")]);
+        Assert.Equal("No VB-CABLE was found, so there is no virtual microphone.", gone.TextOf("audio-virtual-mic-missing-says"));
+        Assert.Contains("If it is installed, turn its devices on in Windows' sound settings.", gone.TextOf("audio-virtual-mic-remedy"), StringComparison.Ordinal);
     }
 
     [Fact]

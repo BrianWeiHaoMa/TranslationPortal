@@ -3,6 +3,8 @@
 function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const test = document.getElementById('headphone-test');
   const showFeedback = makeFeedback('device-feedback', 'audio feedback', { focusReturn: () => test });
+  const railMicrophone = document.getElementById('virtual-microphone-rail');
+  const railState = document.getElementById('rail-microphone-state');
   const vmState = document.getElementById('audio-virtual-mic-state');
   const vmPresentBox = document.getElementById('audio-virtual-mic-present-box');
   const vmName = document.getElementById('audio-virtual-mic-name');
@@ -100,7 +102,10 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
     const present = Boolean(vm && vm.present);
     const displayName = (vm && (vm.name || vm.says)) || '';
     currentVirtualMicName = present ? displayName : '';
-    vmState.textContent = present ? 'Installed' : 'Missing';
+    const state = present ? 'Installed' : vm?.cableListed ? 'Not working' : 'Missing';
+    railState.textContent = state;
+    railMicrophone.dataset.state = state;
+    vmState.textContent = state;
     vmState.className = 'state ' + (present ? 'ok' : 'bad');
     vmPresentBox.hidden = !present;
     vmMissingBox.hidden = present;

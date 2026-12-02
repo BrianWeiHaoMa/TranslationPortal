@@ -105,7 +105,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   2. In Sound settings, rename VB-CABLE's recording device (Properties, the name at the top) to `My cable`; run `devices` again; rename it back.
   3. If VB-Audio's Hi-Fi Cable or Cable A+B is installed, look at how `devices` marks them.
   4. `.\TranslationPortal.Probe.exe microphone "<the USB microphone>" --seconds 120`; unplug it halfway.
-  5. Start the app. In Sound settings, disable both VB-CABLE devices, then enable them again.
+  5. Start the app and open Audio. In Sound settings, disable both VB-CABLE devices, then enable them again.
   6. In Audio choose the USB microphone. On Session select Pass-through. Unplug the microphone, then plug it back in while the app stays open.
 - **Pass:** step 1 says "VB-CABLE: both sides recognised" with the recording device's name; step 2 still recognises it, under its new name; step 3 marks no other cable as VB-CABLE; step 4 prints "The stream failed: Windows says the endpoint went." when unplugged and ends cleanly. In step 5 the window names the virtual microphone as call apps list it, then says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`, then names it again once enabled. In step 6 the app goes Off, names the missing microphone and how to reconnect or replace it, then shows that it is back. Select Pass-through again to resume.
 - **Failure:** VB-CABLE not recognised, or recognised only under its original name, or another cable taken for it (the app would play to the wrong device or say none is installed); the unplug not reported; the window not following the devices.
@@ -127,13 +127,13 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 - **Needs:** a signed-in desktop with fresh TranslationPortal settings, the app built, and, for step 5, VB-CABLE and a program recording "CABLE Output".
 - **Do:**
-  1. Start `TranslationPortal.exe`.
-  2. Click Translating.
+  1. Start `TranslationPortal.exe`. Check the virtual microphone tile at the foot of the navigation rail, then choose it to open Audio.
+  2. Return to Session and click Translating.
   3. Minimize the window, then start `TranslationPortal.exe` again while the first is running.
   4. Resize the window: at its first size (1280 × 800, or clamped to the monitor's working area) and at its smallest (800 × 580), read every part of it.
   5. Start recording "CABLE Output", then close the window.
   6. From a terminal on that desktop, at the repository root: `dotnet test --filter FullyQualifiedName~MainWindowTests`.
-- **Pass:** step 1 shows the Session view: the outgoing direction Off, the engine as "Local engine" marked Local, and the virtual microphone's name or the words to install VB-CABLE. Step 2 shows the refusal with what is missing, and the mode stays Off. In step 3 the minimized window is restored and comes forward (at least to the top of the others), and Task Manager still shows one TranslationPortal. Step 4 shows nothing cut off or overlapping. In step 5 the recording is silent throughout, Off before closing and nothing after, and the process and its Microsoft Edge WebView2 processes end within seconds. Step 6 passes and is not reported skipped.
+- **Pass:** step 1 shows the Session view: the outgoing direction Off, the engine as "Local engine" marked Local, and the virtual microphone status. The tile opens Audio, which shows the exact name or the VB-CABLE installation link. Step 2 shows the refusal with what is missing, and the mode stays Off. In step 3 the minimized window is restored and comes forward (at least to the top of the others), and Task Manager still shows one TranslationPortal. Step 4 shows nothing cut off or overlapping. In step 5 the recording is silent throughout, Off before closing and nothing after, and the process and its Microsoft Edge WebView2 processes end within seconds. Step 6 passes and is not reported skipped.
 - **Failure:** any of these not so: a second copy running, the window not shown, a process left behind after closing, sound on "CABLE Output" after closing.
 - **Settles:** G22, G1 ("the main window always shows which engine is selected"), G20, G21's naming of what is missing, G6 ("in off, the virtual microphone is silent").
 
@@ -310,8 +310,8 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   3. Look at **Set up your session** on Session. Open the **Virtual microphone** row's **Audio** button to find the VB-CABLE installation guidance.
   4. Minimize the window, then start `TranslationPortal.exe` again from the same folder. Open Task Manager's Details tab.
   5. Close the window. Open `%LOCALAPPDATA%\TranslationPortal` in File Explorer and note what is there.
-  6. Install VB-CABLE from the address the window named, as `README.txt` says, and start `TranslationPortal.exe` again.
-- **Pass:** step 1 extracts without an error, and `README.txt` names VB-CABLE and `https://vb-audio.com/Cable/` as the one thing to install. In step 2 the window opens with no prompt of any kind. In step 3 both the outgoing and incoming directions are Off, the engine is shown, and the **Virtual microphone** row shows that the virtual microphone is missing. Audio says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`. In step 4 the minimized window comes back and forward, and Details lists one `TranslationPortal.exe`. In step 5 the process ends within seconds, and the folder holds only what the app keeps (its WebView2 data, and `settings.json` if anything was changed). In step 6 the window names the virtual microphone, `CABLE Output (VB-Audio Virtual Cable)`, and both directions are Off.
+  6. Install VB-CABLE from the address the window named, as `README.txt` says, and start `TranslationPortal.exe` again. Open Audio.
+- **Pass:** step 1 extracts without an error, and `README.txt` names VB-CABLE and `https://vb-audio.com/Cable/` as the one thing to install. In step 2 the window opens with no prompt of any kind. In step 3 both the outgoing and incoming directions are Off, the engine is shown, and the **Virtual microphone** row shows that the virtual microphone is missing. Audio says "No VB-CABLE was found, so there is no virtual microphone." with `https://vb-audio.com/Cable/`. In step 4 the minimized window comes back and forward, and Details lists one `TranslationPortal.exe`. In step 5 the process ends within seconds, and the folder holds only what the app keeps (its WebView2 data, and `settings.json` if anything was changed). In step 6 Audio names the virtual microphone, `CABLE Output (VB-Audio Virtual Cable)`, and both directions are Off.
 - **Failure:** the extraction fails, or a file in the archive is blocked: write down the message. A prompt for an administrator, for .NET, for the Visual C++ runtime or for WebView2, or the app not starting: write down the prompt or message word for word (the folder is not all a PC needs). The window not naming VB-CABLE and where to get it (G20, P1), either direction not Off (G6, G13), or a second `TranslationPortal.exe` running after step 4 (G22).
 - **Settles:** T4 (the archive, per user, no elevation, no service), the Technical Specification's *Foundations* (*Runtime*: "the app folder is all a PC needs", *Packaging*) for starting the app, G20, G22, P1, G6 ("each run starts in off"), and G13 ("each run starts with it off"). The local engine from the same folder is checked in *The local engine offline, recorded from the virtual microphone (product check 4)*, the speech detector in *Open mic from the archive on a fresh Windows PC*.
 
@@ -363,11 +363,11 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 ## The browser the app opens stays open after the app closes
 
-- **Needs:** a signed-in desktop, the app extracted from the archive, the local models downloaded in Engines, and no browser window open. Turn off both VB-CABLE devices, playback and recording, in Windows' sound settings for the length of the check, so the Session view offers VB-CABLE's web address as a link.
+- **Needs:** a signed-in desktop, the app extracted from the archive, the local models downloaded in Engines, and no browser window open. Turn off both VB-CABLE devices, playback and recording, in Windows' sound settings for the length of the check, so Audio offers VB-CABLE's web address as a link.
 - **Do:**
   1. Start `TranslationPortal.exe`. In Engines, select Gemini and then the local engine again, and wait until Task Manager's Details tab shows `TranslationPortal.EngineHost.exe`.
-  2. In Session, click `https://vb-audio.com/Cable/` in the words about the missing virtual microphone.
-  3. Close TranslationPortal's window. Start it again, wait as in step 1, click the link again, then end `TranslationPortal.exe` from Task Manager's Details tab.
+  2. In Audio, click `https://vb-audio.com/Cable/` in the words about the missing virtual microphone.
+  3. Close TranslationPortal's window. Start it again, wait as in step 1, then open Audio and click the link again. End `TranslationPortal.exe` from Task Manager's Details tab.
   4. Turn both VB-CABLE devices back on.
 - **Pass:** step 2 opens VB-Audio's page in your default browser, and TranslationPortal stays open. In step 3 the browser stays open with its pages each time, while `TranslationPortal.EngineHost.exe` disappears from Task Manager within seconds of TranslationPortal ending.
 - **Failure:** the link opens nothing, the browser closes with TranslationPortal, or `TranslationPortal.EngineHost.exe` outlives it. Note which, and which browser is the default.

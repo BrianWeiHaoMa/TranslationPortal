@@ -17,15 +17,16 @@ window.tpOverlays = (() => {
     function position() {
       const rect = chip.getBoundingClientRect();
       const rail = document.querySelector('.rail').getBoundingClientRect();
-      const header = chip.closest('.status').getBoundingClientRect();
-      const minLeft = header.left < rail.right ? rail.right + 8 : 8;
+      const minLeft = rail.right + 8;
       menu.style.maxWidth = Math.max(0, window.innerWidth - minLeft - 8) + 'px';
       const width = menu.offsetWidth;
       const left = Math.max(minLeft, Math.min(rect.right - width, window.innerWidth - width - 8));
-      const top = Math.min(rect.bottom + 4, window.innerHeight - 120);
+      const below = window.innerHeight - rect.bottom - 12;
+      const above = rect.top - 12;
+      const openAbove = menu.scrollHeight > below && above > below;
+      menu.style.maxHeight = Math.max(0, openAbove ? above : below) + 'px';
       menu.style.left = left + 'px';
-      menu.style.top = top + 'px';
-      menu.style.maxHeight = Math.max(100, window.innerHeight - top - 8) + 'px';
+      menu.style.top = (openAbove ? rect.top - 4 - menu.offsetHeight : rect.bottom + 4) + 'px';
     }
     function close(restoreFocus) {
       if (menu.hidden) {

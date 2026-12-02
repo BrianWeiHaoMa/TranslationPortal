@@ -254,7 +254,7 @@ public sealed class AudioDevicesPageTests
 
         var off = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
         Assert.True(off.IsShown(Devices));
-        Assert.True(off.IsShown("virtual-microphone-says"));
+        Assert.True(off.IsShown("virtual-microphone-rail"));
         Assert.True(off.IsShown("engine-name"));
         Assert.True(off.IsShown("engine-kind"));
         Assert.Equal("Gemini", off.TextOf("engine-name"));

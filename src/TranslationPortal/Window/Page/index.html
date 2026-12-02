@@ -7,6 +7,7 @@
 <title>TranslationPortal</title>
 <script src="theme-init.js"></script>
 <link rel="stylesheet" href="page.css">
+<link rel="stylesheet" href="navigation-rail.css">
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="messages.css">
 <link rel="stylesheet" href="transcript.css">
@@ -28,11 +29,10 @@
     <button type="button" class="nav-item" id="nav-engines" data-view="engines-view" aria-controls="engines-view"><i class="icon i-engine" aria-hidden="true"></i><span>Engines</span></button>
     <button type="button" class="nav-item" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view"><i class="icon i-audio" aria-hidden="true"></i><span>Audio</span></button>
     <button type="button" class="nav-item" id="nav-settings" data-view="settings" aria-controls="outgoing-view"><i class="icon i-settings" aria-hidden="true"></i><span>Settings</span></button>
-    <div class="rail-foot" aria-label="Virtual microphone">
-      <span class="label">Virtual microphone</span>
-      <span class="value" id="virtual-microphone-rail"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="says" id="virtual-microphone-says"></span></span>
-      <p class="remedy" id="virtual-microphone-remedy"></p>
-    </div>
+    <button type="button" class="rail-foot" id="virtual-microphone-rail" aria-controls="audio-devices-view">
+      <span class="rail-microphone-icon" aria-hidden="true"><i class="icon i-virtual-mic"></i></span>
+      <span>Virtual microphone <strong id="rail-microphone-state">Checking…</strong></span>
+    </button>
   </nav>
   <header class="status">
     <div class="status-group">
@@ -240,7 +240,7 @@
               </section>
             </div>
             <section class="card device-card" id="virtual-microphone-card">
-              <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2>Virtual microphone</h2><span class="end"><span class="state" id="audio-virtual-mic-state"></span></span></div>
+              <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="virtual-microphone-heading" tabindex="-1">Virtual microphone</h2><span class="end"><span class="state" id="audio-virtual-mic-state"></span></span></div>
               <div class="field" id="audio-virtual-mic-present-box">
                 <p class="dim">Your call app hears TranslationPortal through this recording device.</p>
                 <div class="name-box"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="vm-name" id="audio-virtual-mic-name"></span><span class="end"><button type="button" class="btn btn-ghost btn-small" id="copy-virtual-mic-name"><i class="icon i-copy" aria-hidden="true"></i>Copy name</button></span></div>
@@ -494,6 +494,7 @@
 <script src="voices.js"></script>
 <script src="transcript-text.js"></script>
 <script src="session.js"></script>
+<script src="navigation-rail.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

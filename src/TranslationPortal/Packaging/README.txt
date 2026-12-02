@@ -25,8 +25,8 @@ Start
    files and folders in it together.
 2. Start TranslationPortal.exe from that folder. If Windows says it protected your PC from an unrecognized app,
    choose More info, then Run anyway.
-3. The window opens on Session with both the outgoing and incoming directions off. It names the virtual microphone,
-   "CABLE Output (VB-Audio Virtual Cable)", or says that no VB-CABLE was found and where to get it.
+3. The window opens on Session with both the outgoing and incoming directions off. Choose the virtual microphone tile at the foot
+   of the navigation rail to open Audio. Audio shows the call input name or where to get VB-CABLE if it is missing.
 
 Starting TranslationPortal.exe again while it runs brings its window forward instead of starting a second copy.
 
@@ -69,7 +69,7 @@ Point your call app at TranslationPortal
 
 In your call app's voice or audio settings:
 
-- choose the virtual microphone Session names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
+- choose the virtual microphone Audio names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
   as the microphone (input device);
 - set it to transmit on voice activity, not its own push-to-talk, because a translation is voiced after you stop
   speaking;
