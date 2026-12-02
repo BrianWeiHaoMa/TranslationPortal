@@ -114,10 +114,12 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
 
   listeningSummary.addEventListener('click', () => openMessageView('incoming-view'));
 
+  const volumeSlider = document.getElementById('slider-incoming-voice-volume');
+  bindIncomingVolumeKeys(volumeSlider, pendingSettingValue);
   const numericControls = [
     { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
     { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
-    { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: 'set-incoming-voice-volume', units: 2, minKey: 'minVoiceVolume', slider: document.getElementById('slider-incoming-voice-volume'), sliderWrap: document.getElementById('incoming-voice-slider-wrap') },
+    { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: incomingVolumeIntent, units: 2, minKey: 'minVoiceVolume', slider: volumeSlider, sliderWrap: document.getElementById('incoming-voice-slider-wrap') },
   ].map((config) => new NumericSettingField(config, { postConfirmedSetting, pendingSettingValue }));
 
   const lagControl = bindConfirmedLagLimit(

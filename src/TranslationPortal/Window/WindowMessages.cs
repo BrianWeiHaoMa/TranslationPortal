@@ -97,6 +97,7 @@ public static class WindowMessages
             ["recentConversation"] = new JsonObject
             {
                 ["length"] = view.RecentConversationLength,
+                ["count"] = view.RecentConversationCount,
                 ["minLength"] = SettingsRules.MinRecentConversationLength,
                 ["maxLength"] = SettingsRules.MaxRecentConversationLength,
             },

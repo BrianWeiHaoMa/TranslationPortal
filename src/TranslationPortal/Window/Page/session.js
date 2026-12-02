@@ -6,7 +6,7 @@ function captureStyleName(style) {
   return style === 'open-mic' ? 'Open mic' : 'Push-to-talk';
 }
 
-function makeSessionView(postConfirmedSetting, makeEl) {
+function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   const emptyHint = document.getElementById('transcript-empty-hint');
   const emptyTitle = document.getElementById('transcript-empty-title');
   const readiness = document.getElementById('session-readiness');
@@ -55,17 +55,20 @@ function makeSessionView(postConfirmedSetting, makeEl) {
   const inSpeak = document.getElementById('session-incoming-speak');
   const inSpeakIcon = document.getElementById('session-incoming-speak-icon');
   const summaryCallApp = document.getElementById('incoming-summary-call-app');
-  const summaryStatus = document.getElementById('incoming-summary-status');
+  const incomingActivity = document.getElementById('incoming-summary-activity');
+  const incomingVoiceSlider = document.getElementById('session-incoming-voice-volume');
+  const incomingVoiceValue = document.getElementById('session-incoming-voice-volume-value');
   const listeningSwitch = document.getElementById('session-listening');
   const inKeys = document.getElementById('session-incoming-keys');
   const headphonesFoot = document.getElementById('session-headphones-foot');
   const headphonesName = document.getElementById('session-headphones-name');
 
   // Recent conversation card
-  const recentLimit = document.getElementById('recent-conversation-limit');
-  const recentOf = document.getElementById('recent-conversation-of');
+  const recentCount = document.getElementById('recent-conversation-count');
 
   let confirmedOutgoing = null;
+  let confirmedIncomingVolume = null;
+  let previewingIncomingVolume = false;
   let confirmedListening = false;
   let lastView = null;
   const hotkeyWords = new Map();
@@ -80,6 +83,22 @@ function makeSessionView(postConfirmedSetting, makeEl) {
     valueLabel.textContent = percent === 0 ? zeroWord : percent + '%';
     if (ownVoice) {
       valueLabel.classList.toggle('is-own-voice', percent > 0);
+    }
+  }
+
+  function renderIncomingVolume(percent) {
+    setSliderFill(incomingVoiceSlider, percent);
+    const words = percent + '%';
+    incomingVoiceSlider.setAttribute('aria-valuetext', words);
+    incomingVoiceValue.title = words;
+    incomingVoiceValue.textContent = Number(percent.toFixed(1)) + '%';
+  }
+
+  function restoreIncomingVolume() {
+    previewingIncomingVolume = false;
+    if (confirmedIncomingVolume !== null) {
+      incomingVoiceSlider.value = String(confirmedIncomingVolume);
+      renderIncomingVolume(confirmedIncomingVolume);
     }
   }
 
@@ -175,8 +194,8 @@ function makeSessionView(postConfirmedSetting, makeEl) {
         ? 'Listening for a pause'
         : pttKey ? 'Release ' + pttKey + ' to end' : 'Release push-to-talk to end';
       outSpeakSub.textContent = switching
-        ? captureStyleName(settings.effectiveCaptureStyle) + ' is finishing. '
-          + captureStyleName(settings.captureStyle) + ' is next. ' + capturePrompt
+        ? captureStyleName(settings.effectiveCaptureStyle) + ' finishing · '
+          + captureStyleName(settings.captureStyle) + ' next'
         : capturePrompt;
     } else if (mode === 'translating') {
       outSpeak.classList.add('is-live');
@@ -188,14 +207,14 @@ function makeSessionView(postConfirmedSetting, makeEl) {
         outSpeakIcon.className = 'icon i-mic';
         outSpeakTitle.textContent = outgoing.speechDetectionFailure ? 'Open mic paused' : 'Speak anytime';
         outSpeakSub.textContent = outgoing.carriesOwnVoice
-          ? 'Open mic · the call also hears your own voice'
-          : 'Open mic · the call hears only the translation';
+          ? 'Open mic · call also hears you'
+          : 'Open mic · translation only';
       } else {
         outSpeakIcon.className = 'icon i-keyboard';
         outSpeakTitle.textContent = pttKey ? 'Hold ' + pttKey + ' to speak' : 'Hold push-to-talk to speak';
         outSpeakSub.textContent = outgoing.carriesOwnVoice
-          ? 'The call also hears your own voice while you hold it'
-          : 'The call hears only the translation';
+          ? 'The call also hears you'
+          : 'Call hears only translation';
       }
     } else if (mode === 'pass-through') {
       outSpeak.classList.add('is-pass');
@@ -223,34 +242,39 @@ function makeSessionView(postConfirmedSetting, makeEl) {
       return;
     }
     const callApp = incoming.callApp;
+    let appLabel;
     let missing = false;
     if (callApp.name === null) {
-      summaryCallApp.textContent = 'No call app is chosen.';
+      appLabel = 'No call app is chosen.';
     } else if (callApp.state === 'not-running') {
-      summaryCallApp.textContent = callApp.name + ' · not running';
+      appLabel = callApp.name + ' · not running';
       missing = true;
     } else if (callApp.state === 'started-translation-portal') {
-      summaryCallApp.textContent = callApp.name + ' · started TranslationPortal';
+      appLabel = callApp.name + ' · started TranslationPortal';
       missing = true;
     } else {
-      summaryCallApp.textContent = callApp.name;
+      appLabel = callApp.name;
+    }
+    if (summaryCallApp.textContent !== appLabel) {
+      summaryCallApp.textContent = appLabel;
+      summaryCallApp.title = appLabel;
     }
     summaryCallApp.className = 'says' + (missing ? ' is-missing' : '');
 
     if (incoming.on) {
-      summaryStatus.textContent = "Translating in your headphones beside the call app's unchanged sound.";
+      incomingActivity.textContent = 'Translating in headphones';
     } else if (incoming.pending) {
-      summaryStatus.textContent = 'Starting incoming translation…';
+      incomingActivity.textContent = 'Starting translation…';
     } else if (incoming.listeningActive) {
-      summaryStatus.textContent = 'Listening · recognizing for recent conversation; call app sound plays unchanged.';
+      incomingActivity.textContent = 'Listening · recent conversation';
     } else if (incoming.listeningPending) {
-      summaryStatus.textContent = 'Starting listening…';
+      incomingActivity.textContent = 'Starting listening…';
     } else if (incoming.settings.listening) {
-      summaryStatus.textContent = incoming.listeningBlocked
-        ? 'Off · listening needs attention.'
-        : 'Off · listening starts after your first direction switch.';
+      incomingActivity.textContent = incoming.listeningBlocked
+        ? 'Off · listening needs attention'
+        : 'Off · listening after first switch';
     } else {
-      summaryStatus.textContent = 'Off · call app sound plays unchanged.';
+      incomingActivity.textContent = 'Off';
     }
 
     inSpeak.className = 'speak';
@@ -262,6 +286,12 @@ function makeSessionView(postConfirmedSetting, makeEl) {
       inSpeakIcon.className = 'icon i-alert';
     } else {
       inSpeakIcon.className = 'icon i-headphones';
+    }
+
+    confirmedIncomingVolume = inUnits(incoming.settings.voiceVolume, 2);
+    incomingVoiceSlider.disabled = false;
+    if (!previewingIncomingVolume && !incomingVoiceSlider.matches(':active')) {
+      restoreIncomingVolume();
     }
 
     confirmedListening = Boolean(incoming.settings.listening);
@@ -317,6 +347,35 @@ function makeSessionView(postConfirmedSetting, makeEl) {
     postConfirmedSetting('set-monitor-volume', { value: String(inUnits(proposed, -2)) });
   });
 
+  incomingVoiceSlider.addEventListener('input', () => {
+    previewingIncomingVolume = true;
+    renderIncomingVolume(Math.round(incomingVoiceSlider.valueAsNumber));
+  });
+  function submitIncomingVolume() {
+    const proposed = Math.round(incomingVoiceSlider.valueAsNumber);
+    const pending = pendingSettingValue(incomingVolumeIntent);
+    const latest = pending === undefined ? confirmedIncomingVolume : inUnits(Number(pending), 2);
+    if (latest !== null && Number.isFinite(proposed) && proposed !== latest) {
+      postConfirmedSetting(incomingVolumeIntent, { value: String(inUnits(proposed, -2)) });
+    }
+  }
+  incomingVoiceSlider.addEventListener('change', () => {
+    submitIncomingVolume();
+    restoreIncomingVolume();
+  });
+  bindIncomingVolumeKeys(incomingVoiceSlider, pendingSettingValue);
+  incomingVoiceSlider.addEventListener('pointerup', () => {
+    // Edge omits change when a drag ends at its starting value, even if another save arrived mid-drag.
+    if (previewingIncomingVolume) submitIncomingVolume();
+    requestAnimationFrame(() => {
+      if (!incomingVoiceSlider.matches(':active')) {
+        restoreIncomingVolume();
+      }
+    });
+  });
+  incomingVoiceSlider.addEventListener('blur', restoreIncomingVolume);
+  incomingVoiceSlider.addEventListener('pointercancel', restoreIncomingVolume);
+
   listeningSwitch.addEventListener('change', () => {
     const proposed = listeningSwitch.checked;
     listeningSwitch.checked = confirmedListening;
@@ -329,7 +388,7 @@ function makeSessionView(postConfirmedSetting, makeEl) {
     return el;
   }
 
-  function buildEntryRow(entry, copyText) {
+  function buildEntryRow(entry, copyText, copy) {
     const id = 'entry-' + entry.number;
     const isOut = entry.direction === 'outgoing';
     const row = makeEl('li', 'entry ' + (isOut ? 'out' : 'in') + (entry.outcome ? '' : ' is-active'));
@@ -385,12 +444,16 @@ function makeSessionView(postConfirmedSetting, makeEl) {
       delay.append(makeIcon('i-clock'), delayText);
       meta.append(delay);
     }
-    const copy = makeEl('button', 'btn btn-small btn-ghost entry-copy');
-    copy.type = 'button';
-    copy.id = id + '-copy';
-    copy.setAttribute('aria-label', 'Copy this entry');
-    copy.append(makeIcon('i-copy'), 'Copy');
-    copy.addEventListener('click', () => copyText(transcriptEntryText(entry), 'Entry copied.'));
+    // Keep the button a pending clipboard write will report to when this entry gains a revision.
+    if (!copy) {
+      copy = makeEl('button', 'btn btn-small btn-ghost transcript-copy entry-copy');
+      copy.type = 'button';
+      copy.id = id + '-copy';
+      copy.dataset.copyAction = 'Copy this entry';
+      copy.setAttribute('aria-label', copy.dataset.copyAction);
+      copy.append(makeIcon('i-copy'), makeEl('span', null, 'Copy'));
+    }
+    copy.onclick = () => copyText(copy, transcriptEntryText(entry));
     meta.append(copy);
     row.append(meta);
     return row;
@@ -427,11 +490,8 @@ function makeSessionView(postConfirmedSetting, makeEl) {
       renderIncomingCard(view);
 
       if (view.recentConversation) {
-        const len = view.recentConversation.length;
-        recentLimit.textContent = String(len);
-        recentOf.textContent = len === 0
-          ? 'utterances · recent conversation is off'
-          : 'utterances max, given to the engine';
+        const { count, length } = view.recentConversation;
+        recentCount.textContent = count + ' of ' + length;
       }
     },
     showHotkeys(message) {

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
@@ -143,6 +144,53 @@ public sealed partial class WindowShellPageTests
                 Assert.True(ratio >= 3.0, $"--edge ({edge}) on {surface} ({tokens[surface]}) has contrast {ratio:F2}:1 (< 3.0:1).");
             }
         }
+    }
+
+    [Theory]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Dark)]
+    public void Session_and_settings_controls_have_legible_edges_and_text(ThemeChoice theme)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        Assert.True(app.Settings.ChooseTheme(theme).IsSaved);
+        app.PageLoaded();
+        app.Settle();
+
+        string[] selectors = ["#engine-chip", "#profile-chip", ".entry-copy", ".choice:not(.is-selected)"];
+        List<PageStep> steps = [.. app.Sent.Select(Deliver),
+            Deliver(TranslationPortal.Window.WindowMessages.Entry(new(1, 1, Direction.Outgoing, "One", "Uno", UtteranceOutcome.Voiced, null)))];
+        foreach (var selector in selectors)
+        {
+            if (selector.StartsWith(".choice", StringComparison.Ordinal))
+            {
+                steps.Add(Click("nav-outgoing"));
+            }
+
+            foreach (var property in new[] { "border-top-color", "color", "background-color", "opacity" })
+            {
+                steps.Add(ReadStyle(selector, property));
+            }
+        }
+
+        var styles = Run([.. steps]).Styles;
+        foreach (var selector in selectors)
+        {
+            Assert.Equal("1", styles[selector + " opacity"]);
+            var background = RgbToHex(styles[selector + " background-color"]);
+            foreach (var (property, minimum) in new[] { ("border-top-color", 3.0), ("color", 4.5) })
+            {
+                var ratio = ContrastRatio(RgbToHex(styles[selector + " " + property]), background);
+                Assert.True(ratio >= minimum, $"{theme} {selector} {property} contrast is {ratio:F2}:1, expected at least {minimum}:1.");
+            }
+        }
+    }
+
+    private static string RgbToHex(string rgb)
+    {
+        Assert.StartsWith("rgb(", rgb, StringComparison.Ordinal);
+        return "#" + string.Concat(rgb[4..^1].Split(',').Select(channel =>
+            int.Parse(channel, CultureInfo.InvariantCulture).ToString("X2", CultureInfo.InvariantCulture)));
     }
 
     [Fact]

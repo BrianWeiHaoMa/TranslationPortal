@@ -1,8 +1,10 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -49,7 +51,7 @@ public sealed class TranscriptCopyPageTests
             var page = Run(Deliver(WindowMessages.Entry(entry)), Click($"entry-{entry.Number}-copy"));
 
             Assert.Equal([text], page.Clipboard);
-            Assert.Equal("Entry copied.", page.TextOf("copy-feedback"));
+            Assert.Contains(">Copied<", page.TextOf($"entry-{entry.Number}-copy"), StringComparison.Ordinal);
         }
     }
 
@@ -73,7 +75,7 @@ public sealed class TranscriptCopyPageTests
 
         Assert.False(page.IsDisabled("copy-transcript"));
         Assert.Equal([Kinds[0].Text, string.Join("\n\n", Kinds.Select(kind => kind.Text))], page.Clipboard);
-        Assert.Equal("Transcript copied.", page.TextOf("copy-feedback"));
+        Assert.Contains(">Copied<", page.TextOf("copy-transcript"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -122,7 +124,204 @@ public sealed class TranscriptCopyPageTests
         var page = Run(Deliver(WindowMessages.Entry(Kinds[0].Entry)), RefuseClipboard(), Click("entry-1-copy"));
 
         Assert.Empty(page.Clipboard);
-        Assert.Contains("Nothing was copied", page.TextOf("copy-feedback"), StringComparison.Ordinal);
-        Assert.Contains("class=\"copy-feedback is-error\" id=\"copy-feedback\"", page.Dom, StringComparison.Ordinal);
+        Assert.Contains(">Nothing was copied.<", page.TextOf("entry-1-copy"), StringComparison.Ordinal);
+        Assert.Contains("entry-copy is-error", page.Dom, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Clipboard_results_stay_on_the_clicked_button_across_a_revision_without_moving_neighbors(bool dock, bool refuse)
+    {
+        var first = Kinds[6];
+        var revised = Kinds[7].Entry with { Number = first.Entry.Number };
+        var voicing = revised with { Revision = 3, Delay = TimeSpan.FromSeconds(1) };
+        const string entryCopy = "entry-7-copy";
+        var result = refuse ? "Nothing was copied." : "Copied";
+        PageStep[] navigation = dock ? [Click("nav-profiles")] : [];
+        var page = RunAtCssViewport(800, 580, [
+            .. navigation,
+            Deliver(WindowMessages.Entry(first.Entry)),
+            Inspect(new { clipboard = true }),
+            PressKey(entryCopy, "Enter"),
+            Deliver(WindowMessages.Entry(revised)),
+            Inspect(new { button = entryCopy, neighbor = "#entry-7-outcome" }),
+            Inspect(new { button = entryCopy, result, refuse }),
+            PressKey("copy-transcript", "Enter"),
+            Deliver(WindowMessages.Entry(voicing)),
+            Inspect(new { button = "copy-transcript", neighbor = dock ? "#dock-open-session" : ".pane-head h1" }),
+            Inspect(new { button = "copy-transcript", result, refuse }),
+            FitsWithoutClipping("#copy-transcript, #entry-7-copy"),
+            Inspect(new { feedback = result, entryCopy, resetSuccess = !refuse }),
+        ], InspectCopy);
+
+        Assert.Equal(3, page.Posted.Count(message => message.Contains("\"acknowledged\"", StringComparison.Ordinal)));
+        var translated = page.AcknowledgmentIndex(revised.Number, revised.Revision);
+        var voicingAck = page.AcknowledgmentIndex(voicing.Number, voicing.Revision);
+        Assert.True(page.AcknowledgmentIndex(first.Entry.Number, first.Entry.Revision) < translated);
+        Assert.True(translated < voicingAck);
+        Assert.Contains(revised.TranslatedText!, page.ShownWhenPosted[translated], StringComparison.Ordinal);
+        Assert.True(page.TranslationVisibleWhenPosted[translated]);
+        Assert.True(page.TranslationVisibleWhenPosted[voicingAck]);
+        Assert.Equal(refuse ? [] : [first.Text, Kinds[7].Text], page.Clipboard);
+        Assert.Equal("copy-transcript", page.FocusedId);
+        Assert.Equal(!dock, page.IsHidden("live-transcript-dock"));
+        Assert.False(page.Has("copy-feedback"));
+    }
+
+    [Theory]
+    [InlineData(false, 1280, 800)]
+    [InlineData(false, 961, 800)]
+    [InlineData(true, 800, 580)]
+    public void Recognized_and_translated_text_have_the_same_width_while_waiting_voicing_and_voiced(bool dock, int width, int height)
+    {
+        var voiced = Kinds[0].Entry with { Revision = 5 };
+        var waiting = voiced with { Revision = 3, Outcome = null, Delay = null };
+        var voicing = voiced with { Revision = 4, Outcome = null };
+        PageStep[] navigation = dock ? [Click("nav-profiles")] : [];
+        RunAtCssViewport(width, height, [
+            .. navigation,
+            Deliver(WindowMessages.Entry(waiting with { Revision = 1, RecognizedText = null, TranslatedText = null })),
+            Inspect(new { stage = "Recognizing" }),
+            Deliver(WindowMessages.Entry(waiting with { Revision = 2, TranslatedText = null })),
+            Inspect(new { stage = "Translating" }),
+            Deliver(WindowMessages.Entry(waiting)),
+            // Keep the dock open after the first entry reaches its terminal outcome.
+            Deliver(WindowMessages.Entry(Kinds[6].Entry)),
+            Inspect(new { stage = "Waiting to be voiced" }),
+            Deliver(WindowMessages.Entry(voicing)),
+            Inspect(new { stage = "Voicing" }),
+            Deliver(WindowMessages.Entry(voiced)),
+            Inspect(new { stage = "Voiced" }),
+        ], """
+            let initialWidth;
+            function inspectPage({ stage }) {
+              if (document.getElementById('entry-1-outcome').textContent !== stage) {
+                throw new Error('Expected the entry to show ' + stage);
+              }
+              const texts = document.querySelector('#entry-1 .entry-texts');
+              const width = texts.getBoundingClientRect().width;
+              initialWidth ??= width;
+              if (width < 200 || width !== initialWidth || [...texts.querySelectorAll('.line')].some(
+                  line => line.getBoundingClientRect().width !== initialWidth)) {
+                throw new Error(stage + ' changed the text column from ' + initialWidth + ' to ' + width + ' CSS px');
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Headphone_test_starts_with_existing_history_and_cancel_is_reachable_in_its_current_view(bool dock)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        var ready = Deliver(rig.View.ToJsonString());
+        Assert.True((bool)rig.PageAsks(1, "start-headphone-test")["accepted"]!);
+        var active = Deliver(rig.View.ToJsonString());
+        var entry = Deliver(WindowMessages.Entry(Kinds[7].Entry));
+        PageStep[] navigation = dock ? [Click("nav-profiles")] : [];
+        var page = RunAtCssViewport(800, 580, [
+            ready, .. navigation, entry, Inspect(new { header = true }),
+            RevealNearest("start-headphone-test"), Click("start-headphone-test"),
+            active, RevealNearest("cancel"),
+            Inspect(new { cancelLocation = dock ? "#live-transcript-dock .pane-head" : ".side-card.out" }),
+            Click("cancel"),
+        ], """
+            function inspectPage({ header, cancelLocation }) {
+              if (header) {
+                const head = document.querySelector('.pane-head');
+                const title = head.querySelector('h1').getBoundingClientRect();
+                for (const button of head.querySelectorAll('button:not([hidden])')) {
+                  const box = button.getBoundingClientRect();
+                  if (box.top >= title.bottom || box.bottom <= title.top) {
+                    throw new Error(button.id + ' wraps to another transcript header row');
+                  }
+                }
+                return;
+              }
+              const cancel = document.getElementById('cancel');
+              if (cancel.disabled || !cancel.closest(cancelLocation)) {
+                throw new Error('Expected enabled Cancel inside ' + cancelLocation);
+              }
+            }
+            """);
+
+        Assert.True(page.IsShown("headphone-test-status"));
+        Assert.Equal(["start-headphone-test", "cancel"], page.Posted
+            .Select(message => JsonNode.Parse(message)!)
+            .Where(message => (string?)message["type"] == "intent")
+            .Select(message => (string?)message["name"]));
+    }
+
+    private const string InspectCopy = """
+        let pending;
+        let before;
+        const timers = [];
+        function bounds(element) {
+          const { x, y, width, height } = element.getBoundingClientRect();
+          if (width <= 0 || height <= 0) {
+            throw new Error('Missing layout box for ' + (element.id || element.tagName));
+          }
+          return [x, y, width, height];
+        }
+        function inspectPage({ clipboard, button, neighbor, result, refuse, feedback, entryCopy, resetSuccess }) {
+          if (clipboard) {
+            window.setTimeout = callback => timers.push(callback);
+            navigator.clipboard.writeText = text => ({
+              then(resolve, reject) {
+                if (pending) {
+                  throw new Error('Previous clipboard write is still pending');
+                }
+                pending = failed => {
+                  if (failed) {
+                    reject(new Error('Clipboard access refused'));
+                  } else {
+                    window.standInClipboard.push(text);
+                    resolve();
+                  }
+                };
+              }
+            });
+            return;
+          }
+          if (feedback) {
+            const buttons = [document.getElementById(entryCopy), document.getElementById('copy-transcript')];
+            if (buttons.some(b => b.innerText.trim() !== feedback)) {
+              throw new Error('A later revision erased the clipboard result');
+            }
+            if (resetSuccess) {
+              timers.forEach(callback => callback());
+              if (buttons.some(b => b.innerText.trim() !== 'Copy')) throw new Error('Copy action label did not return');
+            }
+            return;
+          }
+          const target = document.getElementById(button);
+          if (document.activeElement !== target) {
+            throw new Error(button + ' lost keyboard focus');
+          }
+          if (neighbor) {
+            const sibling = document.querySelector(neighbor);
+            before = { sibling, bounds: [...bounds(target), ...bounds(sibling)] };
+            return;
+          }
+          pending(refuse);
+          pending = null;
+          if (target.innerText.trim() !== result || document.activeElement !== target) {
+            throw new Error('Expected focused ' + button + ' to say ' + result + ', found ' + target.innerText);
+          }
+          if (!target.getAttribute('aria-label').includes(result) || (refuse && !target.title.includes('clipboard'))) {
+            throw new Error(button + ' lacks accessible feedback');
+          }
+          const after = [...bounds(target), ...bounds(before.sibling)];
+          if (after.some((value, i) => value !== before.bounds[i])) {
+            throw new Error(button + ' or its neighbor moved from ' + before.bounds + ' to ' + after + ' CSS px');
+          }
+        }
+        """;
 }

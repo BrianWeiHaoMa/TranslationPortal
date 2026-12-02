@@ -10,6 +10,26 @@ function lagLimitValue(milliseconds) {
   return milliseconds === null ? 'none' : String(milliseconds);
 }
 
+const incomingVolumeIntent = 'set-incoming-voice-volume';
+
+// Both Incoming ranges let Edge step from the newest request while its save is outstanding.
+function bindIncomingVolumeKeys(slider, pendingSettingValue) {
+  slider.addEventListener('keydown', event => {
+    const pending = pendingSettingValue(incomingVolumeIntent);
+    if (pending === undefined || event.defaultPrevented) return;
+    const down = ['ArrowLeft', 'ArrowDown', 'PageDown', 'Home'].includes(event.key);
+    const up = ['ArrowRight', 'ArrowUp', 'PageUp', 'End'].includes(event.key);
+    if (!down && !up) return;
+    const percent = inUnits(Number(pending), 2);
+    if ((down && percent <= Number(slider.min)) || (up && percent >= Number(slider.max))) {
+      // At an endpoint Edge emits no change to restore the confirmed thumb.
+      event.preventDefault();
+      return;
+    }
+    slider.value = String(percent);
+  });
+}
+
 function setSliderFill(slider, value) {
   const min = Number(slider.min);
   const span = Number(slider.max) - min;

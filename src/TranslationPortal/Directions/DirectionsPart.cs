@@ -61,7 +61,7 @@ public sealed partial class DirectionsPart : IDisposable
         this.listener = listener;
         this.engines = engines.ToDictionary(engine => engine.Name);
         this.release = release;
-        thread = new DirectionsThread(ReleaseUnusedEngines);
+        thread = new DirectionsThread(AfterEvent);
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(
@@ -524,6 +524,17 @@ public sealed partial class DirectionsPart : IDisposable
         document?.SelectedProfile,
         engines.GetValueOrDefault(effectiveEngine));
 
+    private void AfterEvent()
+    {
+        // Engine and clip reports can change the count without changing the rest of the view.
+        if (lastView is { } view && view.RecentConversationCount != conversation.Count)
+        {
+            Publish();
+        }
+
+        ReleaseUnusedEngines();
+    }
+
     private void Publish()
     {
         if (document is null)
@@ -552,6 +563,7 @@ public sealed partial class DirectionsPart : IDisposable
             SpeechDetectionFailure = speechDetectionFailure,
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversationLength = document.RecentConversationLength,
+            RecentConversationCount = conversation.Count,
             Voices = VoicesState(),
             Incoming = IncomingState(),
         };

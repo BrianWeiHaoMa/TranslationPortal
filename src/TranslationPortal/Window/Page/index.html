@@ -97,9 +97,7 @@
           <h1>Transcript</h1>
           <span class="muted">This run only · never saved</span>
           <div class="end session-actions" id="session-pane-actions">
-            <span class="copy-feedback" id="copy-feedback" role="status"></span>
-            <button type="button" class="btn btn-small btn-ghost" id="copy-transcript" disabled><i class="icon i-copy" aria-hidden="true"></i>Copy</button>
-            <button type="button" class="btn btn-small" id="cancel" disabled>Cancel</button>
+            <button type="button" class="btn btn-small btn-ghost transcript-copy" id="copy-transcript" data-copy-action="Copy transcript" aria-label="Copy transcript" disabled><i class="icon i-copy" aria-hidden="true"></i><span>Copy</span></button>
             <button type="button" class="btn btn-small btn-ghost" id="dock-open-session" hidden>Session</button>
           </div>
         </div>
@@ -443,8 +441,14 @@
       </section>
       <aside class="side">
         <section class="side-card out" data-panel="session-view" aria-label="Outgoing">
-          <h2><i class="icon i-out" aria-hidden="true"></i>Outgoing</h2>
-          <div class="speak" id="session-outgoing-speak"><i class="icon i-power" id="session-outgoing-speak-icon" aria-hidden="true"></i><span class="speak-text"><span id="session-outgoing-speak-title">Off</span><span class="sub" id="capture-style-status" role="status">The call hears nothing</span></span><span class="end" id="session-speak-meter"></span></div>
+          <h2><i class="icon i-out" aria-hidden="true"></i>Outgoing<span class="end" id="session-cancel-slot"><button type="button" class="btn btn-small" id="cancel" disabled>Cancel</button></span></h2>
+          <div class="speak" id="session-outgoing-speak">
+            <i class="icon i-power" id="session-outgoing-speak-icon" aria-hidden="true"></i>
+            <div class="speak-text">
+              <div class="speak-heading"><span id="session-outgoing-speak-title">Off</span><div class="end" id="session-speak-meter"></div></div>
+              <span class="sub" id="capture-style-status" role="status">The call hears nothing</span>
+            </div>
+          </div>
           <div class="ctl"><span class="name">Capture</span><span class="end"><span class="segmented small" role="group" aria-label="Capture style"><button type="button" class="seg" id="session-capture-push-to-talk" data-session-capture-style="push-to-talk" aria-pressed="false" disabled>Push-to-talk</button><button type="button" class="seg" id="session-capture-open-mic" data-session-capture-style="open-mic" aria-pressed="false" disabled>Open mic</button></span></span></div>
           <div class="ctl"><label class="name" for="session-original-volume">Your own voice</label><span class="end"><input type="range" class="mini-range is-amber" id="session-original-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-original-volume-value">Silent</span></span></div>
           <div class="ctl"><label class="name" for="session-monitor-volume">Hear it yourself</label><span class="end"><input type="range" class="mini-range plain" id="session-monitor-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-monitor-volume-value">Off</span></span></div>
@@ -453,15 +457,20 @@
         </section>
         <section class="side-card in" id="incoming-summary" data-panel="session-view" aria-label="Incoming">
           <h2><i class="icon i-in" aria-hidden="true"></i>Incoming</h2>
-          <div class="speak" id="session-incoming-speak"><i class="icon i-headphones" id="session-incoming-speak-icon" aria-hidden="true"></i><span class="speak-text"><span class="says" id="incoming-summary-call-app"></span><span class="sub" id="incoming-summary-status"></span></span></div>
-          <div class="ctl"><span class="name">Call app sound</span><span class="end unchanged-note">Plays unchanged</span></div>
+          <div class="speak" id="session-incoming-speak">
+            <i class="icon i-headphones" id="session-incoming-speak-icon" aria-hidden="true"></i>
+            <div class="speak-text">
+              <span class="says" id="incoming-summary-call-app"></span>
+              <div class="sub" id="incoming-summary-status"><span id="incoming-summary-activity">Off</span><span>Call app sound is unchanged.</span></div>
+            </div>
+          </div>
+          <div class="ctl"><label class="name" for="session-incoming-voice-volume">Translated voice</label><span class="end"><input type="range" class="mini-range incoming" id="session-incoming-voice-volume" min="1" max="100" step="any" value="100" disabled><span class="value" id="session-incoming-voice-volume-value">100%</span></span></div>
           <label class="ctl" for="session-listening"><span class="name">Listen while incoming is off</span><span class="end"><span class="switch-wrap"><input type="checkbox" class="switch-input" id="session-listening" disabled><span class="switch-track" aria-hidden="true"></span></span></span></label>
           <div class="keys-line" id="session-incoming-keys" hidden></div>
           <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
         <section class="side-card" data-panel="session-view" aria-label="Recent conversation">
-          <h2><i class="icon i-clear" aria-hidden="true"></i>Recent conversation<span class="end"><button type="button" class="btn btn-small" id="empty-conversation" disabled>Empty</button></span></h2>
-          <div class="recent-count"><span class="n" id="recent-conversation-limit">8</span><span class="of" id="recent-conversation-of">utterances max, given to the engine</span></div>
+          <div class="recent-row"><h2>Recent conversation</h2><span id="recent-conversation-count" title="Retained utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" disabled>Empty</button></div>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>

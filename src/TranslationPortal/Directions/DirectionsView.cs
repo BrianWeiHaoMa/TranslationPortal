@@ -91,6 +91,7 @@ public sealed record DirectionsView(
     internal string? SpeechDetectionFailure { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
+    internal int RecentConversationCount { get; init; }
     internal VoicesView Voices { get; init; } = new(EngineName.Local, [], null, null);
     public IncomingView Incoming { get; init; } = IncomingView.Empty;
     internal long SetbackOccurrence { get; init; }

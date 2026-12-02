@@ -80,9 +80,11 @@ public sealed class SessionPageTests
         Assert.Contains("pass-through", empty.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
         Assert.Contains(AppRig.MicrophoneName, empty.TextOf("microphone-name"), StringComparison.Ordinal);
         Assert.Contains(headphones.Endpoint.Name, empty.TextOf("session-headphones-name"), StringComparison.Ordinal);
-        Assert.Equal("8", empty.TextOf("recent-conversation-limit"));
+        Assert.Equal("0 of 8", empty.TextOf("recent-conversation-count"));
+        Assert.True(empty.IsHidden("conversation-feedback"));
         Assert.Contains("Discord", empty.TextOf("incoming-summary-call-app"), StringComparison.Ordinal);
-        Assert.Contains("Plays unchanged", empty.Dom, StringComparison.Ordinal);
+        Assert.Contains("Call app sound is unchanged.", empty.TextOf("incoming-summary-status"), StringComparison.Ordinal);
+        Assert.False(empty.IsDisabled("session-incoming-voice-volume"));
         Assert.DoesNotContain("incoming-original-volume", empty.Dom, StringComparison.OrdinalIgnoreCase);
 
         // Capturing state with live capture meter hosted inside Outgoing's .speak box.
@@ -103,6 +105,36 @@ public sealed class SessionPageTests
         Assert.True(capturing.IsShown("session-microphone-reading"));
         Assert.True(capturing.IsShown("session-microphone-level"));
         Assert.Equal("Capturing", capturing.TextOf("session-outgoing-speak-title"));
+    }
+
+    [Theory]
+    [InlineData(800, 580)]
+    [InlineData(1280, 800)]
+    public void Recent_conversation_count_and_empty_share_one_row(int width, int height)
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        var view = rig.View;
+        view["recentConversation"]!["count"] = 20;
+        view["recentConversation"]!["length"] = 20;
+        var page = RunAtCssViewport(width, height, [Deliver(view.ToJsonString()), RevealNearest("empty-conversation"),
+            ControlsFit(".recent-row", "button"), Inspect("recent-conversation-count")], """
+            function inspectPage(id) {
+              const count = document.getElementById(id);
+              const heading = count.closest('.side-card').querySelector('h2');
+              const range = document.createRange();
+              range.selectNodeContents(heading);
+              if (range.getClientRects().length !== 1) throw new Error('Recent conversation heading wrapped');
+              const title = heading.getBoundingClientRect();
+              const number = count.getBoundingClientRect();
+              const empty = document.getElementById('empty-conversation').getBoundingClientRect();
+              if (title.right > number.left || number.right > empty.left ||
+                  title.bottom <= number.top || number.bottom <= empty.top || empty.bottom <= number.top) {
+                throw new Error('Recent conversation heading, count and Empty must share one row');
+              }
+            }
+            """);
+        Assert.Equal("20 of 20", page.TextOf("recent-conversation-count"));
     }
 
     [Fact]
@@ -238,7 +270,7 @@ public sealed class SessionPageTests
         Assert.True(onSession.IsShown("headphone-test-status"));
         Assert.False(onSession.IsDisabled("cancel"));
         RunInFrame(384, 310, [.. rig.Sent.Select(Deliver), RevealNearest("cancel"),
-            ControlsFit("#session-pane-actions", "#cancel")]);
+            ControlsFit(".side-card.out", "#cancel")]);
 
         var onProfilesDock = RunAtSize(
             800,

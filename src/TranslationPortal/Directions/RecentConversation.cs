@@ -12,6 +12,7 @@ internal sealed class RecentConversation
     private long textLength;
 
     public long Generation { get; private set; }
+    public int Count => turns.Count;
 
     public void StartGeneration()
     {
@@ -132,6 +133,7 @@ public sealed partial class DirectionsPart
         }
 
         conversation.Empty();
+        Publish();
         return new(true, "Recent conversation emptied.");
     }
 }

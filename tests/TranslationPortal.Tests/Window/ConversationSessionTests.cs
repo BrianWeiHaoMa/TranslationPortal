@@ -77,6 +77,7 @@ public sealed class ConversationSessionTests
         Assert.Equal(new[] { 1, 2 }, recovered.RowNumbers());
         AssertTurn(recovered, 1, First, "Voiced");
         AssertTurn(recovered, 2, SecondTurn, "Voiced", isTest: true);
+        Assert.Equal("1 of 8", recovered.TextOf("recent-conversation-count"));
         Assert.Contains(headphones.Handed[headphoneStart..(int)headphones.PlayedFrames], sample => sample < 0);
         Assert.Equal(cableBeforeTest, app.ClipFrames().Count);
 
@@ -241,6 +242,7 @@ public sealed class ConversationSessionTests
 
         var cleared = Run([.. click, .. app.Sent.Skip(before.Length).Select(Deliver)]);
         Assert.Equal("Recent conversation emptied.", cleared.TextOf("conversation-feedback-text"));
+        Assert.Equal("0 of 8", cleared.TextOf("recent-conversation-count"));
         return cleared;
     }
 
@@ -271,7 +273,9 @@ public sealed class ConversationSessionTests
         AcknowledgeFromPage(app, 1, First);
         app.Advance(Second);
         Assert.NotEmpty(app.ClipFrames());
-        AssertTurn(Render(app), 1, First, "Voiced");
+        var session = Render(app);
+        AssertTurn(session, 1, First, "Voiced");
+        Assert.Equal("1 of 8", session.TextOf("recent-conversation-count"));
     }
 
     private static void AcknowledgeFromPage(AppRig app, int number, ConversationTurn turn)

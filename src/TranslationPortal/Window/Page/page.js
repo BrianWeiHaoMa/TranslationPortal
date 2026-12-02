@@ -15,6 +15,7 @@
   const saveFeedback = document.getElementById('save-feedback');
   const waiting = document.getElementById('waiting');
   const cancel = document.getElementById('cancel');
+  const sessionCancelSlot = document.getElementById('session-cancel-slot');
   const dockOpenSession = document.getElementById('dock-open-session');
   const emptyConversation = document.getElementById('empty-conversation');
   const startTest = document.getElementById('start-headphone-test');
@@ -50,6 +51,7 @@
 
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
+  const latestCopies = new WeakMap();
   const emptyConversationIntents = new Set();
   const { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered } = makeSettingSaves(postIntent);
   let nextIntent = 1;
@@ -67,7 +69,7 @@
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
-  const session = makeSessionView(postConfirmedSetting, element);
+  const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -85,7 +87,6 @@
   const showConversationFeedback = makeFeedback('conversation-feedback', 'recent conversation feedback', {
     focusReturn: () => emptyConversation,
   });
-  const copyFeedback = document.getElementById('copy-feedback');
   let importInFlight = false;
 
   function postIntent(name, args) {
@@ -126,6 +127,10 @@
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
     dockOpenSession.hidden = onSession;
+    const cancelSlot = onSession ? sessionCancelSlot : paneActions;
+    if (cancel.parentElement !== cancelSlot) {
+      cancelSlot.insertBefore(cancel, onSession ? null : dockOpenSession);
+    }
     placeSessionMeter();
     placeHeadphoneTestButton();
   }
@@ -364,15 +369,37 @@
       () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
   }
 
-  function copyText(text, copied) {
-    copyToClipboard(text, copied, showCopied);
-  }
-
-  // The words go in space kept for them, so the transcript keeps its height and the translation in view (G18).
-  function showCopied(words, failed, reason) {
-    copyFeedback.textContent = words;
-    copyFeedback.title = reason;
-    copyFeedback.classList.toggle('is-error', failed);
+  function copyText(button, text) {
+    const label = button.querySelector('span');
+    const action = button.dataset.copyAction;
+    function restoreAction() {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label', action);
+      button.removeAttribute('title');
+      button.classList.remove('is-error');
+    }
+    restoreAction();
+    const write = Symbol();
+    latestCopies.set(button, write);
+    copyToClipboard(text, 'Copied', (words, failed, reason) => {
+      if (latestCopies.get(button) !== write) {
+        return;
+      }
+      label.textContent = words;
+      button.setAttribute('aria-label', action + '. ' + words + (failed ? ' ' + reason : ''));
+      if (failed) {
+        latestCopies.delete(button);
+        button.title = reason;
+        button.classList.add('is-error');
+      } else {
+        setTimeout(() => {
+          if (latestCopies.get(button) === write) {
+            latestCopies.delete(button);
+            restoreAction();
+          }
+        }, 1500);
+      }
+    });
   }
 
   function revealTranslation(line) {
@@ -389,13 +416,14 @@
     }
     if (!current || current.revision < entry.revision) {
       const previousScroll = transcript.scrollTop;
-      const row = session.buildEntryRow(entry, copyText);
+      const entryCopy = current?.row.querySelector('.entry-copy');
+      const refocus = entryCopy === document.activeElement;
+      const row = session.buildEntryRow(entry, copyText, entryCopy);
       if (current) {
         // A keyboard user on this entry's Copy keeps it through the revision.
-        const refocus = current.row.contains(document.activeElement);
         current.row.replaceWith(row);
         if (refocus) {
-          row.querySelector('.entry-copy').focus();
+          entryCopy.focus();
         }
       } else {
         const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);
@@ -471,7 +499,7 @@
   startTest.addEventListener('click', startHeadphoneTest);
   copyTranscript.addEventListener('click', () => {
     const entries = Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number);
-    copyText(transcriptText(entries), 'Transcript copied.');
+    copyText(copyTranscript, transcriptText(entries));
   });
 
   side.addEventListener('scroll', placeSessionMeter);
