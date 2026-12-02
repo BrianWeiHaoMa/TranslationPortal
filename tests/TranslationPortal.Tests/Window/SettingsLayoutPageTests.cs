@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.HeadlessPageInspection;
@@ -107,6 +108,67 @@ public sealed class SettingsLayoutPageTests
         Assert.Contains("charges", page.TextOf("gemini-engine-card"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("outgoing", LagLimit, "none", "2000")]
+    [InlineData("incoming", "incoming-lag-limit", "none", "2000")]
+    [InlineData("general", "recent-conversation-length", "8", "9")]
+    public void A_native_stepper_select_posts_its_choice_without_showing_the_browser_arrow(
+        string tab, string id, string confirmed, string proposed)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        var selector = "select#" + id + ".stepper-select";
+        var page = Run(Show(app), Click("nav-" + tab), Reveal(id), WithinViewport(id),
+            ReadStyle(selector, "appearance"), ReadStyle(selector, "text-align"), ReadStyle(selector, "width"), ChooseOption(id, proposed));
+        var intent = JsonNode.Parse(Assert.Single(Intents(page)))!;
+        Assert.Equal("set-" + id, (string?)intent["name"]);
+        Assert.Equal(proposed, (string?)intent["arguments"]!["value"]);
+        Assert.Equal(confirmed, page.SelectedValues[id]);
+        Assert.Equal("none", page.Styles[selector + " appearance"]);
+        Assert.Equal("center", page.Styles[selector + " text-align"]);
+
+        // A saved custom lag limit can have a longer label than any of the presets.
+        var longest = tab == "general" ? "20" : "59999";
+        Assert.True((bool)app.PageAsks(101, "set-" + id, new JsonObject { ["value"] = longest })["accepted"]!);
+        var restored = Run(Show(app), Click("nav-" + tab), ReadStyle(selector, "width"));
+        Assert.Equal(longest, restored.SelectedValues[id]);
+        Assert.Equal(page.Styles[selector + " width"], restored.Styles[selector + " width"]);
+    }
+
+    [Theory]
+    [InlineData(800, 580)]
+    [InlineData(1280, 800)]
+    public void Volume_readouts_stay_compact_and_unboxed_as_their_values_change(int width, int height)
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetOutgoingVoiceVolume(0.01).IsSaved);
+        Assert.True(app.Settings.SetIncomingVoiceVolume(0.01).IsSaved);
+        app.PageLoaded();
+        (string Tab, string Id, string Label, string Minimum)[] fields = [
+            (Outgoing, Voice, "Translated voice", "1"),
+            (Outgoing, Original, "Your own voice", "0"),
+            (Outgoing, MonitorVolume, "Hear it yourself", "0"),
+            ("nav-incoming", "incoming-voice-volume", "Translated voice", "1"),
+        ];
+        List<PageStep> steps = [Show(app)];
+        foreach (var (tab, id, label, minimum) in fields)
+        {
+            var slider = "slider-" + id;
+            steps.AddRange([
+                Click(tab),
+                Inspect(new { id, label, minimum, value = minimum }),
+                TypeIn(slider, "9"), Inspect(new { id, label, minimum, value = "9" }),
+                TypeIn(slider, "100"), Inspect(new { id, label, minimum, value = "100" }),
+                FocusId(id), TypeIn(id, "37.5"), Inspect(new { id, label, minimum, value = "37.5", draft = true }),
+                TypeIn(id, "99.9959"), Inspect(new { id, label, minimum, value = "99.9959", draft = true }),
+                TypeIn(id, "37.52551"), Inspect(new { id, label, minimum, value = "37.52551", draft = true }),
+                TypeIn(slider, "100"), CommitValue(id),
+            ]);
+        }
+        var page = RunAtCssViewport(width, height, [.. steps], VolumeReadouts);
+        Assert.Empty(Intents(page));
+    }
+
     [Fact]
     public void Settings_disclosures_are_reachable_and_their_control_hints_have_accessible_connections()
     {
@@ -146,10 +208,69 @@ public sealed class SettingsLayoutPageTests
               || active.getAttribute('aria-current') !== 'page' || !isRenderedVisible(panel)) {
             throw new Error('The five Settings tabs do not show #' + panel.id + ' as current');
           }
+          if (active.getAttribute('aria-controls') !== panel.id || panel.getAttribute('aria-labelledby') !== active.id) {
+            throw new Error('The Settings panel does not take its name from #' + active.id);
+          }
+          const tabWords = active.textContent.trim();
+          const repeated = [...panel.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')].find(heading =>
+            isRenderedVisible(heading) && (heading.textContent.trim() === tabWords
+              || heading.textContent.trim().startsWith(tabWords + ' ·')));
+          if (repeated) throw new Error('Repeated Settings title in #' + panel.id + ': ' + repeated.textContent);
           if (tabs.some(tab => Math.abs(tab.getBoundingClientRect().bottom - bottom) > 1
               || !window.standInTextVisible(tab))) {
             throw new Error('A Settings tab left the bottom row or clipped its label at ' + innerWidth + 'px');
           }
+        }
+        """;
+
+    private const string VolumeReadouts = """
+        const volumeWidths = new Map();
+
+        function inspectPage({ id, label, minimum, value, draft }) {
+          const input = document.getElementById(id);
+          const slider = document.getElementById('slider-' + id);
+          const caption = input.labels[0];
+          const readout = input.closest('.slider-readout');
+          const unit = readout.querySelector('.slider-unit');
+          const group = caption.closest('.field-label');
+          if (input.type !== 'number' || !input.matches('.slider-num') || input.disabled || input.readOnly
+              || slider.type !== 'range' || slider.disabled || caption.textContent.trim() !== label
+              || slider.getAttribute('aria-labelledby') !== caption.id
+              || input.min !== minimum || slider.min !== minimum || input.max !== '100' || slider.max !== '100'
+              || input.value !== value || slider.value !== (draft ? '100' : value) || unit.textContent.trim() !== '%'
+              || !isRenderedVisible(input) || !isRenderedVisible(unit)) {
+            throw new Error('Expected a named, editable percentage of ' + value + '% for #' + id);
+          }
+          if (value === '0' && (group.innerText.trim() !== label || readout.innerText.trim() !== '%')) {
+            throw new Error('The field for #' + id + ' should show 0% with no additional zero-state words');
+          }
+
+          const inputWidth = input.getBoundingClientRect().width;
+          const width = readout.getBoundingClientRect().width;
+          const inputStyle = getComputedStyle(input);
+          if (draft && !(document.activeElement === input && [input, readout].some(element => {
+            const style = getComputedStyle(element);
+            return style.outlineStyle !== 'none' && parseFloat(style.outlineWidth) > 0;
+          }))) throw new Error('No visible keyboard focus on #' + id);
+          const canvas = document.createElement('canvas').getContext('2d');
+          canvas.font = inputStyle.fontWeight + ' ' + inputStyle.fontSize + ' ' + inputStyle.fontFamily;
+          const available = input.clientWidth - parseFloat(inputStyle.paddingLeft) - parseFloat(inputStyle.paddingRight);
+          if (canvas.measureText(value).width > available + 0.5 || width > 70
+              || (!draft && (hasBox(getComputedStyle(readout)) || hasBox(inputStyle)))) {
+            throw new Error('Expected a compact unboxed percentage for #' + id + ', got ' + inputWidth + 'px in ' + width + 'px');
+          }
+          const prior = volumeWidths.get(id);
+          if (prior && (prior.width !== width || prior.inputWidth !== inputWidth)) {
+            throw new Error('The percentage for #' + id + ' changed widths at ' + value + '%');
+          }
+          volumeWidths.set(id, { width, inputWidth });
+        }
+
+        function hasBox(style) {
+          const transparent = 'rgba(0, 0, 0, 0)';
+          return style.backgroundColor !== transparent
+              || ['Top', 'Right', 'Bottom', 'Left'].some(side =>
+                parseFloat(style['border' + side + 'Width']) > 0 && style['border' + side + 'Color'] !== transparent);
         }
         """;
 
@@ -178,7 +299,7 @@ public sealed class SettingsLayoutPageTests
           const track = control.parentElement.querySelector('.switch-track') ?? control;
           const { width, height } = track.getBoundingClientRect();
           if (!isRenderedVisible(track) || height !== (compact ? 15 : 20)
-              || width !== (compact ? 28 : id === 'mode-sounds-switch' ? 36 : 34)) {
+              || width !== (compact ? 28 : 36)) {
             throw new Error('Expected ' + (compact ? 'a compact' : 'a full-size') + ' switch for #' + id
               + ', observed ' + width + ' by ' + height);
           }

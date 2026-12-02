@@ -3,7 +3,6 @@
 // The Voices view: scrollable stock voice cards per language, in-place state updates preserving
 // keyboard focus across choose-voice/sample-voice updates, sample feedback, and Used now summary (G7, G13, G16, G29, P3, P4, N2).
 function makeVoicesView(postIntent, makeEl) {
-  const title = document.getElementById('voices-title');
   const languages = document.getElementById('voice-languages');
   const usedNowTitle = document.getElementById('voices-used-now-title');
   const usedOutgoing = document.getElementById('voices-used-outgoing');
@@ -136,7 +135,6 @@ function makeVoicesView(postIntent, makeEl) {
     if (structureKey !== shownStructure) {
       shownStructure = structureKey;
       rowsByLanguage.clear();
-      title.textContent = 'Voices · ' + engineLabel;
       languages.replaceChildren(...catalogue.map((language) => buildLanguageCard(engine, language)));
     } else {
       // Update inUse states in place without replacing DOM nodes so keyboard focus survives choose-voice and sample-voice updates.

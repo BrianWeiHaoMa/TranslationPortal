@@ -284,6 +284,10 @@ public sealed class NavigationRailPageTests
           const indicator = getComputedStyle(foot.querySelector('.rail-microphone-icon'), '::after');
           check(indicator.content !== 'none' && parseFloat(indicator.width) > 0 && parseFloat(indicator.height) > 0,
             title + ' lacks its status indicator');
+          if (status !== 'Installed') {
+            check(!indicator.borderRadius.includes('%') && parseFloat(indicator.borderRadius) < parseFloat(indicator.width) / 2,
+              title + ' must keep its square or diamond silhouette');
+          }
           const appearance = [indicator.backgroundColor, indicator.borderRadius, indicator.transform].join('|');
           for (const [previous, style] of indicators) {
             check((status === previous) === (appearance === style), title + ' indicator disagrees with ' + previous);

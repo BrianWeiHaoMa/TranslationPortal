@@ -230,7 +230,8 @@ public sealed class DirectionAndVoiceSettingsPageTests
             IconRendered("#voices-view .icon"),
             ScrollableContainerBounded("#voices-view .voice-list", 230),
         ]);
-        Assert.Equal("Voices · Gemini", page.TextOf("voices-title"));
+        Assert.Equal("These are Gemini's voices; each engine has its own. Samples play in your headphones only.",
+            page.TextOf("voices-used-now-engine"));
         Assert.Equal("Used now, with Apex – Japanese", page.TextOf("voices-used-now-title"));
         Assert.Equal("English · en-voice-1", page.TextOf("voices-used-outgoing"));
         Assert.Equal("Japanese · ja-voice-1", page.TextOf("voices-used-incoming"));

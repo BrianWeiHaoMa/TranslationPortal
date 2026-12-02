@@ -199,7 +199,8 @@ function makeProfilesView(postIntent) {
     rule1.className = 'menu-rule';
     const separateActive = Boolean(incoming) || separateModeRequested;
     const dot = document.createElement('span');
-    dot.className = 'menu-switch-dot' + (separateActive ? ' is-on' : '');
+    dot.className = 'switch-track';
+    dot.setAttribute('aria-hidden', 'true');
     const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for incoming', dot, false, busy || !canUseSeparate(items, incoming), () => {
       menuControl.close(true);
       toggleSeparateMode(true);

@@ -36,19 +36,20 @@ function setSliderFill(slider, value) {
   slider.style.setProperty('--v', (span > 0 ? (value - min) * 100 / span : 0) + '%');
 }
 
-function syncConfirmedSlider({ slider, sliderWrap, stateLabel, zeroWord, ownVoice }, value) {
+function syncConfirmedSlider({ input, slider, sliderWrap, ownVoiceDisclosure }, value) {
   if (!slider) return;
+  input.title = String(value) + '%';
   if (!slider.matches(':active')) {
     slider.value = String(value);
     setSliderFill(slider, value);
   }
   // The disclosure describes confirmed audio even while the user previews a different gain.
-  if (ownVoice) {
-    sliderWrap.classList.toggle('is-active', value > 0);
-    stateLabel.classList.toggle('is-own-voice', value > 0);
-  }
-  if (stateLabel) {
-    stateLabel.textContent = value === 0 ? '· ' + zeroWord : ownVoice ? '· Call also hears you' : '';
+  if (ownVoiceDisclosure) {
+    const audible = value > 0;
+    sliderWrap.classList.toggle('is-active', audible);
+    ownVoiceDisclosure.hidden = !audible;
+    const words = audible ? '· Call also hears you' : '';
+    if (ownVoiceDisclosure.textContent !== words) ownVoiceDisclosure.textContent = words;
   }
 }
 
@@ -166,7 +167,12 @@ class NumericSettingField {
   reset() {
     this.cancelTimer();
     this.edit = 'none';
-    this.input.value = String(this.savedDisplay);
+    const value = this.savedDisplay;
+    const text = String(value);
+    // A clipped scientific exponent would make a tiny gain look many orders of magnitude larger.
+    this.input.value = this.config.slider && text.includes('e-')
+      ? value.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: 21 })
+      : text;
     this.showError(false);
   }
 
@@ -186,7 +192,7 @@ class NumericSettingField {
     if (this.edit === 'draft') {
       const proposed = validNumericDraft(this.input);
       if (proposed !== null) this.submit(proposed, focused, true);
-    } else if (!focused && this.edit === 'submitted') {
+    } else if (!focused && (this.edit === 'submitted' || this.config.slider)) {
       this.reset();
     }
   }

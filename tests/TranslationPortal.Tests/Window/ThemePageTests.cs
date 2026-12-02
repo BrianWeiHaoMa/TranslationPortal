@@ -57,8 +57,17 @@ public sealed partial class ThemePageTests
     [Fact]
     public void Every_view_takes_each_themes_text_and_surface_colours()
     {
-        // Each view's heading, and the surface its cards sit on.
-        string[] views = ["outgoing-view", "incoming-view", "audio-devices-view", "engines-view", "profiles-view", "hotkeys-view", "voices-view", "general-view"];
+        // Settings takes its panel names from the tabs. Its visible card headings still take the theme's text colour.
+        (string View, string Heading)[] views = [
+            ("outgoing-view", "#capture-title"),
+            ("incoming-view", "#call-app-title"),
+            ("audio-devices-view", "#audio-devices-view h1"),
+            ("engines-view", "#engines-view h1"),
+            ("profiles-view", "#profiles-view h1"),
+            ("hotkeys-view", "#hotkey-list-title"),
+            ("voices-view", "#voices-used-now-title"),
+            ("general-view", "#appearance-title"),
+        ];
         string[] surfaces = ["#session-view", ".outgoing-card", ".incoming-card", ".device-card", ".engine-card", ".profile-card", ".hotkeys-card", ".voice-language", ".general-card", ".side-card"];
         var readings = new Dictionary<string, PageRun>();
         foreach (var (choice, name) in new[] { (ThemeChoice.Light, "light"), (ThemeChoice.Dark, "dark") })
@@ -69,10 +78,10 @@ public sealed partial class ThemePageTests
             app.PageLoaded();
             app.Settle();
             List<PageStep> steps = [.. app.Sent.Select(Deliver)];
-            foreach (var view in views)
+            foreach (var (view, heading) in views)
             {
                 steps.Add(Click("nav-" + view[..^"-view".Length]));
-                steps.Add(ReadStyle($"#{view} h1", "color"));
+                steps.Add(ReadStyle(heading, "color"));
             }
 
             steps.AddRange(surfaces.Select(surface => ReadStyle(surface, "background-color")));
@@ -83,10 +92,10 @@ public sealed partial class ThemePageTests
 
         var light = readings["light"].Styles;
         var dark = readings["dark"].Styles;
-        foreach (var view in views)
+        foreach (var (_, heading) in views)
         {
-            Assert.Equal(Light.Text, light[$"#{view} h1 color"]);
-            Assert.Equal(Dark.Text, dark[$"#{view} h1 color"]);
+            Assert.Equal(Light.Text, light[$"{heading} color"]);
+            Assert.Equal(Dark.Text, dark[$"{heading} color"]);
         }
 
         foreach (var surface in surfaces)

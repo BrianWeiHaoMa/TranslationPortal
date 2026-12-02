@@ -2,9 +2,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-.outgoing-view .page {
-  padding: 8px 4px 16px;
-}
 .outgoing-card {
   min-width: 0;
 }

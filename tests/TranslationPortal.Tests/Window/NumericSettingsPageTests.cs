@@ -68,6 +68,8 @@ public sealed class NumericSettingsPageTests
         var whenPosted = Assert.Single(pending.Posted.Zip(pending.ShownWhenPosted), post => post.First == request);
         Assert.DoesNotContain(ownVoice, whenPosted.Second, StringComparison.OrdinalIgnoreCase);
         Assert.Equal("0", pending.FieldValues["slider-outgoing-original-volume"]);
+        Assert.True(pending.IsHidden("outgoing-original-state"));
+        Assert.Empty(pending.TextOf("outgoing-original-state"));
         Assert.DoesNotContain(ownVoice, pending.TextOf("outgoing-now"), StringComparison.OrdinalIgnoreCase);
 
         var before = app.Sent.Count;
@@ -76,17 +78,25 @@ public sealed class NumericSettingsPageTests
             app.PageSays(request);
         }
         Assert.Equal(saveSucceeds, (bool)Answer(app, (long)JsonNode.Parse(request)!["id"]!)["accepted"]!);
-        var settled = RunAtCssViewport(width, height, [.. edit, .. app.Sent.Skip(before).Select(Deliver)], NumericInspection);
+        var settled = RunAtCssViewport(width, height, [
+            .. edit, .. app.Sent.Skip(before).Select(Deliver),
+            ReadStyle("#outgoing-original-state", "color"), ReadStyle("#outgoing-now", "color"),
+        ], NumericInspection);
         if (saveSucceeds)
         {
             Assert.Equal("37.5", settled.FieldValues[Original]);
             Assert.Equal("37.5", settled.FieldValues["slider-outgoing-original-volume"]);
             Assert.Contains(ownVoice, settled.TextOf("outgoing-now"), StringComparison.OrdinalIgnoreCase);
+            Assert.True(settled.IsShown("outgoing-original-state"));
+            Assert.Contains("Call also hears you", settled.TextOf("outgoing-original-state"), StringComparison.Ordinal);
+            Assert.Equal(settled.Styles["#outgoing-now color"], settled.Styles["#outgoing-original-state color"]);
         }
         else
         {
             Assert.Equal("0", settled.FieldValues[Original]);
             Assert.Equal("0", settled.FieldValues["slider-outgoing-original-volume"]);
+            Assert.True(settled.IsHidden("outgoing-original-state"));
+            Assert.Empty(settled.TextOf("outgoing-original-state"));
             Assert.DoesNotContain(ownVoice, settled.TextOf("outgoing-now"), StringComparison.OrdinalIgnoreCase);
             Assert.False(settled.IsHidden("save-feedback"));
             Assert.Contains("could not be saved", settled.TextOf("save-feedback"), StringComparison.OrdinalIgnoreCase);
@@ -96,6 +106,8 @@ public sealed class NumericSettingsPageTests
     [Theory]
     [InlineData(Outgoing, Pause, "", "0.1", "5", "0.201", "set-open-mic-pause", "201", 800, 580)]
     [InlineData(Outgoing, Pause, "0.099", "0.1", "5", "0.201", "set-open-mic-pause", "201", 800, 580)]
+    [InlineData(Outgoing, Voice, "0", "1", "100", "37.5", "set-outgoing-voice-volume", "0.375", 800, 580)]
+    [InlineData(Incoming, IncomingVoice, "0", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 800, 580)]
     [InlineData(Incoming, IncomingVoice, "100.00000000000001", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 680, 480)]
     public void An_out_of_range_edit_shows_the_bounds_at_the_field_and_a_correction_clears_them(
         string tab, string field, string invalid, string minimum, string maximum, string correction,
@@ -133,6 +145,66 @@ public sealed class NumericSettingsPageTests
     }
 
     [Fact]
+    public void A_precise_saved_percentage_identifies_overflow_and_exposes_the_exact_value()
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetMonitorVolume(0.0123456789012345).IsSaved);
+        app.PageLoaded();
+        RunAtCssViewport(800, 580, [Show(app), Click(Outgoing), Inspect(MonitorVolume)], """
+            function inspectPage(id) {
+              const input = document.getElementById(id);
+              if (input.value !== '1.23456789012345' || input.title !== input.value + '%'
+                  || getComputedStyle(input).textOverflow !== 'ellipsis') {
+                throw new Error('A long saved percentage must disclose its full value and indicate any clipping');
+              }
+            }
+            """);
+    }
+
+    [Fact]
+    public void A_tiny_confirmed_volume_keeps_its_magnitude_visible_when_clipped()
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetMonitorVolume(9.87654321e-9).IsSaved);
+        app.PageLoaded();
+        RunAtCssViewport(800, 580, [Show(app), Click(Outgoing), Inspect(MonitorVolume)], """
+            function inspectPage(id) {
+              const input = document.getElementById(id);
+              if (!input.value.startsWith('0.000000') || input.valueAsNumber !== 9.87654321e-7) {
+                throw new Error('Clipping a tiny percentage must retain its leading decimal zeros');
+              }
+            }
+            """);
+    }
+
+    [Theory]
+    [InlineData(Original, "set-outgoing-original-volume", "slider-outgoing-original-volume")]
+    [InlineData(MonitorVolume, "set-monitor-volume", "slider-monitor-volume")]
+    public void Returning_to_zero_saves_a_silent_volume(string field, string intent, string slider)
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetOutgoingOriginalVolume(0.4).IsSaved);
+        Assert.True(app.Settings.SetMonitorVolume(0.4).IsSaved);
+        app.PageLoaded();
+        var first = Show(app);
+        PageStep[] edit = [first, Click(Outgoing), ChangeValue(field, "0")];
+        var pending = Run(edit);
+        Assert.Equal("40", pending.FieldValues[slider]);
+        Assert.False(pending.IsHidden("outgoing-original-state"));
+
+        var before = app.Sent.Count;
+        app.PageSays(SaveRequest(pending, intent, "0"));
+        var saved = Run([.. edit, .. app.Sent.Skip(before).Select(Deliver)]);
+        Assert.Equal("0", saved.FieldValues[field]);
+        Assert.Equal("0", saved.FieldValues[slider]);
+        Assert.Equal(field == Original, saved.IsHidden("outgoing-original-state"));
+        if (field == Original)
+        {
+            Assert.Empty(saved.TextOf("outgoing-original-state"));
+        }
+    }
+
+    [Fact]
     public void Pressing_an_unchanged_slider_thumb_saves_the_number_field_on_blur()
     {
         using var app = new AppRig();
@@ -161,6 +233,7 @@ public sealed class NumericSettingsPageTests
         Assert.Empty(Intents(page));
         Assert.Equal("45", page.FieldValues[Original]);
         Assert.Equal("45%", page.Styles["#" + slider + " --v"]);
+        Assert.True(page.IsHidden("outgoing-original-state"));
         Assert.DoesNotContain("also hears", page.TextOf("outgoing-original-state"), StringComparison.OrdinalIgnoreCase);
     }
 

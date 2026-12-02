@@ -28,7 +28,8 @@ public sealed class VoicesPageTests
         var page = Run([.. app.Sent.Select(Deliver), Click(OpenVoices)]);
 
         Assert.True(page.IsShown("voices-view"));
-        Assert.Equal($"Voices · {label}", page.TextOf("voices-title"));
+        Assert.Equal($"These are {label}'s voices; each engine has its own. Samples play in your headphones only.",
+            page.TextOf("voices-used-now-engine"));
         foreach (var (code, languageLabel, inUse) in new[]
         {
             ("en", "English", englishInUse),

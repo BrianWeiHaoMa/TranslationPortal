@@ -2,9 +2,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-.incoming-view .page {
-  padding: 8px 4px 16px;
-}
 .incoming-card {
   min-width: 0;
 }
@@ -19,7 +16,7 @@
 }
 .incoming-status {
   color: var(--text-2);
-  font-size: 13px;
+  font-size: var(--type-md);
   overflow-wrap: anywhere;
 }
 .incoming-status:empty {
@@ -38,8 +35,6 @@
   border: 1px solid var(--border);
 }
 .unchanged-box .icon {
-  width: 16px;
-  height: 16px;
   margin-top: 2px;
   color: var(--text-2);
 }

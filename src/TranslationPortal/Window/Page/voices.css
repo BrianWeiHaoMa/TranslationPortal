@@ -2,9 +2,6 @@
   min-height: 0;
   overflow-y: auto;
 }
-.voices-view .page {
-  padding: 8px 4px 16px;
-}
 .voice-sample-feedback {
   display: contents;
 }
@@ -24,7 +21,6 @@
 }
 .voice-language {
   min-width: 0;
-  padding: 16px 18px;
 }
 .voice-language .card-head {
   margin-bottom: 10px;
@@ -47,7 +43,7 @@
   justify-content: space-between;
   gap: 8px 10px;
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid transparent;
   background: var(--surface-2);
 }

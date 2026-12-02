@@ -21,8 +21,7 @@
 }
 
 .message-close .icon {
-  width: 14px;
-  height: 14px;
+  --icon-size: var(--icon-sm);
 }
 
 .message-action.btn {
@@ -42,6 +41,6 @@
   min-height: 24px;
   height: 24px;
   padding-inline: 6px;
-  font-size: 11px;
+  font-size: var(--type-xs);
   color: var(--red);
 }

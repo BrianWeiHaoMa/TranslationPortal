@@ -115,9 +115,8 @@
         </div>
         <ol class="transcript" id="transcript" hidden></ol>
       </section>
-      <section class="outgoing-view" id="outgoing-view" data-panel="outgoing-view" aria-labelledby="outgoing-title" hidden>
+      <section class="outgoing-view" id="outgoing-view" data-panel="outgoing-view" aria-labelledby="nav-outgoing" hidden>
         <div class="page">
-          <div class="page-head"><h1 id="outgoing-title">Outgoing</h1></div>
           <div class="columns outgoing-columns">
             <section class="card outgoing-card" aria-labelledby="capture-title">
               <div class="card-head"><i class="icon i-mic" aria-hidden="true"></i><h2 id="capture-title">Capture</h2></div>
@@ -141,12 +140,12 @@
               <section class="card outgoing-card" aria-labelledby="outgoing-sound-title">
                 <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="outgoing-sound-title">What the call hears while translating</h2></div>
                 <div class="field">
-                  <label class="field-label" for="outgoing-voice-volume">Translated voice</label>
-                  <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-label="Translated voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <label class="field-label" id="outgoing-voice-volume-label" for="outgoing-voice-volume">Translated voice</label>
+                  <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="outgoing-original-volume">Your own voice <span class="muted" id="outgoing-original-state">· Silent</span></label>
-                  <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-label="Your own voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <div class="field-label"><label id="outgoing-original-volume-label" for="outgoing-original-volume">Your own voice</label><span class="muted is-own-voice" id="outgoing-original-state" hidden></span></div>
+                  <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-labelledby="outgoing-original-volume-label" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-original-hint">Above silent (0%), the call also hears your microphone beside the translation: while you hold <span id="outgoing-own-voice-ptt-wrap">your push-to-talk key</span> in push-to-talk, all the time in open mic.</p>
                 </div>
                 <div class="field">
@@ -158,8 +157,8 @@
               <section class="card outgoing-card" aria-labelledby="outgoing-monitor-title">
                 <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2 id="outgoing-monitor-title">What you hear of it</h2></div>
                 <div class="field">
-                  <label class="field-label" for="monitor-volume">Hear it yourself <span class="muted" id="monitor-volume-state">· Off</span></label>
-                  <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-label="Hear it yourself slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <label class="field-label" id="monitor-volume-label" for="monitor-volume">Hear it yourself</label>
+                  <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-labelledby="monitor-volume-label" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-monitor-hint">Plays each translation in your headphones as the call hears it, so you know when it has been said.</p>
                 </div>
               </section>
@@ -167,9 +166,8 @@
           </div>
         </div>
       </section>
-      <section class="incoming-view" id="incoming-view" data-panel="incoming-view" aria-labelledby="incoming-title" hidden>
+      <section class="incoming-view" id="incoming-view" data-panel="incoming-view" aria-labelledby="nav-incoming" hidden>
         <div class="page">
-          <div class="page-head"><h1 id="incoming-title">Incoming</h1></div>
           <div class="columns incoming-columns">
             <section class="card incoming-card" aria-labelledby="call-app-title">
               <div class="card-head"><i class="icon i-app" aria-hidden="true"></i><h2 id="call-app-title">Call app and what you hear</h2></div>
@@ -180,8 +178,8 @@
               </div>
               <div class="divider"></div>
               <div class="field">
-                <label class="field-label" for="incoming-voice-volume">Translated voice</label>
-                <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-label="Incoming translated voice slider" disabled><span class="slider-readout"><input type="number" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                <label class="field-label" id="incoming-voice-volume-label" for="incoming-voice-volume">Translated voice</label>
+                <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-labelledby="incoming-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
               </div>
               <div class="divider"></div>
               <div class="unchanged-box"><i class="icon i-info" aria-hidden="true"></i><p class="hint dim" id="call-app-unchanged-note">The call app's own sound always plays unchanged. TranslationPortal never changes any program's volume or mute.</p></div>
@@ -226,7 +224,7 @@
                   <span class="field-label">Your microphone <span class="muted">· what you speak into</span></span>
                   <select class="select" id="microphone-choice" aria-describedby="microphone-status" disabled><option value="" disabled selected>Waiting for devices…</option></select>
                   <p class="hint is-error" id="microphone-missing-hint" hidden>Check the connection or choose another device.</p>
-                  <div class="microphone-level level" id="chooser-microphone-reading" hidden><label for="chooser-microphone-level">Speak: the bar should move</label><meter id="chooser-microphone-level" min="0" max="1" value="0"></meter></div>
+                  <div class="microphone-level" id="chooser-microphone-reading" hidden><label for="chooser-microphone-level">Speak: the bar should move</label><meter id="chooser-microphone-level" min="0" max="1" value="0"></meter></div>
                 </div>
               </section>
               <section class="card device-card">
@@ -314,7 +312,7 @@
           <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
           <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p></section>
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
-          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-btn incoming" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
+          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
         <div class="scrim" id="profile-editor-scrim" hidden>
           <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
@@ -338,9 +336,8 @@
           </section>
         </div>
       </section>
-      <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="hotkeys-title" hidden>
+      <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="nav-hotkeys" hidden>
         <div class="page">
-          <div class="page-head"><h1 id="hotkeys-title">Hotkeys &amp; sounds</h1></div>
           <div class="columns hotkeys-columns">
             <section class="card hotkeys-card" aria-labelledby="hotkey-list-title">
               <div class="card-head"><i class="icon i-keyboard" aria-hidden="true"></i><h2 id="hotkey-list-title">Hotkeys</h2></div>
@@ -361,7 +358,7 @@
               <div class="toggle-row">
                 <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Controls the five mode sounds for Translating, Pass-through, Off, Incoming on, and Incoming off. Warning and Failure always play.</p></div>
                 <input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" tabindex="-1" aria-hidden="true" hidden disabled>
-                <button type="button" class="switch-btn" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
+                <button type="button" class="switch-track" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
               </div>
               <div class="divider"></div>
               <ul class="sounds-list" id="mode-sounds-list" aria-label="Mode sounds">
@@ -383,9 +380,8 @@
           </div>
         </div>
       </section>
-      <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="voices-title" hidden>
+      <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="nav-voices" hidden>
         <div class="page">
-          <div class="page-head"><h1 id="voices-title">Voices</h1></div>
           <div class="voice-sample-feedback" role="status">
             <p class="banner note" id="voice-sample-status" hidden></p>
             <section class="banner danger refusal" id="voice-sample-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><strong class="refusal-title" id="voice-sample-setback-title"></strong><ul class="lacks" id="voice-sample-setback-items"></ul></div></section>
@@ -401,9 +397,8 @@
           </div>
         </div>
       </section>
-      <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="general-title" hidden>
+      <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="nav-general" hidden>
         <div class="page" id="general-page">
-          <div class="page-head"><h1 id="general-title">General</h1></div>
           <section class="card general-card" aria-labelledby="appearance-title">
             <div class="card-head"><i class="icon i-display" aria-hidden="true"></i><h2 id="appearance-title">Appearance</h2></div>
             <select id="theme-choice" tabindex="-1" aria-hidden="true" hidden disabled><option value="match-windows">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select>

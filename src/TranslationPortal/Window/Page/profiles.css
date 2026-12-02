@@ -10,7 +10,6 @@
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 4px 16px;
 }
 .profiles-empty-card {
   display: flex;
@@ -33,8 +32,7 @@
   box-shadow: inset 3px 0 0 var(--violet);
 }
 .profile-list .list-row > .row-icon {
-  width: 18px;
-  height: 18px;
+  --icon-size: var(--icon-lg);
   color: var(--text-2);
 }
 .profile-list .list-row .title {
@@ -42,7 +40,7 @@
 }
 .profile-list .list-row h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--type-base);
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -72,32 +70,6 @@
 .profile-delete p {
   margin: 0;
   overflow-wrap: anywhere;
-}
-.menu-switch-dot {
-  display: inline-block;
-  width: 28px;
-  height: 16px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  border: 1px solid var(--edge);
-  position: relative;
-}
-.menu-switch-dot::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--thumb);
-}
-.menu-switch-dot.is-on {
-  background: var(--violet-fill);
-  border-color: var(--violet-fill);
-}
-.menu-switch-dot.is-on::after {
-  transform: translateX(12px);
 }
 @container view-content (max-width: 560px) {
   .profile-editor .profile-languages {
