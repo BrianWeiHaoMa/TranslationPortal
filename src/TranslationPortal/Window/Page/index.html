@@ -219,7 +219,6 @@
       <section class="audio-devices" id="audio-devices-view" data-panel="audio-devices-view" aria-labelledby="audio-devices-title" hidden>
         <div class="page">
           <div class="page-head"><h1 id="audio-devices-title">Audio</h1></div>
-          <p class="banner note device-feedback" id="device-feedback" role="status" hidden></p>
           <div class="columns audio-columns">
             <div class="stack">
               <section class="card device-card" id="microphone-device">
@@ -228,7 +227,7 @@
                   <span class="field-label">Your microphone <span class="muted">· what you speak into</span></span>
                   <select class="select" id="microphone-choice" aria-describedby="microphone-status" disabled><option value="" disabled selected>Waiting for devices…</option></select>
                   <p class="hint is-error" id="microphone-missing-hint" hidden>Check the connection or choose another device.</p>
-                  <div class="microphone-level" id="chooser-microphone-reading" hidden><label for="chooser-microphone-level">Speak: the bar should move</label><meter id="chooser-microphone-level" min="0" max="1" value="0"></meter></div>
+                  <div class="microphone-level no-reading" id="chooser-microphone-reading"><label for="chooser-microphone-level">Speak: the bar should move</label><meter id="chooser-microphone-level" min="0" max="1" value="0"></meter></div>
                 </div>
               </section>
               <section class="card device-card">
@@ -237,7 +236,7 @@
                   <span class="field-label">Your headphones <span class="muted">· where you hear translations and sounds</span></span>
                   <select class="select" id="headphones-choice" aria-describedby="headphones-status" disabled><option value="" disabled selected>Waiting for devices…</option></select>
                   <p class="hint is-error" id="headphones-missing-hint" hidden>Check the connection or choose another device.</p>
-                  <div class="row"><button type="button" class="btn" id="headphone-test" disabled><i class="icon i-play" aria-hidden="true"></i>Play test sound</button></div>
+                  <div class="row action-row"><button type="button" class="btn" id="headphone-test" disabled><i class="icon i-play" aria-hidden="true"></i>Play test sound</button><p class="action-feedback" id="headphone-test-feedback" role="status"></p></div>
                 </div>
               </section>
             </div>
@@ -245,8 +244,8 @@
               <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="virtual-microphone-heading" tabindex="-1">Virtual microphone</h2><span class="end"><span class="state" id="audio-virtual-mic-state"></span></span></div>
               <div class="field" id="audio-virtual-mic-present-box">
                 <p class="dim">Your call app hears TranslationPortal through this recording device.</p>
-                <div class="name-box"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="vm-name" id="audio-virtual-mic-name"></span><span class="end"><button type="button" class="btn btn-ghost btn-small" id="copy-virtual-mic-name"><i class="icon i-copy" aria-hidden="true"></i>Copy name</button></span></div>
-                <p class="hint" id="copy-virtual-mic-feedback" role="status" hidden></p>
+                <div class="name-box"><i class="icon i-virtual-mic" aria-hidden="true"></i><span class="vm-name" id="audio-virtual-mic-name"></span></div>
+                <div class="row action-row"><button type="button" class="btn btn-small" id="copy-virtual-mic-name"><i class="icon i-copy" aria-hidden="true"></i>Copy name</button><p class="action-feedback" id="copy-virtual-mic-feedback" role="status"></p></div>
               </div>
               <div class="field" id="audio-virtual-mic-missing-box" hidden><p class="dim is-missing" id="audio-virtual-mic-missing-says"></p><p class="dim" id="audio-virtual-mic-remedy"></p></div>
               <div class="divider" id="audio-virtual-mic-steps-divider"></div>
@@ -426,8 +425,7 @@
               <div class="field">
                 <p class="dim">One file with your profiles, hotkeys, device and engine choices, voices and settings, to move to another PC or keep as a backup. It never holds your cloud key or anything said in a call.</p>
                 <div class="row general-actions"><button type="button" class="btn" id="export-settings"><i class="icon i-export" aria-hidden="true"></i>Export…</button><button type="button" class="btn" id="import-settings"><i class="icon i-import" aria-hidden="true"></i>Import…</button></div>
-                <p class="note general-feedback" id="export-feedback" role="status" hidden></p>
-                <p class="note general-feedback" id="import-feedback" role="status" hidden></p>
+                <p class="note general-feedback" id="file-feedback" role="status" hidden></p>
               </div>
             </section>
           </div>
@@ -491,6 +489,7 @@
 <script src="toasts.js"></script>
 <script src="messages.js"></script>
 <script src="setbacks.js"></script>
+<script src="action-feedback.js"></script>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>

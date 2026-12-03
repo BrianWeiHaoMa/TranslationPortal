@@ -344,8 +344,8 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         Assert.True(intervening.IsHidden("import-pending"));
         Assert.True(intervening.IsHidden("import-pending-scrim"));
         Assert.False(HasAttribute(intervening.Dom, "general-page", "inert"));
-        Assert.True(HasClass(intervening.Dom, "import-feedback", "is-error"));
-        Assert.Contains("settings changed", intervening.TextOf("import-feedback"), StringComparison.OrdinalIgnoreCase);
+        Assert.True(HasClass(intervening.Dom, "file-feedback", "is-error"));
+        Assert.Contains("settings changed", intervening.TextOf("file-feedback"), StringComparison.OrdinalIgnoreCase);
 
         // Unchanged backup import emits no new view: confirming must still unlock Profiles (#new-profile enabled).
         app.FileNaming.NamedFileToRead = ExportFrom(settings =>

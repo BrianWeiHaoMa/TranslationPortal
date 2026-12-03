@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TranslationPortal.Tests.Support;
 
@@ -62,6 +64,10 @@ public static class HeadlessPageInspection
 
     /// <summary>Runs, in order, every page timer due within the next <paramref name="milliseconds"/> of the installed clock.</summary>
     public static PageStep AdvancePageTimers(int milliseconds) => new("advance-page-timers", milliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>The words of each confirmation toast in the run's final page, in order; install the page timers first so none has ended.</summary>
+    public static IReadOnlyList<string> ToastsShown(PageRun run) =>
+        [.. Regex.Matches(run.Dom, @"<p class=""toast""[^>]*>([^<]*)</p>").Select(match => WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.

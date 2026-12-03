@@ -2,7 +2,7 @@
 
 function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const test = document.getElementById('headphone-test');
-  const showFeedback = makeFeedback('device-feedback', 'audio feedback', { focusReturn: () => test });
+  const testFeedback = makeActionFeedback('headphone-test-feedback');
   const railMicrophone = document.getElementById('virtual-microphone-rail');
   const railState = document.getElementById('rail-microphone-state');
   const vmState = document.getElementById('audio-virtual-mic-state');
@@ -10,7 +10,7 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const vmName = document.getElementById('audio-virtual-mic-name');
   const vmStepName = document.getElementById('audio-virtual-mic-step-name');
   const vmCopy = document.getElementById('copy-virtual-mic-name');
-  const vmCopyFeedback = document.getElementById('copy-virtual-mic-feedback');
+  const copyFeedback = makeActionFeedback('copy-virtual-mic-feedback');
   const vmMissingBox = document.getElementById('audio-virtual-mic-missing-box');
   const vmMissingSays = document.getElementById('audio-virtual-mic-missing-says');
   const vmRemedy = document.getElementById('audio-virtual-mic-remedy');
@@ -19,27 +19,23 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
   const microphone = chooser('microphone', 'Choose a microphone', 'No microphones found');
   const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found');
   let pending = null;
+  let headphonesPresent = false;
   let currentVirtualMicName = '';
-
-  function showCopyFeedback(message, error = false, title = '') {
-    vmCopyFeedback.hidden = !message;
-    vmCopyFeedback.textContent = message;
-    vmCopyFeedback.title = title;
-    vmCopyFeedback.classList.toggle('is-error', error);
-  }
 
   function disableWhilePending() {
     microphone.disable(Boolean(pending));
     headphones.disable(Boolean(pending));
-    test.disabled = Boolean(pending);
+    // The test sound is offered only while the chosen headphones are present (G33).
+    test.disabled = Boolean(pending) || !headphonesPresent;
   }
 
+  // A device choice shows as waiting only through its disabled list: its confirmation is a toast and a refusal stays
+  // above the view, so nothing opens above the cards.
   function ask(name, args, playingTest = false) {
     if (pending) {
       return;
     }
     pending = { id: postIntent(name, args), playingTest };
-    showFeedback(playingTest ? '' : 'Saving…');
     disableWhilePending();
   }
 
@@ -118,22 +114,32 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
     } else if (vm) {
       vmMissingSays.textContent = vm.says || '';
       fillRemedy(vmRemedy, vm);
-      showCopyFeedback('');
+      copyFeedback.clear();
     }
   }
 
-  test.addEventListener('click', () => ask('play-headphone-test', {}, true));
+  test.addEventListener('click', () => {
+    testFeedback.clear();
+    ask('play-headphone-test', {}, true);
+  });
   vmCopy.addEventListener('click', () => {
     if (!currentVirtualMicName) {
       return;
     }
-    copyToClipboard(currentVirtualMicName, 'Name copied.', showCopyFeedback);
+    copyToClipboard(currentVirtualMicName, 'Name copied.', (words, failed, reason) => {
+      if (failed) {
+        copyFeedback.failed(words + ' ' + reason);
+      } else {
+        copyFeedback.succeeded(words);
+      }
+    });
   });
 
   return {
     show(view) {
       microphone.show(view.microphone);
       headphones.show(view.headphones);
+      headphonesPresent = Boolean(view.headphones.present);
       showVirtualMicrophone(view.virtualMicrophone);
       disableWhilePending();
     },
@@ -141,10 +147,10 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
       if (pending?.id !== answer.id) {
         return false;
       }
-      if (pending.playingTest) {
-        showFeedback(answer.accepted ? 'Test sound started.' : answer.reason, { error: !answer.accepted, occurrence: answer.id });
-      } else {
-        showFeedback('');
+      if (pending.playingTest && answer.accepted) {
+        testFeedback.succeeded('Test sound started.');
+      } else if (pending.playingTest) {
+        testFeedback.failed(answer.reason);
       }
       pending = null;
       disableWhilePending();

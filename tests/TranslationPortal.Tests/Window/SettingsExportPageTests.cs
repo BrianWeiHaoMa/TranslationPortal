@@ -3,19 +3,20 @@ using System.Text.RegularExpressions;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// The General view's Export control in the shipped page (G31): it asks the host to export, sending no path, and shows
-/// what the host answers: the file written, why nothing was written, or nothing after a cancel. Through the composed app
-/// and headless Edge.
+/// what the host answers: the file written in a toast, why nothing was written in the card, or nothing after a cancel.
+/// Through the composed app and headless Edge.
 /// </summary>
 public sealed partial class SettingsExportPageTests : IDisposable
 {
     private const string General = "nav-general";
     private const string Button = "export-settings";
-    private const string Feedback = "export-feedback";
+    private const string Feedback = "file-feedback";
     private readonly ScratchFolder elsewhere = new();
 
     public void Dispose() => elsewhere.Dispose();
@@ -30,9 +31,10 @@ public sealed partial class SettingsExportPageTests : IDisposable
         var shown = Export(app, accepted: true);
 
         Assert.True(File.Exists(elsewhere.File("moved.tpsettings")));
-        Assert.False(shown.IsHidden(Feedback));
-        Assert.Contains("moved.tpsettings", shown.TextOf(Feedback), StringComparison.Ordinal);
-        Assert.False(IsError(shown));
+        // "confirmations as short-lived toasts", "status inside the card it belongs to": the written file is confirmed in a
+        // toast and leaves no line in the card.
+        Assert.Equal(["Everything saved was exported to moved.tpsettings. It holds no cloud key."], ToastsShown(shown));
+        Assert.True(shown.IsHidden(Feedback));
     }
 
     [Fact]
@@ -50,6 +52,7 @@ public sealed partial class SettingsExportPageTests : IDisposable
         Assert.False(shown.IsHidden(Feedback));
         Assert.Contains("not exported", shown.TextOf(Feedback), StringComparison.OrdinalIgnoreCase);
         Assert.True(IsError(shown));
+        Assert.Empty(ToastsShown(shown));
     }
 
     [Fact]
@@ -62,7 +65,8 @@ public sealed partial class SettingsExportPageTests : IDisposable
         var shown = Export(app, accepted: true);
 
         Assert.True(shown.IsHidden(Feedback));
-        Assert.Equal("", shown.TextOf("export-feedback-text"));
+        Assert.Equal("", shown.TextOf("file-feedback-text"));
+        Assert.Empty(ToastsShown(shown));
         Assert.Empty(Directory.EnumerateFileSystemEntries(elsewhere.Path));
     }
 
@@ -71,7 +75,7 @@ public sealed partial class SettingsExportPageTests : IDisposable
     {
         app.Settle();
         var at = app.Sent.Count;
-        PageStep[] click = [.. app.Sent.Select(Deliver), Click(General), Click(Button)];
+        PageStep[] click = [.. app.Sent.Select(Deliver), InstallPageTimers(), Click(General), Click(Button)];
         var asking = Run(click);
         Assert.True(asking.Has(Button));
         Assert.True(asking.IsDisabled(Button));
@@ -93,6 +97,6 @@ public sealed partial class SettingsExportPageTests : IDisposable
         ? tag.Value.Contains("is-error", StringComparison.Ordinal)
         : throw new InvalidOperationException("The page has no export feedback.");
 
-    [GeneratedRegex(@"<p[^>]*id=""export-feedback""[^>]*>")]
+    [GeneratedRegex(@"<p[^>]*id=""file-feedback""[^>]*>")]
     private static partial Regex FeedbackTag();
 }

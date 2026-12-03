@@ -2,19 +2,24 @@
 
 function makeMicrophoneMeters(reportChooserVisit) {
   const session = meter('session');
-  const chooser = meter('chooser');
+  // Audio keeps the chooser's row in place and shows no reading in it until the chosen microphone's first level.
+  const chooser = meter('chooser', true);
   let meterState = null;
   let visitNumber = 0;
   let chooserVisit = null;
 
-  function meter(place) {
+  function meter(place, reserved = false) {
     const bar = document.getElementById(place + '-microphone-level');
     const reading = document.getElementById(place + '-microphone-reading');
     return {
       clear() {
+        bar.value = 0;
+        if (reserved) {
+          reading.classList.add('no-reading');
+          return;
+        }
         reading.hidden = true;
         bar.hidden = true;
-        bar.value = 0;
       },
       activate(active) {
         reading.hidden = !active;
@@ -23,6 +28,7 @@ function makeMicrophoneMeters(reportChooserVisit) {
         bar.value = peak;
         bar.hidden = false;
         reading.hidden = false;
+        reading.classList.remove('no-reading');
       },
     };
   }

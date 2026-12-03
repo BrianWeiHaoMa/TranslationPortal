@@ -165,28 +165,32 @@ function makeGeneralView(postIntent) {
     });
   }
 
-  const showExportFeedback = makeFeedback('export-feedback', 'export feedback', { focusReturn: () => exportButton });
-  const showImportFeedback = makeFeedback('import-feedback', 'import feedback', { focusReturn: () => importButton });
+  // One line in the card for the latest export or import that went wrong; what went right is a toast.
+  let lastFileButton = exportButton;
+  const showFileFeedback = makeFeedback('file-feedback', 'export and import feedback', { focusReturn: () => lastFileButton });
+
+  function sayFileAnswer(answer, button) {
+    lastFileButton = button;
+    if (answer.accepted) {
+      showFileFeedback('');
+      window.tpToasts.show('settings-file', answer.reason);
+    } else {
+      showFileFeedback(answer.coveredBySetback === true ? '' : answer.reason, { error: true, occurrence: answer.id });
+    }
+  }
 
   exportButton.addEventListener('click', () => {
     // The host asks Windows for the file; the page sends no path and is sent none.
     exportButton.disabled = true;
-    showExportFeedback('');
+    showFileFeedback('');
     pendingExport = postIntent('export-settings', {});
   });
-
-  function sayImport(answer) {
-    showImportFeedback(answer.coveredBySetback === true ? '' : answer.reason, {
-      error: !answer.accepted,
-      occurrence: answer.id,
-    });
-  }
 
   importButton.addEventListener('click', () => {
     // The host asks Windows for the file and reads it; the page is sent only its name and what it would replace.
     importButton.disabled = true;
     abandonedRead = false;
-    showImportFeedback('');
+    showFileFeedback('');
     pendingImportRead = postIntent('import-settings', {});
   });
 
@@ -230,14 +234,14 @@ function makeGeneralView(postIntent) {
         importSame.hidden = hasDifferences;
         confirmImport.disabled = pendingImportAnswer !== null;
         cancelImport.disabled = pendingImportAnswer !== null;
-        showImportFeedback('');
+        showFileFeedback('');
         if (wasClosed) {
           importDialog.open(cancelImport, 'import-settings');
         }
       } else {
         importDialog.close(true, importButton.disabled ? exportButton : importButton);
         if (state.notice) {
-          sayImport({ accepted: false, reason: state.notice });
+          sayFileAnswer({ accepted: false, reason: state.notice }, importButton);
         }
       }
     },
@@ -247,7 +251,7 @@ function makeGeneralView(postIntent) {
         pendingImportRead = null;
         syncImportButton();
         if (!answer.accepted) {
-          sayImport(answer);
+          sayFileAnswer(answer, importButton);
         }
         return true;
       }
@@ -261,7 +265,7 @@ function makeGeneralView(postIntent) {
       // The host drains Directions and publishes any resulting view before answering confirm-import,
       // and unchanged or sound-only imports emit no new view, so the reply itself ends the lock.
       clearConfirmInFlight();
-      sayImport(answer);
+      sayFileAnswer(answer, importButton);
       return true;
     },
     // The export's own answer: the file written, why nothing was, or nothing after a cancel.
@@ -271,10 +275,7 @@ function makeGeneralView(postIntent) {
       }
       pendingExport = null;
       exportButton.disabled = false;
-      showExportFeedback(answer.coveredBySetback === true ? '' : answer.reason, {
-        error: !answer.accepted,
-        occurrence: answer.id,
-      });
+      sayFileAnswer(answer, exportButton);
       return true;
     },
     show(view) {

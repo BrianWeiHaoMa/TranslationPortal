@@ -48,10 +48,17 @@ public sealed class TranscriptCopyPageTests
     {
         foreach (var (entry, text) in Kinds)
         {
-            var page = Run(Deliver(WindowMessages.Entry(entry)), Click($"entry-{entry.Number}-copy"));
+            var copy = $"entry-{entry.Number}-copy";
+            var page = RunAtCssViewport(1280, 800, [
+                Deliver(WindowMessages.Entry(entry)),
+                InstallPageTimers(),
+                Click(copy),
+                Inspect(new { id = copy, label = "Copied" }),
+                AdvancePageTimers(CopiedShows),
+                Inspect(new { id = copy, label = "Copy" }),
+            ], InspectLabel);
 
             Assert.Equal([text], page.Clipboard);
-            Assert.Contains(">Copied<", page.TextOf($"entry-{entry.Number}-copy"), StringComparison.Ordinal);
         }
     }
 
@@ -68,14 +75,17 @@ public sealed class TranscriptCopyPageTests
         steps.Add(Deliver(WindowMessages.Entry(first)));
         // An earlier revision arriving after the latest changes neither what is shown nor what is copied.
         steps.Add(Deliver(WindowMessages.Entry(first with { Revision = 2, Outcome = null, Delay = null })));
+        steps.Add(InstallPageTimers());
         steps.Add(Click("entry-1-copy"));
         steps.Add(Click("copy-transcript"));
+        steps.Add(Inspect(new { id = "copy-transcript", label = "Copied" }));
+        steps.Add(AdvancePageTimers(CopiedShows));
+        steps.Add(Inspect(new { id = "copy-transcript", label = "Copy" }));
 
-        var page = Run([.. steps]);
+        var page = RunAtCssViewport(1280, 800, [.. steps], InspectLabel);
 
         Assert.False(page.IsDisabled("copy-transcript"));
         Assert.Equal([Kinds[0].Text, string.Join("\n\n", Kinds.Select(kind => kind.Text))], page.Clipboard);
-        Assert.Contains(">Copied<", page.TextOf("copy-transcript"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -258,6 +268,17 @@ public sealed class TranscriptCopyPageTests
             .Where(message => (string?)message["type"] == "intent")
             .Select(message => (string?)message["name"]));
     }
+
+    // How long a copy's result shows on its button before the button says Copy again.
+    private const int CopiedShows = 1500;
+
+    // The copy button's label at this step of the run, not as the final page has it once its timer may have ended.
+    private const string InspectLabel = """
+        function inspectPage({ id, label }) {
+          const said = document.getElementById(id).innerText.trim();
+          if (said !== label) throw new Error('#' + id + ' says "' + said + '", expected "' + label + '"');
+        }
+        """;
 
     private const string InspectCopy = """
         let pending;

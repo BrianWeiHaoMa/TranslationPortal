@@ -49,9 +49,38 @@
 .device-card .is-missing {
   color: var(--red);
 }
-.device-feedback.is-error {
-  border-color: var(--red-line);
-  background: var(--red-soft);
+/* The chooser's level row keeps its place before the first level, so the reading's arrival moves no card. */
+.device-card .microphone-level.no-reading {
+  visibility: hidden;
+}
+/* A button with what came of its action beside it (action-feedback.js). The row is always as tall as two lines of
+   feedback, so a message arriving or ending moves nothing. */
+.action-row {
+  min-height: 32px;
+}
+.action-row .btn {
+  flex: none;
+}
+.action-feedback {
+  flex: 1 1 0;
+  min-width: 0;
+  max-height: 32px;
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: var(--type-sm);
+  line-height: 16px;
+  color: var(--text-2);
+}
+.action-feedback.is-done {
+  color: var(--green);
+  font-weight: 600;
+}
+.action-feedback.is-error {
+  color: var(--red);
 }
 .device-card .steps-list {
   margin: 0;

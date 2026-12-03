@@ -15,7 +15,7 @@ public sealed class AudioDevicesPageTests
     private const string Microphone = "microphone-choice";
     private const string Headphones = "headphones-choice";
     private const string TestSound = "headphone-test";
-    private const string Feedback = "device-feedback";
+    private const string Feedback = "headphone-test-feedback";
 
     [Fact]
     public void Selecting_a_device_posts_its_identifier_and_changes_the_shown_choice_only_when_saved()
@@ -226,15 +226,20 @@ public sealed class AudioDevicesPageTests
         Assert.Empty(Signals.NonSilent(other.HandedToEveryStream));
         Assert.Empty(rig.ClipFrames());
 
-        headphones.Remove();
-        rig.Settle();
+        // The button is offered only while the headphones are present, so the refusal comes from a click made just before
+        // they went missing.
         PageStep[] again = [.. click, .. rig.Sent.Skip(start).Select(Deliver), Click(TestSound)];
         var second = Posts(Run(again), "intent").Last();
+        Assert.Equal("play-headphone-test", (string?)second["name"]);
         var removed = rig.Sent.Count;
+        headphones.Remove();
+        rig.Settle();
         rig.PageSays(second.ToJsonString());
         var refused = Run([.. again, .. rig.Sent.Skip(removed).Select(Deliver)]);
-        Assert.True(refused.IsShown(Feedback));
+        // Beside the button, which the default window shows only after scrolling: AudioFeedbackPageTests sees it in view.
+        Assert.Contains("is-error", refused.Dom.Split($"id=\"{Feedback}\"")[0].Split('<')[^1], StringComparison.Ordinal);
         Assert.Contains("headphones", refused.TextOf(Feedback), StringComparison.OrdinalIgnoreCase);
+        Assert.True(refused.IsDisabled(TestSound));
         var samplesBeforeReturn = headphones.HandedToEveryStream.Length;
         headphones.Return();
         rig.Advance(TimeSpan.FromSeconds(1));

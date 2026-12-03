@@ -5,6 +5,7 @@ using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -18,7 +19,7 @@ public sealed partial class SettingsImportPageTests : IDisposable
     private const string General = "nav-general";
     private const string Button = "import-settings";
     private const string Pending = "import-pending";
-    private const string Feedback = "import-feedback";
+    private const string Feedback = "file-feedback";
     private readonly ScratchFolder elsewhere = new();
     private readonly ScratchFolder otherPc = new();
 
@@ -40,7 +41,7 @@ public sealed partial class SettingsImportPageTests : IDisposable
             Assert.True(settings.ChooseTheme(ThemeChoice.Light).IsSaved);
         });
 
-        var (steps, shown) = Ask(app, [Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
+        var (steps, shown) = Ask(app, [InstallPageTimers(), Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
 
         Assert.False(shown.IsHidden(Pending));
         Assert.Equal("moved.tpsettings", shown.TextOf("import-filename"));
@@ -55,8 +56,10 @@ public sealed partial class SettingsImportPageTests : IDisposable
         var (_, confirmed) = Ask(app, [.. steps, Click("confirm-import")], SettingsImportIntents.ConfirmName, accepted: true);
 
         Assert.True(confirmed.IsHidden(Pending));
-        Assert.Contains("replaced with moved.tpsettings", confirmed.TextOf(Feedback), StringComparison.Ordinal);
-        Assert.False(IsError(confirmed));
+        // "confirmations as short-lived toasts", "status inside the card it belongs to": the confirmed import is a toast and
+        // leaves no line in the card.
+        Assert.Equal(["Everything saved was replaced with moved.tpsettings."], ToastsShown(confirmed));
+        Assert.True(confirmed.IsHidden(Feedback));
         Assert.False(confirmed.IsDisabled(Button));
         Assert.Equal(["Apex"], app.Settings.Current.Profiles.Select(profile => profile.Name));
     }
@@ -92,6 +95,7 @@ public sealed partial class SettingsImportPageTests : IDisposable
         Assert.False(shown.IsHidden(Feedback));
         Assert.Contains("nothing was imported", shown.TextOf(Feedback), StringComparison.Ordinal);
         Assert.True(IsError(shown));
+        Assert.Empty(ToastsShown(shown));
         Assert.False(shown.IsDisabled(Button));
     }
 
@@ -103,14 +107,44 @@ public sealed partial class SettingsImportPageTests : IDisposable
         var before = app.Settings.Current;
         app.PageLoaded();
         app.FileNaming.NamedFileToRead = ExportFrom(settings => Assert.True(settings.ChooseTheme(ThemeChoice.Dark).IsSaved));
-        var (steps, _) = Ask(app, [Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
+        var (steps, _) = Ask(app, [InstallPageTimers(), Click(General), Click(Button)], SettingsFileIntents.ImportName, accepted: true);
 
         var (_, cancelled) = Ask(app, [.. steps, Click("cancel-import")], SettingsImportIntents.CancelName, accepted: true);
 
         Assert.True(cancelled.IsHidden(Pending));
-        Assert.Contains("Nothing was imported.", cancelled.TextOf(Feedback), StringComparison.Ordinal);
+        Assert.Equal(["Nothing was imported."], ToastsShown(cancelled));
+        Assert.True(cancelled.IsHidden(Feedback));
         Assert.False(cancelled.IsDisabled(Button));
         Assert.Same(before, app.Settings.Current);
+    }
+
+    [Fact]
+    public void Only_the_latest_refused_export_or_import_shows_in_the_card_until_dismissed()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        var file = ExportFrom(_ => { });
+        var whole = File.ReadAllBytes(file);
+        File.WriteAllBytes(file, whole[..(whole.Length / 2)]);
+        app.FileNaming.NamedFileToRead = file;
+        app.FileNaming.NamedPath = elsewhere.File("refused.tpsettings");
+        PageStep[] exported;
+        using (elsewhere.DenyCreatingFiles())
+        {
+            (exported, var shown) = Ask(app, [InstallPageTimers(), Click(General), Click("export-settings")], SettingsFileIntents.ExportName, accepted: false);
+            Assert.Contains("not exported", shown.TextOf(Feedback), StringComparison.OrdinalIgnoreCase);
+        }
+
+        var (imported, refused) = Ask(app, [.. exported, Click(Button)], SettingsFileIntents.ImportName, accepted: false);
+
+        Assert.Contains("nothing was imported", refused.TextOf(Feedback), StringComparison.Ordinal);
+        Assert.DoesNotContain("not exported", refused.TextOf(Feedback), StringComparison.OrdinalIgnoreCase);
+        Assert.True(IsError(refused));
+        Assert.Empty(ToastsShown(refused));
+        var later = Run([.. imported, AdvancePageTimers(12_000)]);
+        Assert.Contains("nothing was imported", later.TextOf(Feedback), StringComparison.Ordinal);
+        Assert.False(later.IsHidden(Feedback));
+        Assert.True(Run([.. imported, PointerClick("#file-feedback .message-close")]).IsHidden(Feedback));
     }
 
     [Theory]
@@ -219,6 +253,6 @@ public sealed partial class SettingsImportPageTests : IDisposable
         ? tag.Value.Contains("is-error", StringComparison.Ordinal)
         : throw new InvalidOperationException("The page has no import feedback.");
 
-    [GeneratedRegex(@"<p[^>]*id=""import-feedback""[^>]*>")]
+    [GeneratedRegex(@"<p[^>]*id=""file-feedback""[^>]*>")]
     private static partial Regex FeedbackTag();
 }

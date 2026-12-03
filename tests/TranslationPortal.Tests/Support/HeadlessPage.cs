@@ -231,12 +231,11 @@ public static class HeadlessPage
         window.standInClipboardRefuses = false;
         Object.defineProperty(navigator, 'clipboard', {
           value: {
+            // Answers within the step that writes, so a later step sees the page's result before its timers end it.
             writeText(text) {
-              if (window.standInClipboardRefuses) {
-                return Promise.reject(new DOMException('Write permission denied.', 'NotAllowedError'));
-              }
-              window.standInClipboard.push(text);
-              return Promise.resolve();
+              const refused = window.standInClipboardRefuses;
+              if (!refused) window.standInClipboard.push(text);
+              return { then: (done, failed) => refused ? failed(new DOMException('Write permission denied.', 'NotAllowedError')) : done() };
             },
           },
         });
