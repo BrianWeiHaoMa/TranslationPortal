@@ -70,7 +70,11 @@ public sealed class TranscriptPageTests
         {
             translated += " Ask them to keep the hallway clear and call us if the delivery arrives early.";
         }
-        using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
+        // A rejected key leaves its verdict in the Gemini card; an accepted one would confirm only in a toast.
+        using var rig = new AppRig(gemini: new ScriptedGeminiEngine
+        {
+            Check = _ => Task.FromResult(new GeminiKeyEntryResult(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged)),
+        });
         rig.MakeEverythingPresent();
         rig.PageLoaded();
         if (withNotices)

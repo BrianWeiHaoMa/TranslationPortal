@@ -74,6 +74,8 @@ public sealed class DockedTranscriptAndContainersPageTests
                 FitsWithoutClipping(".engine-actions .btn"),
                 Reveal("remove-local-models"),
                 Reveal("remove-gemini-key"),
+                Reveal("replace-gemini-key"),
+                Click("replace-gemini-key"),
                 Reveal("save-gemini-key"),
                 Click("nav-profiles"),
                 NoHorizontalOverflow(),

@@ -184,25 +184,38 @@ public sealed class MessageBannerPageTests
         Assert.Equal("off", app.Mode);
     }
 
+    // "status inside the card it belongs to": a refusal stays in the Gemini card; a confirmation, an unchecked key's
+    // included, is a short-lived toast, and the card's status line says whether the key is checked.
     [Theory]
     [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved, "Gemini accepted", true, true)]
     [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Gemini rejected", false, false)]
     [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", true, false)]
-    public void A_key_check_finishing_after_navigation_shows_its_verdict_only_in_the_gemini_card(
+    public void A_key_check_finishing_after_navigation_says_a_refusal_only_in_the_gemini_card_and_confirms_an_acceptance_in_a_toast(
         GeminiKeyCheckResult verdict, GeminiKeyChange change, string words, bool stored, bool checkedKey)
     {
         var engine = new ScriptedGeminiEngine { Check = _ => Task.FromResult(new GeminiKeyEntryResult(verdict, change)) };
         using var app = new AppRig(gemini: engine);
         var steps = Start(app);
+        steps.Insert(0, HeadlessPageInspection.InstallPageTimers());
         steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
 
         Send(app, steps, Click("save-gemini-key"), "enter-gemini-key", 0, Click("nav-session"));
         Assert.Equal((stored, checkedKey), (engine.KeyStatus.IsStored, engine.KeyStatus.IsChecked));
-        var page = RunPage([.. steps, Hidden(KeyNotice), Click("nav-engines"),
-            Inspect(new { banner = KeyNotice, shown = true, text = words, card = "gemini-engine-card", hit = ".message-close" }),
-            Click("nav-profiles"), Hidden(KeyNotice)]);
+        PageStep[] inEngines = stored
+            ? [Hidden(KeyNotice)]
+            : [Inspect(new { banner = KeyNotice, shown = true, text = words, card = "gemini-engine-card", hit = ".message-close" })];
+        var page = RunPage([.. steps, Hidden(KeyNotice), Click("nav-engines"), .. inEngines, Click("nav-profiles"), Hidden(KeyNotice)]);
         Assert.Single(Intents(page));
         Assert.Empty(page.FieldValues["gemini-key"]);
+        var toasts = HeadlessPageInspection.ToastsShown(page);
+        if (stored)
+        {
+            Assert.Contains(words, Assert.Single(toasts), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Empty(toasts);
+        }
     }
 
     [Theory]
@@ -235,7 +248,11 @@ public sealed class MessageBannerPageTests
     [Fact]
     public void Closing_a_focused_key_verdict_returns_visible_focus_to_the_key_field()
     {
-        using var app = new AppRig(gemini: new ScriptedGeminiEngine());
+        // A rejection is the verdict that stays in the card; a confirmation is a toast with nothing to close.
+        using var app = new AppRig(gemini: new ScriptedGeminiEngine
+        {
+            Check = _ => Task.FromResult(new GeminiKeyEntryResult(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged)),
+        });
         var steps = Start(app);
         steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
         Send(app, steps, Click("save-gemini-key"), "enter-gemini-key", 0);

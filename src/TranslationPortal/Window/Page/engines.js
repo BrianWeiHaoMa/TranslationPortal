@@ -21,19 +21,23 @@ function makeEnginesView(postIntent) {
   const modelProgress = document.getElementById('local-model-progress');
   const modelFailure = document.getElementById('local-model-failure');
   const modelNote = document.getElementById('local-model-note');
+  const hardware = document.getElementById('local-model-hardware');
+  const hardwareToggle = document.getElementById('local-model-hardware-toggle');
   const storedKeyBox = document.getElementById('gemini-stored-key-box');
   const storedKeyMask = document.getElementById('gemini-key-mask');
   const form = document.getElementById('gemini-key-form');
   const input = document.getElementById('gemini-key');
   const inputLabel = document.getElementById('gemini-key-label');
   const save = document.getElementById('save-gemini-key');
+  const replace = document.getElementById('replace-gemini-key');
+  const cancelReplacement = document.getElementById('cancel-gemini-key-replacement');
   const remove = document.getElementById('remove-gemini-key');
   const status = document.getElementById('gemini-key-status');
   const engineChip = document.getElementById('engine-chip');
   const engineMenu = document.getElementById('engine-menu');
 
   const keyNotice = document.getElementById('key-feedback');
-  const showKeyFeedback = makeFeedback('key-feedback', 'Gemini key feedback', { focusReturn: () => input });
+  const showKeyFeedback = makeFeedback('key-feedback', 'Gemini key feedback', { focusReturn: () => (form.hidden ? replace : input) });
 
   let models = null;
   let changingModels = null;
@@ -41,7 +45,10 @@ function makeEnginesView(postIntent) {
   let saved = null;
   let choosing = null;
   let changingKey = null;
+  let changingKeyName = null;
   let key = null;
+  let replacing = false;
+  let hardwareShown = false;
   let unreadVerdict = false;
   let renderedMenuState = null;
 
@@ -77,32 +84,40 @@ function makeEnginesView(postIntent) {
     menuControl.refresh();
   }
 
+  // The entry form stands open with no key stored; with one stored it opens only when asked for, while a check runs, or
+  // after a rejection, so the replacement and its reason stay in front of the user.
   function showKeyControls() {
     const busy = changingKey !== null || key?.busy === true;
     const stored = Boolean(key?.stored);
+    const formOpen = !stored || replacing || (busy && changingKeyName !== 'remove-gemini-key');
     input.disabled = key === null || busy;
     save.disabled = input.disabled || input.value === '';
     storedKeyBox.hidden = !stored;
+    form.hidden = !formOpen;
+    replace.hidden = !stored || formOpen;
+    replace.disabled = busy;
+    cancelReplacement.hidden = !stored;
+    cancelReplacement.disabled = busy;
     remove.hidden = !stored;
     remove.disabled = busy;
-    storedKeyMask.textContent = stored ? '••••••••••••' + (key.lastFour || '') : '';
+    // Only the last four characters are ever shown, once, and never cut: the stylesheet's bullets give way first (G3).
+    storedKeyMask.textContent = stored ? key.lastFour || '' : '';
     geminiReadiness.textContent = stored ? 'Ready' : 'Not ready';
     geminiReadiness.className = 'state ' + (stored ? 'ok' : 'warn');
     inputLabel.textContent = stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
     if (key !== null) {
-      const mark = key.checked ? 'Checked' : 'Unchecked';
-      const ending = key.lastFour ? ' · ••••' + key.lastFour : '';
-      status.textContent = stored ? mark + ending : 'No API key stored.';
+      status.textContent = stored ? (key.checked ? 'Checked with Google' : 'Unchecked: Google could not confirm it') : 'No API key stored.';
       if (busy) {
-        status.textContent += ' Updating Gemini key…';
+        status.textContent += stored ? ' · Updating Gemini key…' : ' Updating Gemini key…';
       }
-      status.className = 'gemini-key-status' + (stored ? (key.checked ? ' state ok' : ' state warn') : ' dim');
+      status.className = 'gemini-key-status' + (stored ? (key.checked ? ' state ok' : ' state unchecked') : ' dim');
     }
     showChoices();
   }
 
   function askKey(name, args) {
     changingKey = postIntent(name, args);
+    changingKeyName = name;
     showKeyControls();
   }
 
@@ -136,6 +151,14 @@ function makeEnginesView(postIntent) {
     }
     modelProgress.hidden = !downloading;
     modelProgress.value = downloading && models.totalBytes > 0 ? (100 * models.arrivedBytes) / models.totalBytes : 0;
+    // The reference hardware stands beside the size whenever the models are not downloaded (P5); once they are, it
+    // folds behind its disclosure.
+    if (!models.ready) {
+      hardwareShown = false;
+    }
+    hardwareToggle.hidden = !models.ready;
+    hardwareToggle.setAttribute('aria-expanded', String(hardwareShown));
+    hardware.hidden = models.ready && !hardwareShown;
     modelFailure.hidden = models.failure === null;
     modelFailure.textContent = models.failure === null ? '' : models.failure.text + ' ' + models.failure.action;
     modelControls.download.hidden = models.removing || downloading || models.ready;
@@ -244,7 +267,23 @@ function makeEnginesView(postIntent) {
     });
   }
 
+  hardwareToggle.addEventListener('click', () => {
+    hardwareShown = !hardwareShown;
+    showModelControls();
+  });
+
   input.addEventListener('input', showKeyControls);
+  replace.addEventListener('click', () => {
+    replacing = true;
+    showKeyControls();
+    input.focus();
+  });
+  cancelReplacement.addEventListener('click', () => {
+    replacing = false;
+    input.value = '';
+    showKeyControls();
+    replace.focus();
+  });
   form.addEventListener('submit', (event) => {
     event.preventDefault();
     if (save.disabled) {
@@ -272,10 +311,19 @@ function makeEnginesView(postIntent) {
     },
     revealKeyVerdict,
     showKey(state) {
-      unreadVerdict = Boolean(state.feedback) && (unreadVerdict || !key?.feedback);
+      const newVerdict = Boolean(state.feedback) && !key?.feedback;
+      // A page reloaded during a check did not ask for it, but a rejection must still leave the form beside its reason.
+      const wasChecking = changingKey === null && key?.busy === true;
       key = state;
+      // A refusal stays in the card; a confirmation is a toast for the page that asked, so a replayed one leaves nothing
+      // behind. An unchecked key is told by the card's status line.
+      const inCard = key.feedback?.accepted === false ? key.feedback.text : '';
+      unreadVerdict = Boolean(inCard) && (unreadVerdict || newVerdict);
+      if (newVerdict && wasChecking && key.feedback.accepted === false && key.stored) {
+        replacing = true;
+      }
       showKeyControls();
-      showKeyFeedback(key.feedback?.text, { error: key.feedback?.accepted === false });
+      showKeyFeedback(inCard, { error: true });
       revealKeyVerdict();
     },
     showModels(state) {
@@ -296,10 +344,24 @@ function makeEnginesView(postIntent) {
         return true;
       }
       if (changingKey === answer.id) {
+        const removing = changingKeyName === 'remove-gemini-key';
         changingKey = null;
+        changingKeyName = null;
+        if (answer.accepted) {
+          replacing = false;
+          input.value = '';
+        }
         showKeyControls();
         if (!key?.feedback && !answer.accepted) {
           showKeyFeedback(answer.reason, { error: true, occurrence: answer.id });
+        }
+        if (answer.accepted) {
+          window.tpToasts.show('gemini-key', answer.reason);
+        }
+        // The disabled or folded control that held focus gave it up; hand it to what the card now offers.
+        const active = document.activeElement;
+        if (!active || active === document.body || (cards.gemini.contains(active) && (active.disabled || !active.getClientRects().length))) {
+          (!form.hidden ? input : removing ? remove : replace).focus();
         }
         return true;
       }

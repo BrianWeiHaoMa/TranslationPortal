@@ -56,13 +56,58 @@
 .stored-key-display {
   min-width: 0;
 }
+/* The bullets give way to a narrow card; the last four characters never shrink or clip (G3). */
 .stored-key-display .secret {
+  display: flex;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stored-key-display .secret::before {
+  content: "\2022\2022\2022\2022\2022\2022\2022\2022\2022\2022\2022\2022";
+  min-width: 0;
+  overflow: hidden;
 }
 .gemini-key-status {
   margin: 0;
   font-size: var(--type-md);
+}
+/* Unchecked is told by an amber warning shape as well as its words, apart from the Checked dot. */
+.gemini-key-status.state.unchecked {
+  color: var(--text);
+}
+.gemini-key-status.state.unchecked::before {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--amber);
+  -webkit-mask: var(--ic-alert) center / contain no-repeat;
+  mask: var(--ic-alert) center / contain no-repeat;
+}
+.hardware-disclosure {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--teal);
+  font: 600 var(--type-sm) var(--font);
+  cursor: pointer;
+}
+.hardware-disclosure:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+.hardware-disclosure .icon {
+  --icon-size: var(--icon-sm);
+}
+.hardware-disclosure[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
 }
 .gemini-key-form {
   display: flex;

@@ -88,6 +88,44 @@ public sealed class LocalModelsPageTests
     }
 
     [Fact]
+    public async Task The_reference_hardware_stands_beside_the_size_until_the_models_are_downloaded_and_returns_once_they_are_removed()
+    {
+        var source = ScriptedModelSource.ThreeFiles();
+        var hold = source.HoldInBody("translation.gguf");
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+        PageStep[] Shown() => [.. app.Sent.Select(Deliver), Click(OpenEngines)];
+        AssertHardwareInline(Run(Shown()));
+
+        Assert.True(Ask(app, "download-local-models", 1));
+        await hold.Reached;
+        WaitFor(app, state => state["arrivedBytes"] is not null);
+        AssertHardwareInline(Run(Shown()));
+
+        Assert.True(Ask(app, "cancel-local-models-download", 2));
+        WaitFor(app, state => state["arrivedBytes"] is null);
+        AssertHardwareInline(Run(Shown()));
+
+        Assert.True(Ask(app, "download-local-models", 3));
+        WaitFor(app, state => (bool)state["ready"]!);
+        var downloaded = Run([.. Shown(), Reveal("local-model-hardware-toggle")]);
+        Assert.True(downloaded.IsHidden("local-model-hardware"));
+        Assert.False(downloaded.IsHidden("local-model-hardware-toggle"));
+        Assert.Contains("aria-expanded=\"false\"", Tag(downloaded, "local-model-hardware-toggle"), StringComparison.Ordinal);
+        var clicked = Run([.. Shown(), Reveal("local-model-hardware-toggle"), Click("local-model-hardware-toggle")]);
+        Assert.False(clicked.IsHidden("local-model-hardware"));
+        Assert.Contains("aria-expanded=\"true\"", Tag(clicked, "local-model-hardware-toggle"), StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", clicked.TextOf("local-model-hardware"), StringComparison.Ordinal);
+        var pressed = Run([.. Shown(), Reveal("local-model-hardware-toggle"), PressKey("local-model-hardware-toggle", "Enter")]);
+        Assert.False(pressed.IsHidden("local-model-hardware"));
+        Assert.Equal("local-model-hardware-toggle", pressed.FocusedId);
+
+        Assert.True(Ask(app, "remove-local-models", 4));
+        WaitFor(app, state => !(bool)state["ready"]! && !(bool)state["onDisk"]!);
+        AssertHardwareInline(Run(Shown()));
+    }
+
+    [Fact]
     public async Task A_failed_download_shows_its_cause_and_what_to_do_and_offers_download_and_removal()
     {
         var source = ScriptedModelSource.ThreeFiles();
@@ -102,6 +140,7 @@ public sealed class LocalModelsPageTests
         var page = Run([Deliver(failed.ToJsonString()), Click(OpenEngines), Click("remove-local-models"),
             Deliver("""{"type":"answer","id":1,"accepted":false,"reason":"No local model files are on this PC."}"""), Reveal("local-model-note")]);
         Assert.True(page.IsShown("local-model-failure"));
+        AssertHardwareInline(page);
         Assert.Equal(
             "The models could not be downloaded because the network or the download server failed. Check the network connection, then download the models again.",
             page.TextOf("local-model-failure"));
@@ -111,4 +150,14 @@ public sealed class LocalModelsPageTests
         Assert.True(page.IsShown("remove-local-models"));
         Assert.False(page.IsDisabled("remove-local-models"));
     }
+
+    // Not downloaded: the reference hardware stands beside the size with nothing to open (P5).
+    private static void AssertHardwareInline(PageRun page)
+    {
+        Assert.False(page.IsHidden("local-model-hardware"));
+        Assert.True(page.IsHidden("local-model-hardware-toggle"));
+        Assert.Contains("GeForce RTX 4080 (16 GB)", page.TextOf("local-model-hardware"), StringComparison.Ordinal);
+    }
+
+    private static string Tag(PageRun page, string id) => Regex.Match(page.Dom, $"<\\w+[^>]*\\bid=\"{id}\"[^>]*>").Value;
 }

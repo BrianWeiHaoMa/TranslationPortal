@@ -4,6 +4,7 @@ using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -17,12 +18,14 @@ public sealed class GeminiKeyPageTests
     private const string Submit = "save-gemini-key";
     private const string OpenEngines = "nav-engines";
 
+    // A refusal is said in the Gemini card; an accepted key, an unchecked one included, confirms in a toast while the
+    // card's status line says it is unchecked ("status inside the card it belongs to", confirmations as short-lived toasts).
     [Theory]
-    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Gemini rejected", "Checked", "ABC1")]
-    [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed, "could not be saved", "Checked", "ABC1")]
-    [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", "Unchecked", "DEF2")]
+    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Gemini rejected", true, "Checked with Google", "ABC1")]
+    [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed, "could not be saved", true, "Checked with Google", "ABC1")]
+    [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", false, "Unchecked: Google could not confirm it", "DEF2")]
     public void An_explicit_submit_clears_the_input_and_reports_the_verdict_and_the_stored_key_separately(
-        GeminiKeyCheckResult check, GeminiKeyChange change, string outcome, string mark, string suffix)
+        GeminiKeyCheckResult check, GeminiKeyChange change, string outcome, bool refused, string mark, string suffix)
     {
         var engine = new ScriptedGeminiEngine();
         using var rig = new AppRig(gemini: engine);
@@ -31,7 +34,8 @@ public sealed class GeminiKeyPageTests
         var settingsBefore = File.ReadAllBytes(Path.Combine(rig.Settings.Folder, SettingsStore.FileName));
         rig.PageSays(AppRig.EnterGeminiKey(40, Candidate));
         var checkedKey = Run([.. rig.Sent.Select(Deliver), Click(OpenEngines)]);
-        Assert.Equal("Checked · ••••ABC1", checkedKey.TextOf("gemini-key-status"));
+        Assert.Equal("Checked with Google", checkedKey.TextOf("gemini-key-status"));
+        Assert.Equal("ABC1", checkedKey.TextOf("gemini-key-mask"));
 
         var checks = new ConcurrentQueue<string>();
         engine.Check = input =>
@@ -41,7 +45,7 @@ public sealed class GeminiKeyPageTests
         };
 
         var before = rig.Sent.Count;
-        PageStep[] open = [.. rig.Sent.Select(Deliver), Click(OpenEngines)];
+        PageStep[] open = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("replace-gemini-key")];
         var abandoned = Run([.. open, TypeIn(KeyField, Replacement), Click("nav-session"), Click(OpenEngines), Click(Submit)]);
         Assert.Empty(Intents(abandoned));
         Assert.Empty(abandoned.FieldValues[KeyField]);
@@ -55,9 +59,20 @@ public sealed class GeminiKeyPageTests
         rig.PageSays(intended.ToJsonString());
 
         var page = Run([.. submit, Click("nav-session"), .. rig.Sent.Skip(before).Select(Deliver), Click(OpenEngines)]);
-        Assert.True(page.IsShown("key-feedback"));
-        Assert.Contains(outcome, page.TextOf("key-feedback"), StringComparison.Ordinal);
-        Assert.Equal(mark + " · ••••" + suffix, page.TextOf("gemini-key-status"));
+        if (refused)
+        {
+            Assert.True(page.IsShown("key-feedback"));
+            Assert.Contains(outcome, page.TextOf("key-feedback"), StringComparison.Ordinal);
+            Assert.Empty(ToastsShown(page));
+        }
+        else
+        {
+            Assert.True(page.IsHidden("key-feedback"));
+            Assert.Contains(outcome, Assert.Single(ToastsShown(page)), StringComparison.Ordinal);
+        }
+
+        Assert.Equal(mark, page.TextOf("gemini-key-status"));
+        Assert.Equal(suffix, page.TextOf("gemini-key-mask"));
         Assert.Empty(page.FieldValues[KeyField]);
         Assert.Single(Intents(page));
         Assert.Equal(Replacement, Assert.Single(checks));
@@ -66,9 +81,19 @@ public sealed class GeminiKeyPageTests
         var after = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        var recovered = Run([.. rig.Sent.Skip(after).Select(Deliver), Click(OpenEngines), Click(Submit)]);
-        Assert.Contains(outcome, recovered.TextOf("key-feedback"), StringComparison.Ordinal);
-        Assert.Equal(mark + " · ••••" + suffix, recovered.TextOf("gemini-key-status"));
+        var recovered = Run([InstallPageTimers(), .. rig.Sent.Skip(after).Select(Deliver), Click(OpenEngines), Click(Submit)]);
+        if (refused)
+        {
+            Assert.Contains(outcome, recovered.TextOf("key-feedback"), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.True(recovered.IsHidden("key-feedback"));
+        }
+
+        Assert.Empty(ToastsShown(recovered));
+        Assert.Equal(mark, recovered.TextOf("gemini-key-status"));
+        Assert.Equal(suffix, recovered.TextOf("gemini-key-mask"));
         Assert.Empty(recovered.FieldValues[KeyField]);
         Assert.Empty(Intents(recovered));
         Assert.Single(checks);
@@ -148,6 +173,8 @@ public sealed class GeminiKeyPageTests
             Assert.Contains("Gemini rejected", page.TextOf("key-feedback"), StringComparison.Ordinal);
             Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
             Assert.False(page.IsDisabled(KeyField));
+            // The reloaded page saw the check running, so the rejection leaves the form open beside its reason.
+            Assert.False(page.IsHidden("gemini-key-form"));
             Assert.Empty(Intents(page));
             Assert.DoesNotContain(rig.Sent.Skip(replayAt), text => (string?)JsonNode.Parse(text)?["type"] == "answer");
             AssertNoKey(rig, page, Candidate);
