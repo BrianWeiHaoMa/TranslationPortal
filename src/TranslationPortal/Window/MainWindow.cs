@@ -81,7 +81,10 @@ public sealed class MainWindow : Form
         {
             var previousBounds = normalBounds;
             WindowState = lastVisibleState;
-            if (WindowState == FormWindowState.Normal && Screen.AllScreens.Any(s => WindowSizing.FitsWorkingArea(previousBounds, s.WorkingArea)))
+            var previousArea = Screen.FromRectangle(previousBounds).WorkingArea;
+            // The border is measured where the window now is; on a monitor at another scale it has another width.
+            var invisibleBorder = Screen.FromHandle(Handle).WorkingArea == previousArea ? InvisibleBorder() : Padding.Empty;
+            if (WindowState == FormWindowState.Normal && WindowSizing.FitsWorkingArea(previousBounds, previousArea, invisibleBorder))
             {
                 Bounds = previousBounds;
             }
@@ -255,7 +258,7 @@ public sealed class MainWindow : Form
         }
     }
 
-    private WindowStartupLayout MeasureStartup(Rectangle workingArea)
+    private (WindowStartupLayout Layout, Padding InvisibleBorder) MeasureStartup(Rectangle workingArea)
     {
         MinimumSize = Size.Empty;
         if (Screen.FromHandle(Handle).WorkingArea != workingArea)
@@ -263,7 +266,7 @@ public sealed class MainWindow : Form
             // Put the hidden HWND wholly on the target even if the old display was much larger.
             Bounds = new Rectangle(workingArea.Location, new Size(Math.Min(320, workingArea.Width), Math.Min(240, workingArea.Height)));
         }
-        return WindowSizing.ComputeStartup(DeviceDpi, NonClientFrame(), workingArea);
+        return (WindowSizing.ComputeStartup(DeviceDpi, NonClientFrame(), workingArea), InvisibleBorder());
     }
 
     private void RefreshMinimumSizeForCurrentMonitor()
@@ -293,6 +296,9 @@ public sealed class MainWindow : Form
         var frame = Size - ClientSize;
         return new Size(Math.Max(0, frame.Width), Math.Max(0, frame.Height));
     }
+
+    private Padding InvisibleBorder() => WindowSizing.InvisibleBorder(
+        Bounds, WindowChrome.VisibleFrame(Handle), WindowChrome.DrawnBorderThickness(Handle), NonClientFrame());
 
     private async Task ShowPage()
     {

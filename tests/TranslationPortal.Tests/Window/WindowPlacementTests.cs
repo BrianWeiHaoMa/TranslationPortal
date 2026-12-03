@@ -43,6 +43,31 @@ public sealed class WindowPlacementTests
         });
     }
 
+    [DesktopFact]
+    public void A_window_placed_where_Windows_snaps_it_to_the_left_half_reopens_there()
+    {
+        using var folder = new ScratchFolder();
+        RunOnSta(() =>
+        {
+            Rectangle snapped = default;
+            ShowThenClose(folder, (window, _) =>
+            {
+                var area = Screen.FromHandle(window.Handle).WorkingArea;
+                var frame = WindowChrome.VisibleFrame(window.Handle) ?? throw new InvalidOperationException("DWM gave no visible frame.");
+                // Win+Left puts the visible frame on the working area's left half and its invisible border outside it.
+                var left = area.Left - (frame.Left - window.Left);
+                var right = Math.Max(area.Left + area.Width / 2 + (window.Right - frame.Right), left + window.MinimumSize.Width);
+                snapped = Rectangle.FromLTRB(left, area.Top - (frame.Top - window.Top), right, area.Bottom + (window.Bottom - frame.Bottom));
+                Assert.NotEqual(area, snapped);
+                window.Bounds = snapped;
+                Assert.Equal(snapped, window.Bounds);
+            });
+
+            Assert.Equal((snapped, false), ReadPlacement(folder));
+            ShowThenClose(folder, (_, firstShown) => Assert.Equal((snapped, FormWindowState.Normal), firstShown));
+        });
+    }
+
     [Theory]
     [InlineData("{\"x\":")]
     [InlineData("{\"x\":1000000,\"y\":1000000,\"width\":1280,\"height\":800,\"maximized\":true}")]

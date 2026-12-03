@@ -156,9 +156,11 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Do:**
   1. On the second monitor, resize and position a normal window wholly inside the working area. Note its edges. Close it, move the pointer to the first monitor, and reopen the app.
   2. Maximize the window, minimize it, then start the app a second time. Close the raised window, reopen the app, and choose **Restore Down**.
-  3. Close the app on the second monitor. Disconnect that monitor and reopen the app with the pointer on the first.
-- **Pass:** step 1 returns to the recorded edges on the second monitor. Step 2 raises the maximized window, reopens it maximized on that monitor, and restores its original edges. Step 3 opens a normal window centered in the remaining working area.
-- **Failure:** the window loses its size or maximized state, opens on the pointer's monitor despite a usable saved position elsewhere, or remains partly off-screen after disconnecting the monitor.
+  3. Press Win+Left to snap the window to the left half of its monitor, note its edges, close it and reopen the app. Then drag its top edge to the top of the screen so it stretches to full height, close it and reopen the app.
+  4. From a terminal on that desktop, at the repository root: `dotnet test --filter FullyQualifiedName~WindowPlacementTests`.
+  5. Close the app on the second monitor. Disconnect that monitor and reopen the app with the pointer on the first.
+- **Pass:** step 1 returns to the recorded edges on the second monitor. Step 2 raises the maximized window, reopens it maximized on that monitor, and restores its original edges. Step 3 reopens on the left half with the noted edges, then at full height where it was closed. Step 4 passes and reports no test skipped. Step 5 opens a normal window centered in the remaining working area.
+- **Failure:** the window loses its size or maximized state, a snapped or full-height window reopens centered at the default size, opens on the pointer's monitor despite a usable saved position elsewhere, or remains partly off-screen after disconnecting the monitor.
 - **Settles:** per-PC window placement and bringing the existing window forward under G22.
 
 ## Themed title bar, flash-free paint, and window icon

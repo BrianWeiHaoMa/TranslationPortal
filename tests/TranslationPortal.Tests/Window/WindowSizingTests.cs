@@ -244,11 +244,58 @@ public sealed class WindowSizingTests
         var result = WindowSizing.SelectStartup(saved, [cursorArea, area], cursorArea, monitor =>
         {
             measured.Add(monitor);
-            return monitor == cursorArea ? cursorLayout : WindowSizing.ComputeStartup(dpi, new Size(frameWidth, frameHeight), area);
+            return (monitor == cursorArea ? cursorLayout : WindowSizing.ComputeStartup(dpi, new Size(frameWidth, frameHeight), area), Padding.Empty);
         });
         Assert.Equal(fits ? [area] : new[] { area, cursorArea }, measured);
         Assert.Equal(fits ? saved.Bounds : cursorLayout.StartupBounds, result.Layout.StartupBounds);
         Assert.Equal(fits, result.Maximized);
+    }
+
+    [Fact]
+    public void A_window_snapped_to_the_left_half_reopens_where_it_was_left()
+    {
+        var area = new Rectangle(0, 0, 1920, 1040);
+        // Windows 11 at 100 %: a 7-pixel invisible resize border on the left, right and bottom of the visible frame.
+        var snapped = new WindowPlacement(-7, 0, 974, 1047, false);
+        var result = WindowSizing.SelectStartup(snapped, [area], area,
+            monitor => (WindowSizing.ComputeStartup(96, new Size(16, 39), monitor), new Padding(7, 0, 7, 7)));
+        Assert.Equal(snapped.Bounds, result.Layout.StartupBounds);
+    }
+
+    [Theory]
+    [InlineData(-7, 0, 974, 1040, true)]
+    [InlineData(953, 0, 974, 1040, true)]
+    [InlineData(0, 0, 974, 1047, true)]
+    [InlineData(-7, 0, 1934, 1047, true)]
+    [InlineData(-8, 0, 974, 1040, false)]
+    [InlineData(954, 0, 974, 1040, false)]
+    [InlineData(0, 0, 974, 1048, false)]
+    [InlineData(0, -1, 974, 1040, false)]
+    public void A_saved_rectangle_may_overhang_the_working_area_by_its_invisible_border_and_no_more(int x, int y, int width, int height, bool fits)
+    {
+        Assert.Equal(fits, WindowSizing.FitsWorkingArea(new Rectangle(x, y, width, height), new Rectangle(0, 0, 1920, 1040), new Padding(7, 0, 7, 7)));
+    }
+
+    [Theory]
+    [InlineData(true, 1, 7)]
+    [InlineData(false, 1, 7)]
+    [InlineData(false, 2, 6)]
+    [InlineData(false, null, 0)]
+    public void The_invisible_border_is_measured_from_the_visible_frame_or_the_frame_less_the_drawn_border(bool frameAnswers, int? drawnBorder, int expected)
+    {
+        var window = new Rectangle(-7, 0, 974, 1047);
+        Rectangle? visibleFrame = frameAnswers ? Rectangle.FromLTRB(0, 0, 960, 1040) : null;
+        Assert.Equal(new Padding(expected, 0, expected, expected), WindowSizing.InvisibleBorder(window, visibleFrame, drawnBorder, new Size(16, 39)));
+    }
+
+    [Theory]
+    [InlineData(-7, 0, 974, 1047)]
+    [InlineData(-9, 0, 978, 1049)]
+    [InlineData(2, 0, 956, 1040)]
+    public void A_visible_frame_outside_the_non_client_frame_or_equal_to_the_window_is_not_taken_as_measured(int x, int y, int width, int height)
+    {
+        var window = new Rectangle(-7, 0, 974, 1047);
+        Assert.Equal(new Padding(7, 0, 7, 7), WindowSizing.InvisibleBorder(window, new Rectangle(x, y, width, height), 1, new Size(16, 39)));
     }
 
     [Theory]
@@ -258,7 +305,7 @@ public sealed class WindowSizingTests
     [InlineData(0, int.MaxValue, 1000, 800)]
     public void A_saved_rectangle_must_fit_wholly_without_coordinate_overflow(int x, int y, int width, int height)
     {
-        Assert.False(WindowSizing.FitsWorkingArea(new Rectangle(x, y, width, height), new Rectangle(0, 0, 1920, 1040)));
+        Assert.False(WindowSizing.FitsWorkingArea(new Rectangle(x, y, width, height), new Rectangle(0, 0, 1920, 1040), Padding.Empty));
     }
 
     [Fact]

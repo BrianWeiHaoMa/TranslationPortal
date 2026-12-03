@@ -114,23 +114,59 @@ public static class WindowSizing
     private static int NormalizeDpi(int dpi) => dpi > 0 ? dpi : BaseDpi;
 
     // Rectangle.Contains adds in Int32. A malformed coordinate near Int32.MaxValue can wrap onto the display.
-    internal static bool FitsWorkingArea(Rectangle bounds, Rectangle area) =>
-        bounds.Width > 0 && bounds.Height > 0 && bounds.X >= area.X && bounds.Y >= area.Y
-        && (long)bounds.X + bounds.Width <= (long)area.X + area.Width
-        && (long)bounds.Y + bounds.Height <= (long)area.Y + area.Height;
+    // The invisible border lies outside the visible frame, so a window snapped to a half or stretched to full height
+    // overhangs its working area by exactly that border and still fits.
+    internal static bool FitsWorkingArea(Rectangle bounds, Rectangle area, Padding invisibleBorder) =>
+        bounds.Width > 0 && bounds.Height > 0
+        && (long)bounds.X + invisibleBorder.Left >= area.X
+        && (long)bounds.Y + invisibleBorder.Top >= area.Y
+        && (long)bounds.X + bounds.Width - invisibleBorder.Right <= (long)area.X + area.Width
+        && (long)bounds.Y + bounds.Height - invisibleBorder.Bottom <= (long)area.Y + area.Height;
+
+    /// <summary>
+    /// The invisible resize border between a window's outer rectangle and its visible frame ("the Window Rect now may
+    /// include invisible resize borders", GetWindowRect): measured from DWM's visible frame when that lies inside the
+    /// non-client frame and differs from the window, otherwise the non-client frame's side, which is also its bottom,
+    /// less the border DWM draws, otherwise none, since a frame without DWM is drawn whole.
+    /// </summary>
+    internal static Padding InvisibleBorder(Rectangle window, Rectangle? visibleFrame, int? drawnBorder, Size nonClientFrame)
+    {
+        var side = Math.Max(0, nonClientFrame.Width / 2);
+        if (visibleFrame is { } frame)
+        {
+            var measured = new Padding(frame.Left - window.Left, frame.Top - window.Top, window.Right - frame.Right, window.Bottom - frame.Bottom);
+            if (measured != Padding.Empty && measured is { Left: >= 0, Top: >= 0, Right: >= 0, Bottom: >= 0 }
+                && Math.Max(Math.Max(measured.Left, measured.Top), Math.Max(measured.Right, measured.Bottom)) <= side)
+            {
+                return measured;
+            }
+        }
+        if (drawnBorder is >= 0 and var drawn)
+        {
+            var inset = Math.Max(0, side - drawn);
+            return new Padding(inset, 0, inset, inset);
+        }
+        return Padding.Empty;
+    }
 
     internal static (WindowStartupLayout Layout, Rectangle Area, bool Maximized) SelectStartup(
-        WindowPlacement? saved, IEnumerable<Rectangle> workingAreas, Rectangle cursorArea, Func<Rectangle, WindowStartupLayout> measure)
+        WindowPlacement? saved, IEnumerable<Rectangle> workingAreas, Rectangle cursorArea,
+        Func<Rectangle, (WindowStartupLayout Layout, Padding InvisibleBorder)> measure)
     {
         if (saved is not null)
         {
             foreach (var area in workingAreas)
             {
-                if (!FitsWorkingArea(saved.Bounds, area))
+                // Measuring moves the hidden window onto the monitor; only one the saved rectangle touches can hold it.
+                if (!area.IntersectsWith(saved.Bounds))
                 {
                     continue;
                 }
-                var layout = measure(area);
+                var (layout, invisibleBorder) = measure(area);
+                if (!FitsWorkingArea(saved.Bounds, area, invisibleBorder))
+                {
+                    continue;
+                }
                 if (saved.Width >= layout.MinimumOuterSize.Width && saved.Height >= layout.MinimumOuterSize.Height)
                 {
                     return (layout with { StartupBounds = saved.Bounds }, area, saved.Maximized);
@@ -141,7 +177,7 @@ public static class WindowSizing
                 }
             }
         }
-        return (measure(cursorArea), cursorArea, false);
+        return (measure(cursorArea).Layout, cursorArea, false);
     }
 
     private static int ScaleDimension(int cssPixels, int dpi) =>
