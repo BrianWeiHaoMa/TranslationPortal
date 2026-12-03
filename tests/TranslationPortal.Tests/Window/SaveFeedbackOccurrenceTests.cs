@@ -30,7 +30,9 @@ public sealed class SaveFeedbackOccurrenceTests
 
         PageStep[] stillClosed = [.. closed, Click("nav-profiles"), .. app.Sent.Skip(before).Select(Deliver)];
         var samePage = Run(stillClosed);
-        Assert.Contains("Engine choice saved", samePage.TextOf("save-feedback-text"), StringComparison.Ordinal);
+        // Confirmations are short-lived toasts that push nothing; the dismissed refusal stays dismissed beside one.
+        Assert.Equal(["Engine choice saved."], Toasts(samePage));
+        Assert.DoesNotContain("Engine choice saved", samePage.TextOf("save-feedback-text"), StringComparison.Ordinal);
         Assert.True(samePage.IsHidden("save-feedback"));
         var freshPage = Run([.. app.Sent.Skip(replayFrom).Select(Deliver)]);
         Assert.False(freshPage.IsHidden("save-feedback"));
@@ -45,6 +47,48 @@ public sealed class SaveFeedbackOccurrenceTests
         ThemePage.Choose(app, "light", 4);
         Assert.Empty(Occurrences(app));
     }
+
+    [Fact]
+    public void A_confirmation_is_told_once_to_the_page_that_saved_and_a_reloaded_page_hears_only_standing_refusals()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        var before = app.Sent.Count;
+        app.PageChoosesEngine(EngineName.Gemini, 1);
+        Assert.Equal("Engine choice saved.", (string?)Latest(app.Sent.Skip(before))["confirmation"]);
+
+        var replayFrom = app.Sent.Count;
+        app.PageLoaded();
+        Assert.DoesNotContain(app.Sent.Skip(replayFrom), text => (string?)JsonNode.Parse(text)!["type"] == WindowMessages.SaveFeedbackType);
+        Assert.Empty(Toasts(Run([.. app.Sent.Skip(replayFrom).Select(Deliver)])));
+
+        using (app.DenyCreatingSettingsFiles())
+        {
+            Assert.False((bool)ThemePage.Choose(app, "light", 11)["accepted"]!);
+        }
+        before = app.Sent.Count;
+        app.PageChoosesEngine(EngineName.Local, 12);
+        var beside = Latest(app.Sent.Skip(before));
+        Assert.Equal("Engine choice saved.", (string?)beside["confirmation"]);
+        Assert.Contains("could not be saved", (string?)beside["text"], StringComparison.Ordinal);
+        Assert.False((bool)beside["accepted"]!);
+
+        replayFrom = app.Sent.Count;
+        app.PageLoaded();
+        var replayed = Latest(app.Sent.Skip(replayFrom));
+        Assert.Null((string?)replayed["confirmation"]);
+        Assert.Single(replayed["refusalOccurrences"]!.AsArray());
+        var reloaded = Run([.. app.Sent.Skip(replayFrom).Select(Deliver)]);
+        Assert.Empty(Toasts(reloaded));
+        Assert.True(reloaded.IsShown("save-feedback"));
+        Assert.DoesNotContain("Engine choice saved", reloaded.TextOf("save-feedback-text"), StringComparison.Ordinal);
+    }
+
+    private static JsonObject Latest(IEnumerable<string> sent) =>
+        sent.Select(text => JsonNode.Parse(text)!.AsObject()).Last(message => (string?)message["type"] == WindowMessages.SaveFeedbackType);
+
+    private static List<string> Toasts(PageRun page) =>
+        [.. System.Text.RegularExpressions.Regex.Matches(page.Dom, "<p class=\"toast\"[^>]*>([^<]*)</p>").Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     private static string Refusal(AppRig app) => Assert.Single(Occurrences(app))!.GetValue<string>();
 

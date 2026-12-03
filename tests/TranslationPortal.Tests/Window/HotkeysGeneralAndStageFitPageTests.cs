@@ -392,6 +392,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             ("--violet-ink", "--violet-fill"),
             ("--amber-ink", "--amber-fill"),
             ("--red-ink", "--red-fill"),
+            ("--green-ink", "--green-fill"),
         ];
 
         foreach (var (themeName, block) in new[] { ("dark", themeSets[0]), ("light", themeSets[1]) })
@@ -420,6 +421,9 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
                 var ratio = ContrastRatio(tokens["--edge"], tokens[surface]);
                 Assert.True(ratio >= 3.0, $"{themeName} --edge on {surface} is {ratio:F2}:1 (< 3.0:1)");
             }
+
+            // A confirmation toast's green fill is its edge against the view's background.
+            Assert.True(ContrastRatio(tokens["--green-fill"], tokens["--bg"]) >= 3.0, $"{themeName} --green-fill on --bg below 3:1");
         }
     }
 

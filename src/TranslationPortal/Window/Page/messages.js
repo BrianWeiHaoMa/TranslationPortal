@@ -77,23 +77,22 @@ function makeFeedback(id, label, options) {
   };
 }
 
+// Standing refusals stay in #save-feedback, red, until dismissed or resolved; a save's confirmation, which the host sends
+// only to the page that made it, is a toast and leaves nothing in the view.
 function makeSaveFeedback() {
   const show = makeFeedback('save-feedback', 'save feedback');
   let previousRefusals = new Set();
-  let hadRefusals = false;
-  let previousText;
-  return ({ accepted, text, refusalOccurrences }) => {
+  return ({ accepted, text, refusalOccurrences, confirmation }) => {
     if (!Array.isArray(refusalOccurrences)) {
       show(text, { error: accepted === false });
-      return;
+    } else {
+      const hasNewRefusal = refusalOccurrences.some((occurrence) => !previousRefusals.has(occurrence));
+      previousRefusals = new Set(refusalOccurrences);
+      // Removing one cause while another stands, or a confirmation beside it, keeps the user's dismissal.
+      show(text, { error: accepted === false, renew: hasNewRefusal });
     }
-    const hasRefusals = refusalOccurrences.length > 0;
-    const hasNewRefusal = refusalOccurrences.some((occurrence) => !previousRefusals.has(occurrence));
-    previousRefusals = new Set(refusalOccurrences);
-    // Removing an active cause or changing a confirmation alongside it keeps the user's dismissal.
-    const renew = hasNewRefusal || (!hasRefusals && !hadRefusals && text !== previousText);
-    show(text, { error: accepted === false, renew });
-    hadRefusals = hasRefusals;
-    previousText = text;
+    if (confirmation) {
+      window.tpToasts.show('save', confirmation);
+    }
   };
 }

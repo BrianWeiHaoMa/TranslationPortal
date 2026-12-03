@@ -268,7 +268,9 @@ public static class WindowMessages
             ["type"] = SaveFeedbackType,
             ["accepted"] = words.Count == 0,
             ["refusalOccurrences"] = new JsonArray([.. active.Select(item => (JsonNode)JsonValue.Create(item.Occurrence))]),
-            ["text"] = string.Join("\n", confirmation is null ? words : words.Append(confirmation)),
+            ["text"] = string.Join("\n", words),
+            // Apart from the refusals, so the page confirms a save while another setting's refusal stands.
+            ["confirmation"] = confirmation,
         }.ToJsonString();
     }
 

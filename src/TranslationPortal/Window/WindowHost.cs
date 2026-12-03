@@ -213,7 +213,7 @@ public sealed class WindowHost : IDirectionsListener
 
     private void PageHasLoaded()
     {
-        if (saveFeedback.HasFeedback || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
+        if (saveFeedback.HasRefusals || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
         {
             SendSaveFeedback();
         }
@@ -316,7 +316,7 @@ public sealed class WindowHost : IDirectionsListener
         {
             WhenAnswered(save, answer =>
             {
-                RememberSave(intent.Name, answer);
+                RememberSave(intent.Name, answer, generation);
                 SendAnswer(id, answer, generation);
             });
             return;
@@ -325,10 +325,12 @@ public sealed class WindowHost : IDirectionsListener
         WhenAnswered(attached.HandIntent(intent), answer => SendAnswer(id, answer, generation));
     }
 
-    private void RememberSave(string name, IntentAnswer answer)
+    private void RememberSave(string name, IntentAnswer answer, long generation)
     {
         saveFeedback.Remember(name, answer);
-        SendSaveFeedback();
+        // A confirmation answers the page that made the save; a page loaded since then hears only the refusals.
+        var confirmation = answer.Accepted && generation == pageGeneration ? answer.Reason ?? SaveFeedback.ChangeSaved : null;
+        SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation));
     }
 
     private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));

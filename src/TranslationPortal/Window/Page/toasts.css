@@ -1,0 +1,40 @@
+/* Confirmation toasts (toasts.js). The host takes the view's grid area, so it moves nothing; its pills sit in the band
+   between the status header's controls and the view's content, which --view-pad-top keeps at least 21px tall. */
+.window { position: relative; }
+
+.toasts {
+  grid-column: 2;
+  grid-row: 2;
+  position: absolute;
+  /* A client shorter than the smallest admitted window keeps 8px: the pill then stays clear of the header's controls. */
+  top: max(-7px, calc(var(--view-pad-top) - 21px));
+  left: 0;
+  right: 0;
+  /* Over the view's content (a dialog's scrim stays below the band), under the header's menus and rail labels. */
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding-inline: 24px;
+  pointer-events: none;
+}
+
+.toast {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: var(--green-fill);
+  box-shadow: inset 0 0 0 1px var(--fill-edge);
+  color: var(--green-ink);
+  font: 600 var(--type-sm)/16px var(--font);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 960px) {
+  .toasts { padding-inline: 12px; }
+}

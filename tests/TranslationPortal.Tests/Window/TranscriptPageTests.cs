@@ -110,7 +110,9 @@ public sealed class TranscriptPageTests
             Assert.True(page.IsShown("outgoing-now"));
             Assert.Contains("your own voice", page.TextOf("outgoing-now"), StringComparison.Ordinal);
             Assert.Equal(openView == "nav-engines", page.IsShown("key-feedback"));
-            Assert.True(page.IsShown("save-feedback"));
+            // "confirmations as short-lived toasts that push nothing": the profile's confirmation is a toast, clear of the line.
+            Assert.True(page.IsHidden("save-feedback"));
+            Assert.Contains(">Profile created.</p>", page.Dom, StringComparison.Ordinal);
         }
 
         Assert.Equal(translated, page.TextOf("entry-1-translated"));

@@ -438,13 +438,12 @@ public sealed class NumericSettingsPageTests
     // HeadlessPage takes all its steps synchronously. Advance the browser timer boundary explicitly so typing pace
     // and the delay before a save do not depend on Edge's startup time or the speed of the test machine.
     private const string NumericInspection = """
-        let advanceClock;
         function inspectPage({ installClock, milliseconds, requests, field, bounds, errorVisible }) {
           if (installClock) {
-            advanceClock = installTimerClock();
+            window.standInInstallTimers();
           }
           if (milliseconds !== undefined) {
-            advanceClock(milliseconds);
+            window.standInAdvanceTimers(milliseconds);
             const count = window.standInPosted.filter(message => JSON.parse(message).type === 'intent').length;
             if (count !== requests) {
               throw new Error('Expected ' + requests + ' save requests after advancing ' + milliseconds + ' ms, saw ' + count);
@@ -453,31 +452,6 @@ public sealed class NumericSettingsPageTests
           if (field) {
             checkRangeError(field, bounds, errorVisible);
           }
-        }
-
-        function installTimerClock() {
-          let now = 0;
-          let nextId = 1;
-          const timers = new Map();
-          window.setTimeout = (callback, delay = 0, ...args) => {
-            const id = nextId++;
-            timers.set(id, { at: now + Math.max(0, Number(delay)), run: () => callback(...args) });
-            return id;
-          };
-          window.clearTimeout = id => timers.delete(id);
-          return milliseconds => {
-            const end = now + milliseconds;
-            while (true) {
-              const next = [...timers].filter(([, timer]) => timer.at <= end)
-                .sort((left, right) => left[1].at - right[1].at)[0];
-              if (!next) break;
-              const [id, timer] = next;
-              timers.delete(id);
-              now = timer.at;
-              timer.run();
-            }
-            now = end;
-          };
         }
 
         function checkRangeError(id, bounds, expected) {

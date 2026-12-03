@@ -351,7 +351,11 @@
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
-      showConversationFeedback(answer.reason, { error: !answer.accepted, occurrence: answer.id });
+      // Done goes to a toast; a refusal stays in the Recent conversation card until dismissed.
+      showConversationFeedback(answer.accepted ? '' : answer.reason, { error: true, occurrence: answer.id });
+      if (answer.accepted) {
+        window.tpToasts.show('conversation', answer.reason);
+      }
       return;
     }
     if (!answer.coveredBySetback) {

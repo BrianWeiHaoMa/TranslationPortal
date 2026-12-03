@@ -55,6 +55,15 @@ public static class HeadlessPageInspection
         new("scrollable-bounded", JsonSerializer.Serialize(new object[] { selector, maxClientHeight }));
 
     /// <summary>
+    /// Replaces the page's <c>setTimeout</c> and <c>clearTimeout</c> with a clock that moves only when a check advances it,
+    /// since every step shares one script turn and a page timer never fires by itself in a check.
+    /// </summary>
+    public static PageStep InstallPageTimers() => new("install-page-timers", "");
+
+    /// <summary>Runs, in order, every page timer due within the next <paramref name="milliseconds"/> of the installed clock.</summary>
+    public static PageStep AdvancePageTimers(int milliseconds) => new("advance-page-timers", milliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture));
+
+    /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.
     /// </summary>
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
@@ -82,6 +91,30 @@ public static class HeadlessPageInspection
     }
 
     internal const string HandlerScript = """
+        window.standInInstallTimers = () => {
+          let now = 0;
+          let nextId = 1;
+          const timers = new Map();
+          window.setTimeout = (callback, delay = 0, ...args) => {
+            const id = nextId++;
+            timers.set(id, { at: now + Math.max(0, Number(delay) || 0), run: () => callback(...args) });
+            return id;
+          };
+          window.clearTimeout = id => timers.delete(id);
+          window.standInAdvanceTimers = milliseconds => {
+            const end = now + milliseconds;
+            while (true) {
+              const next = [...timers].filter(([, timer]) => timer.at <= end)
+                .sort((left, right) => left[1].at - right[1].at || left[0] - right[0])[0];
+              if (!next) break;
+              const [id, timer] = next;
+              timers.delete(id);
+              now = timer.at;
+              timer.run();
+            }
+            now = end;
+          };
+        };
         function isRenderedVisible(el) {
           const style = getComputedStyle(el);
           const box = el.getBoundingClientRect();
@@ -229,6 +262,13 @@ public static class HeadlessPageInspection
               throw new Error('Missing #' + value);
             }
             target.focus();
+          } else if (kind === 'install-page-timers') {
+            window.standInInstallTimers();
+          } else if (kind === 'advance-page-timers') {
+            if (!window.standInAdvanceTimers) {
+              throw new Error('Install the page timers before advancing them');
+            }
+            window.standInAdvanceTimers(Number(value));
           } else if (kind === 'scrollable-bounded') {
             const [selector, maxHeight] = JSON.parse(value);
             const containers = Array.from(document.querySelectorAll(selector)).filter(isRenderedVisible);
