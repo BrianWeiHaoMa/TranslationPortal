@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 
 namespace TranslationPortal.Tests.Support;
@@ -60,46 +59,26 @@ public static class HeadlessPageInspection
     /// </summary>
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
     {
-        Assert.True(File.Exists(HeadlessPage.EdgePath), $"Microsoft Edge is not at {HeadlessPage.EdgePath}.");
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
         using var scratch = new ScratchFolder();
         var indexPath = HeadlessPage.PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: false);
 
-        var start = new ProcessStartInfo(HeadlessPage.EdgePath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var argument in new[]
-        {
-            "--headless",
-            "--disable-gpu",
-            "--hide-scrollbars",
-            "--force-device-scale-factor=1",
-            $"--window-size={width},{height}",
-            "--no-first-run",
-            "--disable-extensions",
-            $"--user-data-dir={Path.Combine(scratch.Path, "profile")}",
-            $"--screenshot={Path.GetFullPath(outputPath)}",
-            new Uri(indexPath).AbsoluteUri,
-        })
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var edge = Process.Start(start)!;
-        _ = edge.StandardOutput.ReadToEndAsync();
-        var stderr = edge.StandardError.ReadToEndAsync();
-        if (!edge.WaitForExit(TimeSpan.FromSeconds(30)))
-        {
-            edge.Kill(entireProcessTree: true);
-            Assert.Fail("Headless Edge screenshot capture did not finish within 30 seconds.");
-        }
-
-        edge.WaitForExit();
+        var (_, errors) = HeadlessEdge.Run(
+            [
+                "--headless",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=1",
+                $"--window-size={width},{height}",
+                "--no-first-run",
+                "--disable-extensions",
+                $"--user-data-dir={Path.Combine(scratch.Path, "profile")}",
+                $"--screenshot={Path.GetFullPath(outputPath)}",
+                new Uri(indexPath).AbsoluteUri,
+            ],
+            "Headless Edge screenshot capture did not finish within 30 seconds.");
         Assert.True(File.Exists(outputPath) && new FileInfo(outputPath).Length > 0,
-            $"Headless Edge did not write a screenshot to {outputPath}. stderr: {stderr.GetAwaiter().GetResult()}");
+            $"Headless Edge did not write a screenshot to {outputPath}. stderr: {errors}");
     }
 
     internal const string HandlerScript = """

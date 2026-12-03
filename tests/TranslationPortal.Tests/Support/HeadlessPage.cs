@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,7 +15,6 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 public static class HeadlessPage
 {
-    internal const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     private const string PageScriptTag = "<script src=\"page.js\"></script>";
     private static readonly Lazy<(int Width, int Height)> HeadlessChromeDelta = new(MeasureHeadlessChromeDelta);
 
@@ -132,7 +130,6 @@ public static class HeadlessPage
 
     private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false, string inspectionScript = "", (int Width, int Height)? frame = null)
     {
-        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         using var scratch = new ScratchFolder();
         var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, inspectionScript: inspectionScript);
         if (frame is { } viewport)
@@ -172,7 +169,6 @@ public static class HeadlessPage
 
     private static (int Width, int Height) MeasureHeadlessChromeDelta()
     {
-        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         const int probeWidth = 800;
         const int probeHeight = 600;
         using var scratch = new ScratchFolder();
@@ -204,46 +200,25 @@ public static class HeadlessPage
 
     private static string DumpDom(string index, string profile, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false)
     {
-        var start = new ProcessStartInfo(EdgePath)
-        {
-            RedirectStandardOutput = true,
-            // Edge prints the document as UTF-8, whatever the console's code page.
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
+        var arguments = new List<string>();
         if (forceScaleOne)
         {
-            start.ArgumentList.Add("--force-device-scale-factor=1");
+            arguments.Add("--force-device-scale-factor=1");
         }
 
         if (size is { } window)
         {
-            start.ArgumentList.Add($"--window-size={window.Width},{window.Height}");
+            arguments.Add($"--window-size={window.Width},{window.Height}");
         }
 
         if (systemDark is { } dark)
         {
             // Blink's preferredColorScheme: 0 is dark and 1 is light (Edge 158 here); the run reports what the page saw.
-            start.ArgumentList.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
+            arguments.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
         }
 
-        foreach (var argument in new[] { "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri })
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        using var edge = Process.Start(start)!;
-        var output = edge.StandardOutput.ReadToEndAsync();
-        _ = edge.StandardError.ReadToEndAsync();
-        if (!edge.WaitForExit(TimeSpan.FromSeconds(30)))
-        {
-            edge.Kill(entireProcessTree: true);
-            Assert.Fail("Headless Edge did not finish within 30 seconds.");
-        }
-
-        edge.WaitForExit();
-        return output.GetAwaiter().GetResult();
+        arguments.AddRange(["--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri]);
+        return HeadlessEdge.Run(arguments, "Headless Edge did not finish within 30 seconds.").Output;
     }
 
     // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the

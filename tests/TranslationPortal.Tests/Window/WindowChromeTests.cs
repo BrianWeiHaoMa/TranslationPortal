@@ -1,5 +1,4 @@
 using System.Buffers.Binary;
-using System.Diagnostics;
 using System.Drawing;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
@@ -225,29 +224,10 @@ public sealed partial class WindowChromeTests
         // Load index.html?theme=light directly in headless Edge with no host messages delivered:
         // theme-init.js must set data-theme="light" before first paint so light startup/recovery never flashes dark.
         var fileUrl = new Uri(Path.Combine(HeadlessPage.PageFolder, "index.html")).AbsoluteUri + "?theme=light";
-        var start = new ProcessStartInfo(HeadlessPage.EdgePath)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var arg in new[]
-                 {
-                     "--headless",
-                     "--disable-gpu",
-                     "--no-first-run",
-                     "--disable-extensions",
-                     "--dump-dom",
-                     fileUrl,
-                 })
-        {
-            start.ArgumentList.Add(arg);
-        }
-
-        using var edge = Process.Start(start);
-        Assert.NotNull(edge);
-        var dom = edge.StandardOutput.ReadToEnd();
-        Assert.True(edge.WaitForExit(30_000));
+        using var scratch = new ScratchFolder();
+        var (dom, _) = HeadlessEdge.Run(
+            ["--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={scratch.File("profile")}", "--dump-dom", fileUrl],
+            "Headless Edge did not finish within 30 seconds.");
         Assert.Contains("data-theme=\"light\"", dom, StringComparison.Ordinal);
     }
 
