@@ -251,7 +251,7 @@ public sealed partial class SettingsStore
             return new SettingsImportReading(null, NotReadReason);
         }
 
-        // settings.json, the file about to replace it, and the cloud key file are never opened as an export file (R5);
+        // settings.json, the file about to replace it, the cloud key file, and the window-placement files are never opened as an export file (R5);
         // any other file, wherever it is, is judged by its bytes.
         if (IsDeviceOrVerbatim(source) || IsOwnFile(source))
         {
@@ -313,7 +313,8 @@ public sealed partial class SettingsStore
 
     private bool IsOwnFile(string fullPath) =>
         string.Equals(Path.GetDirectoryName(fullPath), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder)), StringComparison.OrdinalIgnoreCase)
-        && ((string[])[FileName, ReplacementFileName, .. GeminiKeyFile.Names]).Contains(Path.GetFileName(fullPath), StringComparer.OrdinalIgnoreCase);
+        && ((string[])[FileName, ReplacementFileName, .. GeminiKeyFile.Names, WindowPlacementNames.FileName, WindowPlacementNames.Replacement])
+            .Contains(Path.GetFileName(fullPath), StringComparer.OrdinalIgnoreCase);
 
     private bool IsInOwnFolder(string fullPath)
     {

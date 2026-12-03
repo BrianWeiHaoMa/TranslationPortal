@@ -29,6 +29,7 @@ public sealed class SettingsExportTests : IDisposable
         var settings = SettingsStore.Open(data.Path);
         Assert.True(settings.CreateProfile("Apex – 日本語", Language.Japanese, Language.English, "ミカ is Captain M.").IsSaved);
         var target = elsewhere.File("moved.tpsettings");
+        File.WriteAllText(data.File("window.json"), """{"x":10,"y":20,"width":1200,"height":840,"maximized":true}""");
 
         Assert.True(settings.Export(target).IsSaved);
 

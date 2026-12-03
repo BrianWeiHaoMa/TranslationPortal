@@ -231,6 +231,36 @@ public sealed class WindowSizingTests
         Assert.Equal(new SizeF(96F, 96F), dimensions);
     }
 
+    [Theory]
+    [InlineData(96, 16, 39, true)]
+    [InlineData(144, 24, 59, false)]
+    public void A_saved_rectangle_must_meet_the_measured_candidate_displays_minimum(int dpi, int frameWidth, int frameHeight, bool fits)
+    {
+        var area = new Rectangle(-1920, 0, 1920, 1040);
+        var cursorArea = new Rectangle(0, 0, 1920, 1040);
+        var saved = new WindowPlacement(-1600, 30, 1100, 800, true);
+        var cursorLayout = WindowSizing.ComputeStartup(dpi == 96 ? 144 : 96, new Size(20, 50), cursorArea);
+        var measured = new List<Rectangle>();
+        var result = WindowSizing.SelectStartup(saved, [cursorArea, area], cursorArea, monitor =>
+        {
+            measured.Add(monitor);
+            return monitor == cursorArea ? cursorLayout : WindowSizing.ComputeStartup(dpi, new Size(frameWidth, frameHeight), area);
+        });
+        Assert.Equal(fits ? [area] : new[] { area, cursorArea }, measured);
+        Assert.Equal(fits ? saved.Bounds : cursorLayout.StartupBounds, result.Layout.StartupBounds);
+        Assert.Equal(fits, result.Maximized);
+    }
+
+    [Theory]
+    [InlineData(-1, 0, 1000, 800)]
+    [InlineData(0, 241, 1000, 800)]
+    [InlineData(int.MaxValue, 0, 1000, 800)]
+    [InlineData(0, int.MaxValue, 1000, 800)]
+    public void A_saved_rectangle_must_fit_wholly_without_coordinate_overflow(int x, int y, int width, int height)
+    {
+        Assert.False(WindowSizing.FitsWorkingArea(new Rectangle(x, y, width, height), new Rectangle(0, 0, 1920, 1040)));
+    }
+
     [Fact]
     public void Main_window_dpi_change_preserves_suggested_origin_and_clamps_only_size()
     {

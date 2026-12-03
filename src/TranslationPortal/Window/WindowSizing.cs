@@ -113,6 +113,37 @@ public static class WindowSizing
 
     private static int NormalizeDpi(int dpi) => dpi > 0 ? dpi : BaseDpi;
 
+    // Rectangle.Contains adds in Int32. A malformed coordinate near Int32.MaxValue can wrap onto the display.
+    internal static bool FitsWorkingArea(Rectangle bounds, Rectangle area) =>
+        bounds.Width > 0 && bounds.Height > 0 && bounds.X >= area.X && bounds.Y >= area.Y
+        && (long)bounds.X + bounds.Width <= (long)area.X + area.Width
+        && (long)bounds.Y + bounds.Height <= (long)area.Y + area.Height;
+
+    internal static (WindowStartupLayout Layout, Rectangle Area, bool Maximized) SelectStartup(
+        WindowPlacement? saved, IEnumerable<Rectangle> workingAreas, Rectangle cursorArea, Func<Rectangle, WindowStartupLayout> measure)
+    {
+        if (saved is not null)
+        {
+            foreach (var area in workingAreas)
+            {
+                if (!FitsWorkingArea(saved.Bounds, area))
+                {
+                    continue;
+                }
+                var layout = measure(area);
+                if (saved.Width >= layout.MinimumOuterSize.Width && saved.Height >= layout.MinimumOuterSize.Height)
+                {
+                    return (layout with { StartupBounds = saved.Bounds }, area, saved.Maximized);
+                }
+                if (area == cursorArea)
+                {
+                    return (layout, area, false);
+                }
+            }
+        }
+        return (measure(cursorArea), cursorArea, false);
+    }
+
     private static int ScaleDimension(int cssPixels, int dpi) =>
         cssPixels <= 0 ? 0 : (int)Math.Ceiling(cssPixels * (double)dpi / BaseDpi);
 

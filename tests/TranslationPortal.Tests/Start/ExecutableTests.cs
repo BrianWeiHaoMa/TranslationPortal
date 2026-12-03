@@ -61,11 +61,15 @@ public sealed class ExecutableTests
         using var localAppData = new ScratchFolder();
         var appData = Directory.CreateDirectory(localAppData.File("TranslationPortal")).FullName;
         var interruptedKey = Path.Combine(appData, "gemini.key.new");
+        var placement = Path.Combine(appData, "window.json");
+        const string savedPlacement = """{"x":4000,"y":100,"width":1280,"height":900,"maximized":true}""";
+        File.WriteAllText(placement, savedPlacement);
         File.WriteAllBytes(interruptedKey, [1, 2, 3]);
 
         var run = RunExecutable(localAppData.Path);
         var wroteSettings = File.Exists(Path.Combine(appData, "settings.json"));
         var leftInterruptedKey = File.Exists(interruptedKey);
+        var placementAfterFailure = File.ReadAllText(placement);
 
         // WebView2's own processes end on their own once the executable has gone, releasing its data folder.
         Assert.True(
@@ -76,6 +80,7 @@ public sealed class ExecutableTests
         Assert.Contains("could not show its window", run.Words, StringComparison.Ordinal);
         Assert.False(wroteSettings, "The start wrote settings.json.");
         Assert.False(leftInterruptedKey, "The executable did not open the Gemini key owner.");
+        Assert.Equal(savedPlacement, placementAfterFailure);
     }
 
     private static bool TryDelete(ScratchFolder folder)

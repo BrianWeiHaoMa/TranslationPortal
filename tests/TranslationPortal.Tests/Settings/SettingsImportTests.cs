@@ -281,6 +281,8 @@ public sealed class SettingsImportTests : IDisposable
     [InlineData("settings.json.new")]
     [InlineData("gemini.key")]
     [InlineData("gemini.key.new")]
+    [InlineData("window.json")]
+    [InlineData("window.json.new")]
     public void A_file_in_Settings_own_folder_is_not_read_as_an_import(string name)
     {
         var settings = SettingsStore.Open(data.Path);
@@ -288,6 +290,7 @@ public sealed class SettingsImportTests : IDisposable
         File.WriteAllBytes(data.File(name), ExportWithContext("Planted."));
         var current = settings.Current;
 
+        using var locked = File.Open(data.File(name), FileMode.Open, FileAccess.Read, FileShare.None);
         var reading = settings.ReadImport(data.File(name));
 
         Assert.Null(reading.Import);

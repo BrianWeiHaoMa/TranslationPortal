@@ -141,14 +141,25 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 - **Needs:** a signed-in Windows 11 desktop with two monitors set to different Windows display scales (for example, 100 % on one monitor and 150 % on the other) and the app built.
 - **Do:**
-  1. Start `TranslationPortal.exe` on the 100 % monitor. Check that the whole window fits inside the monitor's working area without sitting behind the taskbar.
+  1. With the app closed, move `%LOCALAPPDATA%\TranslationPortal\window.json` to a backup folder if present. Start `TranslationPortal.exe` with the pointer on the 100 % monitor. Check that the whole window fits inside the monitor's working area without sitting behind the taskbar.
   2. Drag the window's edges inward until Windows stops shrinking it, and note the layout of the rail, status header, and Session view at that smallest size (800 × 580 CSS pixels).
   3. Drag the window from the 100 % monitor onto the 150 % monitor, then back to the 100 % monitor, repeating twice.
   4. On the 150 % monitor, drag the window's edges inward again until Windows stops shrinking it, and compare its layout with step 2.
-  5. Close the app, move the mouse or primary display to the 150 % monitor (or a smaller high-scale monitor where 1280 × 800 CSS would exceed the screen), and start `TranslationPortal.exe` there.
+  5. Close the app, remove the new `window.json`, move the pointer to the 150 % monitor (or a smaller high-scale monitor where 1280 × 800 CSS would exceed the screen), and start `TranslationPortal.exe` there. After the check, close the app and put back your backup if you made one.
 - **Pass:** at every scale the window opens wholly inside the monitor's working area and never overflows behind the taskbar. At its smallest size on the 150 % monitor, the page holds the same 800 × 580 CSS layout as on the 100 % monitor (unless clamped by a smaller working area, in which case it stays inside the working area with no horizontal overflow). Dragging between the 100 % and 150 % monitors preserves the window's CSS size and returns to the same size on the 100 % monitor without shrinking or growing across repeated drags.
 - **Failure:** the window shrinks to a cramped sub-800 CSS layout on the 150 % monitor when that monitor's working area can hold 800 × 580 CSS, fails to resize when dragged between monitors, drifts in size after repeated drags, or opens larger than the monitor's working area.
 - **Settles:** F2, F3, and per-monitor DPI scaling and working-area clamping of the 800 × 580 CSS minimum and 1280 × 800 CSS startup window size.
+
+## Restoring window placement after closing or disconnecting a monitor
+
+- **Needs:** a signed-in Windows 11 desktop with two monitors at different display scales. The second monitor must have room for a normal window larger than the minimum.
+- **Do:**
+  1. On the second monitor, resize and position a normal window wholly inside the working area. Note its edges. Close it, move the pointer to the first monitor, and reopen the app.
+  2. Maximize the window, minimize it, then start the app a second time. Close the raised window, reopen the app, and choose **Restore Down**.
+  3. Close the app on the second monitor. Disconnect that monitor and reopen the app with the pointer on the first.
+- **Pass:** step 1 returns to the recorded edges on the second monitor. Step 2 raises the maximized window, reopens it maximized on that monitor, and restores its original edges. Step 3 opens a normal window centered in the remaining working area.
+- **Failure:** the window loses its size or maximized state, opens on the pointer's monitor despite a usable saved position elsewhere, or remains partly off-screen after disconnecting the monitor.
+- **Settles:** per-PC window placement and bringing the existing window forward under G22.
 
 ## Themed title bar, flash-free paint, and window icon
 

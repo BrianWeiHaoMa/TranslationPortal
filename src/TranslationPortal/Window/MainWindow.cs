@@ -21,6 +21,13 @@ public sealed class MainWindow : Form
     private int lastMinimumDpi;
     private Rectangle lastMinimumWorkingArea;
     private bool inSizeMove;
+    private readonly WindowPlacementFile? placementFile;
+    private FormWindowState lastVisibleState;
+    private Rectangle normalBounds;
+    private bool measuringStartup;
+    private bool startupApplied;
+    private bool maximizeOnFirstShow;
+    private bool pageFailed;
 
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
@@ -29,11 +36,13 @@ public sealed class MainWindow : Form
     {
     }
 
-    internal MainWindow(WindowHost host, string pageFolder, string dataFolder, Action<nint, bool>? setTitleBarDarkMode)
+    internal MainWindow(WindowHost host, string pageFolder, string dataFolder, Action<nint, bool>? setTitleBarDarkMode,
+        string? placementFolder = null)
     {
         this.host = host;
         this.pageFolder = pageFolder;
         this.dataFolder = dataFolder;
+        placementFile = placementFolder is null ? null : new WindowPlacementFile(placementFolder);
         this.setTitleBarDarkMode = setTitleBarDarkMode ?? ((hwnd, dark) => WindowChrome.TrySetTitleBarDarkMode(hwnd, dark));
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(WindowSizing.BaseDpi, WindowSizing.BaseDpi);
@@ -70,7 +79,12 @@ public sealed class MainWindow : Form
     {
         if (WindowState == FormWindowState.Minimized)
         {
-            WindowState = FormWindowState.Normal;
+            var previousBounds = normalBounds;
+            WindowState = lastVisibleState;
+            if (WindowState == FormWindowState.Normal && Screen.AllScreens.Any(s => WindowSizing.FitsWorkingArea(previousBounds, s.WorkingArea)))
+            {
+                Bounds = previousBounds;
+            }
         }
 
         Show();
@@ -84,7 +98,11 @@ public sealed class MainWindow : Form
     {
         base.OnHandleCreated(e);
         ApplyTheme(host.IsDarkTheme);
-        ApplyStartupLayout();
+        if (!startupApplied)
+        {
+            ApplyStartupLayout();
+            startupApplied = true;
+        }
     }
 
     protected override void SetVisibleCore(bool value)
@@ -94,6 +112,11 @@ public sealed class MainWindow : Form
             // RunningParts attaches WindowTheme after Handle creation and before Application.Run shows the form:
             // re-apply synchronously before Windows paints the title bar and background for the first time.
             ApplyTheme(host.IsDarkTheme);
+            if (maximizeOnFirstShow)
+            {
+                maximizeOnFirstShow = false;
+                WindowState = lastVisibleState = FormWindowState.Maximized;
+            }
         }
 
         base.SetVisibleCore(value);
@@ -108,9 +131,28 @@ public sealed class MainWindow : Form
     protected override void OnMove(EventArgs e)
     {
         base.OnMove(e);
-        if (!inSizeMove)
+        RememberNormalBounds();
+        if (!inSizeMove && !measuringStartup)
         {
             RefreshMinimumSizeForCurrentMonitor();
+        }
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        RememberNormalBounds();
+        if (WindowState != FormWindowState.Minimized)
+        {
+            lastVisibleState = WindowState;
+        }
+    }
+
+    private void RememberNormalBounds()
+    {
+        if (startupApplied && WindowState == FormWindowState.Normal)
+        {
+            normalBounds = Bounds;
         }
     }
 
@@ -123,6 +165,12 @@ public sealed class MainWindow : Form
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)
     {
+        if (measuringStartup)
+        {
+            base.OnDpiChanged(e);
+            return;
+        }
+
         var pointerPosition = Cursor.Position;
         var workingArea = WindowSizing.SelectDpiChangeWorkingArea(
             inSizeMove && Control.MouseButtons != MouseButtons.None,
@@ -162,6 +210,13 @@ public sealed class MainWindow : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        if (!pageFailed && placementFile is not null)
+        {
+            var bounds = WindowState == FormWindowState.Normal ? Bounds : normalBounds;
+            var maximized = WindowState == FormWindowState.Minimized
+                ? lastVisibleState == FormWindowState.Maximized : WindowState == FormWindowState.Maximized;
+            placementFile.Write(new WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
+        }
         host.ThemeChanged -= ApplyTheme;
         host.DisconnectPage();
         base.OnFormClosed(e);
@@ -180,21 +235,35 @@ public sealed class MainWindow : Form
 
     private void ApplyStartupLayout()
     {
-        // Select the monitor under the pointer (matching CenterScreen) so launching from a secondary display sizes for it.
-        var workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        var cursorArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+        var saved = placementFile?.Read();
+        measuringStartup = true;
+        try
+        {
+            var (layout, area, maximized) = WindowSizing.SelectStartup(saved, Screen.AllScreens.Select(s => s.WorkingArea), cursorArea, MeasureStartup);
+            lastMinimumDpi = DeviceDpi;
+            lastMinimumWorkingArea = area;
+            Bounds = layout.StartupBounds;
+            MinimumSize = layout.MinimumOuterSize;
+            normalBounds = Bounds;
+            // Handle creation finishes by synchronizing WindowState with the still-hidden native window.
+            maximizeOnFirstShow = maximized;
+        }
+        finally
+        {
+            measuringStartup = false;
+        }
+    }
+
+    private WindowStartupLayout MeasureStartup(Rectangle workingArea)
+    {
         MinimumSize = Size.Empty;
         if (Screen.FromHandle(Handle).WorkingArea != workingArea)
         {
-            Location = workingArea.Location;
+            // Put the hidden HWND wholly on the target even if the old display was much larger.
+            Bounds = new Rectangle(workingArea.Location, new Size(Math.Min(320, workingArea.Width), Math.Min(240, workingArea.Height)));
         }
-
-        var dpi = DeviceDpi;
-        var frame = NonClientFrame();
-        var layout = WindowSizing.ComputeStartup(dpi, frame, workingArea);
-        lastMinimumDpi = dpi;
-        lastMinimumWorkingArea = workingArea;
-        Bounds = layout.StartupBounds;
-        MinimumSize = layout.MinimumOuterSize;
+        return WindowSizing.ComputeStartup(DeviceDpi, NonClientFrame(), workingArea);
     }
 
     private void RefreshMinimumSizeForCurrentMonitor()
@@ -265,6 +334,7 @@ public sealed class MainWindow : Form
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
+            pageFailed = true;
             Failed?.Invoke($"TranslationPortal could not show its window: {e.Message}");
         }
     }
