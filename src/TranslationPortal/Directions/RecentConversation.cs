@@ -14,10 +14,13 @@ internal sealed class RecentConversation
     public long Generation { get; private set; }
     public int Count => turns.Count;
 
-    public void StartGeneration()
+    /// <summary>Advances the generation and empties the turns; true when there were turns to empty.</summary>
+    public bool StartGeneration()
     {
+        var held = turns.Count > 0;
         Generation++;
         Empty();
+        return held;
     }
 
     public void Empty()
@@ -116,12 +119,21 @@ public sealed partial class DirectionsPart
         if (before?.GoverningProfileId(Direction.Outgoing) != handed.GoverningProfileId(Direction.Outgoing)
             || before?.GoverningProfileId(Direction.Incoming) != handed.GoverningProfileId(Direction.Incoming))
         {
-            conversation.StartGeneration();
+            StartConversationGeneration(ConversationEmptying.Profile);
         }
 
         if (before?.RecentConversationLength != handed.RecentConversationLength)
         {
             conversation.SetLength(handed.RecentConversationLength);
+        }
+    }
+
+    // Only a selection says so: the Empty control answers for itself, and a length of zero or an empty conversation changes nothing worth saying.
+    private void StartConversationGeneration(ConversationEmptying cause)
+    {
+        if (conversation.StartGeneration())
+        {
+            listener.ConversationEmptied(cause);
         }
     }
 

@@ -62,7 +62,7 @@ public sealed partial class DirectionsPart
     {
         var at = clock.Now;
         effectiveEngine = name;
-        conversation.StartGeneration();
+        StartConversationGeneration(ConversationEmptying.Engine);
         RememberPreparation(failure);
         RememberIncomingPreparation(failure);
         RememberOutgoingStamp(at);

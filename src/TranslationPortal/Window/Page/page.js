@@ -483,6 +483,8 @@
       outgoingSettings.showHotkeys(message);
     } else if (message.type === 'settings-import') {
       general.showImport(message);
+    } else if (message.type === 'conversation-emptied') {
+      window.tpToasts.show('conversation', message.text);
     } else if (message.type === 'entry') {
       showEntry(message);
     } else if (message.type === 'microphone-level') {

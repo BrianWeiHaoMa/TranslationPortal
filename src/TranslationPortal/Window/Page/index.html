@@ -426,6 +426,7 @@
                 <p class="dim">One file with your profiles, hotkeys, device and engine choices, voices and settings, to move to another PC or keep as a backup. It never holds your cloud key or anything said in a call.</p>
                 <div class="row general-actions"><button type="button" class="btn" id="export-settings"><i class="icon i-export" aria-hidden="true"></i>Export…</button><button type="button" class="btn" id="import-settings"><i class="icon i-import" aria-hidden="true"></i>Import…</button></div>
                 <p class="note general-feedback" id="file-feedback" role="status" hidden></p>
+                <div class="note general-feedback import-lacks" id="import-lacks" role="status" aria-labelledby="import-lacks-title" hidden><div class="import-lacks-words"><p class="import-lacks-title" id="import-lacks-title">Still missing on this PC</p><ul class="import-lacks-list" id="import-lacks-list"></ul></div></div>
               </div>
             </section>
           </div>
@@ -489,6 +490,7 @@
 <script src="toasts.js"></script>
 <script src="messages.js"></script>
 <script src="setbacks.js"></script>
+<script src="setup-lines.js"></script>
 <script src="action-feedback.js"></script>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
@@ -497,6 +499,7 @@
 <script src="settings-controls.js"></script>
 <script src="outgoing.js"></script>
 <script src="incoming.js"></script>
+<script src="import-lacks.js"></script>
 <script src="general.js"></script>
 <script src="hotkeys.js"></script>
 <script src="voices.js"></script>

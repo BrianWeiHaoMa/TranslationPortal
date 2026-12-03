@@ -1,0 +1,50 @@
+'use strict';
+
+// What this PC still lacks to translate, as Session's setup list says it, from the view alone (G21). General's lines after
+// an import come from here too, so both lists show the same lacks in the same words. Each line's lack opens its view
+// through setbacks.js fixingView.
+function setupLines(view) {
+  const cable = view.virtualMicrophone;
+  const devicesReady = view.microphone.present && view.headphones.present;
+  const missingDevices = [];
+  for (const [label, device] of [['Microphone', view.microphone], ['Headphones', view.headphones]]) {
+    if (!device.present) {
+      missingDevices.push(label + (device.name ? ': ' + device.name + ' is not connected' : ' not chosen'));
+    }
+  }
+  const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
+  const fixLanguages = view.engine.ready && languageMismatch;
+  const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
+  const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
+  const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
+  return [
+    { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
+      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone' },
+    { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
+      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone' },
+    { id: 'engine', label: 'Engine', ready: view.engine.ready && !languageMismatch,
+      detail: fixLanguages ? 'Profile language not supported' : engineState,
+      lack: fixLanguages ? 'engine-language' : 'engine-not-ready' },
+    { id: 'profile', label: 'Profile', ready: Boolean(profile),
+      detail: profile ? 'Ready · ' + profile.name : profilePrompt, lack: 'profile' },
+  ];
+}
+
+// The chosen call app, when the incoming direction lacks it: not running, or the program that started TranslationPortal
+// (G21). With no call app chosen there is no line: nothing was chosen to be missing.
+function callAppSetupLine(view) {
+  const callApp = view.incoming?.callApp;
+  const lacks = view.incoming?.lacks ?? [];
+  if (!callApp?.path) {
+    return null;
+  }
+  const name = callApp.name || 'The chosen call app';
+  if (lacks.includes('call-app-started-translation-portal')) {
+    return { id: 'call-app', label: 'Call app', ready: false, detail: name + ' started TranslationPortal',
+      lack: 'call-app-started-translation-portal' };
+  }
+  if (lacks.includes('call-app-not-running')) {
+    return { id: 'call-app', label: 'Call app', ready: false, detail: name + ' is not running', lack: 'call-app-not-running' };
+  }
+  return null;
+}

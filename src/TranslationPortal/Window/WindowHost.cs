@@ -190,6 +190,8 @@ public sealed class WindowHost : IDirectionsListener
 
     public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
 
+    public void ConversationEmptied(ConversationEmptying cause) => ToPage(ConversationMessages.Emptied(cause));
+
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)
     {
         if (pendingLevel?.Replace(level) == true)

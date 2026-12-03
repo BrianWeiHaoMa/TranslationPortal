@@ -124,4 +124,20 @@ public interface IDirectionsListener
 
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);
+
+    /// <summary>
+    /// A selection emptied a recent conversation that held something (G24): once, when it happened, and never as part of
+    /// the view state, so neither a later view nor a reloaded page repeats it.
+    /// </summary>
+    void ConversationEmptied(ConversationEmptying cause);
+}
+
+/// <summary>Which selection emptied the recent conversation (G24).</summary>
+public enum ConversationEmptying
+{
+    /// <summary>Another profile governs a direction.</summary>
+    Profile,
+
+    /// <summary>Another engine took effect.</summary>
+    Engine,
 }

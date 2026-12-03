@@ -24,6 +24,48 @@
 .general-feedback {
   margin-top: 8px;
 }
+.import-lacks {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-width: 0;
+}
+.import-lacks-words {
+  flex: 1;
+  min-width: 0;
+}
+.import-lacks-title {
+  margin: 0;
+  font-weight: 600;
+}
+.import-lacks-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.import-lacks-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+}
+.import-lack-words {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.import-lack-words strong {
+  display: block;
+  color: var(--text);
+}
+.import-lack-detail {
+  display: block;
+  color: var(--text-2);
+  font-size: var(--type-sm);
+}
 .import-pending p {
   margin: 0;
 }

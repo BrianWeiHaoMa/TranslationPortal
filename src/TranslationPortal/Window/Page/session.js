@@ -32,10 +32,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
       button.setAttribute('aria-label', 'Open ' + name + ' · ' + label);
     };
   }
-  const cableRow = readinessRow('virtual-microphone', 'Virtual microphone');
-  const devicesRow = readinessRow('devices', 'Microphone & headphones');
-  const engineRow = readinessRow('engine', 'Engine');
-  const profileRow = readinessRow('profile', 'Profile');
+  // One row per setup line (setup-lines.js), made the first time the list shows, in the lines' order.
+  const readinessRows = {};
 
   // Outgoing card
   const outSpeak = document.getElementById('session-outgoing-speak');
@@ -128,31 +126,17 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   }
 
   function renderReadiness(view) {
-    const cable = view.virtualMicrophone;
-    const devicesReady = view.microphone.present && view.headphones.present;
-    const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
-    const engineReady = view.engine.ready && !languageMismatch;
-    const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
+    const lines = setupLines(view);
     readiness.hidden = view.headphoneTest.active || view.outgoing.mode === 'translating'
-      || Boolean(cable.present && devicesReady && engineReady && profile);
+      || lines.every(line => line.ready);
     emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
     if (readiness.hidden) {
       return;
     }
-    cableRow(cable.present, cable.present ? 'Ready' : cable.remedy, 'virtual-microphone');
-    const missingDevices = [];
-    for (const [label, device] of [['Microphone', view.microphone], ['Headphones', view.headphones]]) {
-      if (!device.present) {
-        missingDevices.push(label + (device.name ? ': ' + device.name + ' is not connected' : ' not chosen'));
-      }
+    for (const line of lines) {
+      readinessRows[line.id] ??= readinessRow(line.id, line.label);
+      readinessRows[line.id](line.ready, line.detail, line.lack);
     }
-    devicesRow(devicesReady, devicesReady ? 'Ready' : missingDevices.join(' · '), 'microphone');
-    const fixLanguages = view.engine.ready && languageMismatch;
-    const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
-    engineRow(engineReady, fixLanguages ? 'Profile language not supported' : engineState,
-      fixLanguages ? 'engine-language' : 'engine-not-ready');
-    const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
-    profileRow(Boolean(profile), profile ? 'Ready · ' + profile.name : profilePrompt, 'profile');
   }
 
   function renderEmptyHint(view) {

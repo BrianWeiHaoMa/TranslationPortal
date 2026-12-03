@@ -22,6 +22,7 @@ function makeGeneralView(postIntent) {
   // The import intents waiting for their answers: the file being named and read, then the confirmation or the cancel.
   let pendingImportRead = null;
   let pendingImportAnswer = null;
+  let pendingImportName = null;
   let abandonedRead = false;
   let fileWaiting = false;
   let confirmInFlight = false;
@@ -168,6 +169,7 @@ function makeGeneralView(postIntent) {
   // One line in the card for the latest export or import that went wrong; what went right is a toast.
   let lastFileButton = exportButton;
   const showFileFeedback = makeFeedback('file-feedback', 'export and import feedback', { focusReturn: () => lastFileButton });
+  const importLacks = makeImportLacks(() => lastFileButton);
 
   function sayFileAnswer(answer, button) {
     lastFileButton = button;
@@ -183,6 +185,7 @@ function makeGeneralView(postIntent) {
     // The host asks Windows for the file; the page sends no path and is sent none.
     exportButton.disabled = true;
     showFileFeedback('');
+    importLacks.end();
     pendingExport = postIntent('export-settings', {});
   });
 
@@ -191,6 +194,7 @@ function makeGeneralView(postIntent) {
     importButton.disabled = true;
     abandonedRead = false;
     showFileFeedback('');
+    importLacks.end();
     pendingImportRead = postIntent('import-settings', {});
   });
 
@@ -203,6 +207,7 @@ function makeGeneralView(postIntent) {
         window.tpShell.setImportInFlight(true);
       }
     }
+    pendingImportName = name;
     pendingImportAnswer = postIntent(name, {});
   }
 
@@ -266,6 +271,10 @@ function makeGeneralView(postIntent) {
       // and unchanged or sound-only imports emit no new view, so the reply itself ends the lock.
       clearConfirmInFlight();
       sayFileAnswer(answer, importButton);
+      // The view the import brought arrived before this answer; the lines follow every view from here.
+      if (answer.accepted && pendingImportName === 'confirm-import') {
+        importLacks.start();
+      }
       return true;
     },
     // The export's own answer: the file written, why nothing was, or nothing after a cancel.
@@ -279,6 +288,7 @@ function makeGeneralView(postIntent) {
       return true;
     },
     show(view) {
+      importLacks.show(view);
       if (view.theme) {
         confirmedTheme = view.theme.choice;
         theme.value = confirmedTheme;
