@@ -101,6 +101,17 @@ internal static class HotkeysPage
         return found!;
     }
 
+    /// <summary>Every accepted assignment's words the app has sent the page, in order: each is sent once.</summary>
+    public static List<string> Confirmations(AppRig app)
+    {
+        app.Settle();
+        return [.. Messages(app).Select(state => (string?)state["confirmation"]).OfType<string>()];
+    }
+
+    /// <summary>The refused assignment the state holds, as the hotkey it concerns and its words, or null.</summary>
+    public static (string Hotkey, string Text)? Refusal(JsonObject state) =>
+        state["refusal"] is JsonObject refusal ? ((string)refusal["hotkey"]!, (string)refusal["text"]!) : null;
+
     /// <summary>The words the latest state gives <paramref name="hotkey"/>, or null while it is unassigned.</summary>
     public static string? Words(JsonObject state, string hotkey) =>
         (string?)state["rows"]!.AsArray().Single(row => (string?)row!["hotkey"] == hotkey)!["words"];

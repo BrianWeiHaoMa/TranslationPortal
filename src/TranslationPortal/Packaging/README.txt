@@ -54,8 +54,9 @@ list closes and Session shows the speaking instructions.
   its own sound unchanged. Set the incoming voice volume, speech-detection timing, and lag limit, and optionally
   turn on Listening.
 - In Settings, use Hotkeys & sounds to change the default F8 push-to-talk and F9 pass-through keys or assign Off,
-  Cancel, and Incoming hotkeys. They work while another program, such as a game, has the keyboard, unless that
-  program runs as administrator.
+  Cancel, and Incoming hotkeys: select Assign or Change and press the key or combination while the row shows Stop.
+  A key another hotkey already has is refused, with the reason under that row. Hotkeys work while another program,
+  such as a game, has the keyboard, unless that program runs as administrator.
 - In Settings, use Voices to listen to the voices and choose one for each language.
 
 With outgoing Off, choose Test without a call on Session when the transcript is empty, or Test in headphones above

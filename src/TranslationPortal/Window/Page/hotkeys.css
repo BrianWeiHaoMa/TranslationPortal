@@ -22,14 +22,49 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--hotkey-key-column);
 }
+/* The idle content and the waiting prompt share one cell, so starting or stopping an assignment changes no box's size. */
 .hotkey-row .hotkey {
+  position: relative;
+  display: grid;
   width: auto;
   min-width: 0;
   height: auto;
   min-height: 36px;
   padding: 4px 6px 4px 10px;
+}
+.hotkey-idle,
+.hotkey-prompt {
+  grid-area: 1 / 1;
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
-  row-gap: 4px;
+  gap: 4px 10px;
+  min-width: 0;
+}
+.hotkey-prompt {
+  justify-content: space-between;
+  visibility: hidden;
+}
+.hotkey.is-recording .hotkey-idle {
+  visibility: hidden;
+}
+.hotkey.is-recording .hotkey-prompt {
+  visibility: visible;
+}
+/* Read out when its row starts waiting; the words shown beside Stop are the same and hidden from screen readers. */
+.hotkey-status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.hotkey-prompt-words {
+  min-width: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .hotkey-row .hotkey .keys {
   flex: 1 1 10rem;
@@ -54,27 +89,12 @@
   gap: 4px;
   flex: none;
 }
-.hotkey-waiting {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--teal-line);
-  border-radius: var(--radius);
-  background: var(--teal-soft);
-}
-.hotkey-waiting p {
+/* A refused assignment's reason, under its own row's label and key: only that row grows. */
+.hotkey-refusal {
+  grid-column: 1 / -1;
   margin: 0;
-  color: var(--text);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.hotkeys-feedback {
-  margin-top: 10px;
-  overflow-wrap: anywhere;
+  color: var(--red);
+  font-size: var(--type-sm);
 }
 /* Too narrow for a label beside its key, every row puts its key under its label alike. */
 @container view-content (max-width: 560px) {

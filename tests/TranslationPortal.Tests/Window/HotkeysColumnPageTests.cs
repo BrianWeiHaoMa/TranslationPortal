@@ -147,8 +147,9 @@ public sealed class HotkeysColumnPageTests
             const range = document.createRange();
             range.selectNodeContents(item.words);
             check(clipperOf(range.getBoundingClientRect(), item.words) === '', item.name + "'s words are cut by " + clipperOf(range.getBoundingClientRect(), item.words));
+            // Stop stands in the box only while its row waits for a key.
             for (const button of item.key.querySelectorAll('button')) {
-              if (!button.hidden) hitTestable(button, card);
+              if (!button.hidden && getComputedStyle(button).visibility === 'visible') hitTestable(button, card);
             }
             const lw = widestWholeWord(item.label);
             check(box(item.label).width > lw, item.name + "'s label is narrower than its longest word");

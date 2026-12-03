@@ -8,7 +8,8 @@ namespace TranslationPortal.Window;
 /// The page's hotkey assignment (G11, Composition Hotkeys): asked to assign a hotkey, Hotkeys reports the next
 /// combination pressed instead of acting on it, and Settings saves it, refusing one another hotkey already has. One
 /// assignment waits at a time; until it ends no hotkey acts, so stopping it, or the page going away, lets every hotkey
-/// act again. Its state follows every saved document, whoever saved it.
+/// act again. Its state follows every saved document, whoever saved it. A refused assignment is held, naming its hotkey,
+/// until the next assignment starts; an accepted one is told once, to the page that asked for it.
 /// </summary>
 internal sealed class HotkeyIntents : IDisposable
 {
@@ -24,8 +25,11 @@ internal sealed class HotkeyIntents : IDisposable
     private readonly IDisposable subscription;
     private SettingsDocument document;
     private HotkeyAction? waiting;
+    private long waitingPage;
     private CancellationTokenSource? pendingAsk;
-    private IntentAnswer? feedback;
+    private HotkeyRefusal? refusal;
+    private long refusals;
+    private (string Words, long Page)? confirmation;
     private bool disposed;
 
     public HotkeyIntents(HotkeysPart hotkeys, SettingsStore settings)
@@ -47,7 +51,7 @@ internal sealed class HotkeyIntents : IDisposable
         {
             lock (gate)
             {
-                return new HotkeysState(document, waiting, feedback);
+                return new HotkeysState(document, waiting, refusal);
             }
         }
     }
@@ -57,8 +61,11 @@ internal sealed class HotkeyIntents : IDisposable
     /// <summary>The words for <paramref name="hotkey"/>, as the user's keyboard names it.</summary>
     public string Say(Hotkey hotkey) => hotkeys.Say(hotkey);
 
-    /// <summary>Answers at once: an assignment starts waiting for its combination, or a waiting one is stopped.</summary>
-    public IntentAnswer Ask(Intent intent)
+    /// <summary>
+    /// Answers at once: an assignment asked by the page of <paramref name="pageGeneration"/> starts waiting for its
+    /// combination, or a waiting one is stopped.
+    /// </summary>
+    public IntentAnswer Ask(Intent intent, long pageGeneration)
     {
         ArgumentNullException.ThrowIfNull(intent);
         if (intent.Name == StopName)
@@ -78,7 +85,21 @@ internal sealed class HotkeyIntents : IDisposable
             return IntentAnswer.No("Choose a hotkey from the Hotkeys & sounds view.");
         }
 
-        return Assign(action);
+        return Assign(action, pageGeneration);
+    }
+
+    /// <summary>
+    /// The accepted assignment's words not yet told, when the page of <paramref name="pageGeneration"/> asked for it; a
+    /// page loaded since is told nothing of it. Either way they are never told again.
+    /// </summary>
+    public string? TakeConfirmation(long pageGeneration)
+    {
+        lock (gate)
+        {
+            var taken = confirmation;
+            confirmation = null;
+            return taken is { } told && told.Page == pageGeneration ? told.Words : null;
+        }
     }
 
     /// <summary>Stops the assignment waiting, if any, leaving every hotkey as it was and acting again.</summary>
@@ -130,7 +151,7 @@ internal sealed class HotkeyIntents : IDisposable
         Changed = null;
     }
 
-    private IntentAnswer Assign(HotkeyAction action)
+    private IntentAnswer Assign(HotkeyAction action, long pageGeneration)
     {
         // Never disposed: a stop or the shutdown may cancel it after the assignment has finished, and it holds no timer.
         CancellationTokenSource cancel;
@@ -147,8 +168,10 @@ internal sealed class HotkeyIntents : IDisposable
             }
 
             waiting = action;
+            waitingPage = pageGeneration;
             pendingAsk = cancel = new CancellationTokenSource();
-            feedback = null;
+            // A confirmation not yet delivered stays: the next state sent to its page still carries it.
+            refusal = null;
         }
 
         hotkeys.AskForCombination(cancel.Token).ContinueWith(
@@ -171,7 +194,7 @@ internal sealed class HotkeyIntents : IDisposable
         }
 
         var combination = asked.Result;
-        IntentAnswer outcome;
+        long askedBy;
         lock (saving)
         {
             lock (gate)
@@ -181,15 +204,24 @@ internal sealed class HotkeyIntents : IDisposable
                 {
                     return;
                 }
+
+                askedBy = waitingPage;
             }
 
-            outcome = Save(action, combination);
-        }
-
-        lock (gate)
-        {
-            Release(cancel);
-            feedback = outcome;
+            var outcome = Save(action, combination);
+            // Still under the save's lock, so a stop arriving now waits and the outcome is never lost between the two.
+            lock (gate)
+            {
+                Release(cancel);
+                if (outcome.Accepted)
+                {
+                    confirmation = (outcome.Reason!, askedBy);
+                }
+                else
+                {
+                    refusal = new HotkeyRefusal(action, outcome.Reason!, ++refusals);
+                }
+            }
         }
 
         Changed?.Invoke();
@@ -244,5 +276,8 @@ internal sealed class HotkeyIntents : IDisposable
     }
 }
 
-/// <summary>What the Hotkeys &amp; sounds view shows: the saved document's hotkeys and silencing, the hotkey waiting for its combination, and the last assignment's outcome.</summary>
-internal sealed record HotkeysState(SettingsDocument Document, HotkeyAction? Waiting, IntentAnswer? Feedback);
+/// <summary>What the Hotkeys &amp; sounds view shows: the saved document's hotkeys and silencing, the hotkey waiting for its combination, and the last assignment if it was refused.</summary>
+internal sealed record HotkeysState(SettingsDocument Document, HotkeyAction? Waiting, HotkeyRefusal? Refusal);
+
+/// <summary>An assignment not saved: the hotkey that was being assigned, why, and which refusal this is, so the page can tell an identical one again from the one it was shown.</summary>
+internal sealed record HotkeyRefusal(HotkeyAction Hotkey, string Words, long Occurrence);

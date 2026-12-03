@@ -38,7 +38,7 @@ public sealed class HotkeysPageTests
         Assert.False(page.Has("clear-push-to-talk-hotkey"));
         Assert.Equal("true", page.FieldValues["mode-sounds-silenced"]);
         Assert.False(page.IsDisabled("assign-off-hotkey"));
-        Assert.True(page.IsHidden("hotkey-waiting"));
+        Assert.DoesNotContain("is-recording", page.Dom, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -58,13 +58,14 @@ public sealed class HotkeysPageTests
         var page = Run([
             .. app.Sent.Take(loaded).Select(Deliver), Click(OpenHotkeys), Click("assign-off-hotkey"),
             .. answered.Select(Deliver),
-            PressKey("assign-off-hotkey", " "), PressKey("assign-off-hotkey", "Enter"), PressKey("stop-assigning-hotkey", "Escape"),
+            PressKey("assign-off-hotkey", " "), PressKey("assign-off-hotkey", "Enter"), PressKey("stop-assigning-off-hotkey", "Escape"),
             Click("assign-cancel-hotkey"), Click(OpenHotkeys), Click("nav-general"),
         ]);
 
         Assert.DoesNotContain(page.Posted, text => text.Contains("stand-in-key-passed", StringComparison.Ordinal));
         var shownWhileWaiting = page.ShownWhenPosted[page.Posted.ToList().FindLastIndex(text => text.Contains("stop-assigning-hotkey", StringComparison.Ordinal))];
-        Assert.Contains("Press the key or combination for Off.", shownWhileWaiting, StringComparison.Ordinal);
+        // The prompt is the waiting row's own, in place of its key: "the waiting prompt ... shown on the row itself".
+        Assert.Contains("Press a key or combination", shownWhileWaiting, StringComparison.Ordinal);
         var intents = Intents(page);
         Assert.Equal(["assign-hotkey", "stop-assigning-hotkey"], intents.Select(intent => (string?)intent["name"]));
         Assert.True(page.IsDisabled("assign-push-to-talk-hotkey"));
@@ -103,11 +104,12 @@ public sealed class HotkeysPageTests
 
         var page = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
 
-        Assert.Equal("Key 43 is already the pass-through hotkey. Off stays unassigned.", page.TextOf("hotkey-feedback"));
-        Assert.False(page.IsHidden("hotkey-feedback"));
+        // On the row that was being assigned, "not at the top of the card".
+        Assert.Equal("Key 43 is already the pass-through hotkey. Off stays unassigned.", page.TextOf("off-hotkey-refusal-text"));
+        Assert.False(page.IsHidden("off-hotkey-refusal"));
         Assert.Equal("Not assigned", page.TextOf("off-hotkey-words"));
         Assert.Equal("Key 43", page.TextOf("pass-through-hotkey-words"));
-        Assert.True(page.IsHidden("hotkey-waiting"));
+        Assert.DoesNotContain("is-recording", page.Dom, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -159,13 +161,14 @@ public sealed class HotkeysPageTests
         // Duplicate with pass-through (F9) is refused and leaves Incoming unassigned (G11).
         Assert.True(Assign(app, "incoming", id: 1));
         var conflict = PressForAssignment(app, KeyboardKey.F9);
-        Assert.False((bool)conflict["feedback"]!["accepted"]!);
+        Assert.Equal("incoming", Refusal(conflict)?.Hotkey);
         Assert.Null(Words(conflict, "incoming"));
 
         // Unique key assigns Incoming and reveals Clear.
         Assert.True(Assign(app, "incoming", id: 2));
         var assigned = PressForAssignment(app, KeyboardKey.F7);
-        Assert.True((bool)assigned["feedback"]!["accepted"]!);
+        Assert.Null(Refusal(assigned));
+        Assert.Equal(["Key 41 is now the incoming hotkey."], Confirmations(app));
         Assert.Equal("Key 41", Words(assigned, "incoming"));
         var shownAssigned = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
         Assert.Equal("Key 41", shownAssigned.TextOf("incoming-hotkey-words"));

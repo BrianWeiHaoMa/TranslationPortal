@@ -76,10 +76,10 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         Assert.True(recording.IsDisabled("assign-push-to-talk-hotkey"));
         Assert.True(recording.IsDisabled("assign-cancel-hotkey"));
 
-        // Conflict refusal: keeps old key and marks both #hotkey-feedback and the conflicting row's box with .is-error.
+        // Conflict refusal: keeps old key and marks the refused row's box and its own reason with .is-error, "not at the top of the card".
         PressForAssignment(app, KeyboardKey.F9);
         var conflict = Run([.. app.Sent.Select(Deliver), Click("nav-hotkeys")]);
-        Assert.True(HasClass(conflict.Dom, "hotkey-feedback", "is-error"));
+        Assert.True(HasClass(conflict.Dom, "off-hotkey-refusal", "is-error"));
         Assert.True(HasClass(conflict.Dom, "off-hotkey-box", "is-error"));
         Assert.Equal("Not assigned", conflict.TextOf("off-hotkey-words"));
 
@@ -500,7 +500,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
 
         var page = RunAtSize(width, height, [.. sweep]);
         Assert.False(page.IsHidden("import-pending"));
-        Assert.False(page.IsHidden("hotkey-feedback"));
+        Assert.False(page.IsHidden("off-hotkey-refusal"));
     }
 
     private string ExportFrom(Action<SettingsStore> change)

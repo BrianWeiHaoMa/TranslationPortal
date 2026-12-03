@@ -293,7 +293,7 @@ public sealed class WindowHost : IDirectionsListener
 
         if (HotkeyIntents.Handles(intent.Name) && Hotkeys() is { } hotkeys)
         {
-            var answer = hotkeys.Ask(intent);
+            var answer = hotkeys.Ask(intent, generation);
             // The state goes first, so the page never sees the answer without the hotkey waiting and lets keys through.
             SendHotkeysState();
             SendAnswer(id, answer, generation);
@@ -435,7 +435,8 @@ public sealed class WindowHost : IDirectionsListener
     {
         if (Hotkeys() is { } hotkeys)
         {
-            SendIfLoaded(HotkeyMessages.Hotkeys(hotkeys.State, hotkeys.Say));
+            // An accepted assignment is confirmed only to the page that asked, as a save's confirmation is.
+            SendIfLoaded(HotkeyMessages.Hotkeys(hotkeys.State, hotkeys.Say, hotkeys.TakeConfirmation(pageGeneration)));
         }
     }
 

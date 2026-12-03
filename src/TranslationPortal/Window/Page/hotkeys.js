@@ -1,20 +1,24 @@
 'use strict';
 
 // The Hotkeys & sounds view: each hotkey in the words the host sends, assignment, clearing, and the mode sounds' silencing.
+// The prompt waiting for a combination and a refused assignment's reason sit in the row they concern; an accepted one
+// is a toast.
 function makeHotkeysView(postIntent) {
   const view = document.getElementById('hotkeys-view');
   const assignButtons = Array.from(view.querySelectorAll('[data-hotkey]'));
-  const waitingBox = document.getElementById('hotkey-waiting');
-  const waitingText = document.getElementById('hotkey-waiting-text');
-  const stop = document.getElementById('stop-assigning-hotkey');
-  const feedback = document.getElementById('hotkey-feedback');
+  // Each row's refusal keeps the page-local dismissal, renewed by each new refusal the host or an answer gives.
+  const rowRefusals = new Map(assignButtons.map((button) => [
+    button.dataset.hotkey,
+    makeFeedback(button.dataset.hotkey + '-hotkey-refusal', 'the refusal of the ' + button.dataset.hotkey + ' hotkey', { focusReturn: () => button }),
+  ]));
   const silenced = document.getElementById('mode-sounds-silenced');
   const soundsSwitch = document.getElementById('mode-sounds-switch');
   let state = null;
   // The assignment asked here and not yet answered, by intent number and hotkey.
   let asked = null;
-  let lastAssignedHotkey = null;
+  // An assignment this page asked for and the host refused at once, on the row it was asked for.
   let refusal = null;
+  let refusalOccurrence = 0;
   const clears = new Map();
   const stops = new Set();
   let silencing = null;
@@ -43,34 +47,21 @@ function makeHotkeysView(postIntent) {
   document.addEventListener('keydown', swallow, true);
   document.addEventListener('keyup', swallow, true);
 
-  function labelOf(hotkey) {
-    return state?.rows.find((row) => row.hotkey === hotkey)?.label ?? hotkey;
-  }
-
-  function errorHotkeyFor(shown) {
-    if (!shown || shown.accepted !== false || !shown.text) {
-      return null;
+  // Keyboard focus stays on what is shown: Stop while its row waits, the row's own button once it no longer does.
+  function keepFocus(hotkey, waiting) {
+    const box = document.getElementById(hotkey + '-hotkey-box');
+    const prompt = box.querySelector('.hotkey-prompt');
+    const idle = box.querySelector('.hotkey-idle');
+    const from = waiting ? idle : prompt;
+    if (from.contains(document.activeElement)) {
+      (waiting ? prompt.querySelector('button') : document.getElementById('assign-' + hotkey + '-hotkey')).focus();
     }
-    if (lastAssignedHotkey) {
-      return lastAssignedHotkey;
-    }
-    if (!state) {
-      return null;
-    }
-    for (const row of state.rows) {
-      if (shown.text.includes(row.label + ' stays') ||
-          shown.text.includes(row.label + ' still uses') ||
-          shown.text.includes('The ' + row.hotkey + ' hotkey was not changed')) {
-        return row.hotkey;
-      }
-    }
-    return null;
   }
 
   function render() {
     const waiting = waitingFor();
-    const shown = refusal ?? state?.feedback ?? null;
-    const errorHotkey = waiting === null ? errorHotkeyFor(shown) : null;
+    // The host names the hotkey a refusal concerns; nothing is guessed from its words or from what was clicked.
+    const shown = waiting === null ? (refusal ?? state?.refusal ?? null) : null;
     for (const button of assignButtons) {
       const hotkey = button.dataset.hotkey;
       const row = state?.rows.find((item) => item.hotkey === hotkey);
@@ -82,21 +73,22 @@ function makeHotkeysView(postIntent) {
       button.textContent = row && !unassigned ? 'Change' : 'Assign';
       button.disabled = !row || waiting !== null;
       button.setAttribute('aria-pressed', String(waiting === hotkey));
-      if (box) {
-        box.classList.toggle('is-recording', waiting === hotkey);
-        box.classList.toggle('is-error', errorHotkey === hotkey);
+      box.classList.toggle('is-recording', waiting === hotkey);
+      box.classList.toggle('is-error', shown?.hotkey === hotkey);
+      keepFocus(hotkey, waiting === hotkey);
+      const status = document.getElementById(hotkey + '-hotkey-status');
+      const prompt = waiting === hotkey ? 'Press a key or combination for ' + (row?.label ?? hotkey) + '.' : '';
+      if (status.textContent !== prompt) {
+        status.textContent = prompt;
       }
+      const mine = shown?.hotkey === hotkey ? shown : null;
+      rowRefusals.get(hotkey)(mine?.text, { error: true, occurrence: mine?.occurrence });
       const clear = document.getElementById('clear-' + hotkey + '-hotkey');
       if (clear) {
         clear.hidden = !row || !row.clearable || row.words === null;
         clear.disabled = waiting !== null || Array.from(clears.values()).includes(hotkey);
       }
     }
-    waitingBox.hidden = waiting === null;
-    waitingText.textContent = waiting === null ? '' : 'Press the key or combination for ' + labelOf(waiting) + '.';
-    feedback.hidden = !shown?.text;
-    feedback.textContent = shown?.text ?? '';
-    feedback.classList.toggle('is-error', shown?.accepted === false);
     // Always the saved value, even while a change asked here awaits its answer (the view follows the saved document).
     if (state) {
       silenced.checked = state.modeSoundsSilenced;
@@ -120,15 +112,12 @@ function makeHotkeysView(postIntent) {
   for (const button of assignButtons) {
     button.addEventListener('click', () => {
       refusal = null;
-      lastAssignedHotkey = button.dataset.hotkey;
       asked = { id: postIntent('assign-hotkey', { hotkey: button.dataset.hotkey }), hotkey: button.dataset.hotkey };
       render();
     });
     const clear = document.getElementById('clear-' + button.dataset.hotkey + '-hotkey');
     if (clear) {
       clear.addEventListener('click', () => {
-        refusal = null;
-        lastAssignedHotkey = null;
         clears.set(postIntent('clear-hotkey', { hotkey: button.dataset.hotkey }), button.dataset.hotkey);
         render();
       });
@@ -139,7 +128,9 @@ function makeHotkeysView(postIntent) {
     stops.add(postIntent('stop-assigning-hotkey', {}));
   }
 
-  stop.addEventListener('click', stopAssigning);
+  for (const stop of view.querySelectorAll('.hotkey-prompt button')) {
+    stop.addEventListener('click', stopAssigning);
+  }
   silenced.addEventListener('change', () => requestSilenced(silenced.checked));
   soundsSwitch.addEventListener('click', () => requestSilenced(!state.modeSoundsSilenced));
 
@@ -147,11 +138,15 @@ function makeHotkeysView(postIntent) {
     show(message) {
       state = message;
       render();
+      // Sent once, and only to the page that asked for the assignment.
+      if (message.confirmation) {
+        window.tpToasts.show('save', message.confirmation);
+      }
     },
     answer(answer) {
       if (asked && answer.id === asked.id) {
+        refusal = answer.accepted ? null : { hotkey: asked.hotkey, text: answer.reason, occurrence: 'asked-' + ++refusalOccurrence };
         asked = null;
-        refusal = answer.accepted ? null : { accepted: false, text: answer.reason };
       } else if (clears.has(answer.id)) {
         clears.delete(answer.id);
       } else if (answer.id === silencing) {
