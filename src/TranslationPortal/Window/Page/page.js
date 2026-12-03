@@ -121,6 +121,7 @@
       || listeningActive
       || hasPendingEntry()
     );
+    const dockMoves = liveDock.hidden === needsDock;
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
     dockOpenSession.hidden = onSession;
@@ -130,6 +131,7 @@
     }
     placeSessionMeter();
     placeHeadphoneTestButton();
+    if (dockMoves) window.tpOverlays.followTrigger();
   }
 
   // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).

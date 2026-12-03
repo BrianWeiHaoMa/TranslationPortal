@@ -178,15 +178,15 @@ public sealed class SettingsLayoutPageTests
             Show(app), Click("nav-outgoing"),
             Hint(Original, "microphone.*translation.*(key|push-to-talk).*open mic"),
             Hint(MonitorVolume, "translation.*headphones"),
-            Hint(Pause, "pause.*ends?.*utterance"),
+            .. OpenedHint("open-mic-pause-info", Pause, "pause.*ends?.*utterance"),
             Hint(Maximum, "utterance ends.*capture.*new one"),
-            Hint(LagLimit, "translation.*skipped.*not voiced"),
+            .. OpenedHint("outgoing-lag-info", LagLimit, "translation.*skipped.*not voiced"),
             Click("nav-incoming"),
             Hint("call-app-choice", "sound.*unchanged"),
-            Hint("incoming-pause", "pause.*ends?.*utterance"),
+            .. OpenedHint("incoming-pause-info", "incoming-pause", "pause.*ends?.*utterance"),
             Hint("incoming-maximum", "capture.*new utterance"),
-            Hint("incoming-lag-limit", "stale speech.*skipped"),
-            Hint("listening", "recent conversation.*without voicing.*first direction switch"),
+            .. OpenedHint("incoming-lag-info", "incoming-lag-limit", "stale speech.*skipped"),
+            .. OpenedHint("listening-info", "listening", "recent conversation.*without voicing.*first direction switch"),
             Click("nav-hotkeys"),
             Hint("mode-sounds-switch", "warning and failure always play"),
             Click("nav-general"),
@@ -196,6 +196,10 @@ public sealed class SettingsLayoutPageTests
     }
 
     private static PageStep Hint(string id, string words) => Inspect(new { id, words });
+
+    // The pause, lag-limit and listening explanations are kept behind an info button, "opened by click or keyboard",
+    // instead of standing as permanent paragraphs: their control's description is read in the opened popover.
+    private static PageStep[] OpenedHint(string button, string id, string words) => [Reveal(button), Click(button), Hint(id, words), Click(button)];
 
     private const string SettingsTabs = """
         function inspectPage({ view }) {

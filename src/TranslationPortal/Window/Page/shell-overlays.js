@@ -1,6 +1,6 @@
 'use strict';
 
-// Shared overlay helpers for header chip .menu popovers and panel-scoped .scrim/.dialog modals.
+// Shared overlay helpers for anchored popovers (header chip .menu lists, info popovers) and panel-scoped .scrim/.dialog modals.
 // Keeps .rail, .status, and #live-transcript-dock interactive and unobstructed while a panel dialog is open (G18, G31).
 window.tpOverlays = (() => {
   let activePopover = null;
@@ -146,12 +146,30 @@ window.tpOverlays = (() => {
   });
   document.addEventListener('click', event => closeOutside(event.target));
   window.addEventListener('blur', () => activePopover?.close(false));
-  window.addEventListener('resize', () => {
+  // The layout moved under an open popover (its pane scrolled, the window resized, the transcript dock came or went):
+  // the popover follows its trigger while the window and every clipping box still show the trigger, and otherwise
+  // closes, so it never floats over what replaced the trigger.
+  function followTrigger() {
     if (!activePopover) return;
-    activePopover.position();
+    const trigger = activePopover.trigger.getBoundingClientRect();
+    let shown = trigger.width > 0 && trigger.bottom > 0 && trigger.top < innerHeight;
+    for (let box = activePopover.trigger.parentElement; shown && box; box = box.parentElement) {
+      if (getComputedStyle(box).overflowY === 'visible') continue;
+      const clip = box.getBoundingClientRect();
+      shown = trigger.bottom > clip.top && trigger.top < clip.bottom;
+    }
+    if (shown) activePopover.position();
+    else activePopover.close(false);
+  }
+  document.addEventListener('scroll', event => {
+    if (activePopover && event.target instanceof Element && event.target.contains(activePopover.trigger)) followTrigger();
+  }, true);
+  window.addEventListener('resize', () => {
+    followTrigger();
+    if (!activePopover) return;
     const focused = document.activeElement;
     if (activePopover.panel.contains(focused)) focused.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
 
-  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus };
+  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, followTrigger };
 })();

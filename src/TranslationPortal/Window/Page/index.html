@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="controls.css">
 <link rel="stylesheet" href="messages.css">
 <link rel="stylesheet" href="toasts.css">
+<link rel="stylesheet" href="info-popovers.css">
 <link rel="stylesheet" href="transcript.css">
 <link rel="stylesheet" href="audio-devices.css">
 <link rel="stylesheet" href="microphone-meter.css">
@@ -130,9 +131,8 @@
               </div>
               <div class="divider"></div>
               <div class="field">
-                <label class="field-label" for="open-mic-pause">Open mic pause length</label>
+                <div class="field-label"><label for="open-mic-pause">Open mic pause length</label><button type="button" class="info-button" id="open-mic-pause-info" aria-label="About the open mic pause length" aria-expanded="false" aria-controls="open-mic-pause-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="open-mic-pause-hint" hidden>A pause this long ends the utterance. Shorter: the translation starts sooner, but a sentence may be split.</span></div>
                 <div class="row"><div class="stepper-input" role="group" aria-label="Open mic pause length"><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="-1" aria-label="Decrease pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-pause" step="0.001" aria-describedby="open-mic-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="1" aria-label="Increase pause length" disabled>+</button></div></div>
-                <p class="hint" id="open-mic-pause-hint">A pause this long ends the utterance. Shorter: the translation starts sooner, but a sentence may be split.</p>
               </div>
               <div class="field">
                 <label class="field-label" for="open-mic-maximum">Open mic maximum utterance length</label>
@@ -153,9 +153,8 @@
                   <p class="hint" id="outgoing-original-hint">Above silent (0%), the call also hears your microphone beside the translation: while you hold <span id="outgoing-own-voice-ptt-wrap">your push-to-talk key</span> in push-to-talk, all the time in open mic.</p>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="outgoing-lag-limit">Lag limit</label>
+                  <div class="field-label"><label for="outgoing-lag-limit">Lag limit</label><button type="button" class="info-button" id="outgoing-lag-info" aria-label="About the outgoing lag limit" aria-expanded="false" aria-controls="outgoing-lag-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="outgoing-lag-hint" hidden>With a limit, a translation that would start later than this after its utterance ends is skipped and marked Not voiced. It does not make translating faster.</span></div>
                   <div class="row"><div class="stepper-input" role="group" aria-label="Outgoing lag limit"><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="-1" aria-label="Decrease outgoing lag limit" disabled>−</button><select class="stepper-select" id="outgoing-lag-limit" aria-describedby="outgoing-lag-hint" disabled><option value="none">None</option></select><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="1" aria-label="Increase outgoing lag limit" disabled>+</button></div></div>
-                  <p class="hint" id="outgoing-lag-hint">With a limit, a translation that would start later than this after you stop speaking is skipped and marked Not voiced. It does not make translating faster.</p>
                 </div>
               </section>
               <section class="card outgoing-card" aria-labelledby="outgoing-monitor-title">
@@ -192,9 +191,8 @@
               <section class="card incoming-card" aria-labelledby="incoming-capture-title">
                 <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="incoming-capture-title">Incoming timing</h2></div>
                 <div class="field">
-                  <label class="field-label" for="incoming-pause">Pause length</label>
+                  <div class="field-label"><label for="incoming-pause">Pause length</label><button type="button" class="info-button" id="incoming-pause-info" aria-label="About the incoming pause length" aria-expanded="false" aria-controls="incoming-pause-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="incoming-pause-hint" hidden>A pause this long ends the utterance. Shorter: translation starts sooner, but a sentence may be split.</span></div>
                   <div class="row"><div class="stepper-input" role="group" aria-label="Incoming pause length"><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="-1" aria-label="Decrease incoming pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-pause" step="0.001" aria-describedby="incoming-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="1" aria-label="Increase incoming pause length" disabled>+</button></div></div>
-                  <p class="hint" id="incoming-pause-hint">A pause this long ends the utterance. Shorter: translation starts sooner, but a sentence may be split.</p>
                 </div>
                 <div class="field">
                   <label class="field-label" for="incoming-maximum">Maximum utterance length</label>
@@ -202,14 +200,13 @@
                   <p class="hint" id="incoming-maximum-hint">At this length, capture continues as a new utterance. Shorter: long speech is voiced in smaller, sooner pieces.</p>
                 </div>
                 <div class="field">
-                  <label class="field-label" for="incoming-lag-limit">Lag limit</label>
+                  <div class="field-label"><label for="incoming-lag-limit">Lag limit</label><button type="button" class="info-button" id="incoming-lag-info" aria-label="About the incoming lag limit" aria-expanded="false" aria-controls="incoming-lag-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="incoming-lag-hint" hidden>With a limit, a translation that would start later than this after its utterance ends is skipped and marked Not voiced. Lower: you hear less stale speech, but more is skipped. It does not make translating faster.</span></div>
                   <div class="row"><div class="stepper-input" role="group" aria-label="Incoming lag limit"><button type="button" class="btn-step" data-lag-target="incoming-lag-limit" data-step-dir="-1" aria-label="Decrease incoming lag limit" disabled>−</button><select class="stepper-select" id="incoming-lag-limit" aria-describedby="incoming-lag-hint" disabled><option value="none">None</option></select><button type="button" class="btn-step" data-lag-target="incoming-lag-limit" data-step-dir="1" aria-label="Increase incoming lag limit" disabled>+</button></div></div>
-                  <p class="hint" id="incoming-lag-hint">Lower: you hear less stale speech, but more is skipped. It does not make translating faster.</p>
                 </div>
               </section>
               <section class="card incoming-card" aria-labelledby="listening-title">
                 <div class="card-head"><i class="icon i-ear" aria-hidden="true"></i><h2 id="listening-title">Listening</h2></div>
-                <label class="toggle-row listening-toggle-row" for="listening"><div class="text"><div class="title">Listen while Incoming is off</div><p class="sub" id="listening-hint">While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</p></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></label>
+                <div class="toggle-row listening-toggle-row"><div class="text"><div class="title"><label for="listening">Listen while Incoming is off</label><button type="button" class="info-button" id="listening-info" aria-label="About listening" aria-expanded="false" aria-controls="listening-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="listening-hint" hidden>While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</span></div></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></div>
                 <p class="hint is-error" id="listening-blocked-cause" role="status" hidden></p>
               </section>
             </div>
@@ -344,7 +341,7 @@
           <div class="columns hotkeys-columns">
             <section class="card hotkeys-card" aria-labelledby="hotkey-list-title">
               <div class="card-head"><i class="icon i-keyboard" aria-hidden="true"></i><h2 id="hotkey-list-title">Hotkeys</h2></div>
-              <p class="dim">Hotkeys work in any program on your desktop. If that program runs as administrator, TranslationPortal must run as administrator too.</p>
+              <p class="dim">Hotkeys work in any program on your desktop.<button type="button" class="info-button" id="hotkeys-administrator-info" aria-label="About programs run as administrator" aria-expanded="false" aria-controls="hotkeys-administrator-note"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="hotkeys-administrator-note" hidden>While a program that runs as administrator has focus, your hotkeys reach TranslationPortal only if it runs as administrator too.</span></p>
               <div class="hotkey-waiting" id="hotkey-waiting" hidden><p id="hotkey-waiting-text" role="status"></p><button type="button" class="btn btn-small" id="stop-assigning-hotkey">Stop</button></div>
               <p class="hint hotkeys-feedback" id="hotkey-feedback" role="status" hidden></p>
               <ul class="hotkey-list">
@@ -487,6 +484,7 @@
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 </div>
 <script src="shell-overlays.js"></script>
+<script src="info-popovers.js"></script>
 <script src="toasts.js"></script>
 <script src="messages.js"></script>
 <script src="setbacks.js"></script>

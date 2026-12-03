@@ -1,0 +1,40 @@
+/* Info buttons and the explanations they open (info-popovers.js); tpOverlays.bindPopover places the popover. */
+.info-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -3px 0 -3px 4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  vertical-align: middle;
+  cursor: pointer;
+}
+.info-button:hover, .info-button.is-open { background: var(--surface-3); color: var(--text); }
+.info-button:focus-visible { outline: 2px solid var(--teal); outline-offset: 0; }
+.info-button .icon { --icon-size: var(--icon-md); }
+
+.info-popover {
+  position: fixed;
+  z-index: 25;
+  display: block;
+  box-sizing: border-box;
+  width: min(300px, calc(100vw - 16px));
+  margin: 0;
+  padding: 9px 12px;
+  overflow-y: auto;
+  background: var(--surface-3);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-menu);
+  color: var(--text);
+  font: 400 var(--type-sm)/1.45 var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}
+.info-popover[hidden] { display: none; }
