@@ -1,9 +1,9 @@
-.outgoing-view {
-  min-height: 0;
-  overflow-y: auto;
-}
 .outgoing-card {
   min-width: 0;
+}
+/* The capture card can be narrow even when the page has room for two columns. */
+.outgoing-card .choices.two {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
 }
 .outgoing-card .choices .choice {
   min-width: 0;

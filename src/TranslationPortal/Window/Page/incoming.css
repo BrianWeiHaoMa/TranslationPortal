@@ -1,7 +1,3 @@
-.incoming-view {
-  min-height: 0;
-  overflow-y: auto;
-}
 .incoming-card {
   min-width: 0;
 }

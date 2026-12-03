@@ -1,16 +1,3 @@
-.general-view {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-}
-.general-view > .page {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
 .general-card {
   min-width: 0;
 }
@@ -58,9 +45,10 @@
   .general-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-}
-@container view-content (max-width: 600px) {
   .choices.three.theme-choices {
     grid-template-columns: minmax(0, 1fr);
   }
+  .theme-choice-card { padding-block: 6px; }
+  .theme-choice-card .field { flex-direction: row; align-items: center; }
+  .theme-choice-card .theme-swatch { flex: 0 0 56px; height: 36px; }
 }

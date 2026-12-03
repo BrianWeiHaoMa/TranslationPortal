@@ -96,7 +96,15 @@ public sealed class SessionSideCardsPageTests
         steps.Add(Inspect(new { state = "Session after visiting Settings", capturing = true }));
         Observe("capture ended", "translating", style: "open-mic");
 
-        RunAtCssViewport(width, height, [.. steps], StatusInspection);
+        steps.AddRange([Click("incoming-summary-call-app"), Click("nav-incoming")]);
+        var shortName = new CallAppChoice(@"C:\Apps\Meet.exe", "Meet", "Meet");
+        rig.Edge.AddProcess(101, 0, 201, shortName.Path, shortName.ProductName, shortName.CompanyName);
+        Assert.True(rig.Settings.ChooseCallApp(shortName).IsSaved);
+        rig.Settle();
+        steps.AddRange([Deliver(rig.View.ToJsonString()), Click("nav-session")]);
+        var page = RunAtCssViewport(width, height, [.. steps], StatusInspection);
+        Assert.Equal("Meet", page.TextOf("incoming-summary-call-app"));
+        Assert.True(page.IsDisabled("incoming-summary-call-app"));
     }
 
     [Fact]
@@ -320,11 +328,20 @@ public sealed class SessionSideCardsPageTests
             const words = document.getElementById(id);
             words.scrollIntoView({ block: 'nearest' });
             if (id === 'incoming-summary-call-app') {
-              words.scrollTop = 0;
-              if (!window.standInTextVisible(words, 'first')) throw new Error(`${state}: first line of the call app name is clipped`);
-              words.scrollTop = words.scrollHeight;
-              if (!window.standInTextVisible(words, 'last')) throw new Error(`${state}: end of the call app name cannot be read`);
-              words.scrollTop = 0;
+              if (words.scrollHeight > words.clientHeight + 1 && getComputedStyle(words).overflowY === 'auto') {
+                throw new Error(`${state}: the call app name scrolls inside the Session cards`);
+              }
+              const truncated = words.scrollWidth > words.clientWidth + 1;
+              if (truncated) {
+                if (words.disabled || words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot expand the call app name');
+                words.click();
+              }
+              words.scrollIntoView({ block: 'center' });
+              if (!window.standInTextVisible(words)) throw new Error(`${state}: the complete call app name cannot be read`);
+              if (truncated) {
+                words.click();
+                if (words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot collapse the call app name');
+              }
             } else if (!window.standInTextVisible(words)) {
               const range = document.createRange();
               range.selectNodeContents(words);

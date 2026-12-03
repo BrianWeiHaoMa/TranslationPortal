@@ -1,7 +1,3 @@
-.voices-view {
-  min-height: 0;
-  overflow-y: auto;
-}
 .voice-sample-feedback {
   display: contents;
 }
@@ -93,7 +89,8 @@
   .voices-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-  .voices-summary-card {
-    position: static;
-  }
+}
+/* A tall pinned card cannot show its lower rows in a shallow pane. */
+@container view-content (max-width: 720px) or (height < 16rem) {
+  .voices-summary-card { position: static; }
 }

@@ -1,7 +1,3 @@
-.audio-devices {
-  min-height: 0;
-  overflow-y: auto;
-}
 .audio-columns {
   align-items: start;
 }

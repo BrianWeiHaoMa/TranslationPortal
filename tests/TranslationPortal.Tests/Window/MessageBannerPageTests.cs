@@ -253,21 +253,53 @@ public sealed class MessageBannerPageTests
             """);
     }
 
-    [Fact]
-    public void A_new_incoming_refusal_is_visible_above_the_fold_with_an_outgoing_refusal_open()
+    [Theory]
+    [InlineData(800, 580, false)]
+    [InlineData(667, 325, true)]
+    public void A_new_incoming_refusal_is_visible_above_the_fold_with_an_outgoing_refusal_open(
+        int width, int height, bool headphoneTest)
     {
         using var app = new AppRig(withCable: false);
+        if (headphoneTest)
+        {
+            app.MakeEverythingPresent();
+            app.MakeHeadphonesPresent();
+        }
         var steps = Start(app);
+        if (headphoneTest)
+        {
+            Assert.True((bool)app.PageAsks(30, "start-headphone-test")["accepted"]!);
+            steps.AddRange([Show(app), Click("nav-general")]);
+        }
         app.Tap(KeyboardKey.F9);
         steps.Add(Show(app));
         Send(app, steps, Click("incoming-on"), "incoming-mode", 0);
 
-        RunAtCssViewport(800, 580, [.. steps, Inspect(new { })], """
+        RunInFrame(width, height, [.. steps, Inspect(new { }), Click("nav-settings"), TextInView("nav-general")], """
             function inspectPage() {
               const title = document.querySelector('#incoming-refusal .refusal-title');
               const box = title.getBoundingClientRect();
               const hit = document.elementFromPoint(box.left + 4, box.top + box.height / 2);
               if (!title.contains(hit)) throw new Error('Fresh Incoming refusal is clipped');
+            }
+            """);
+    }
+
+    [Fact]
+    public void A_new_refusal_keeps_the_focused_Settings_tab_visible_in_the_short_message_strip()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", 1)["accepted"]!);
+        var active = Show(app);
+        Assert.False((bool)app.PageAsksIncoming("on", 2)["accepted"]!);
+        RunInFrame(667, 325, [active, Click("nav-general"), Inspect(new { focus = true }),
+            Show(app), Inspect(new { focus = false })], """
+            function inspectPage({ focus }) {
+              const tab = document.getElementById('nav-general');
+              if (focus) tab.focus();
+              if (document.activeElement !== tab || !window.standInTextVisible(tab)) throw new Error('Focused Settings tab is clipped');
             }
             """);
     }

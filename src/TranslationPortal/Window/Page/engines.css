@@ -1,7 +1,3 @@
-.engines-view {
-  min-height: 0;
-  overflow-y: auto;
-}
 .engine-columns {
   align-items: stretch;
 }

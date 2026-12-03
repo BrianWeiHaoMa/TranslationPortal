@@ -55,6 +55,22 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   const inSpeak = document.getElementById('session-incoming-speak');
   const inSpeakIcon = document.getElementById('session-incoming-speak-icon');
   const summaryCallApp = document.getElementById('incoming-summary-call-app');
+  // Only a truncated name needs a disclosure. The side cards keep their one scrollbar.
+  function syncCallAppDisclosure() {
+    if (summaryCallApp.getAttribute('aria-expanded') === 'true') return;
+    const truncated = summaryCallApp.scrollWidth > summaryCallApp.clientWidth;
+    if (!truncated && document.activeElement === summaryCallApp) return;
+    summaryCallApp.disabled = !truncated;
+    if (truncated) summaryCallApp.setAttribute('aria-expanded', 'false');
+    else summaryCallApp.removeAttribute('aria-expanded');
+  }
+  summaryCallApp.addEventListener('click', () => {
+    const expanded = summaryCallApp.getAttribute('aria-expanded') === 'true';
+    summaryCallApp.setAttribute('aria-expanded', String(!expanded));
+    if (expanded) syncCallAppDisclosure();
+  });
+  summaryCallApp.addEventListener('blur', syncCallAppDisclosure);
+  new ResizeObserver(syncCallAppDisclosure).observe(summaryCallApp);
   const incomingActivity = document.getElementById('incoming-summary-activity');
   const incomingVoiceSlider = document.getElementById('session-incoming-voice-volume');
   const incomingVoiceValue = document.getElementById('session-incoming-voice-volume-value');
@@ -256,8 +272,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
       appLabel = callApp.name;
     }
     if (summaryCallApp.textContent !== appLabel) {
+      summaryCallApp.removeAttribute('aria-expanded');
       summaryCallApp.textContent = appLabel;
       summaryCallApp.title = appLabel;
+      syncCallAppDisclosure();
     }
     summaryCallApp.className = 'says' + (missing ? ' is-missing' : '');
 

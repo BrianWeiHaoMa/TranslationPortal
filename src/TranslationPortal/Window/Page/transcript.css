@@ -40,10 +40,9 @@
   .view-content:has(> .transcript-pane) {
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
   }
-  .view-content:has(> .transcript-pane) > :is(.transcript-pane, .side) { flex: none; }
-  .view-content > .transcript-pane:has(.transcript:not([hidden])) { height: 100%; min-height: 16rem; }
+  .view-content > .transcript-pane { flex: 1 1 54%; }
+  .view-content:has(> .transcript-pane) > .side { flex: 1 1 46%; }
 }
 .transcript-empty .empty-icon { width: 34px; height: 34px; color: var(--border-strong); margin-bottom: 10px; }
 .transcript-empty .big { color: var(--text); font-size: var(--type-lg); font-weight: 600; margin-bottom: 6px; }
@@ -108,8 +107,15 @@
 .speak .sub { display: block; margin-top: 2px; font-size: var(--type-sm); font-weight: 500; color: var(--text-2); }
 .speak .icon { --icon-size: var(--icon-lg); color: var(--text-2); }
 .speak-heading .end { margin-left: auto; display: inline-flex; align-items: center; flex: none; }
-/* Only the app name can scroll. The activity and unchanged-sound disclosure stay in view. */
-#incoming-summary-call-app { display: block; max-block-size: 2lh; overflow-y: auto; }
+#incoming-summary-call-app {
+  display: block; width: 100%; padding: 0; border: 0; background: transparent;
+  color: inherit; font: inherit; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#incoming-summary-call-app.is-missing { color: var(--red); }
+#incoming-summary-call-app[aria-expanded] { text-decoration: underline dotted; cursor: pointer; }
+#incoming-summary-call-app:focus-visible { outline: 2px solid var(--teal); }
+#incoming-summary-call-app[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
+.side-card.in .speak:has([aria-expanded="true"]) { block-size: auto; }
 #incoming-summary-status > span { display: block; }
 .speak.is-live { border-color: var(--teal-line); background: var(--teal-soft); }
 .speak.is-live .icon { color: var(--teal); }
@@ -158,7 +164,7 @@
 .side-card .note { margin-top: 8px; padding: 6px 10px; font-size: var(--type-sm); }
 
 /* Non-Session live transcript dock compact overrides */
-.live-transcript-dock > .transcript-pane { flex: 1; min-height: 224px; }
+.live-transcript-dock > .transcript-pane { flex: 1; }
 .live-transcript-dock .pane-head { gap: 6px; padding: 4px 8px; }
 .live-transcript-dock .pane-head h1 { font-size: var(--type-md); }
 .live-transcript-dock .pane-head .btn { height: 22px; padding: 0 7px; font-size: var(--type-xs); }
@@ -170,12 +176,44 @@
 .live-transcript-dock .line.translated { font-size: var(--type-sm); line-height: 1.3; }
 .live-transcript-dock .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
 
+@container workspace (height < 250px) {
+  .transcript-pane .pane-head { gap: 2px 4px; padding: 2px; }
+  .transcript-pane .session-actions { gap: 2px; }
+  .transcript-pane .pane-head .btn { height: 22px; padding-inline: 2px; }
+  .transcript-pane .transcript-copy { inline-size: auto; }
+  .transcript-pane .transcript-copy .icon { display: none; }
+  .transcript-pane .headphone-test-status {
+    padding: 1px 8px;
+    flex-shrink: 1;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .transcript-pane :is(.transcript, .transcript-empty) { flex-basis: min(2lh, 28%); flex-shrink: 0; }
+}
+@media (max-height: 400px) {
+  /* Notices may shorten the pane without changing whether the side cards are beside it. */
+  @container workspace (width >= 30rem) {
+    .view-content:has(> .transcript-pane) { display: grid; }
+  }
+  @container workspace (width < 30rem) {
+    .view-content > .transcript-pane { flex-basis: 72%; }
+    .view-content:has(> .transcript-pane) > .side { flex-basis: 28%; }
+  }
+}
+
 /* Size entries and the header to the reading pane, which also depends on the rail and side cards. */
 @container transcript-pane (width < 35rem) {
   .entry { grid-template-columns: minmax(0, 1fr); }
   .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
   .pane-head .muted { display: none; }
   .pane-head #start-headphone-test { padding-inline: 6px; }
+}
+@container transcript-pane (width < 13rem) {
+  /* A wrapped outcome leaves the full height of a short dock available for translated text. */
+  .entry-meta .outcome, .entry-meta .delay { max-width: 100%; height: auto; white-space: normal; }
+  .entry-meta .outcome { min-height: 22px; }
+  .entry-copy { max-width: 100%; }
 }
 
 @media (max-width: 960px), (max-height: 620px) {
@@ -195,7 +233,6 @@
   .speak, .side-card.in .speak { padding: 2px 6px; block-size: 55px; margin-bottom: 3px; font-size: var(--type-sm); gap: 6px; line-height: 16px; }
   .speak .icon { --icon-size: var(--icon-sm); }
   .speak .sub { margin-top: 1px; }
-  #incoming-summary-call-app { max-block-size: 1lh; }
   .ctl { min-height: 18px; font-size: var(--type-xs); gap: 4px; }
   .mini-range { width: 56px; }
   .ctl .value { min-width: 30px; font-size: var(--type-xs); }

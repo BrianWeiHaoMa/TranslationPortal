@@ -14,6 +14,8 @@ public sealed class HeadphoneTestPageTests
     [InlineData(384, 384, true, true)]
     [InlineData(667, 325, true, false)]
     [InlineData(667, 325, true, true)]
+    [InlineData(680, 480, true, false)]
+    [InlineData(680, 480, true, true)]
     [InlineData(800, 580, true, false)]
     [InlineData(800, 580, true, true)]
     [InlineData(667, 325, false, false)]
@@ -39,9 +41,14 @@ public sealed class HeadphoneTestPageTests
         PageStep[] openEditor = edit
             ? [HeadlessPage.Click("edit-profile-0"), HeadlessPage.Reveal("profile-name"), HeadlessPage.Reveal("save-profile")]
             : [];
+        PageStep[] editorChrome = edit && height >= 480
+            ? [HeadlessPage.TextInView("profile-editor-title"), HeadlessPage.TextInView("cancel-profile-edit"),
+                HeadlessPage.TextInView("save-profile")]
+            : [];
         var page = HeadlessPage.RunInFrame(width, height, [
             ready, armed, HeadlessPage.Click("nav-profiles"), .. openEditor,
             .. rig.Sent.Skip(beforeHold).Select(HeadlessPage.Deliver),
+            .. editorChrome,
             HeadlessPageInspection.ControlsFit("#session-view", "#cancel, #headphone-test-status"),
             HeadlessPageInspection.ScrollToTranslationEnd("entry-1-translated"),
             HeadlessPage.Reveal(edit ? "save-profile" : "edit-profile-0"),

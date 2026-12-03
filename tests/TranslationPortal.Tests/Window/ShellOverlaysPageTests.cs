@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using static TranslationPortal.Tests.Support.OutgoingControlsPage;
 using TranslationPortal.Engines;
+using TranslationPortal.Hotkeys;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
@@ -67,9 +68,20 @@ public sealed class ShellOverlaysPageTests
     }
 
     [Theory]
-    [InlineData(800, 401, false)]
-    [InlineData(800, 580, true)]
-    public void A_translation_is_readable_with_the_import_title_and_actions_at_acknowledgment(int width, int height, bool headphoneTest)
+    [InlineData(800, 401, false, false)]
+    [InlineData(800, 580, true, false)]
+    [InlineData(800, 580, true, true)]
+    [InlineData(680, 480, true, false)]
+    [InlineData(680, 480, true, true)]
+    [InlineData(384, 310, true, false)]
+    [InlineData(384, 310, true, true)]
+    [InlineData(384, 310, true, true, false)]
+    [InlineData(667, 250, true, false, false)]
+    [InlineData(667, 325, true, false, false, true)]
+    [InlineData(667, 250, true, false, false, true)]
+    [InlineData(384, 310, true, true, false, true)]
+    public void A_translation_is_readable_at_acknowledgment_on_Session_General_and_during_import(
+        int width, int height, bool headphoneTest, bool oversized, bool compare = true, bool session = false)
     {
         using var app = new AppRig(withCable: !headphoneTest);
         app.MakeEverythingPresent();
@@ -90,13 +102,40 @@ public sealed class ShellOverlaysPageTests
         app.Settle();
         var beforeTranslation = app.Sent.Count;
         app.Steps.EndRecognize("Test speech");
-        app.Steps.EndTranslate("See you on the call.");
+        var translation = oversized ? string.Join("\n", Enumerable.Repeat("See you on the call.", 40)) : "See you on the call.";
+        app.Steps.EndTranslate(translation);
         app.Steps.EndSynthesize();
         app.Settle();
+        PageStep[] comparison = compare ? [PendingImport(30)] : [];
+        PageStep[] chrome = compare ? [Inspect(new { Action = "import-controls" })] : [];
         var page = RunInFrame(width, height, [.. app.Sent.Take(beforeTranslation).Select(Deliver),
-            Click("nav-general"), PendingImport(30), .. app.Sent.Skip(beforeTranslation).Select(Deliver),
-            Inspect(new { Action = "import-controls" })], Inspection);
-        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(1, (int)app.Entry(1)["revision"]!)]);
+            Click(session ? "nav-session" : "nav-general"), .. comparison, .. app.Sent.Skip(beforeTranslation).Select(Deliver), .. chrome,
+            HeadlessPageInspection.ScrollToTranslationEnd("entry-1-translated")], Inspection);
+        var ack = page.AcknowledgmentIndex(1, (int)app.Entry(1)["revision"]!);
+        Assert.True(page.TranslationStartVisibleWhenPosted[ack]);
+        if (!oversized) Assert.True(page.TranslationVisibleWhenPosted[ack]);
+    }
+
+    [Theory]
+    [InlineData(384, 310)]
+    [InlineData(667, 250)]
+    public void Starting_capture_keeps_the_open_comparison_readable(int width, int height)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", 1)["accepted"]!);
+        Assert.False((bool)app.PageAsksIncoming("on", 2)["accepted"]!);
+        app.Settle();
+        var beforeCapture = app.Sent.Count;
+        app.Keyboard.Down(KeyboardKey.F8);
+        app.Settle();
+        app.Advance(TimeSpan.FromMilliseconds(100));
+        var page = RunInFrame(width, height, [.. app.Sent.Take(beforeCapture).Select(Deliver),
+            Click("nav-general"), PendingImport(30), .. app.Sent.Skip(beforeCapture).Select(Deliver),
+            Inspect(new { Action = "read-wrapped-comparison" }), Inspect(new { Action = "import-controls" })], Inspection);
+        Assert.True(page.IsShown("session-microphone-level"));
     }
 
     [Theory]
@@ -366,10 +405,19 @@ public sealed class ShellOverlaysPageTests
               check(window.standInTextVisible(filename, 'last'), 'Cannot read the distinguishing end of the backup filename');
               break;
             }
+            case 'read-wrapped-comparison': {
+              const line = byId('import-differences').firstElementChild;
+              line.scrollIntoView({ block: 'start' });
+              check(window.standInTextVisible(line, 'first'), 'Capture clips the first comparison line');
+              line.scrollIntoView({ block: 'end' });
+              check(window.standInTextVisible(line, 'last'), 'Capture clips the last comparison line');
+              break;
+            }
             case 'read-line': {
               const line = byId('import-differences').firstElementChild;
               line.scrollIntoView({ block: 'center' });
-              check(window.standInTextVisible(line), 'Cannot read a full comparison line');
+              check(window.standInTextVisible(line), 'Cannot read a full comparison line: ' +
+                JSON.stringify({ line: rect(line), body: rect(line.closest('.dialog-body')) }));
               break;
             }
             case 'import-controls':

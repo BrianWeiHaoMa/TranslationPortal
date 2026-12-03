@@ -144,12 +144,15 @@ function makeSetback(id, label, options) {
     if (visible) {
       newFocus?.focus({ preventScroll: true });
       const region = panel.parentElement;
-      const readingOtherWarning = region.contains(document.activeElement) && !panel.contains(document.activeElement);
-      if (renew && alarm && region.id === 'setbacks' && !region.hidden && !readingOtherWarning) {
-        const bounds = region.getBoundingClientRect();
+      if (renew && alarm && region.id === 'setbacks') {
+        region.hidden = false;
+        // On a clamped monitor the messages and Settings tabs share the scrolling area.
+        const owner = getComputedStyle(region).overflowY === 'visible' ? region.parentElement : region;
+        if (owner.contains(document.activeElement) && !panel.contains(document.activeElement)) return visible;
+        const bounds = owner.getBoundingClientRect();
         const heading = title.getBoundingClientRect();
         if (heading.top < bounds.top || heading.bottom > bounds.bottom) {
-          region.scrollTop += panel.getBoundingClientRect().top - bounds.top;
+          owner.scrollTop += panel.getBoundingClientRect().top - bounds.top;
         }
       }
     } else if (newFocus) {

@@ -140,7 +140,7 @@
       }
     } else if (sessionMicReading.parentElement !== viewRoot) {
       const sideTop = side.getBoundingClientRect().top;
-      viewRoot.insertBefore(sessionMicReading, setbacks);
+      viewRoot.prepend(sessionMicReading);
       if (activeView === 'session-view') {
         side.scrollTop += side.getBoundingClientRect().top - sideTop;
       }
@@ -199,6 +199,7 @@
       panel.hidden = panel.dataset.panel !== view;
     }
     syncLiveDock();
+    if (isSettings) settingsHeader.scrollIntoView({ block: 'nearest', container: 'nearest' });
     if (view === 'engines-view') {
       engines.revealKeyVerdict();
     }
@@ -295,6 +296,7 @@
     headphoneTestActive = Boolean(view.headphoneTest && view.headphoneTest.active);
     incomingOn = Boolean(view.incoming && view.incoming.on);
     listeningActive = Boolean(view.incoming && view.incoming.listeningActive);
+    syncLiveDock();
     for (const button of modeButtons) {
       button.disabled = false;
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
@@ -313,7 +315,6 @@
         : null,
     });
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
-    syncLiveDock();
     emptyConversation.disabled = false;
     showDetectorFailure(outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')

@@ -501,7 +501,6 @@ public sealed class DockedTranscriptAndContainersPageTests
     {
         var isSideDock = cssWidth >= 1100;
         var expectTwoColumns = cssWidth is 964 or 1099;
-        var expectNarrowInner = cssWidth == 680 || isSideDock;
         var expectSingleLangColumn = cssWidth is 1100 or 1164;
 
         Assert.False(run.IsHidden("live-transcript-dock"));
@@ -518,13 +517,13 @@ public sealed class DockedTranscriptAndContainersPageTests
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".general-columns grid-template-columns"]));
         Assert.Equal(expectTwoColumns ? "sticky" : "static", run.Styles[".voices-summary-card position"].Trim());
 
-        Assert.Equal(expectNarrowInner ? 1 : 2, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
-        Assert.Equal(expectNarrowInner ? 1 : 3, TrackCount(run.Styles[".choices.three.theme-choices grid-template-columns"]));
+        Assert.Equal(cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
+        Assert.Equal(expectTwoColumns ? 3 : 1, TrackCount(run.Styles[".choices.three.theme-choices grid-template-columns"]));
         Assert.Equal(expectSingleLangColumn ? 1 : 2, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
     }
 
     private static int TrackCount(string gridTemplate) =>
-        gridTemplate.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        gridTemplate.Split(' ', StringSplitOptions.RemoveEmptyEntries).Count(track => track != "0px");
 
     private static List<JsonObject> ParsedIntents(PageRun run) =>
         [.. run.Posted.Select(text => JsonNode.Parse(text)!.AsObject()).Where(message => (string?)message["type"] == WindowMessages.IntentType)];

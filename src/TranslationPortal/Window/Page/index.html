@@ -66,6 +66,11 @@
     </div>
   </header>
   <main class="view">
+    <div class="microphone-level" id="session-microphone-reading" hidden>
+      <span>Capturing</span>
+      <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
+    </div>
+    <div class="view-chrome">
     <div class="settings-shell" id="settings-header" hidden>
       <nav class="tabs" id="settings-tabs" aria-label="Settings">
         <button type="button" class="tab" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
@@ -76,10 +81,6 @@
       </nav>
     </div>
     <p class="waiting" id="waiting">Starting…</p>
-    <div class="microphone-level" id="session-microphone-reading" hidden>
-      <span>Capturing</span>
-      <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
-    </div>
     <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" hidden>
       <section class="banner danger refusal" id="refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></div></section>
       <section class="banner danger refusal" id="incoming-refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></div></section>
@@ -90,6 +91,8 @@
     </div>
     <p class="banner note" id="note" role="status" hidden></p>
     <p class="banner note" id="save-feedback" role="status" hidden></p>
+    </div>
+    <div class="view-workspace">
     <div class="view-main" id="view-main">
     <div class="view-content">
       <section class="transcript-pane" id="session-view" aria-label="Transcript">
@@ -462,7 +465,7 @@
           <div class="speak" id="session-incoming-speak">
             <i class="icon i-headphones" id="session-incoming-speak-icon" aria-hidden="true"></i>
             <div class="speak-text">
-              <span class="says" id="incoming-summary-call-app"></span>
+              <button type="button" class="says" id="incoming-summary-call-app" disabled></button>
               <div class="sub" id="incoming-summary-status"><span id="incoming-summary-activity">Off</span><span>Call app sound is unchanged.</span></div>
             </div>
           </div>
@@ -478,6 +481,7 @@
       </aside>
     </div>
     <div class="live-transcript-dock" id="live-transcript-dock" hidden></div>
+    </div>
     </div>
   </main>
 </div>

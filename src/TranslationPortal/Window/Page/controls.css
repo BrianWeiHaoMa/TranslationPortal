@@ -463,3 +463,9 @@ button.switch-track { cursor: pointer; }
   .scrim { padding: 3px; }
   .dialog { padding: 4px 8px; gap: 3px; }
 }
+@container workspace (height < 160px) {
+  .scrim { padding: 1px; }
+  .dialog { gap: 1px; padding: 1px 3px; }
+  .dialog-actions { gap: 3px; }
+  .dialog-actions .btn { height: 24px; padding-inline: 4px; font-size: var(--type-sm); }
+}
