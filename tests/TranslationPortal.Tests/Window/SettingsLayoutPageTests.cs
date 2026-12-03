@@ -188,7 +188,7 @@ public sealed class SettingsLayoutPageTests
             .. OpenedHint("incoming-lag-info", "incoming-lag-limit", "stale speech.*skipped"),
             .. OpenedHint("listening-info", "listening", "recent conversation.*without voicing.*first direction switch"),
             Click("nav-hotkeys"),
-            Hint("mode-sounds-switch", "warning and failure always play"),
+            Hint("mode-sounds-switch", "warning and failure sounds play even with these off.*headphones only"),
             Click("nav-general"),
             Hint("recent-conversation-length", "both sides.*engine.*0.*empty"),
             Inspect(new { id = "export-settings", words = "(never|no).*cloud key.*(call|transcript)", disclosure = true }),

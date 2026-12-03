@@ -479,7 +479,6 @@ public sealed class DockedTranscriptAndContainersPageTests
         FitsWithoutClipping(".incoming-card .card-head"),
         Click("nav-hotkeys"),
         NoHorizontalOverflow(),
-        ReadStyle(".hotkeys-columns", "grid-template-columns"),
         FitsWithoutClipping(".hotkeys-card .card-head"),
         Click("nav-voices"),
         NoHorizontalOverflow(),
@@ -514,7 +513,6 @@ public sealed class DockedTranscriptAndContainersPageTests
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".engine-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".incoming-columns grid-template-columns"]));
-        Assert.Equal(expectedColumns, TrackCount(run.Styles[".hotkeys-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".voices-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".general-columns grid-template-columns"]));
         Assert.Equal(expectTwoColumns ? "sticky" : "static", run.Styles[".voices-summary-card position"].Trim());

@@ -57,6 +57,18 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void An_import_says_a_media_key_by_its_name_as_the_hotkey_rows_do()
+    {
+        using var hotkeys = new HotkeysRig();
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var file = defaults with { Hotkeys = defaults.Hotkeys.SetItem(HotkeyAction.Incoming, Hotkey.FromScanCode(0x30, true, HotkeyModifiers.Ctrl)) };
+
+        var lines = SettingsComparison.Differences(defaults, file, hotkeys.Hotkeys.Say);
+
+        Assert.Equal(["Incoming hotkey: Not assigned → Strg + Volume Up"], lines);
+    }
+
+    [Fact]
     public void A_deleted_profile_is_said_with_its_languages_so_one_of_two_alike_named_can_be_told()
     {
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);

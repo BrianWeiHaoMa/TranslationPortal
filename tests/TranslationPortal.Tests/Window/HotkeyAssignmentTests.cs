@@ -68,6 +68,24 @@ public sealed class HotkeyAssignmentTests
     }
 
     [Fact]
+    public void A_media_key_is_said_by_its_name_in_its_row_its_confirmation_and_a_refusal()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        // Pressed, the key is stored by its scan code, a form the stand-in layout names nothing, as Windows' layouts do.
+        Assert.True(Assign(app, "off", id: 1));
+        var state = PressForAssignment(app, KeyboardKey.VolumeUp);
+        Assert.Equal(Hotkey.FromScanCode(0x30, true, HotkeyModifiers.None), app.Settings.Current.Hotkeys[HotkeyAction.Off]);
+        Assert.Equal("Volume Up", Words(state, "off"));
+        Assert.Equal("Volume Up is now the off hotkey.", (string?)state["feedback"]!["text"]);
+
+        Assert.True(Assign(app, "cancel", id: 2));
+        state = PressForAssignment(app, KeyboardKey.VolumeUp);
+        Assert.Equal("Volume Up is already the off hotkey. Cancel stays unassigned.", (string?)state["feedback"]!["text"]);
+    }
+
+    [Fact]
     public void A_taken_combination_refused_for_an_assigned_hotkey_names_the_key_it_keeps()
     {
         using var app = new AppRig();

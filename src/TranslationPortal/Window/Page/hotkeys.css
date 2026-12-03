@@ -1,7 +1,9 @@
 .hotkeys-card {
   min-width: 0;
 }
+/* One table: every row has the same two tracks, so the key boxes share one left edge and width whatever their words. */
 .hotkey-list {
+  --hotkey-key-column: min(30rem, 56%);
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
@@ -17,29 +19,27 @@
   border-top: 0;
 }
 .hotkey-row {
-  flex-wrap: wrap;
-}
-.hotkey-row .text {
-  flex-basis: 10rem;
-  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--hotkey-key-column);
 }
 .hotkey-row .hotkey {
   width: auto;
-  min-width: 196px;
-  max-width: 100%;
+  min-width: 0;
   height: auto;
   min-height: 36px;
   padding: 4px 6px 4px 10px;
-  flex: 0 1 auto;
   flex-wrap: wrap;
+  row-gap: 4px;
 }
 .hotkey-row .hotkey .keys {
+  flex: 1 1 10rem;
   min-width: 0;
   flex-wrap: wrap;
 }
 .hotkey-row .hotkey .kbd {
+  max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .hotkey-row .hotkey .kbd.is-unassigned {
   padding: 0;
@@ -76,33 +76,10 @@
   margin-top: 10px;
   overflow-wrap: anywhere;
 }
-.sounds-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.sounds-list.is-silenced {
-  opacity: .55;
-}
-.sound-always {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.sound-always + .sound-always {
-  margin-top: 8px;
-}
-@container view-content (max-width: 720px) {
-  .hotkeys-columns {
+/* Too narrow for a label beside its key, every row puts its key under its label alike. */
+@container view-content (max-width: 560px) {
+  .hotkey-row {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@container view-content (max-width: 600px) {
-  .hotkey-row .hotkey {
-    min-width: 0;
-    width: 100%;
+    row-gap: 8px;
   }
 }

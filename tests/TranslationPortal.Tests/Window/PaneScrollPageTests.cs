@@ -16,7 +16,7 @@ public sealed class PaneScrollPageTests
         ("audio-devices", ["#microphone-choice", "#headphones-choice", "#headphone-test", "#copy-virtual-mic-name", "#audio-virtual-mic-steps .example:last-child"]),
         ("outgoing", ["#capture-title", "#outgoing-capture-push-to-talk", "#outgoing-capture-open-mic", "#monitor-volume", "#outgoing-monitor-hint"]),
         ("incoming", ["#call-app-choice", "#incoming-maximum", "#incoming-lag-limit", "#listening-title", "#listening"]),
-        ("hotkeys", ["#assign-push-to-talk-hotkey", "#assign-off-hotkey", "#mode-sounds-switch", ".sound-always:last-child .hint"]),
+        ("hotkeys", ["#assign-push-to-talk-hotkey", "#assign-off-hotkey", "#mode-sounds-switch", "#mode-sounds-hint"]),
         ("voices", ["#voice-languages h2", "#voices-used-now-title", "#voices-used-now-engine"]),
         ("general", ["#appearance-title", "#theme-option-match-windows", "#theme-option-light", "#theme-option-dark", "#recent-conversation-length", "#import-settings"]),
     ];

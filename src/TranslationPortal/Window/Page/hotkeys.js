@@ -10,7 +10,6 @@ function makeHotkeysView(postIntent) {
   const feedback = document.getElementById('hotkey-feedback');
   const silenced = document.getElementById('mode-sounds-silenced');
   const soundsSwitch = document.getElementById('mode-sounds-switch');
-  const soundsList = document.getElementById('mode-sounds-list');
   let state = null;
   // The assignment asked here and not yet answered, by intent number and hotkey.
   let asked = null;
@@ -102,7 +101,6 @@ function makeHotkeysView(postIntent) {
     if (state) {
       silenced.checked = state.modeSoundsSilenced;
       soundsSwitch.setAttribute('aria-checked', String(!state.modeSoundsSilenced));
-      soundsList.classList.toggle('is-silenced', state.modeSoundsSilenced);
     }
     const toggleDisabled = !state || silencing !== null;
     silenced.disabled = toggleDisabled;

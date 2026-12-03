@@ -339,7 +339,7 @@
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="nav-hotkeys" hidden>
         <div class="page">
-          <div class="columns hotkeys-columns">
+          <div class="stack hotkeys-stack">
             <section class="card hotkeys-card" aria-labelledby="hotkey-list-title">
               <div class="card-head"><i class="icon i-keyboard" aria-hidden="true"></i><h2 id="hotkey-list-title">Hotkeys</h2></div>
               <p class="dim">Hotkeys work in any program on your desktop.<button type="button" class="info-button" id="hotkeys-administrator-info" aria-label="About programs run as administrator" aria-expanded="false" aria-controls="hotkeys-administrator-note"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="hotkeys-administrator-note" hidden>While a program that runs as administrator has focus, your hotkeys reach TranslationPortal only if it runs as administrator too.</span></p>
@@ -357,26 +357,10 @@
             <section class="card hotkeys-card" aria-labelledby="mode-sounds-title">
               <div class="card-head"><i class="icon i-sound" aria-hidden="true"></i><h2 id="mode-sounds-title">Sounds</h2></div>
               <div class="toggle-row">
-                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Controls the five mode sounds for Translating, Pass-through, Off, Incoming on, and Incoming off. Warning and Failure always play.</p></div>
+                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Covers the five mode sounds, for Translating, Pass-through, Off, Incoming on and Incoming off. The warning and failure sounds play even with these off. Every sound plays in your headphones only.</p></div>
                 <input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" tabindex="-1" aria-hidden="true" hidden disabled>
                 <button type="button" class="switch-track" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
               </div>
-              <div class="divider"></div>
-              <ul class="sounds-list" id="mode-sounds-list" aria-label="Mode sounds">
-                <li class="strong">Translating</li>
-                <li class="strong">Pass-through</li>
-                <li class="strong">Off</li>
-                <li class="strong">Incoming on</li>
-                <li class="strong">Incoming off</li>
-              </ul>
-              <div class="divider"></div>
-              <div class="field">
-                <span class="field-label">Always played:</span>
-                <div class="sound-always"><span class="strong">Warning</span><p class="hint">A switch was refused, or a direction turned off.</p></div>
-                <div class="sound-always"><span class="strong">Failure</span><p class="hint">An utterance could not be translated.</p></div>
-              </div>
-              <div class="divider"></div>
-              <p class="hint">Sounds play in your headphones only; the call never hears them.</p>
             </section>
           </div>
         </div>

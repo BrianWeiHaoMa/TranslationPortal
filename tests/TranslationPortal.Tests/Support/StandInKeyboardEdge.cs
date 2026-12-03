@@ -81,6 +81,9 @@ public readonly record struct KeyboardKey(int ScanCode, bool Extended, int Virtu
     public static readonly KeyboardKey RightShift = new(0x36, false, 0x10);
     public static readonly KeyboardKey LeftAlt = new(0x38, false, 0x12);
 
+    /// <summary>A media key: Windows' layouts name it in neither form, and the stand-in's only by its virtual-key code.</summary>
+    public static readonly KeyboardKey VolumeUp = new(0x30, true, 0xAF);
+
     /// <summary>A key the keyboard gives no scan code for, only a virtual-key code (as some remapping drivers do).</summary>
     public static KeyboardKey WithoutScanCode(int virtualKey) => new(0, false, virtualKey);
 

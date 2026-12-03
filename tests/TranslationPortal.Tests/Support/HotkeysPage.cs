@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using TranslationPortal.Settings;
 using TranslationPortal.Window;
 
 namespace TranslationPortal.Tests.Support;
@@ -49,6 +50,38 @@ internal static class HotkeysPage
         Press(app, key);
         return WaitFor(app, state => state["waiting"] is null);
     }
+
+    /// <summary>
+    /// The long hotkey fixture: five different combinations, each <c>Ctrl + Alt + Shift + Win +</c> a key the layout names
+    /// with at least twenty characters, assigned before the page loads so the host sends their words. With
+    /// <paramref name="optionalUnassigned"/>, only push-to-talk and pass-through keep theirs.
+    /// </summary>
+    public static void AssignLongHotkeys(AppRig app, bool optionalUnassigned = false)
+    {
+        app.Keyboard.KeyNames[(0x1D, false, 0)] = "Ctrl";
+        app.Keyboard.KeyNames[(0x2A, false, 0)] = "Shift";
+        foreach (var (action, scanCode, name) in LongHotkeys)
+        {
+            app.Keyboard.KeyNames[(scanCode, false, 0)] = name;
+            if (!optionalUnassigned || action is HotkeyAction.PushToTalk or HotkeyAction.PassThrough)
+            {
+                Assert.True(app.Settings.AssignHotkey(action, Hotkey.FromScanCode(scanCode, false, Hotkey.AllModifiers)).IsSaved);
+            }
+        }
+    }
+
+    /// <summary>The words each hotkey of the long fixture is shown in, by the row's name.</summary>
+    public static IReadOnlyDictionary<string, string> LongHotkeyWords { get; } = LongHotkeys.ToDictionary(
+        hotkey => HotkeyMessages.Label(hotkey.Action), hotkey => "Ctrl + Alt + Shift + Win + " + hotkey.Name);
+
+    private static (HotkeyAction Action, int ScanCode, string Name)[] LongHotkeys =>
+    [
+        (HotkeyAction.PushToTalk, 0x3B, "Media Play and Pause Key"),
+        (HotkeyAction.PassThrough, 0x3C, "Previous Media Track Key"),
+        (HotkeyAction.Cancel, 0x3D, "Launch Second Application"),
+        (HotkeyAction.Incoming, 0x3E, "Browser Favourites Button"),
+        (HotkeyAction.Off, 0x3F, "Microphone Mute Toggle Key"),
+    ];
 
     public static bool IsHotkeys(string text) => (string?)JsonNode.Parse(text)!["type"] == HotkeyMessages.HotkeysType;
 
