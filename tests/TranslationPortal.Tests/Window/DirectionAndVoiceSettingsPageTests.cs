@@ -208,7 +208,7 @@ public sealed class DirectionAndVoiceSettingsPageTests
     [InlineData(1280, 800, ThemeChoice.Light)]
     [InlineData(800, 560, ThemeChoice.Dark)]
     [InlineData(800, 560, ThemeChoice.Light)]
-    public void Voices_with_30_voices_per_language_scrolls_bounded_without_overflow_across_sizes_and_themes(
+    public void Voices_with_30_voices_per_language_scrolls_as_one_pane_without_overflow_across_sizes_and_themes(
         int width, int height, ThemeChoice theme)
     {
         var gemini30 = new ScriptedEngine(EngineName.Gemini) { VoiceCount = 30 };
@@ -228,7 +228,7 @@ public sealed class DirectionAndVoiceSettingsPageTests
             NoHorizontalOverflow(),
             FullViewWidth("voices-view"),
             IconRendered("#voices-view .icon"),
-            ScrollableContainerBounded("#voices-view .voice-list", 230),
+            PaneScrollsAsOne("voices-view"),
         ]);
         Assert.Equal("These are Gemini's voices; each engine has its own. Samples play in your headphones only.",
             page.TextOf("voices-used-now-engine"));
@@ -270,7 +270,8 @@ public sealed class DirectionAndVoiceSettingsPageTests
             playingView,
         ]);
         Assert.Equal("sample-voice-en-en-voice-2", afterSample.FocusedId);
-        Assert.Equal("Playing a sample of en-voice-2 in your headphones", afterSample.TextOf("voice-sample-status"));
+        Assert.Equal(("playing", "Playing a sample of en-voice-2 in English in your headphones"),
+            VoicesPage.SampleState(afterSample, "sample-voice-en-en-voice-2"));
 
         // 2. Choose voice: in-place DOM update moves focus cleanly from the now-disabled Use button to its row's Sample button (never body).
         var beforeChoose = app.Sent.Select(Deliver).ToArray();

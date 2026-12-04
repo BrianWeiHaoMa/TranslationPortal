@@ -53,7 +53,7 @@ public sealed class VoicesPageTests
             Assert.Matches($""">{code}-voice-1</span><span[^>]*>Default</span>""", section);
             Assert.DoesNotMatch($""">{code}-voice-2</span><span[^>]*>Default</span>""", section);
         }
-        Assert.True(page.IsHidden("voice-sample-status"));
+        Assert.Empty(VoicesPage.SampledControls(page));
         Assert.True(page.IsHidden("voice-sample-setback"));
         Assert.True(page.IsHidden("voice-sample-refusal"));
     }
@@ -92,14 +92,15 @@ public sealed class VoicesPageTests
         var asking = Run([.. app.Sent.Select(Deliver), Click(OpenVoices), Click(SampleEnglishSecond)]);
         app.PageSays(VoiceIntent(asking, "sample-voice", "local"));
 
+        // The state shows on the sampled voice's own row.
         var preparing = Run([.. app.Sent.Select(Deliver), Click(OpenVoices)]);
-        Assert.False(preparing.IsHidden("voice-sample-status"));
-        Assert.Equal("Preparing a sample of en-voice-2…", preparing.TextOf("voice-sample-status"));
+        Assert.Equal(("preparing", "Preparing a sample of en-voice-2 in English"), VoicesPage.SampleState(preparing, SampleEnglishSecond));
+        Assert.Equal([SampleEnglishSecond], VoicesPage.SampledControls(preparing));
 
         app.Steps.EndSynthesize();
         var playing = Run([.. app.Sent.Select(Deliver), Click(OpenVoices)]);
-        Assert.False(playing.IsHidden("voice-sample-status"));
-        Assert.Equal("Playing a sample of en-voice-2 in your headphones", playing.TextOf("voice-sample-status"));
+        Assert.Equal(("playing", "Playing a sample of en-voice-2 in English in your headphones"), VoicesPage.SampleState(playing, SampleEnglishSecond));
+        Assert.Equal([SampleEnglishSecond], VoicesPage.SampledControls(playing));
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public sealed class VoicesPageTests
 
         PageStep[] refused = [.. initial, Click(OpenVoices), Click(SampleEnglishSecond), .. updates.Select(Deliver)];
         var page = Run(refused);
-        Assert.True(page.IsHidden("voice-sample-status"));
+        Assert.Empty(VoicesPage.SampledControls(page));
         Assert.False(page.IsHidden("voice-sample-setback"));
         Assert.Equal("The sample of en-voice-2 could not play", page.TextOf("voice-sample-setback-title"));
         var items = page.TextOf("voice-sample-setback-items");

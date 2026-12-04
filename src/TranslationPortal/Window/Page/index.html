@@ -365,18 +365,14 @@
       </section>
       <section class="voices-view" id="voices-view" data-panel="voices-view" aria-labelledby="nav-voices" hidden>
         <div class="page">
-          <div class="voice-sample-feedback" role="status">
-            <p class="banner note" id="voice-sample-status" hidden></p>
-            <section class="banner danger refusal" id="voice-sample-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><strong class="refusal-title" id="voice-sample-setback-title"></strong><ul class="lacks" id="voice-sample-setback-items"></ul></div></section>
-            <p class="banner danger refusal" id="voice-sample-refusal" role="alert" hidden></p>
-          </div>
+          <div class="voice-sample-messages" id="voice-sample-messages" hidden><section class="banner danger refusal voice-sample-message" id="voice-sample-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><strong class="refusal-title" id="voice-sample-setback-title"></strong><ul class="lacks" id="voice-sample-setback-items"></ul></div></section><p class="banner danger refusal voice-sample-message" id="voice-sample-refusal" role="alert" hidden></p></div>
           <div class="columns-wide voices-columns">
-            <div class="voice-languages" id="voice-languages"></div>
             <section class="card voices-summary-card" id="voices-used-now" aria-labelledby="voices-used-now-title">
               <div class="card-head"><i class="icon i-profile" aria-hidden="true"></i><h2 id="voices-used-now-title">Used now</h2></div>
               <dl class="voices-used-dl" id="voices-used-now-list"><div class="kv"><dt>The call hears you in</dt><dd id="voices-used-outgoing">—</dd></div><div class="kv"><dt>You hear the call in</dt><dd id="voices-used-incoming">—</dd></div></dl>
               <div class="divider"></div><p class="hint" id="voices-used-now-engine">Samples play in your headphones only.</p>
             </section>
+            <div class="voice-languages" id="voice-languages"></div>
           </div>
         </div>
       </section>

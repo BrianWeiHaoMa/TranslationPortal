@@ -32,6 +32,7 @@ internal static class VoiceMessages
             ["sample"] = voices.Sample is { } sample
                 ? new JsonObject
                 {
+                    ["engine"] = sample.Engine.Name(),
                     ["language"] = sample.Language.Name(),
                     ["voice"] = sample.Voice,
                     ["playing"] = sample.Playing,

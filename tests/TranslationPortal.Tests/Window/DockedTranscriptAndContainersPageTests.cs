@@ -341,6 +341,34 @@ public sealed class DockedTranscriptAndContainersPageTests
         Assert.True(oversized.IsShown("entry-21-translated"));
     }
 
+    [Theory]
+    [InlineData(800, 580)]
+    [InlineData(1280, 800)]
+    public void Docked_translation_is_visible_when_acknowledged_on_Voices_while_a_sample_plays(int width, int height)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent(Mono16k);
+        app.MakeHeadphonesPresent();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", id: 900)["accepted"]!);
+        Assert.True(VoicesPage.Accepted(VoicesPage.Sample(app, "local", "en", "en-voice-2", id: 901)));
+        app.Steps.EndSynthesize(new SynthesizedClip(Signals.Constant(0.25f, TimeSpan.FromSeconds(5), 24_000), 24_000));
+        Assert.True((bool)VoicesPage.Voices(app)["sample"]!["playing"]!);
+        var beforeEntry = app.Sent.Count;
+        app.Hold();
+        app.Steps.EndRecognize("右に敵が二人");
+        app.Steps.EndTranslate("Two enemies on the right, watch out.");
+
+        var run = RunAtCssViewport(width, height, [
+            .. app.Sent.Take(beforeEntry).Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+            .. app.Sent.Skip(beforeEntry).Select(Deliver),
+        ]);
+        Assert.Equal("playing", VoicesPage.SampleState(run, "sample-voice-en-en-voice-2").State);
+        Assert.False(run.IsHidden("live-transcript-dock"));
+        Assert.True(run.TranslationVisibleWhenPosted[run.AcknowledgmentIndex(1, (int)app.Entry(1)["revision"]!)],
+            "The translation was acknowledged on Voices without being visible in the dock.");
+    }
+
     [Fact]
     public void Dock_visibility_tracks_live_states_and_pending_entries_and_hides_when_idle_or_replayed()
     {

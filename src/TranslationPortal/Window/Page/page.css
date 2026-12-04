@@ -202,7 +202,7 @@
 
 .rail, .chip-menu, .setbacks, .view-chrome > .note, .side, .transcript, .transcript-empty,
 .view-content > [data-panel] > .page,
-.voice-list, .dialog-body { scrollbar-gutter: stable; }
+.dialog-body { scrollbar-gutter: stable; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }

@@ -1,15 +1,12 @@
-.voice-sample-feedback {
-  display: contents;
-}
-.voice-sample-feedback:has(> :not([hidden])) {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
+/* A narrow summary column leaves the lists room for two columns of voices. */
 .voices-columns {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
   align-items: start;
 }
+/* Used now comes first in reading order, beside the lists when there is room and above them otherwise. */
 .voice-languages {
+  grid-column: 1;
+  grid-row: 1;
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -21,16 +18,16 @@
 .voice-language .card-head {
   margin-bottom: 10px;
 }
+/* No list scrolls by itself: thirty voices per language flow into columns inside the pane's one scroller. Dense
+   placement keeps a row's neighbour beside it when a message slot opens under that row. */
 .voice-list {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-height: 220px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-auto-flow: row dense;
+  gap: 4px 8px;
   margin: 0;
-  padding: 2px 4px 2px 0;
+  padding: 0;
   list-style: none;
-  overflow-y: auto;
-  overflow-x: hidden;
 }
 .voice-row {
   display: flex;
@@ -63,6 +60,32 @@
   gap: 6px;
   flex: none;
 }
+.voice-sample-faces {
+  display: grid;
+}
+.voice-sample-face {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  visibility: hidden;
+}
+.voice-sample:not([data-state="preparing"], [data-state="playing"]) .voice-sample-face[data-face=""],
+.voice-sample[data-state="preparing"] .voice-sample-face[data-face="preparing"],
+.voice-sample[data-state="playing"] .voice-sample-face[data-face="playing"] {
+  visibility: visible;
+}
+.voice-sample[data-state="preparing"],
+.voice-sample[data-state="playing"] {
+  color: var(--teal);
+}
+.voice-sample-message-slot {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.voice-language > .voice-sample-message {
+  margin-bottom: 10px;
+}
 .voice-controls .voice-use[aria-pressed="true"] {
   border-style: solid;
   border-color: var(--teal);
@@ -71,6 +94,8 @@
   opacity: 1;
 }
 .voices-summary-card {
+  grid-column: 2;
+  grid-row: 1;
   min-width: 0;
   position: sticky;
   top: 0;
@@ -88,6 +113,11 @@
 @container view-content (max-width: 720px) {
   .voices-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .voice-languages,
+  .voices-summary-card {
+    grid-column: auto;
+    grid-row: auto;
   }
 }
 /* A tall pinned card cannot show its lower rows in a shallow pane. */

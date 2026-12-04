@@ -489,7 +489,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             Click("nav-outgoing"), NoHorizontalOverflow(),
             Click("nav-incoming"), NoHorizontalOverflow(),
             Click("nav-hotkeys"), NoHorizontalOverflow(), Reveal("mode-sounds-switch"), WithinViewport("mode-sounds-switch"),
-            Click("nav-voices"), NoHorizontalOverflow(), ScrollableContainerBounded("#voices-view .voice-list", 230),
+            Click("nav-voices"), NoHorizontalOverflow(), PaneScrollsAsOne("voices-view"),
             Click("nav-general"), NoHorizontalOverflow(), Reveal("export-settings"), WithinViewport("export-settings"),
             // Import confirmation modal
             .. importReplies,

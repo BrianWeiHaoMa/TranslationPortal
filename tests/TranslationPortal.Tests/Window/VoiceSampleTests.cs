@@ -202,6 +202,25 @@ public sealed class VoiceSampleTests
         Assert.Null(Voices(app)["setback"]);
     }
 
+    [Fact]
+    public void A_sample_in_progress_names_the_engine_of_its_voice_after_another_engine_takes_effect()
+    {
+        using var app = NewApp();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        Assert.True(Accepted(Sample(app, "local", "en", "en-voice-2", id: 1)));
+        Assert.Equal("local", (string?)Voices(app)["sample"]!["engine"]);
+
+        app.PageChoosesEngine(EngineName.Gemini, id: 2);
+        WaitForVoices(app, voices => (string?)voices["engine"] == "gemini");
+
+        // The page lists Gemini's voices now; the sample still names the local engine, so no Gemini row takes its state.
+        var sample = Voices(app)["sample"]!;
+        Assert.Equal(("local", "en", "en-voice-2"), ((string?)sample["engine"], (string?)sample["language"], (string?)sample["voice"]));
+    }
+
     [Theory]
     [InlineData("local", "en", "ja-voice-1")]
     [InlineData("local", "en", "a-voice-nobody-offers")]

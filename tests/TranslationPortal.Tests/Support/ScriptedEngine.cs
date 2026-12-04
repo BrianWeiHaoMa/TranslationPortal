@@ -70,6 +70,9 @@ public class ScriptedEngine(EngineName name) : IEngine
     /// <summary>How many synthetic voices to offer per language.</summary>
     public int VoiceCount { get; init; } = 2;
 
+    /// <summary>How many synthetic voices to offer for a language, where it differs from <see cref="VoiceCount"/>.</summary>
+    public IReadOnlyDictionary<Language, int> VoiceCounts { get; init; } = new Dictionary<Language, int>();
+
     public bool PreparesAutomatically
     {
         get
@@ -117,7 +120,7 @@ public class ScriptedEngine(EngineName name) : IEngine
         ReadinessChanged?.Invoke();
     }
 
-    public IReadOnlyList<string> Voices(Language language) => [.. Enumerable.Range(1, VoiceCount).Select(n => VoiceName(language, n))];
+    public IReadOnlyList<string> Voices(Language language) => [.. Enumerable.Range(1, VoiceCounts.GetValueOrDefault(language, VoiceCount)).Select(n => VoiceName(language, n))];
 
     public string DefaultVoice(Language language) => VoiceName(language, 1);
 

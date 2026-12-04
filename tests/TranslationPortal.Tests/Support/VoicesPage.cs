@@ -1,4 +1,6 @@
+using System.Net;
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using TranslationPortal.Engines;
 
 namespace TranslationPortal.Tests.Support;
@@ -40,6 +42,23 @@ internal static class VoicesPage
     public static string SetbackWords(AppRig app) => Voices(app)["setback"] is JsonObject setback
         ? string.Join(" ", setback["items"]!.AsArray().SelectMany(item => new[] { (string?)item!["says"], (string?)item["remedy"] }))
         : "";
+
+    /// <summary>The sample state a page shows on the Sample control with <paramref name="id"/> (empty at rest), and its accessible name.</summary>
+    public static (string State, string Name) SampleState(PageRun page, string id)
+    {
+        var tag = Regex.Match(page.Dom, $@"<button[^>]*\bid=""{Regex.Escape(id)}""[^>]*>");
+        Assert.True(tag.Success, $"No Sample control #{id}.");
+        return (Attribute(tag.Value, "data-state"), Attribute(tag.Value, "aria-label"));
+    }
+
+    /// <summary>The ids of the Sample controls showing a sample in progress.</summary>
+    public static List<string> SampledControls(PageRun page) =>
+        [.. Regex.Matches(page.Dom, "<button[^>]*>").Select(tag => tag.Value)
+            .Where(tag => tag.Contains("voice-sample", StringComparison.Ordinal) && Attribute(tag, "data-state").Length > 0)
+            .Select(tag => Attribute(tag, "id"))];
+
+    private static string Attribute(string tag, string name) =>
+        WebUtility.HtmlDecode(Regex.Match(tag, $@"\s{name}=""([^""]*)""").Groups[1].Value);
 
     private static JsonObject Language(JsonObject voices, Language language) =>
         voices["languages"]!.AsArray().Single(entry => (string?)entry!["language"] == language.Name())!.AsObject();

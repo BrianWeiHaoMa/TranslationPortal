@@ -16,8 +16,11 @@ internal sealed record LanguageVoices(Language Language, ImmutableArray<string> 
     public override int GetHashCode() => HashCode.Combine(Language, InUse, Default, Voices.Length);
 }
 
-/// <summary>A sample being synthesized (<see cref="Playing"/> false) or played on the headphones.</summary>
-internal sealed record VoiceSampleView(Language Language, string Voice, bool Playing);
+/// <summary>
+/// A sample of a voice of <see cref="Engine"/> being synthesized (<see cref="Playing"/> false) or played on the headphones.
+/// It can outlive a change of the engine whose voices the view lists, so the engine tells its own voice from a namesake.
+/// </summary>
+internal sealed record VoiceSampleView(EngineName Engine, Language Language, string Voice, bool Playing);
 
 /// <summary>
 /// A sample of a voice of <see cref="Engine"/> that could not play: refused or ended for what it <see cref="Lacked"/>, or
@@ -86,7 +89,7 @@ public sealed partial class DirectionsPart
         return new VoicesView(
             effectiveEngine,
             languages,
-            sample is { } current ? new VoiceSampleView(current.Language, current.Voice, current.ClipId is not null) : null,
+            sample is { } current ? new VoiceSampleView(current.Engine.Name, current.Language, current.Voice, current.ClipId is not null) : null,
             shownSetback)
         {
             SampleLacks = sampleSetback is { } last ? VoiceSampleLacks(engines.GetValueOrDefault(last.Engine), last.LostOutput) : OutgoingLacks.None,

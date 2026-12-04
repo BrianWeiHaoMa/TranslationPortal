@@ -57,6 +57,12 @@ public static class HeadlessPageInspection
         new("scrollable-bounded", JsonSerializer.Serialize(new object[] { selector, maxClientHeight }));
 
     /// <summary>
+    /// Asserts that inside the panel with <paramref name="paneId"/> nothing scrolls vertically but the panel's own
+    /// <c>.page</c>: no other element is a scroll container that overflows vertically.
+    /// </summary>
+    public static PageStep PaneScrollsAsOne(string paneId) => new("pane-scrolls-as-one", paneId);
+
+    /// <summary>
     /// Replaces the page's <c>setTimeout</c> and <c>clearTimeout</c> with a clock that moves only when a check advances it,
     /// since every step shares one script turn and a page timer never fires by itself in a check.
     /// </summary>
@@ -275,6 +281,15 @@ public static class HeadlessPageInspection
               throw new Error('Install the page timers before advancing them');
             }
             window.standInAdvanceTimers(Number(value));
+          } else if (kind === 'pane-scrolls-as-one') {
+            const pane = document.getElementById(value);
+            const own = pane.querySelector(':scope > .page');
+            const scrolling = [pane, ...pane.querySelectorAll('*')].filter((element) =>
+              ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + 1);
+            const others = scrolling.filter((element) => element !== own);
+            if (others.length > 0) {
+              throw new Error('#' + value + ' scrolls inside ' + others.map((element) => element.id || element.className).join(', '));
+            }
           } else if (kind === 'scrollable-bounded') {
             const [selector, maxHeight] = JSON.parse(value);
             const containers = Array.from(document.querySelectorAll(selector)).filter(isRenderedVisible);
