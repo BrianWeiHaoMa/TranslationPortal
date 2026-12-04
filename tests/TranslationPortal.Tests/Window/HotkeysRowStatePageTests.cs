@@ -145,10 +145,17 @@ public sealed class HotkeysRowStatePageTests
         var beforeAgain = app.Sent.Count;
         Assert.True(Assign(app, "off", id: 2));
         PressForAssignment(app, KeyboardKey.F9);
-        PageStep[] dismissed = [.. sinceReload, Click(OpenHotkeys), PointerClick("#off-hotkey-refusal .message-close"), Deliver(held)];
-        Assert.True(Run(dismissed).IsHidden("off-hotkey-refusal"));
+        PageStep[] clickedClose = [.. sinceReload, Click(OpenHotkeys), PointerClick("#off-hotkey-refusal .message-close")];
+        var closed = Run(clickedClose);
+        Assert.True(closed.IsHidden("off-hotkey-refusal"));
+        Assert.DoesNotContain("is-error", Tag(closed.Dom, "off-hotkey-box"), StringComparison.Ordinal);
+        PageStep[] dismissed = [.. clickedClose, Deliver(held)];
+        var dismissedRun = Run(dismissed);
+        Assert.True(dismissedRun.IsHidden("off-hotkey-refusal"));
+        Assert.DoesNotContain("is-error", Tag(dismissedRun.Dom, "off-hotkey-box"), StringComparison.Ordinal);
         var again = Run([.. dismissed, .. app.Sent.Skip(beforeAgain).Select(Deliver)]);
         Assert.False(again.IsHidden("off-hotkey-refusal"));
+        Assert.Contains("is-error", Tag(again.Dom, "off-hotkey-box"), StringComparison.Ordinal);
         Assert.Equal(Conflict, again.TextOf("off-hotkey-refusal-text"));
     }
 

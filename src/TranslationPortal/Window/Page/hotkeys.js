@@ -7,10 +7,17 @@ function makeHotkeysView(postIntent) {
   const view = document.getElementById('hotkeys-view');
   const assignButtons = Array.from(view.querySelectorAll('[data-hotkey]'));
   // Each row's refusal keeps the page-local dismissal, renewed by each new refusal the host or an answer gives.
-  const rowRefusals = new Map(assignButtons.map((button) => [
-    button.dataset.hotkey,
-    makeFeedback(button.dataset.hotkey + '-hotkey-refusal', 'the refusal of the ' + button.dataset.hotkey + ' hotkey', { focusReturn: () => button }),
-  ]));
+  const rowRefusals = new Map(assignButtons.map((button) => {
+    const hotkey = button.dataset.hotkey;
+    const box = document.getElementById(hotkey + '-hotkey-box');
+    return [
+      hotkey,
+      makeFeedback(hotkey + '-hotkey-refusal', 'the refusal of the ' + hotkey + ' hotkey', {
+        focusReturn: () => button,
+        onDismiss: () => box.classList.remove('is-error'),
+      }),
+    ];
+  }));
   const silenced = document.getElementById('mode-sounds-silenced');
   const soundsSwitch = document.getElementById('mode-sounds-switch');
   let state = null;
@@ -74,7 +81,6 @@ function makeHotkeysView(postIntent) {
       button.disabled = !row || waiting !== null;
       button.setAttribute('aria-pressed', String(waiting === hotkey));
       box.classList.toggle('is-recording', waiting === hotkey);
-      box.classList.toggle('is-error', shown?.hotkey === hotkey);
       keepFocus(hotkey, waiting === hotkey);
       const status = document.getElementById(hotkey + '-hotkey-status');
       const prompt = waiting === hotkey ? 'Press a key or combination for ' + (row?.label ?? hotkey) + '.' : '';
@@ -83,6 +89,7 @@ function makeHotkeysView(postIntent) {
       }
       const mine = shown?.hotkey === hotkey ? shown : null;
       rowRefusals.get(hotkey)(mine?.text, { error: true, occurrence: mine?.occurrence });
+      box.classList.toggle('is-error', !document.getElementById(hotkey + '-hotkey-refusal').hidden);
       const clear = document.getElementById('clear-' + hotkey + '-hotkey');
       if (clear) {
         clear.hidden = !row || !row.clearable || row.words === null;
