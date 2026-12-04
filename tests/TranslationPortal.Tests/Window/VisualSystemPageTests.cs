@@ -75,7 +75,7 @@ public sealed class VisualSystemPageTests
         Assert.True((bool)app.PageAsks(103, "select-incoming-profile", new JsonObject { ["id"] = second.ProfileId })["accepted"]!);
         steps.AddRange(app.Sent.Skip(at).Select(Deliver));
         steps.AddRange(ObserveSwitches(checkedState: true));
-        steps.Add(Inspect(new { verify = true, compact = width == 800, theme = theme == ThemeChoice.Light ? "light" : "dark" }));
+        steps.Add(Inspect(new { verify = true, theme = theme == ThemeChoice.Light ? "light" : "dark" }));
 
         RunAtCssViewport(width, height, [.. steps], Contrast + ReadSwitches);
     }
@@ -280,14 +280,15 @@ public sealed class VisualSystemPageTests
         const switchErrors = [];
         const sizes = new Map();
         const positions = new Map();
-        function inspectPage({ id, checkedState, verify, compact, theme }) {
+        function inspectPage({ id, checkedState, verify, theme }) {
           if (verify) {
             if (document.documentElement.dataset.theme !== theme) switchErrors.push(`Expected ${theme} theme`);
             for (const [control, endpoints] of positions) {
               if (!(endpoints[1] > endpoints[0])) switchErrors.push(`#${control} thumb should move right when switched on`);
             }
             for (const [control, size] of sizes) {
-              const expected = compact && control === 'session-listening' ? '28 × 15' : '36 × 20';
+              // Session's switches keep their full size in both of the side cards' forms.
+              const expected = '36 × 20';
               if (size !== expected) {
                 switchErrors.push(`#${control} is ${size}; expected ${expected}`);
               }

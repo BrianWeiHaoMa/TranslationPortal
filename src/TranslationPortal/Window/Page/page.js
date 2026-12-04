@@ -137,6 +137,7 @@
 
   // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).
   function placeSessionMeter() {
+    window.tpSessionCards.fit();
     if (activeView === 'session-view' && side.scrollTop === 0 && getComputedStyle(viewContent).display === 'grid') {
       if (sessionMicReading.parentElement !== speakMeterSlot) {
         speakMeterSlot.append(sessionMicReading);
@@ -253,6 +254,7 @@
     } else {
       setbacks.removeAttribute('tabindex');
     }
+    window.tpSessionCards.fit();
   }
 
   function startHeadphoneTest() {
@@ -497,6 +499,7 @@
     } else if (message.type === 'microphone-level') {
       microphoneMeters.read(message);
     }
+    window.tpSessionCards.fit();
   });
 
   for (const button of modeButtons) {

@@ -73,16 +73,17 @@ public sealed class SettingsLayoutPageTests
         ], CardWidths);
     }
 
+    // From the smallest admitted window up, Session's switch has the full size in both forms of its side cards.
     [Theory]
-    [InlineData(800, 580, true)]
-    [InlineData(1280, 580, true)]
-    [InlineData(1280, 800, false)]
-    public void Only_the_Session_switch_uses_the_compact_size(int width, int height, bool compact)
+    [InlineData(800, 580)]
+    [InlineData(1280, 580)]
+    [InlineData(1280, 800)]
+    public void Session_and_Settings_switches_keep_their_full_size(int width, int height)
     {
         using var app = new AppRig();
         app.PageLoaded();
         RunAtCssViewport(width, height, [
-            .. app.Sent.Select(Deliver), Click("nav-session"), Inspect(new { id = "session-listening", compact }),
+            .. app.Sent.Select(Deliver), Click("nav-session"), Inspect(new { id = "session-listening", compact = false }),
             Click("nav-incoming"), Inspect(new { id = "listening", compact = false }),
             Click("nav-hotkeys"), Inspect(new { id = "mode-sounds-switch", compact = false }),
         ], SwitchSizes);

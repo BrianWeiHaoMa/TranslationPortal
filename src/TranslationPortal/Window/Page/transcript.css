@@ -139,7 +139,7 @@
 #incoming-summary-call-app[aria-expanded] { text-decoration: underline dotted; cursor: pointer; }
 #incoming-summary-call-app:focus-visible { outline: 2px solid var(--teal); }
 #incoming-summary-call-app[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
-.side-card.in .speak:has([aria-expanded="true"]) { block-size: auto; }
+.side:not(.is-measuring) .side-card.in .speak:has([aria-expanded="true"]) { block-size: auto; }
 #incoming-summary-status > span { display: block; }
 .speak.is-live { border-color: var(--teal-line); background: var(--teal-soft); }
 .speak.is-live .icon { color: var(--teal); }
@@ -186,6 +186,43 @@
 .recent-row h2 { margin: 0 auto 0 0; }
 #recent-conversation-count { white-space: nowrap; color: var(--text-2); font-size: var(--type-sm); font-variant-numeric: tabular-nums; }
 .side-card .note { margin-top: 8px; padding: 6px 10px; font-size: var(--type-sm); }
+
+/* Compact form, which session-card-form.js chooses where the column lacks room for the full form. Every text and
+   control keeps its full size: the cards tighten their spacing and leave out the hotkey reminders (Settings shows
+   them), Incoming's headphones sit beside its heading, and a missing microphone shows on the Outgoing status box's
+   first line, which says Off whenever the microphone is missing (G21). Below 800 x 580 the shrinking rules apply. */
+@media (width >= 800px) and (height >= 580px) {
+  .side.is-compact { gap: 6px; }
+  .side.is-compact .side-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; }
+  .side.is-compact .side-card > * { grid-column: 1 / -1; }
+  .side.is-compact .side-card h2 { margin-bottom: 4px; }
+  .side.is-compact .speak { grid-row: 2; margin-bottom: 4px; padding: 6px 8px; gap: 8px; }
+  /* Without its icon a status line has the box's width, so Incoming's three lines need no fourth line's room. */
+  .side.is-compact .speak > .icon { display: none; }
+  .side.is-compact .side-card.in .speak { block-size: 72px; }
+  .side.is-compact .ctl { gap: 6px; }
+  .side.is-compact .ctl .name { flex: none; white-space: nowrap; }
+  .side.is-compact .ctl .end { flex: 1 1 auto; justify-content: flex-end; gap: 6px; min-width: 0; }
+  /* A slider's travel alone yields to a narrow column; its thumb, track and read-out keep their full size. */
+  .side.is-compact .mini-range { flex: 0 1 84px; min-width: 0; }
+  .side.is-compact .keys-line { display: none; }
+  .side.is-compact .side-foot { margin: 0; }
+  .side.is-compact .side-foot .says { display: flex; }
+  .side.is-compact .device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .side.is-compact .device-state { flex: none; }
+  .side.is-compact .device-separator { flex: none; white-space: pre; }
+  .side.is-compact .side-card.in h2 { grid-area: 1 / 1; }
+  .side.is-compact .side-card.in .side-foot { grid-area: 1 / 2; justify-content: flex-end; margin-bottom: 4px; min-width: 0; max-width: 100%; }
+  .side.is-compact .side-card.in { grid-template-columns: max-content minmax(0, 1fr); }
+  .side.is-compact .side-card.out .side-foot { grid-area: 2 / 2; align-self: start; margin: 7px 9px 0 0; z-index: 1; }
+  .side.is-compact .side-card.out .side-foot:not(.is-missing) { display: none; }
+  .side.is-compact .side-card.out :is(.device-name, .device-separator) { display: none; }
+  .side.is-compact .side-card.out .device-state::first-letter { text-transform: uppercase; }
+  .side.is-compact .side-card:has(> .recent-row) { padding-inline: 6px; }
+  .side.is-compact .recent-row { gap: 4px; }
+  .side.is-compact .recent-row h2 { letter-spacing: 0; text-transform: none; white-space: nowrap; }
+  .side.is-compact .recent-row .btn-small { padding-inline: 4px; }
+}
 
 /* Non-Session live transcript dock compact overrides */
 .live-transcript-dock > .transcript-pane { flex: 1; }
@@ -251,6 +288,11 @@
   .transcript-empty .big { font-size: var(--type-md); margin-bottom: 2px; }
   .transcript-empty .actions { margin-top: 6px; }
   .transcript-empty .actions .btn { height: 26px; padding: 0 11px; font-size: var(--type-sm); }
+}
+
+/* Only a monitor-clamped client below the smallest admitted window shrinks the side cards; from 800 x 580 up
+   session-card-form.js chooses the full or compact form, both at full size. */
+@media (width < 800px), (height < 580px) {
   .side { gap: 4px; }
   .side-card { padding: 4px 8px; }
   .side-card h2 { margin-bottom: 2px; font-size: var(--type-xs); }

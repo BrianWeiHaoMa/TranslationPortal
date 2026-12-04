@@ -447,7 +447,8 @@ public sealed class SessionSideCardsPageTests
 
     private const string StatusInspection = """
         const side = document.querySelector('.side');
-        let baseline;
+        const baselines = {};
+        let liveForm;
         let captureMeterPosition;
 
         function inspectPage({ state, capturing = false, sticky = false }) {
@@ -464,15 +465,24 @@ public sealed class SessionSideCardsPageTests
           const positions = cards.map(box => {
             const card = box.closest('.side-card');
             const origin = card.getBoundingClientRect();
-            const rows = [box, ...card.querySelectorAll('.ctl, .ctl input, .ctl button, .keys-line:not([hidden]), .side-foot')];
+            // The compact form leaves out the microphone's name, and shows the microphone only while it is missing.
+            const foot = side.classList.contains('is-compact') && card.matches('.out') ? '' : ', .side-foot';
+            const reminders = [...card.querySelectorAll('.keys-line:not([hidden])')].filter(line => line.getClientRects().length > 0);
+            const rows = [box, ...card.querySelectorAll('.ctl, .ctl input, .ctl button' + foot), ...reminders];
             return rows.map(row => {
               const bounds = row.getBoundingClientRect();
               return [bounds.x - origin.x, bounds.y - origin.y, bounds.width, bounds.height];
             });
           });
-          baseline ??= positions;
-          if (JSON.stringify(positions) !== JSON.stringify(baseline)) {
-            throw new Error(`${state}: card-relative position or size shifted from ${JSON.stringify(baseline)} to ${JSON.stringify(positions)}`);
+          // The notice the missing prerequisites raise above the view may change the form; no later state change may.
+          const form = side.classList.contains('is-compact') ? 'compact' : 'full';
+          if (state !== 'prerequisites missing') {
+            liveForm ??= form;
+            if (form !== liveForm) throw new Error(`${state}: the side cards changed from the ${liveForm} form to the ${form} form`);
+          }
+          baselines[form] ??= positions;
+          if (JSON.stringify(positions) !== JSON.stringify(baselines[form])) {
+            throw new Error(`${state}: card-relative position or size shifted from ${JSON.stringify(baselines[form])} to ${JSON.stringify(positions)}`);
           }
 
           checkMeter(state, meter, document.getElementById('session-speak-meter'), capturing);

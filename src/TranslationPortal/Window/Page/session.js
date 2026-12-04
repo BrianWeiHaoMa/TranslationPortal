@@ -127,6 +127,17 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     }
   }
 
+  // A device's name and its state are separate parts, so the compact form can cut the name and keep the state (G21).
+  function renderDevice(foot, says, name, missing, unchosenWords) {
+    const part = (className, text) => Object.assign(document.createElement('span'), { className, textContent: text });
+    says.replaceChildren(...(name === null
+      ? [part('device-state', unchosenWords)]
+      : [part('device-name', name), ...(missing ? [part('device-separator', ' · '), part('device-state', 'not connected')] : [])]));
+    says.title = says.textContent;
+    says.className = 'says' + (missing ? ' is-missing' : '');
+    foot.classList.toggle('is-missing', missing);
+  }
+
   function buildKeyChip(words, label) {
     const wrap = document.createElement('span');
     const kbd = document.createElement('span');
@@ -319,11 +330,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
 
     const hp = view.headphones;
     const hpMissing = hp.name !== null && !hp.present;
-    headphonesName.textContent = hp.name === null
-      ? 'No headphones chosen'
-      : hp.name + (hpMissing ? ' · not connected' : '');
-    headphonesName.className = 'says' + (hpMissing ? ' is-missing' : '');
-    headphonesFoot.classList.toggle('is-missing', hpMissing);
+    renderDevice(headphonesFoot, headphonesName, hp.name, hpMissing, 'No headphones chosen');
   }
 
   // Confirmed-setting bindings: never leave an unsaved value shown before SettingsStore confirms via view (State: Settings).
@@ -424,9 +431,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
 
       const microphone = view.microphone.name;
       const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
-      micName.textContent = microphone === null ? 'No microphone is chosen.' : microphone + (microphoneMissing ? ' · not connected' : '');
-      micName.className = 'says' + (microphoneMissing ? ' is-missing' : '');
-      micFoot.classList.toggle('is-missing', microphoneMissing);
+      renderDevice(micFoot, micName, microphone, microphoneMissing, 'No microphone is chosen.');
 
       renderIncomingCard(view);
 
