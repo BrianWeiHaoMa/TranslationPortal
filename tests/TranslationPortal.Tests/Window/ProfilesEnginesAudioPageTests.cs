@@ -35,6 +35,7 @@ public sealed class ProfilesEnginesAudioPageTests
             FullViewWidth("audio-devices-view"),
             IconRendered("#audio-devices-view .icon"),
             Reveal("copy-virtual-mic-name"),
+            InstallPageTimers(),
             Click("copy-virtual-mic-name"),
         ]);
         Assert.Equal("Installed", copied.TextOf("audio-virtual-mic-state"));
@@ -50,7 +51,7 @@ public sealed class ProfilesEnginesAudioPageTests
             Click("copy-virtual-mic-name"),
         ]);
         Assert.Empty(refused.Clipboard);
-        Assert.Equal("Nothing was copied.", refused.TextOf("copy-virtual-mic-feedback"));
+        Assert.Equal("Nothing was copied. Windows did not let TranslationPortal use the clipboard.", refused.TextOf("copy-virtual-mic-feedback"));
         Assert.Contains("is-error", refused.Dom.Split("id=\"copy-virtual-mic-feedback\"")[0].Split('<')[^1], StringComparison.Ordinal);
 
         using var missingRig = new AppRig(withCable: false);
