@@ -134,7 +134,8 @@ public sealed class TranscriptCopyPageTests
         var page = Run(Deliver(WindowMessages.Entry(Kinds[0].Entry)), RefuseClipboard(), Click("entry-1-copy"));
 
         Assert.Empty(page.Clipboard);
-        Assert.Contains(">Nothing was copied.<", page.TextOf("entry-1-copy"), StringComparison.Ordinal);
+        // An entry's Copy is an icon: its accessible name and title say the result, and its icon changes (is-error).
+        Assert.Contains("aria-label=\"Copy this entry. Nothing was copied. Windows did not let TranslationPortal use the clipboard.\"", page.Dom, StringComparison.Ordinal);
         Assert.Contains("entry-copy is-error", page.Dom, StringComparison.Ordinal);
     }
 
@@ -272,15 +273,33 @@ public sealed class TranscriptCopyPageTests
     // How long a copy's result shows on its button before the button says Copy again.
     private const int CopiedShows = 1500;
 
-    // The copy button's label at this step of the run, not as the final page has it once its timer may have ended.
-    private const string InspectLabel = """
-        function inspectPage({ id, label }) {
-          const said = document.getElementById(id).innerText.trim();
-          if (said !== label) throw new Error('#' + id + ' says "' + said + '", expected "' + label + '"');
+    // What a copy button says: the transcript's Copy in its label; an entry's Copy, an icon, in its accessible name, whose
+    // result also changes its icon (is-copied, is-error).
+    private const string SaidByCopy = """
+        function said(button) {
+          if (button.querySelector('span')) return button.innerText.trim();
+          const name = button.getAttribute('aria-label');
+          const action = button.dataset.copyAction;
+          if (name === action) {
+            if (button.matches('.is-copied, .is-error')) throw new Error(button.id + ' kept its result icon');
+            return 'Copy';
+          }
+          const words = name.slice(action.length + 2);
+          const result = words.startsWith('Nothing was copied.') ? 'Nothing was copied.' : words;
+          if (!button.classList.contains(result === 'Copied' ? 'is-copied' : 'is-error')) throw new Error(button.id + ' icon does not show ' + result);
+          return result;
         }
         """;
 
-    private const string InspectCopy = """
+    // The copy button's label at this step of the run, not as the final page has it once its timer may have ended.
+    private const string InspectLabel = SaidByCopy + """
+        function inspectPage({ id, label }) {
+          const words = said(document.getElementById(id));
+          if (words !== label) throw new Error('#' + id + ' says "' + words + '", expected "' + label + '"');
+        }
+        """;
+
+    private const string InspectCopy = SaidByCopy + """
         let pending;
         let before;
         const timers = [];
@@ -313,12 +332,12 @@ public sealed class TranscriptCopyPageTests
           }
           if (feedback) {
             const buttons = [document.getElementById(entryCopy), document.getElementById('copy-transcript')];
-            if (buttons.some(b => b.innerText.trim() !== feedback)) {
+            if (buttons.some(b => said(b) !== feedback)) {
               throw new Error('A later revision erased the clipboard result');
             }
             if (resetSuccess) {
               timers.forEach(callback => callback());
-              if (buttons.some(b => b.innerText.trim() !== 'Copy')) throw new Error('Copy action label did not return');
+              if (buttons.some(b => said(b) !== 'Copy')) throw new Error('Copy action label did not return');
             }
             return;
           }
@@ -333,8 +352,8 @@ public sealed class TranscriptCopyPageTests
           }
           pending(refuse);
           pending = null;
-          if (target.innerText.trim() !== result || document.activeElement !== target) {
-            throw new Error('Expected focused ' + button + ' to say ' + result + ', found ' + target.innerText);
+          if (said(target) !== result || document.activeElement !== target) {
+            throw new Error('Expected focused ' + button + ' to say ' + result + ', found ' + said(target));
           }
           if (!target.getAttribute('aria-label').includes(result) || (refuse && !target.title.includes('clipboard'))) {
             throw new Error(button + ' lacks accessible feedback');

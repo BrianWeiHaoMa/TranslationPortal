@@ -52,28 +52,47 @@
 .transcript { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
 .transcript > .entry:first-child { margin-top: auto; }
 
-/* Keep the text column steady through changes to outcomes, delays, and copy results. */
-.entry { display: grid; grid-template-columns: 88px minmax(0, 1fr) 9.5rem; gap: 12px; padding: 11px 16px 11px 18px; border-top: 1px solid var(--border); flex: 0 0 auto; }
+/* An entry's outcome or stage, its delay and its Copy icon share one line of fixed height, and the texts keep their
+   edges through every revision. Narrow form (the dock, a narrow pane, a small window): that line is the direction's,
+   above the texts, which span the row. Wide form (below): three columns, the line in a fixed column wide enough for
+   the widest outcome, delay and icon together. */
+.entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; padding: 9px 12px 9px 14px; border-top: 1px solid var(--border); flex: 0 0 auto; }
+.entry-dir { grid-area: 1 / 1; }
+.entry-meta { grid-area: 1 / 2; }
+.entry-texts { grid-area: 2 / 1 / 3 / 3; }
+@media (width > 960px) and (height > 620px) {
+  @container transcript-pane (width >= 35rem) {
+    .view-content > .transcript-pane .entry { grid-template-columns: 88px minmax(0, 1fr) 13.5rem; gap: 12px; padding: 11px 16px 11px 18px; }
+    .view-content > .transcript-pane .entry-dir { flex-direction: column; align-items: flex-start; }
+    .view-content > .transcript-pane .entry-texts { grid-area: 1 / 2; }
+    .view-content > .transcript-pane .entry-meta { grid-area: 1 / 3; }
+  }
+}
 .entry:first-child { border-top: 0; }
 .entry.out { box-shadow: inset 3px 0 0 var(--teal-fill); }
 .entry.in { box-shadow: inset 3px 0 0 var(--violet-fill); }
 .entry.out.is-active { background: linear-gradient(90deg, var(--teal-soft), transparent 75%); }
 .entry.in.is-active { background: linear-gradient(90deg, var(--violet-soft), transparent 75%); }
 
-.entry-dir { display: flex; align-items: center; gap: 6px; height: 22px; font-size: var(--type-sm); font-weight: 600; white-space: nowrap; }
+/* In a dock too narrow for the direction and a test's mark side by side, the mark goes under it rather than overflow. */
+.entry-dir { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+.entry-dir-words { display: flex; align-items: center; gap: 6px; height: 22px; font-size: var(--type-sm); font-weight: 600; white-space: nowrap; }
 .entry-dir .icon { --icon-size: var(--icon-sm); }
 .entry.out .entry-dir { color: var(--teal); }
 .entry.in .entry-dir { color: var(--violet); }
 
-.entry-texts { display: flex; flex-direction: column; gap: 4px; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
-.line.recognized { color: var(--text-2); font-size: var(--type-base); }
+/* At least one recognized line high, so an entry that ends with no text (discarded while captured) keeps its height. */
+.entry-texts { display: flex; flex-direction: column; gap: 4px; min-width: 0; min-height: calc(var(--type-base) * 1.45); overflow-wrap: anywhere; white-space: pre-wrap; }
+.line.recognized, .entry-placeholder { color: var(--text-2); font-size: var(--type-base); }
 .line.translated { color: var(--text); font-size: var(--type-lg); font-weight: 500; }
+/* Set as the recognized line it stands in for, so the row keeps its height when the text arrives, but quieter. */
+.entry-placeholder { color: var(--text-3); }
 .cause-name { margin-top: 4px; font-size: var(--type-sm); font-weight: 600; color: var(--red); }
 .cause-row { display: flex; align-items: flex-start; gap: 6px; font-size: var(--type-md); color: var(--red); }
 .cause-row .icon { --icon-size: var(--icon-sm); margin-top: 3px; }
 
 /* Outcomes: quiet voiced/heard text; pills for exceptions and live stages. */
-.entry-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; min-width: 100px; white-space: nowrap; }
+.entry-meta { display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 22px; min-width: 0; white-space: nowrap; }
 .outcome, .test-marker { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--type-sm); font-weight: 700; white-space: nowrap; }
 .outcome .icon { --icon-size: var(--icon-sm); }
 .outcome.voiced { padding: 0; background: transparent; color: var(--text-2); font-weight: 600; }
@@ -87,8 +106,11 @@
 
 .delay { display: inline-flex; align-items: center; gap: 5px; font-size: var(--type-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .delay .icon { --icon-size: var(--icon-sm); }
-.entry-copy { height: 22px; padding: 0 7px; font-size: var(--type-xs); gap: 5px; border-color: var(--edge); background: var(--surface); }
+.entry-copy { flex: none; width: 24px; height: 22px; padding: 0; border-color: var(--edge); background: var(--surface); }
 .entry-copy .icon { --icon-size: var(--icon-sm); }
+/* A copy's result shows in place of the icon; the button's title and accessible name say it in words. */
+.entry-copy.is-copied .icon { --i: var(--ic-check); color: var(--green); }
+.entry-copy.is-error .icon { --i: var(--ic-alert); color: var(--red); }
 
 /* Mid-call side cards */
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
@@ -169,12 +191,12 @@
 .live-transcript-dock .pane-head h1 { font-size: var(--type-md); }
 .live-transcript-dock .pane-head .btn { height: 22px; padding: 0 7px; font-size: var(--type-xs); }
 .live-transcript-dock .pane-head .muted { display: none; }
-.live-transcript-dock .entry { grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 5px 8px; }
-.live-transcript-dock .entry-dir { height: 18px; font-size: var(--type-xs); }
-.live-transcript-dock .entry-texts { gap: 2px; }
-.live-transcript-dock .line.recognized { font-size: var(--type-sm); line-height: 1.3; }
+.live-transcript-dock .entry { gap: 2px 6px; padding: 5px 8px; }
+.live-transcript-dock .entry-dir-words { height: 18px; font-size: var(--type-xs); }
+.live-transcript-dock .test-marker { height: 18px; }
+.live-transcript-dock .entry-texts { gap: 2px; min-height: calc(var(--type-sm) * 1.3); }
+.live-transcript-dock :is(.line.recognized, .entry-placeholder) { font-size: var(--type-sm); line-height: 1.3; }
 .live-transcript-dock .line.translated { font-size: var(--type-sm); line-height: 1.3; }
-.live-transcript-dock .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
 
 @container workspace (height < 250px) {
   .transcript-pane .pane-head { gap: 2px 4px; padding: 2px; }
@@ -204,16 +226,19 @@
 
 /* Size entries and the header to the reading pane, which also depends on the rail and side cards. */
 @container transcript-pane (width < 35rem) {
-  .entry { grid-template-columns: minmax(0, 1fr); }
-  .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
   .pane-head .muted { display: none; }
   .pane-head #start-headphone-test { padding-inline: 6px; }
 }
+/* Too narrow for the direction (with a test's mark) beside the widest outcome line: the line takes its own row. */
+@container transcript-pane (width < 23rem) {
+  .entry-meta { grid-area: 2 / 1 / 3 / 3; }
+  .entry-texts { grid-area: 3 / 1 / 4 / 3; }
+}
 @container transcript-pane (width < 13rem) {
   /* A wrapped outcome leaves the full height of a short dock available for translated text. */
+  .entry-meta { flex-wrap: wrap; height: auto; gap: 2px 6px; }
   .entry-meta .outcome, .entry-meta .delay { max-width: 100%; height: auto; white-space: normal; }
   .entry-meta .outcome { min-height: 22px; }
-  .entry-copy { max-width: 100%; }
 }
 
 @media (max-width: 960px), (max-height: 620px) {
@@ -224,8 +249,6 @@
   .transcript-empty .big { font-size: var(--type-md); margin-bottom: 2px; }
   .transcript-empty .actions { margin-top: 6px; }
   .transcript-empty .actions .btn { height: 26px; padding: 0 11px; font-size: var(--type-sm); }
-  .entry { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 9px 12px 9px 14px; }
-  .entry-meta { flex-direction: row; flex-wrap: wrap; align-items: center; min-width: 0; }
   .side { gap: 4px; }
   .side-card { padding: 4px 8px; }
   .side-card h2 { margin-bottom: 2px; font-size: var(--type-xs); }

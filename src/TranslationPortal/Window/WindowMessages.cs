@@ -214,7 +214,8 @@ public static class WindowMessages
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
-    /// outcome once it has one, a failure's cause and sentence, and the delay in milliseconds once voicing starts.
+    /// outcome once it has one, a failure's cause and sentence, the delay in milliseconds once voicing starts, and the
+    /// language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>).
     /// </summary>
     public static string Entry(TranscriptEntry entry)
     {
@@ -237,6 +238,8 @@ public static class WindowMessages
                 }
                 : null,
             ["delayMilliseconds"] = entry.Delay is { } delay ? (long)Math.Round(delay.TotalMilliseconds) : null,
+            ["recognizedLanguage"] = entry.RecognizedLanguage?.Name(),
+            ["translatedLanguage"] = entry.TranslatedLanguage?.Name(),
         };
         return message.ToJsonString();
     }

@@ -54,7 +54,7 @@ internal sealed class OutgoingUtterances(
 
     private OutgoingUtterance Open(Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
     {
-        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest).Number, begun, stamp, isTest, detected);
+        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage).Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
         return utterance;
     }

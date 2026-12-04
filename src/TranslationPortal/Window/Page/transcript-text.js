@@ -11,6 +11,9 @@ const transcriptOutcomeWords = {
   'failed': 'Failed',
 };
 
+// The mark a headphone test's entry carries (G29).
+const transcriptTestWords = 'Test';
+
 function transcriptDirectionWords(entry) {
   return entry.direction === 'outgoing' ? 'Outgoing' : 'Incoming';
 }
@@ -28,6 +31,11 @@ function transcriptProgressWords(entry) {
   return entry.recognized !== null ? 'Translating' : 'Recognizing';
 }
 
+// Shown where the texts will be while an utterance has neither text nor outcome; never copied, since it is not a text.
+function transcriptPlaceholderWords(entry) {
+  return entry.recognized === null && entry.translated === null && !entry.outcome ? 'Recognizing…' : null;
+}
+
 function transcriptCauseName(failure) {
   return failure.cause.charAt(0).toUpperCase() + failure.cause.slice(1);
 }
@@ -37,7 +45,7 @@ function transcriptDelayWords(entry) {
 }
 
 function transcriptEntryText(entry) {
-  const lines = [transcriptDirectionWords(entry) + (entry.isTest ? ' · Test' : '')];
+  const lines = [transcriptDirectionWords(entry) + (entry.isTest ? ' · ' + transcriptTestWords : '')];
   if (entry.recognized !== null) {
     lines.push('Recognized: ' + entry.recognized);
   }

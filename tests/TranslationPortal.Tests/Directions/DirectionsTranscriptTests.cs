@@ -21,7 +21,8 @@ public sealed class DirectionsTranscriptTests
         rig.Switch(OutgoingMode.Translating);
 
         rig.Press(HotkeyAction.PushToTalk);
-        Assert.Equal(new TranscriptEntry(1, 1, Direction.Outgoing, null, null, null, null), rig.Entry(1));
+        // The whole entry carries the languages its stamp's profile (Japanese to English) recognizes and translates in (G16).
+        Assert.Equal(new TranscriptEntry(1, 1, Direction.Outgoing, null, null, null, null, RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English), rig.Entry(1));
         rig.Advance(0.3 * Second);
         rig.Release(HotkeyAction.PushToTalk);
         rig.Advance(0.05 * Second);
@@ -33,7 +34,8 @@ public sealed class DirectionsTranscriptTests
         rig.EndTranslate("Two enemies on the right");
         Assert.True(rig.OpenStep<SynthesizeGiven>().IsOpen);
         Assert.Equal(
-            new TranscriptEntry(1, rig.Entry(1).Revision, Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right", null, null),
+            new TranscriptEntry(1, rig.Entry(1).Revision, Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right", null, null,
+                RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English),
             rig.Entry(1));
 
         rig.EndSynthesize();

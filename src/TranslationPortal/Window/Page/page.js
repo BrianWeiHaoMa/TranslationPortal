@@ -378,14 +378,19 @@
       () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
   }
 
+  // A labelled button says the result in its label; an icon button (an entry's) swaps its icon and keeps its name in its title.
   function copyText(button, text) {
     const label = button.querySelector('span');
     const action = button.dataset.copyAction;
     function restoreAction() {
-      label.textContent = 'Copy';
+      if (label) {
+        label.textContent = 'Copy';
+        button.removeAttribute('title');
+      } else {
+        button.title = action;
+      }
       button.setAttribute('aria-label', action);
-      button.removeAttribute('title');
-      button.classList.remove('is-error');
+      button.classList.remove('is-error', 'is-copied');
     }
     restoreAction();
     const write = Symbol();
@@ -394,13 +399,19 @@
       if (latestCopies.get(button) !== write) {
         return;
       }
-      label.textContent = words;
+      if (label) {
+        label.textContent = words;
+      }
       button.setAttribute('aria-label', action + '. ' + words + (failed ? ' ' + reason : ''));
       if (failed) {
         latestCopies.delete(button);
         button.title = reason;
         button.classList.add('is-error');
       } else {
+        if (!label) {
+          button.title = words;
+        }
+        button.classList.add('is-copied');
         setTimeout(() => {
           if (latestCopies.get(button) === write) {
             latestCopies.delete(button);
@@ -427,7 +438,7 @@
       const previousScroll = transcript.scrollTop;
       const entryCopy = current?.row.querySelector('.entry-copy');
       const refocus = entryCopy === document.activeElement;
-      const row = session.buildEntryRow(entry, copyText, entryCopy);
+      const row = buildTranscriptRow(entry, copyText, entryCopy, element);
       if (current) {
         // A keyboard user on this entry's Copy keeps it through the revision.
         current.row.replaceWith(row);

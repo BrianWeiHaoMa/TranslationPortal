@@ -25,7 +25,8 @@ public enum UtteranceOutcome
 /// One utterance's transcript entry, whole, as the window is sent it (G18, Composition Window): its number for the run,
 /// its revision (a later revision of the same number replaces the earlier), its direction, the recognized and translated
 /// text as far as the engine produced them, its outcome once it has one, when a step failed the engine's failure, and,
-/// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants).
+/// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants), and the
+/// language each text is in, from the profile the utterance was stamped with (G16).
 /// </summary>
 public sealed record TranscriptEntry(
     int Number,
@@ -36,7 +37,9 @@ public sealed record TranscriptEntry(
     UtteranceOutcome? Outcome,
     StepFailure? Failure,
     TimeSpan? Delay = null,
-    bool IsTest = false);
+    bool IsTest = false,
+    Language? RecognizedLanguage = null,
+    Language? TranslatedLanguage = null);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
@@ -47,10 +50,14 @@ internal sealed class Transcript(IDirectionsListener listener)
     // Kept whole for the run, so the window can be sent every entry again once it recovers (the G18 entry).
     private readonly List<TranscriptEntry> entries = [];
 
-    /// <summary>A new entry for an utterance just begun, with the next number and nothing else yet.</summary>
-    public TranscriptEntry Open(Direction direction, bool isTest)
+    /// <summary>
+    /// A new entry for an utterance just begun, with the next number and no text yet, and the languages its utterance
+    /// is recognized in and translated into under its stamp (G16).
+    /// </summary>
+    public TranscriptEntry Open(Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage)
     {
-        var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest);
+        var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest,
+            RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage);
         entries.Add(entry);
         listener.EntryChanged(entry);
         return entry;

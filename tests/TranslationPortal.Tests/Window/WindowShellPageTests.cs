@@ -194,6 +194,12 @@ public sealed partial class WindowShellPageTests
             {
                 steps.Add(ReadStyle(selector, property));
             }
+
+            if (selector == ".entry-copy")
+            {
+                steps.AddRange([Click("entry-1-copy"), ReadStyle(".entry-copy.is-copied .icon", "background-color"),
+                    RefuseClipboard(), Click("entry-1-copy"), ReadStyle(".entry-copy.is-error .icon", "background-color")]);
+            }
         }
 
         var styles = Run([.. steps]).Styles;
@@ -206,6 +212,13 @@ public sealed partial class WindowShellPageTests
                 var ratio = ContrastRatio(RgbToHex(styles[selector + " " + property]), background);
                 Assert.True(ratio >= minimum, $"{theme} {selector} {property} contrast is {ratio:F2}:1, expected at least {minimum}:1.");
             }
+        }
+
+        // An entry's Copy says a copy's result with its icon, painted in the icon's colour: at least 3:1 against the button.
+        foreach (var result in new[] { ".entry-copy.is-copied .icon", ".entry-copy.is-error .icon" })
+        {
+            var ratio = ContrastRatio(RgbToHex(styles[result + " background-color"]), RgbToHex(styles[".entry-copy background-color"]));
+            Assert.True(ratio >= 3.0, $"{theme} {result} contrast is {ratio:F2}:1, expected at least 3:1.");
         }
     }
 
