@@ -31,9 +31,10 @@ public static partial class RecognizedText
     public static string? From(IEnumerable<string> segments)
     {
         ArgumentNullException.ThrowIfNull(segments);
-        var words = string.Join(" ", segments
+        // A same-language profile voices these words as they stand (G17), so they hold nothing the voice reads as a control.
+        var words = ReplyText.WithoutInlineForms(string.Join(" ", segments
             .Select(segment => Annotation().Replace(segment, " ").Trim())
-            .Where(segment => segment.Length > 0));
+            .Where(segment => segment.Length > 0)));
         return words.EnumerateRunes().Any(Rune.IsLetterOrDigit) ? words : null;
     }
 

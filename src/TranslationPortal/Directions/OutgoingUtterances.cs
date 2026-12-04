@@ -147,7 +147,7 @@ internal sealed class OutgoingUtterances(
 
     /// <summary>
     /// The page acknowledged revision <paramref name="revision"/> of entry <paramref name="number"/>. Only a revision
-    /// published for that entry that carries its translated text counts, and it counts whether or not the clip is whole
+    /// published for that entry that carries the text it voices counts, and it counts whether or not the clip is whole
     /// yet; anything else changes nothing.
     /// </summary>
     public void Acknowledge(int number, int revision)
@@ -253,13 +253,21 @@ internal sealed class OutgoingUtterances(
 
     private void Recognized(OutgoingUtterance utterance, string text)
     {
-        transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
+        var recognized = transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
         if (SkipIfLate(utterance))
         {
             return;
         }
 
         var profile = utterance.Stamp.Profile;
+        if (profile.IsSameLanguage)
+        {
+            // Nothing is translated (G17): the recognized text is the very string voiced, so the page must acknowledge
+            // the revision carrying it (the G18 entry).
+            utterance.TextRevision = recognized.Revision;
+            Synthesize(utterance, text);
+            return;
+        }
 
         // The engine may read its request after later clip reports, clears, or selections have changed the conversation.
         var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
@@ -278,11 +286,14 @@ internal sealed class OutgoingUtterances(
             return;
         }
 
+        Synthesize(utterance, text);
+    }
+
+    private void Synthesize(OutgoingUtterance utterance, string text) =>
         Run(
             utterance,
             engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
             Synthesized);
-    }
 
     private void Synthesized(OutgoingUtterance utterance, SynthesizedClip clip)
     {

@@ -143,6 +143,37 @@ public sealed class GeminiSpeechTests
     }
 
     [Theory]
+    [InlineData("Hello <sigh> there", "Hello there")]
+    [InlineData("<laughs> Okay, let's go.", "Okay, let's go.")]
+    [InlineData("Yes. <short pause> <sigh> Come in.", "Yes. Come in.")]
+    [InlineData("Door 4 > door 3", "Door 4 door 3")]
+    [InlineData("Keep it < 5 amps and > 2 volts.", "Keep it 5 amps and 2 volts.")]
+    [InlineData("Yes.\u0007Come in.", "Yes. Come in.")]
+    [InlineData("  Right here.\r\nAnd\there.", "  Right here.\r\nAnd\there.")]
+    public async Task RecognitionReturnsTheWordsWithoutWhatSynthesisWouldReadAsAControl(string heard, string words)
+    {
+        var recognized = await SpeechWith(TextReply(heard)).Recognize([0.2f], Language.English, default);
+        var voiced = await SpeechWith(AudioReply(Wave(24_000, [0, 8192])), request =>
+            Assert.Equal(words, request.GetProperty("input")[0].GetProperty("content")[0].GetProperty("text").GetString()))
+            .Synthesize(recognized.Value!, Language.English, "Kore", default);
+
+        Assert.Equal(words, recognized.Value);
+        Assert.NotNull(voiced.Value);
+    }
+
+    [Theory]
+    [InlineData("<sigh>")]
+    [InlineData(" <laughs> <sigh> ")]
+    [InlineData("\u0001")]
+    public async Task ARecognitionHoldingOnlyControlsIsNoSpeech(string heard)
+    {
+        var recognized = await SpeechWith(TextReply(heard)).Recognize([0.2f], Language.English, default);
+
+        Assert.Equal(FailureCause.NoSpeech, recognized.Failure?.Cause);
+        Assert.Null(recognized.Value);
+    }
+
+    [Theory]
     [InlineData(Language.English, "en-US", "  Right here, Captain M.\r\n", "Leda")]
     [InlineData(Language.Japanese, "ja-JP", "ドアは右にあります。", "Puck")]
     [InlineData(Language.MandarinChinese, "cmn-CN", "门在右边。", "Aoede")]

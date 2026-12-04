@@ -104,6 +104,21 @@ public sealed class EngineHostTests
     public void Annotations_and_blanks_are_not_words(string[] segments, string? expected) =>
         Assert.Equal(expected, RecognizedText.From(segments));
 
+    // Each form is one as the voice front end sees it after its normalization, in brackets the annotations do not drop.
+    [Theory]
+    [InlineData(new[] { " ［hello］﹙/kˈæt/﹚ there" }, "hello there")]
+    [InlineData(new[] { " Call ［Captain］﹙M﹚ now" }, "Call Captain (M) now")]
+    [InlineData(new[] { " ［right］﹙1﹚", " ［left］﹙﹚" }, "right left")]
+    [InlineData(new[] { " ［﹙/x/﹚" }, "［﹙/x/﹚")]
+    [InlineData(new[] { " 价格是¥100。" }, "价格是¥100。")]
+    public void Recognized_words_hold_no_inline_form_the_voice_reads_as_a_control(string[] segments, string expected)
+    {
+        var words = RecognizedText.From(segments);
+
+        Assert.Equal(expected, words);
+        Assert.Equal(words, ReplyText.WithoutInlineForms(words!));
+    }
+
     [Fact]
     public void Text_a_native_library_prints_beside_an_answer_is_ignored()
     {

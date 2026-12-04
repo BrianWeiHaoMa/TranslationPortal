@@ -4,11 +4,12 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace TranslationPortal.Engines;
 
 /// <summary>Turns one engine step into one Gemini Interactions request and reads its complete result.</summary>
-internal sealed class GeminiSpeech(
+internal sealed partial class GeminiSpeech(
     Func<HttpMethod, string, Func<HttpContent>, CancellationToken, Task<HttpResponseMessage?>> send)
 {
     internal static readonly StepFailure MissingKey = new(FailureCause.EngineError, "No Gemini API key is stored.");
@@ -257,12 +258,14 @@ internal sealed class GeminiSpeech(
     }
 
     private static StepResult<string> ReadRecognition(IReadOnlyList<JsonElement> parts) =>
-        ReadText(parts) switch
-        {
-            null => StepResult<string>.Failed(RecognitionError),
-            var text when HasWords(text) => StepResult<string>.Done(text),
-            _ => StepResult<string>.Failed(NoSpeech),
-        };
+        ReadText(parts) is not { } text ? StepResult<string>.Failed(RecognitionError)
+        : WithoutControls(text) is var words && HasWords(words) ? StepResult<string>.Done(words)
+        : StepResult<string>.Failed(NoSpeech);
+
+    // What recognition returns is voiced as it stands under a same-language profile (G17), so it holds nothing synthesis
+    // would read as a control (Composition Engines): each run of them goes, with the spaces around it, and the words stay.
+    private static string WithoutControls(string text) =>
+        Control().IsMatch(text) ? ControlRun().Replace(text, " ").Trim() : text;
 
     private static StepResult<string> ReadTranslation(IReadOnlyList<JsonElement> parts) =>
         ReadText(parts) is { } words && IsSpeakable(words)
@@ -297,8 +300,18 @@ internal sealed class GeminiSpeech(
             : null;
 
     // Synthesis interprets angle-bracket tags as audible events. Reject them before the transcript is published.
-    private static bool IsSpeakable(string text) =>
-        HasWords(text) && !text.Any(c => c is '<' or '>' || char.IsControl(c) && c is not ('\r' or '\n' or '\t'));
+    private static bool IsSpeakable(string text) => HasWords(text) && !Control().IsMatch(text);
+
+    // An angle bracket, or a control character other than a line break or a tab.
+    private const string ControlCharacter = @"[<>]|[\p{Cc}-[\r\n\t]]";
+
+    [GeneratedRegex(ControlCharacter)]
+    private static partial Regex Control();
+
+    // A run of tags (words held tight in angle brackets, as "<sigh>" or "<short pause>"), lone brackets and control
+    // characters, with the spaces and tabs around it: "< 5 and >" is two lone brackets, so its words stay.
+    [GeneratedRegex(@"[ \t]*(?:(?:<(?=[^<>\s])[^<>]*(?<=[^<>\s])>|" + ControlCharacter + @")[ \t]*)+")]
+    private static partial Regex ControlRun();
 
     private static bool HasWords(string text)
     {

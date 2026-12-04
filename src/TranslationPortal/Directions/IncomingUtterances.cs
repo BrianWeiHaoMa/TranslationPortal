@@ -21,8 +21,17 @@ internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStam
     /// <summary>True when captured while listening with incoming off: recognized only, marked Heard, never voiced (G25).</summary>
     public bool ListeningOnly { get; } = listeningOnly;
 
-    /// <summary>The latest instant its first sample may begin to play on the headphones, or null when no limit is set or listening only (G15, G25).</summary>
-    public Instant? LatestStart => !ListeningOnly && Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
+    /// <summary>
+    /// Whether it is recognized only, marked Heard and never voiced: while listening (G25), or under the same-language
+    /// profile it was stamped with (G13, G16).
+    /// </summary>
+    public bool RecognizedOnly => ListeningOnly || Stamp.Profile.IsSameLanguage;
+
+    /// <summary>
+    /// The latest instant its first sample may begin to play on the headphones, or null when no limit is set or it is
+    /// recognized only, since nothing of it is voiced to be late (G15).
+    /// </summary>
+    public Instant? LatestStart => !RecognizedOnly && Ended is { } ended && Stamp.LagLimit is { } limit ? ended + limit : null;
 
     public UtteranceStamp Stamp { get; } = stamp;
 
@@ -225,9 +234,9 @@ internal sealed class IncomingUtterances(
 
     private void Recognized(IncomingUtterance utterance, string text)
     {
-        if (utterance.ListeningOnly)
+        if (utterance.RecognizedOnly)
         {
-            // Listening recognizes only, marks Heard without voicing, and admits the turn to recent conversation (G18, G24, G25).
+            // Recognized only, marked Heard without voicing, and admitted to the recent conversation (G13, G18, G24, G25).
             transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text, Outcome = UtteranceOutcome.Heard });
             conversation.Add(utterance.Stamp.ConversationGeneration, new(Direction.Incoming, text, null), utterance.Number);
             inOrder.Remove(utterance);

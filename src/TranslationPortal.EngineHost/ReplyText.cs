@@ -5,23 +5,31 @@ namespace TranslationPortal.EngineHost;
 /// <summary>
 /// What local <c>translate</c> returns: only plain words, with nothing the voice front end reads as a control
 /// (Composition Engines, S11). The rule sits here, inside translation, because the transcript shows the very string
-/// given to <c>synthesize</c> (G18).
+/// given to <c>synthesize</c> (G18); recognition takes the same forms out (<see cref="RecognizedText"/>).
 /// </summary>
 public static partial class ReplyText
 {
     /// <summary>
-    /// <paramref name="reply"/> with each of misaki's inline forms, <c>[words](feature)</c>, replaced by its words: the
-    /// feature too, in brackets, unless it is one misaki reads (a stress number, <c>/phonemes/</c> or <c>#flags#</c>, or
-    /// nothing), so no word of the reply is lost. A form counts as the voice front end sees it, after its normalization,
-    /// so "［words］（feature）" is one; brackets that make no form stay as written. Repeated until none is left, since
-    /// removing one can join brackets around it into another. A yen sign translated from Mandarin is written
-    /// <c>CN¥</c>, since the voice reads a bare one as yen and is not told the source language.
+    /// <paramref name="reply"/> as <see cref="WithoutInlineForms"/> gives it. A yen sign translated from Mandarin is
+    /// written <c>CN¥</c>, since the voice reads a bare one as yen and is not told the source language.
     /// </summary>
     public static string Plain(string reply, string? from)
     {
         var written = from != "zh" ? reply : YenSign().Replace(reply, sign =>
             SpokenNumbers.StartsWithYenAmount(EnglishFrontEnd.Normalized(reply[sign.Index..])) ? "CN¥" : sign.Value);
-        var units = Units(written);
+        return WithoutInlineForms(written);
+    }
+
+    /// <summary>
+    /// <paramref name="text"/> with each of misaki's inline forms, <c>[words](feature)</c>, replaced by its words: the
+    /// feature too, in brackets, unless it is one misaki reads (a stress number, <c>/phonemes/</c> or <c>#flags#</c>, or
+    /// nothing), so no word of the text is lost. A form counts as the voice front end sees it, after its normalization,
+    /// so "［words］（feature）" is one; brackets that make no form stay as written. Repeated until none is left, since
+    /// removing one can join brackets around it into another.
+    /// </summary>
+    public static string WithoutInlineForms(string text)
+    {
+        var units = Units(text);
         for (Match form; (form = InlineForm().Match(Seen(units))).Success;)
         {
             var words = Slice(units, form.Groups["words"].Index, form.Groups["words"].Length);
