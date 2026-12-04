@@ -56,6 +56,7 @@
   let lastSettingsView = 'outgoing-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
+  let shownTest = [{ active: false }, null];
   let incomingOn = false;
   let listeningActive = false;
   const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
@@ -264,17 +265,8 @@
     startTest.disabled = startTest.hidden;
     cancel.disabled = mode !== 'translating' && !test.active;
     testStatus.hidden = !test.active;
-    if (!test.active) {
-      testStatus.textContent = '';
-    } else if ((test.awaitingHold || test.awaitingSpeech) && settings && settings.effectiveCaptureStyle !== settings.captureStyle) {
-      testStatus.textContent = 'Switching to ' + captureStyleName(settings.captureStyle) + '. Wait for the test prompt.';
-    } else if (test.awaitingSpeech) {
-      testStatus.textContent = 'Speak one utterance. The test plays in your headphones.';
-    } else if (test.awaitingHold) {
-      testStatus.textContent = 'Hold your push-to-talk key and speak. The test plays in your headphones.';
-    } else {
-      testStatus.textContent = 'Headphone test in progress.';
-    }
+    shownTest = [test, settings];
+    testStatus.textContent = headphoneTestPrompt(test, settings, session.pushToTalkWords());
     showTestSetback(test.setback, {
       currentLacks: test.lacks,
       restoredTitle: mode === 'off' ? 'Headphone test requirements are ready' : 'Switch Outgoing to Off to run another headphone test',
@@ -493,6 +485,8 @@
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
       session.showHotkeys(message);
+      // A reassigned push-to-talk key rewords a waiting test's prompt; no new view follows it.
+      testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
       outgoingSettings.showHotkeys(message);
     } else if (message.type === 'settings-import') {
       general.showImport(message);

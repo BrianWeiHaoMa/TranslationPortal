@@ -1,4 +1,6 @@
 using System.Text.Json.Nodes;
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
@@ -14,6 +16,7 @@ public sealed class SessionSideCardsPageTests
     private const string SettingsVolume = "incoming-voice-volume";
     private const string SettingsSlider = "slider-incoming-voice-volume";
     private const string VolumeIntent = "set-incoming-voice-volume";
+    private const string LongKey = "Ctrl + Alt + Shift + Win + Launch Application 2";
 
     [Theory]
     [InlineData(1280, 800)]
@@ -273,10 +276,166 @@ public sealed class SessionSideCardsPageTests
               const x = document.getElementById(id).getBoundingClientRect().left;
               left ??= x;
               if (x !== left) throw new Error('The fractional readout moved the slider');
+              const value = document.getElementById(id + '-value');
+              if (value.scrollWidth > value.clientWidth) throw new Error('The readout "' + value.textContent + '" is cut');
             }
             """);
         Assert.Equal("52.1%", page.TextOf(SessionVolume + "-value"));
         Assert.Equal("52.123456789", page.FieldValues[SessionVolume]);
+    }
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void The_push_to_talk_key_shows_in_place_outside_translating_and_once_while_translating(int width, int height)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        rig.PageLoaded();
+        string KeyWords(string? words) => HotkeysPage.WithWords(rig, "push-to-talk", words);
+        var ready = rig.View;
+        List<PageStep> steps = [.. rig.Sent.Select(Deliver), .. Enumerable.Range(1, 3).Select(number => Deliver(WindowMessages.Entry(new(
+            number, 4, Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right", UtteranceOutcome.Voiced, null,
+            TimeSpan.FromMilliseconds(900), RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English))))];
+        void Observe(string state, string mode, string saved, string? key, string? effective = null, bool capturing = false,
+            bool test = false, int saidInStatus = 0)
+        {
+            var view = ready.DeepClone();
+            view["outgoing"]!["mode"] = mode;
+            view["outgoing"]!["carriesOwnVoice"] = mode == "pass-through";
+            view["outgoingSettings"]!["captureStyle"] = saved;
+            view["outgoingSettings"]!["effectiveCaptureStyle"] = effective ?? saved;
+            view["headphoneTest"]!["active"] = test;
+            view["headphoneTest"]!["awaitingHold"] = test && !capturing;
+            view["microphoneMeter"]!["capturing"] = capturing;
+            steps.Add(Deliver(view.ToJsonString()));
+            steps.Add(Inspect(new { state, key, saidInStatus }));
+        }
+
+        // The baseline has every reminder as it stays, and no push-to-talk words to show.
+        steps.Add(Deliver(KeyWords(null)));
+        Observe("off, no push-to-talk words", "off", "push-to-talk", null);
+        steps.Add(Deliver(KeyWords(LongKey)));
+        Observe("off", "off", "push-to-talk", LongKey);
+        Observe("pass-through", "pass-through", "push-to-talk", LongKey);
+        Observe("a test awaiting a hold", "off", "push-to-talk", LongKey, test: true);
+        Observe("translating", "translating", "push-to-talk", null, saidInStatus: 1);
+        Observe("capturing", "translating", "push-to-talk", null, capturing: true, saidInStatus: 1);
+        Observe("push-to-talk finishing", "translating", "open-mic", null, effective: "push-to-talk", capturing: true);
+        Observe("open mic finishing into push-to-talk", "translating", "push-to-talk", null, effective: "open-mic");
+        Observe("open mic, off", "off", "open-mic", null);
+        Observe("open mic, pass-through", "pass-through", "open-mic", null);
+        steps.Add(Deliver(KeyWords("F8")));
+        Observe("off, short key", "off", "push-to-talk", "F8");
+        RunAtCssViewport(width, height, [.. steps], """
+            const longKey = 'Ctrl + Alt + Shift + Win + Launch Application 2';
+            let baseline;
+            function inspectPage({ state, key, saidInStatus }) {
+              if (!document.getElementById('transcript').querySelector('.entry')) throw new Error(state + ': no entries shown');
+              const card = document.querySelector('.side-card.out');
+              const speak = document.getElementById('session-outgoing-speak');
+              const placed = [card, speak, ...card.querySelectorAll('h2 button, .ctl, .ctl input, .ctl button, .keys-line, .side-foot')]
+                .map(element => { const box = element.getBoundingClientRect(); return [box.x, box.y, box.width, box.height]; });
+              baseline ??= JSON.stringify(placed);
+              if (JSON.stringify(placed) !== baseline) throw new Error(state + ': the Outgoing card moved from ' + baseline + ' to ' + JSON.stringify(placed));
+              const line = document.getElementById('session-outgoing-push-to-talk');
+              if (key === null) {
+                if (!line.hidden) throw new Error(state + ': a push-to-talk key shows: ' + line.textContent);
+              } else {
+                const words = 'Push-to-talk: ' + key;
+                if (line.hidden || line.textContent !== words) throw new Error(state + ': the key line says "' + line.textContent + '"');
+                if (line.scrollWidth > line.clientWidth + 1 && line.title !== words) throw new Error(state + ': the cut key has no full words');
+                const box = line.getBoundingClientRect();
+                const bounds = speak.getBoundingClientRect();
+                if (box.height === 0 || box.top < bounds.top || box.bottom > bounds.bottom - 1 || box.left < bounds.left || box.right > bounds.right) {
+                  throw new Error(state + ': the key line ' + JSON.stringify(box) + ' leaves its status box ' + JSON.stringify(bounds));
+                }
+                if (document.elementFromPoint(box.left + 2, box.top + box.height / 2) !== line) throw new Error(state + ': the key line is covered');
+              }
+              // Translating's own words say the key in force; the key line says it only outside translating.
+              const said = speak.innerText.split(longKey).length - 1;
+              if (said !== saidInStatus + (key === longKey ? 1 : 0)) throw new Error(state + ': the status says the key ' + said + ' times: ' + speak.innerText);
+            }
+            """);
+    }
+
+    [Fact]
+    public void Session_names_the_Incoming_direction_as_Settings_does()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        var hotkeys = rig.Sent.Select(message => JsonNode.Parse(message)!).Last(message => (string?)message["type"] == "hotkeys");
+        foreach (var row in hotkeys["rows"]!.AsArray())
+        {
+            row!["words"] = "F" + row["hotkey"]!.GetValue<string>().Length;
+        }
+
+        RunAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver), Deliver(hotkeys.ToJsonString()), Inspect(true)], """
+            function inspectPage() {
+              const session = document.querySelector('label[for="session-listening"] .name').textContent;
+              const settings = document.querySelector('label[for="listening"]').textContent;
+              if (session !== 'Listen while Incoming is off' || session !== settings) {
+                throw new Error('Session says "' + session + '", Settings "' + settings + '"');
+              }
+              const labels = id => [...document.getElementById(id).children].map(chip => chip.lastChild.textContent).join(', ');
+              if (labels('session-incoming-keys') !== 'Incoming on / off') throw new Error('Incoming reminder: ' + labels('session-incoming-keys'));
+              if (labels('session-outgoing-keys') !== 'pass-through, off, cancel') throw new Error('Outgoing reminders: ' + labels('session-outgoing-keys'));
+            }
+            """);
+    }
+
+    [Fact]
+    public void Fractional_outgoing_volumes_saved_in_Settings_leave_the_Session_sliders_in_place_and_exact()
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.SetOutgoingOriginalVolume(0.12).IsSaved);
+        Assert.True(app.Settings.SetMonitorVolume(0.22).IsSaved);
+        app.PageLoaded();
+        List<PageStep> steps = [.. app.Sent.Select(Deliver)];
+        void Saved(double ownVoice, double monitor, string ownWords, string monitorWords, string ownExact, string monitorExact)
+        {
+            Assert.True(app.Settings.SetOutgoingOriginalVolume(ownVoice).IsSaved);
+            Assert.True(app.Settings.SetMonitorVolume(monitor).IsSaved);
+            app.Settle();
+            steps.Add(Show(app));
+            steps.Add(Inspect(new { ownWords, monitorWords, ownExact, monitorExact }));
+        }
+
+        steps.Add(Inspect(new { ownWords = "12%", monitorWords = "22%", ownExact = "12%", monitorExact = "22%" }));
+        Saved(0.123456, 0.223456, "12.3%", "22.3%", "12.3456%", "22.3456%");
+        Saved(0.1234567890123456, 0.0123456789012345, "12.3%", "1.2%", "12.34567890123456%", "1.23456789012345%");
+        // A value above silent never reads as silent or off, and keeps the own voice's amber mark (G6, G26, G28).
+        Saved(0.004, 0.004, "0.4%", "0.4%", "0.4%", "0.4%");
+        Saved(0.0000001, 0.0000001, "<0.1%", "<0.1%", "0.00001%", "0.00001%");
+        Saved(0, 0, "Silent", "Off", "Silent", "Off");
+        RunAtCssViewport(800, 580, [.. steps], """
+            let baseline;
+            function inspectPage({ ownWords, monitorWords, ownExact, monitorExact }) {
+              const rows = [['session-original-volume', ownWords, ownExact], ['session-monitor-volume', monitorWords, monitorExact]];
+              const placed = JSON.stringify(rows.flatMap(([id]) => [id, id + '-value'].map(part => {
+                const box = document.getElementById(part).getBoundingClientRect();
+                return [box.x, box.y, box.width, box.height];
+              })));
+              baseline ??= placed;
+              if (placed !== baseline) throw new Error('A slider or read-out moved from ' + baseline + ' to ' + placed);
+              for (const [id, words, exact] of rows) {
+                const slider = document.getElementById(id);
+                const value = document.getElementById(id + '-value');
+                // A range input keeps fifteen significant digits of its value; the thumb stands there all the same.
+                const stands = exact.endsWith('%') ? Number(exact.slice(0, -1)) : 0;
+                if (Math.abs(slider.valueAsNumber - stands) > 1e-9) throw new Error('#' + id + ' slider stands at ' + slider.value + '; expected ' + stands);
+                if (value.textContent !== words) throw new Error('#' + id + ' reads "' + value.textContent + '"; expected "' + words + '"');
+                if (value.scrollWidth > value.clientWidth || !window.standInTextVisible(value)) throw new Error('#' + id + ' read-out is cut');
+                if (!window.standInTextVisible(slider.closest('.ctl').querySelector('.name'))) throw new Error('#' + id + ' caption is cut');
+                if (value.title !== exact || slider.getAttribute('aria-valuetext') !== exact) {
+                  throw new Error('#' + id + ' exact value "' + value.title + '" / "' + slider.getAttribute('aria-valuetext') + '"; expected "' + exact + '"');
+                }
+              }
+              const own = document.getElementById('session-original-volume-value');
+              if (own.classList.contains('is-own-voice') !== (ownWords !== 'Silent')) throw new Error('The own voice mark is wrong at ' + ownWords);
+            }
+            """);
     }
 
     private static void AssertVolumeRequest(string request, string amount)

@@ -6,6 +6,13 @@ function captureStyleName(style) {
   return style === 'open-mic' ? 'Open mic' : 'Push-to-talk';
 }
 
+// A Session volume read-out holds its width: one decimal at most, a nonzero value never shown as nothing
+// (G26, G28); the exact percentage goes in its title and the slider's value text.
+function sessionPercentWords(percent) {
+  const shown = Number(percent.toFixed(1));
+  return percent > 0 && shown === 0 ? '<0.1%' : shown + '%';
+}
+
 function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   const emptyHint = document.getElementById('transcript-empty-hint');
   const emptyTitle = document.getElementById('transcript-empty-title');
@@ -40,6 +47,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   const outSpeakIcon = document.getElementById('session-outgoing-speak-icon');
   const outSpeakTitle = document.getElementById('session-outgoing-speak-title');
   const outSpeakSub = document.getElementById('capture-style-status');
+  const outPushToTalk = document.getElementById('session-outgoing-push-to-talk');
   const captureButtons = Array.from(document.querySelectorAll('[data-session-capture-style]'));
   const ownVoiceSlider = document.getElementById('session-original-volume');
   const ownVoiceValue = document.getElementById('session-original-volume-value');
@@ -94,7 +102,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
       slider.value = String(percent);
     }
     slider.style.setProperty('--v', percent + '%');
-    valueLabel.textContent = percent === 0 ? zeroWord : percent + '%';
+    const exact = percent === 0 ? zeroWord : percent + '%';
+    slider.setAttribute('aria-valuetext', exact);
+    valueLabel.title = exact;
+    valueLabel.textContent = percent === 0 ? zeroWord : sessionPercentWords(percent);
     if (ownVoice) {
       valueLabel.classList.toggle('is-own-voice', percent > 0);
     }
@@ -105,7 +116,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     const words = percent + '%';
     incomingVoiceSlider.setAttribute('aria-valuetext', words);
     incomingVoiceValue.title = words;
-    incomingVoiceValue.textContent = Number(percent.toFixed(1)) + '%';
+    incomingVoiceValue.textContent = sessionPercentWords(percent);
   }
 
   function restoreIncomingVolume() {
@@ -170,7 +181,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     inKeys.replaceChildren();
     const inWords = hotkeyWords.get('incoming');
     if (inWords) {
-      inKeys.append(buildKeyChip(inWords, 'incoming on / off'));
+      inKeys.append(buildKeyChip(inWords, 'Incoming on / off'));
     }
     inKeys.hidden = inKeys.childElementCount === 0;
   }
@@ -234,6 +245,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
       outSpeakTitle.textContent = 'Off';
       outSpeakSub.textContent = 'The call hears nothing';
     }
+    // Outside translating, whose words already say the key in force, the saved push-to-talk key stays
+    // in view on the box's spare line, so Session shows it in every mode (G8, G11).
+    const keyShown = Boolean(pttKey) && !capturing && mode !== 'translating' && settings?.captureStyle === 'push-to-talk';
+    outPushToTalk.hidden = !keyShown;
+    outPushToTalk.textContent = keyShown ? 'Push-to-talk: ' + pttKey : '';
+    outPushToTalk.title = outPushToTalk.textContent;
   }
 
   function renderIncomingCard(view) {
@@ -417,6 +434,9 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
         const { count, length } = view.recentConversation;
         recentCount.textContent = count + ' of ' + length;
       }
+    },
+    pushToTalkWords() {
+      return hotkeyWords.get('push-to-talk') || null;
     },
     showHotkeys(message) {
       hotkeyWords.clear();

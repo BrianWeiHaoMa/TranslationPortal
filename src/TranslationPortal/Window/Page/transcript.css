@@ -127,6 +127,8 @@
 .speak-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .speak-heading { display: flex; align-items: flex-start; gap: 8px; }
 .speak .sub { display: block; margin-top: 2px; font-size: var(--type-sm); font-weight: 500; color: var(--text-2); }
+/* The saved push-to-talk key takes the box's spare line; a long combination is cut, its full words in the line's title. */
+#session-outgoing-push-to-talk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .speak .icon { --icon-size: var(--icon-lg); color: var(--text-2); }
 .speak-heading .end { margin-left: auto; display: inline-flex; align-items: center; flex: none; }
 #incoming-summary-call-app {
@@ -154,9 +156,9 @@
 .ctl { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--type-md); }
 .ctl .name { color: var(--text-2); min-width: 0; }
 .ctl .end { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; flex: none; }
-.ctl .value { min-width: 38px; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--type-sm); }
+/* A fixed width, so a saved value never moves the slider beside it; the exact value is in the title. */
+.ctl .value { flex: none; width: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--type-sm); }
 .ctl .value.is-own-voice { color: var(--amber); }
-#session-incoming-voice-volume-value { width: 4.5ch; }
 
 .segmented.small { padding: 2px; border-radius: var(--radius-sm); }
 .segmented.small .seg { height: 22px; padding: 0 7px; font-size: var(--type-sm); }
@@ -258,7 +260,7 @@
   .speak .sub { margin-top: 1px; }
   .ctl { min-height: 18px; font-size: var(--type-xs); gap: 4px; }
   .mini-range { width: 56px; }
-  .ctl .value { min-width: 30px; font-size: var(--type-xs); }
+  .ctl .value { width: 34px; font-size: var(--type-xs); }
   .segmented.small .seg { height: 18px; padding: 0 5px; font-size: var(--type-xs); }
   .side-card .switch-track { --switch-width: 28px; --switch-height: 15px; }
   .keys-line { margin-top: 2px; padding-top: 2px; gap: 2px 8px; font-size: var(--type-xs); }

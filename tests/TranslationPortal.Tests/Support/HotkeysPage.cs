@@ -94,6 +94,14 @@ internal static class HotkeysPage
         return Messages(app)[^1];
     }
 
+    /// <summary>The latest state message with <paramref name="hotkey"/>'s row worded <paramref name="words"/>, as a reassignment sends it.</summary>
+    public static string WithWords(AppRig app, string hotkey, string? words)
+    {
+        var message = Latest(app);
+        message["rows"]!.AsArray().Single(row => (string?)row?["hotkey"] == hotkey)!["words"] = words;
+        return message.ToJsonString();
+    }
+
     public static JsonObject WaitFor(AppRig app, Func<JsonObject, bool> matches)
     {
         JsonObject? found = null;

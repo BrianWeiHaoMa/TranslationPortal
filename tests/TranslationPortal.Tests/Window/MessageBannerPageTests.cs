@@ -164,7 +164,7 @@ public sealed class MessageBannerPageTests
         var steps = Start(app);
 
         Send(app, steps, Click("start-headphone-test"), "start-headphone-test", 0);
-        steps.Add(Shown("headphone-test-status", "push-to-talk"));
+        steps.Add(Shown("headphone-test-status", "Hold F8"));
         headphones.Remove();
         app.Settle();
         Assert.False((bool)app.View["headphoneTest"]!["active"]!);
@@ -174,7 +174,7 @@ public sealed class MessageBannerPageTests
         app.Settle();
         steps.Add(Show(app));
         Send(app, steps, Click("start-headphone-test"), "start-headphone-test", 1);
-        steps.AddRange([Shown("headphone-test-status", "push-to-talk"), Hidden(TestNotice)]);
+        steps.AddRange([Shown("headphone-test-status", "Hold F8"), Hidden(TestNotice)]);
 
         headphones.Remove();
         app.Settle();

@@ -427,7 +427,7 @@
             <i class="icon i-power" id="session-outgoing-speak-icon" aria-hidden="true"></i>
             <div class="speak-text">
               <div class="speak-heading"><span id="session-outgoing-speak-title">Off</span><div class="end" id="session-speak-meter"></div></div>
-              <span class="sub" id="capture-style-status" role="status">The call hears nothing</span>
+              <span class="sub" id="capture-style-status" role="status">The call hears nothing</span><span class="sub" id="session-outgoing-push-to-talk" hidden></span>
             </div>
           </div>
           <div class="ctl"><span class="name">Capture</span><span class="end"><span class="segmented small" role="group" aria-label="Capture style"><button type="button" class="seg" id="session-capture-push-to-talk" data-session-capture-style="push-to-talk" aria-pressed="false" disabled>Push-to-talk</button><button type="button" class="seg" id="session-capture-open-mic" data-session-capture-style="open-mic" aria-pressed="false" disabled>Open mic</button></span></span></div>
@@ -446,7 +446,7 @@
             </div>
           </div>
           <div class="ctl"><label class="name" for="session-incoming-voice-volume">Translated voice</label><span class="end"><input type="range" class="mini-range incoming" id="session-incoming-voice-volume" min="1" max="100" step="any" value="100" disabled><span class="value" id="session-incoming-voice-volume-value">100%</span></span></div>
-          <label class="ctl" for="session-listening"><span class="name">Listen while incoming is off</span><span class="end"><span class="switch-wrap"><input type="checkbox" class="switch-input" id="session-listening" disabled><span class="switch-track" aria-hidden="true"></span></span></span></label>
+          <label class="ctl" for="session-listening"><span class="name">Listen while Incoming is off</span><span class="end"><span class="switch-wrap"><input type="checkbox" class="switch-input" id="session-listening" disabled><span class="switch-track" aria-hidden="true"></span></span></span></label>
           <div class="keys-line" id="session-incoming-keys" hidden></div>
           <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
@@ -484,6 +484,7 @@
 <script src="transcript-text.js"></script>
 <script src="transcript-row.js"></script>
 <script src="session.js"></script>
+<script src="headphone-test-prompt.js"></script>
 <script src="navigation-rail.js"></script>
 <script src="page.js"></script>
 </body>
