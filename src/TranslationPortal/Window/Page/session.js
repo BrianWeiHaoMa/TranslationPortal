@@ -294,9 +294,9 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     summaryCallApp.className = 'says' + (missing ? ' is-missing' : '');
 
     if (incoming.on) {
-      incomingActivity.textContent = 'Translating in headphones';
+      incomingActivity.textContent = incoming.sameLanguage ? 'Call shown · not voiced' : 'Translating in headphones';
     } else if (incoming.pending) {
-      incomingActivity.textContent = 'Starting translation…';
+      incomingActivity.textContent = incoming.sameLanguage ? 'Starting…' : 'Starting translation…';
     } else if (incoming.listeningActive) {
       incomingActivity.textContent = 'Listening · recent conversation';
     } else if (incoming.listeningPending) {
@@ -312,7 +312,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     inSpeak.className = 'speak';
     if (incoming.on || incoming.listeningActive) {
       inSpeak.classList.add('is-in');
-      inSpeakIcon.className = 'icon ' + (incoming.on ? 'i-headphones' : 'i-ear');
+      inSpeakIcon.className = 'icon ' + (incoming.on && !incoming.sameLanguage ? 'i-headphones' : 'i-ear');
     } else if (missing) {
       inSpeak.classList.add('is-missing');
       inSpeakIcon.className = 'icon i-alert';

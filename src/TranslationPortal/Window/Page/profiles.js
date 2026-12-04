@@ -17,6 +17,8 @@ function makeProfilesView(postIntent) {
   const callLanguage = document.getElementById('profile-call-language');
   const context = document.getElementById('profile-context');
   const contextLimit = document.getElementById('profile-context-limit');
+  const contextHint = document.getElementById('profile-context-hint');
+  const languageNote = document.getElementById('profile-language-note');
   const save = document.getElementById('save-profile');
   const cancelEdit = document.getElementById('cancel-profile-edit');
   const deletionScrim = document.getElementById('profile-delete-scrim');
@@ -102,6 +104,18 @@ function makeProfilesView(postIntent) {
     const atLimit = length >= state.contextLimit;
     contextLimit.textContent = length.toLocaleString('en-US') + ' / ' + state.contextLimit.toLocaleString('en-US') + ' characters';
     contextLimit.classList.toggle('is-full', atLimit);
+    // Said as soon as both languages match, before saving (G17); with nothing translated, the context's hint is not true.
+    const revoices = isSameLanguageProfile({ userLanguage: userLanguage.value, callLanguage: callLanguage.value });
+    languageNote.textContent = revoices ? sameLanguageEditorWords : '';
+    contextHint.classList.toggle('is-untrue', revoices);
+    context.setAttribute('aria-describedby', (revoices ? '' : contextHint.id + ' ') + contextLimit.id);
+    for (const select of [userLanguage, callLanguage]) {
+      if (revoices) {
+        select.setAttribute('aria-describedby', languageNote.id);
+      } else {
+        select.removeAttribute('aria-describedby');
+      }
+    }
     context.classList.toggle('is-full', atLimit);
     const saving = pending !== null || isImportLocked();
     name.disabled = context.disabled = saving;
@@ -187,11 +201,14 @@ function makeProfilesView(postIntent) {
     }
     const sub = document.createElement('div');
     sub.className = 'sub';
-    sub.textContent = incoming && isOutgoing
-      ? 'You speak ' + langLabel(profile.userLanguage) + ' → the call hears ' + langLabel(profile.callLanguage)
-      : isIncoming
-        ? 'The call speaks ' + langLabel(profile.callLanguage) + ' → you hear ' + langLabel(profile.userLanguage)
-        : langLabel(profile.userLanguage) + ' ⇄ ' + langLabel(profile.callLanguage);
+    // A same-language profile names its one language and the mark, never what the call or the user would hear.
+    sub.textContent = isSameLanguageProfile(profile)
+      ? (incoming && isOutgoing ? 'You speak ' : isIncoming ? 'The call speaks ' : '') + langLabel(profile.userLanguage) + ' · ' + sameLanguageMark
+      : incoming && isOutgoing
+        ? 'You speak ' + langLabel(profile.userLanguage) + ' → the call hears ' + langLabel(profile.callLanguage)
+        : isIncoming
+          ? 'The call speaks ' + langLabel(profile.callLanguage) + ' → you hear ' + langLabel(profile.userLanguage)
+          : langLabel(profile.userLanguage) + ' ⇄ ' + langLabel(profile.callLanguage);
     main.append(titleRow, sub);
     if (profile.context) {
       const preview = document.createElement('div');

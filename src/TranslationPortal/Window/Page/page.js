@@ -208,7 +208,7 @@
       engines.revealKeyVerdict();
     }
     if (activeView === 'session-view' || !liveDock.hidden) {
-      const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .translated');
+      const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .voiced-text');
       if (pendingTranslation) {
         revealTranslation(pendingTranslation);
       } else {
@@ -419,6 +419,11 @@
   function revealTranslation(line) {
     line.scrollIntoView({ block: 'start', container: 'nearest' });
     line.scrollIntoView({ block: 'nearest' });
+    // The scroll position snaps to whole pixels, which can leave a fraction of the line's start above the transcript.
+    const above = transcript.getBoundingClientRect().top + transcript.clientTop - line.getBoundingClientRect().top;
+    if (above > 0) {
+      transcript.scrollTop -= Math.ceil(above);
+    }
   }
 
   // Shows the entry unless a later revision of it is already shown, then acknowledges the revision the page shows: the
@@ -447,17 +452,17 @@
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       copyTranscript.disabled = false;
-      // Close any fixed chip menu and unhide the non-Session dock before scrolling and acknowledging so the translated text is unobstructed (G18).
+      // Close any fixed chip menu and unhide the non-Session dock before scrolling and acknowledging so the text to be voiced is unobstructed (G18).
       if (window.tpOverlays) {
         window.tpOverlays.closeChipMenus();
       }
       syncLiveDock();
-      // The translation can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
-      const translation = row.querySelector('.translated');
+      // The text to be voiced can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
+      const translation = row.querySelector('.voiced-text');
       const justStartedVoicing = current?.entry.delayMilliseconds === null && entry.delayMilliseconds !== null;
-      if (translation && (!current?.row.querySelector('.translated') || justStartedVoicing)) {
+      if (translation && (!current?.row.querySelector('.voiced-text') || justStartedVoicing)) {
         revealTranslation(translation);
-      } else if (translation && current && current.entry.translated === entry.translated && translation.offsetHeight > transcript.clientHeight) {
+      } else if (translation && current && current.row.querySelector('.voiced-text').textContent === translation.textContent && translation.offsetHeight > transcript.clientHeight) {
         transcript.scrollTop = previousScroll;
       } else if (row === transcript.lastElementChild) {
         transcript.scrollTop = transcript.scrollHeight;

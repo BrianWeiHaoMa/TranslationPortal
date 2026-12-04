@@ -37,6 +37,7 @@ public sealed class ManualChecksTests
     [InlineData("Assigning hotkeys on a real keyboard")]
     [InlineData("Incoming translation beside unchanged call-app and other-program sound (product check 2)")]
     [InlineData("Separate profile for the incoming direction (product check 9)")]
+    [InlineData("A same-language profile re-voices and never translates")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);
@@ -94,6 +95,21 @@ public sealed class ManualChecksTests
                 Assert.True(entry.Contains(part, StringComparison.Ordinal), $"\"{entry.Split('\n')[0]}\" lacks {part}");
             }
         }
+    }
+
+    [Fact]
+    public void Steps_name_Outgoing_open_mic_fields_and_the_key_removal_as_the_interface_labels_them()
+    {
+        var page = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "Page", "index.html"));
+        Assert.Contains(">Open mic pause length<", page, StringComparison.Ordinal);
+        Assert.Contains(">Open mic maximum utterance length<", page, StringComparison.Ordinal);
+        Assert.Contains("id=\"remove-gemini-key\" hidden disabled><i class=\"icon i-trash\" aria-hidden=\"true\"></i>Remove</button>", page, StringComparison.Ordinal);
+        foreach (var line in List.Split('\n').Where(line => line.Contains("Settings → Outgoing", StringComparison.Ordinal)))
+        {
+            Assert.DoesNotMatch(@"\*\*(Pause length|Maximum utterance length)\*\*", line);
+        }
+
+        Assert.DoesNotContain("**Remove key**", List, StringComparison.Ordinal);
     }
 
     [Fact]

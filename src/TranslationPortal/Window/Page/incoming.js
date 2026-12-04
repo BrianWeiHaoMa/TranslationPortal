@@ -25,7 +25,7 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
   const appName = incoming.callApp.name;
   let missing = false;
   if (incoming.on) {
-    incomingNow.textContent = '· translating · ' + (appName ?? 'the call app');
+    incomingNow.textContent = (incoming.sameLanguage ? '· shown, not voiced · ' : '· translating · ') + (appName ?? 'the call app');
   } else if (incoming.pending) {
     incomingNow.textContent = '· starting…';
   } else if (incoming.listeningActive) {

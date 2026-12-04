@@ -1,0 +1,25 @@
+'use strict';
+
+// A same-language profile, its user's language and call's language the same, only re-voices and translates nothing
+// (G17). The page's one place for telling one apart: Profiles' rows, the header chip and its menu, and the editor ask
+// here of a profile, and the transcript asks here of an entry, whose two language marks are the profile's.
+
+// The short mark a same-language profile carries in place of a language pair.
+const sameLanguageMark = 'voice only';
+
+// What the profile editor says once both languages are the same.
+const sameLanguageEditorWords = 'This profile only re-voices: nothing is translated.';
+
+function isSameLanguageProfile(profile) {
+  return Boolean(profile && profile.userLanguage) && profile.userLanguage === profile.callLanguage;
+}
+
+// An entry sent with no marks is not one.
+function isSameLanguageEntry(entry) {
+  return Boolean(entry.recognizedLanguage) && entry.recognizedLanguage === entry.translatedLanguage;
+}
+
+// The profile's languages as a pair, or under a same-language profile its one language and the mark.
+function sameLanguagePair(profile, from, to, separator, name) {
+  return isSameLanguageProfile(profile) ? name(from) + ' · ' + sameLanguageMark : name(from) + separator + name(to);
+}

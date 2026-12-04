@@ -321,7 +321,7 @@
             <div class="dialog-body">
               <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
               <div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div>
-              <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
+              <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div><p class="hint profile-language-note" id="profile-language-note" aria-live="polite"></p></div>
               <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="counter" id="profile-context-limit"></span></div></div>
             </div>
             <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
@@ -472,6 +472,7 @@
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>
 <script src="engines.js"></script>
+<script src="same-language.js"></script>
 <script src="profile-chip.js"></script>
 <script src="profiles.js"></script>
 <script src="settings-controls.js"></script>

@@ -58,6 +58,14 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+/* Its line is kept whether or not it holds words, so its coming and going moves no field (G17). */
+.profile-editor .profile-language-note {
+  grid-column: 1 / -1;
+  min-height: 1lh;
+  margin: -10px 0 0;
+}
+/* Kept in its place, unshown, while nothing is translated. */
+.profile-editor .hint.is-untrue { visibility: hidden; }
 @container view-content (max-width: 560px) {
   .profile-editor .profile-languages {
     grid-template-columns: minmax(0, 1fr);

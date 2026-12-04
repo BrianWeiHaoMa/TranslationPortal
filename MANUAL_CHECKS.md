@@ -233,7 +233,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   2. Choose **Test in headphones** above the transcript and cancel the test while holding F8. Start again and switch to Pass-through while the English voice is playing.
   3. Switch to Off and start another test. Before holding F8, end the WebView2 renderer as in the page recovery check. When Session returns, inspect the transcript and cancel the still-armed test from the window.
   4. Disable both VB-CABLE devices in Windows. With outgoing Off and the headphones still connected, choose **Test in headphones** and complete another test. Start a new test and unplug the headphones while waiting to hold F8. Check the message and whether another test can be started.
-  5. Reconnect the headphones and enable VB-CABLE. In Settings → Outgoing choose Open mic and set **Pause length** to 0.8 seconds and **Maximum utterance length** to 8 seconds. With outgoing Off, select **Test in headphones** again. Wait for the prompt to speak. Say two short Japanese sentences without touching F8, with more than a second between them. Keep the far-end listener or cable recording running.
+  5. Reconnect the headphones and enable VB-CABLE. In Settings → Outgoing choose Open mic and set **Open mic pause length** to 0.8 seconds and **Open mic maximum utterance length** to 8 seconds. With outgoing Off, select **Test in headphones** again. Wait for the prompt to speak. Say two short Japanese sentences without touching F8, with more than a second between them. Keep the far-end listener or cable recording running.
 - **Pass:** the Session meter follows the test hold. The English sentence plays once, in Gemini's default English voice, only in the headphones. The transcript shows both texts, delay and Voiced alongside Test. The unarmed hold produces nothing. Cancel discards the held test. Switching to Pass-through stops an audible test and marks it Cut short. After renderer recovery the earlier entries still have their Test marks and playback results, and Cancel ends the armed test. The test still works with VB-CABLE disabled. Unplugging the headphones ends the armed test and hides **Test in headphones**. The window names what to connect or choose. In step 5 the meter follows the first sentence, only its translation plays in the headphones, and the transcript gets one new Test entry. The cable remains silent during each headphone test.
 - **Failure:** any test speech reaches CABLE Output, a second hold runs unasked, the test or its clip survives cancel or a mode change, or the transcript omits the test mark or playback result. A test fails solely because VB-CABLE is disabled, starts with the headphones missing, or the window omits the headphone remedy.
 - **Settles:** product Done when 11, G6, G12, G18, G21, G29, G33.
@@ -291,11 +291,24 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** either direction uses the other's languages or context, or clearing the separate incoming profile fails to return incoming to Japanese.
 - **Settles:** product Done when 9, G16, G17, G24.
 
+## A same-language profile re-voices and never translates
+
+- **Needs:** a signed-in desktop with headphones, a microphone, VB-CABLE, a ready engine (run it once with the local engine and once with Gemini), a running call app chosen in **Settings → Incoming** and set to record `CABLE Output`, in a call with a friend who speaks Japanese, and **Settings → Outgoing** set to Push-to-talk with F8 assigned. Use invented sentences.
+- **Do:**
+  1. In **Profiles** choose **New profile**, name it, and set **Your language** to Japanese. Set **Call's language** to Japanese, then to English, then back to Japanese, watching the editor. Choose **Save profile** and select the profile.
+  2. Look at the profile's row, the header's Profile chip and the chip's menu.
+  3. With outgoing Off and the transcript empty, choose **Test without a call**. Hold F8, say a Japanese sentence and release.
+  4. Press F9 to enter Translating. Hold F8, say another Japanese sentence and release. Ask the friend what they heard. Then copy that entry with its Copy icon and paste it into a text editor.
+  5. In the header turn **Incoming** **On** and look at Incoming's status on Session and in the header. Have the friend say two Japanese sentences.
+- **Pass:** in step 1 the editor says the profile only re-voices as soon as both languages are Japanese, the sentence goes when they differ, and no field or button moves. In step 2 the row, the chip and its menu say Japanese and voice only, never a language beside itself. In step 3 the headphones play the sentence in the chosen Japanese voice in the same words, and the transcript shows those words once, marked Test, reading **Waiting to be voiced** or **Voicing** before **Voiced** and never **Translating**; the cable stays silent. In step 4 the friend hears the same words in the chosen Japanese voice and none of your own voice, the transcript shows them once with no translation, and the pasted text holds them once with no translated line. In step 5 Incoming's status says the call is shown and not voiced, never translating; each of the friend's sentences appears marked **Heard**, and you hear only the friend's own voice.
+- **Failure:** the editor says nothing until saving, or a field moves as the sentence comes or goes; a row, the chip or its menu shows a language pair; the voiced words differ from the words shown, are spoken in another language or voice, or appear twice; an entry reads **Translating**; the friend's speech is voiced to you; or Incoming's status says translating. Write down the engine, the step, and what was shown and heard.
+- **Settles:** G13, G17, G18.
+
 ## Push-to-talk ignores the Open mic limits
 
 - **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), a full-screen game, and two different call apps with a far-end listener. Use the default F8 and F9 hotkeys, or note their current assignments.
 - **Do:**
-  1. Choose VB-CABLE as the call app's microphone and set the call app to transmit on voice activity. In Settings → Outgoing select Push-to-talk, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 8 seconds, and set **Your own voice** and **Hear it yourself** to 0%. Close and restart TranslationPortal. Check the values in Settings → Outgoing.
+  1. Choose VB-CABLE as the call app's microphone and set the call app to transmit on voice activity. In Settings → Outgoing select Push-to-talk, set **Open mic pause length** to 0.8 seconds and **Open mic maximum utterance length** to 8 seconds, and set **Your own voice** and **Hear it yourself** to 0%. Close and restart TranslationPortal. Check the values in Settings → Outgoing.
   2. With the full-screen game focused and outgoing still Off, speak a Japanese sentence. Press F9 once to enter Translating. Hold F8 through a Japanese sentence with a ten-second pause between its two parts. Release F8, then say another sentence without holding it. Wait for the translation of the held sentence to finish.
   3. Press F9 once and say a short English sentence without holding F8. Press F9 again and hold F8 through another Japanese sentence.
   4. Set up the other call app to record from the same VB-CABLE endpoint and to transmit on voice activity. Restart TranslationPortal, then repeat steps 2 and 3 with no changes to its settings.
@@ -307,7 +320,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 
 - **Needs:** the devices, Gemini key and Japanese-to-English profile from the Gemini call check (restore the key and reselect the Japanese-to-English profile if you finished that check), and a call app recording from VB-CABLE with a far-end listener.
 - **Do:**
-  1. In Settings → Outgoing select Open mic, set **Pause length** to 0.8 seconds and **Maximum utterance length** to 4 seconds, and leave **Your own voice** at 0%. Enter Translating and return to Session.
+  1. In Settings → Outgoing select Open mic, set **Open mic pause length** to 0.8 seconds and **Open mic maximum utterance length** to 4 seconds, and leave **Your own voice** at 0%. Enter Translating and return to Session.
   2. Without touching the push-to-talk key, say two short Japanese sentences with a pause of about two seconds between them. In the first, hesitate for less than half a second between two phrases.
   3. After both translations play, speak continuously for about seven seconds, making the beginning and end easy to tell apart. Inspect the new transcript entries and ask the listener for their order.
 - **Pass:** Session says Open mic is active and the meter appears during capture. The first hesitation stays within the first entry, and the longer pause separates the two sentences. Continuous speech yields two separate outgoing entries in order, with the second continuing from the first. The call hears only the corresponding translations, in order.
@@ -485,7 +498,7 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Needs:** the reference PC with VB-CABLE installed, a microphone and headphones chosen in Audio, a profile selected, a stored Gemini key, and Gemini selected in Engines. Outgoing off.
 - **Do:**
   1. In **Settings → Hotkeys & sounds** turn off **Play a sound when a mode changes**. With a game in focus, press the pass-through hotkey twice, then select **Off** in the window.
-  2. In Engines select **Remove key**. With the game in focus, press the pass-through hotkey.
+  2. In Engines select **Remove** under the Gemini key. With the game in focus, press the pass-through hotkey.
   3. Turn **Play a sound when a mode changes** back on and press the pass-through hotkey again.
 - **Pass:** in step 1 the mode changes to translating, pass-through and off with no sound in the headphones. In step 2 the warning plays in the headphones and the mode stays off. In step 3 the warning plays again; nothing reaches the call in any step.
 - **Failure:** a mode sound plays while silenced (G30), the warning does not play in step 2, or the mode leaves off. Write down which sound played or was missing.

@@ -43,6 +43,7 @@ public static class IncomingMessages
                     ["items"] = LackItems(For(setback, view)),
                 }
                 : null,
+            ["sameLanguage"] = GoverningIncoming(view.Profiles)?.IsSameLanguage == true,
             ["callApp"] = CallApp(incoming.CallApp),
             ["settings"] = Settings(incoming.Settings),
             ["speechDetectionFailure"] = incoming.SpeechDetectionFailure,
@@ -58,6 +59,13 @@ public static class IncomingMessages
                 : null,
         };
     }
+
+    /// <summary>
+    /// The profile governing the incoming direction now: its own, else the one governing outgoing (G16). The view's
+    /// incoming id is already none when it equals the selected one. The status follows it; an utterance keeps its stamp.
+    /// </summary>
+    private static Profile? GoverningIncoming(ProfilesView profiles) =>
+        (profiles.IncomingId ?? profiles.SelectedId) is { } id ? profiles.Items.Find(profile => profile.Id == id) : null;
 
     /// <summary>The words for what listening lacks while enabled and incoming is off (G25).</summary>
     public static IEnumerable<(IncomingLacks Lack, Words Words, bool Missing)> ForListening(IncomingLacks lacks, DirectionsView view)

@@ -34,7 +34,8 @@ function buildTranscriptRow(entry, copyText, copy, makeEl) {
     ['recognized', entry.recognized, entry.recognizedLanguage],
     ['translated', entry.translated, entry.translatedLanguage]]) {
     if (text !== null) {
-      const line = makeEl('p', 'line ' + part, text);
+      // page.js reveals the voiced line before it acknowledges the entry (G18).
+      const line = makeEl('p', 'line ' + part + (part === transcriptVoicedPart(entry) ? ' voiced-text' : ''), text);
       line.id = id + '-' + part;
       if (language) {
         line.lang = language;

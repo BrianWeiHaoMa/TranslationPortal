@@ -59,8 +59,8 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     return items.map((profile, index) => {
       const isCurrent = profile === current;
       const pair = incomingGroup
-        ? langCode(profile.callLanguage) + ' → ' + langCode(profile.userLanguage)
-        : langCode(profile.userLanguage) + (separateActive ? ' → ' : ' ⇄ ') + langCode(profile.callLanguage);
+        ? sameLanguagePair(profile, profile.callLanguage, profile.userLanguage, ' → ', langCode)
+        : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, separateActive ? ' → ' : ' ⇄ ', langCode);
       const id = (incomingGroup ? 'profile-menu-incoming-' : 'profile-menu-item-') + index;
       const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, busy || isCurrent, () => {
         menuControl.close(true);
@@ -153,7 +153,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       return direction + ': no profile';
     }
     const [from, to] = direction === 'Outgoing' ? [profile.userLanguage, profile.callLanguage] : [profile.callLanguage, profile.userLanguage];
-    return direction + ': ' + profile.name + ', ' + langLabel(from) + ' to ' + langLabel(to);
+    return direction + ': ' + profile.name + ', ' + sameLanguagePair(profile, from, to, ' to ', langLabel);
   }
 
   // With a separate profile the chip keeps its width: the start of each name, marked by its direction's icon,
@@ -175,7 +175,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       active.textContent = selected?.name ?? 'No profile selected';
       active.title = active.textContent;
       activePair.hidden = !selected;
-      activePair.textContent = selected ? langCode(selected.userLanguage) + ' ⇄ ' + langCode(selected.callLanguage) : '';
+      activePair.textContent = selected ? sameLanguagePair(selected, selected.userLanguage, selected.callLanguage, ' ⇄ ', langCode) : '';
       profileChip.removeAttribute('title');
       profileChip.removeAttribute('aria-label');
     }

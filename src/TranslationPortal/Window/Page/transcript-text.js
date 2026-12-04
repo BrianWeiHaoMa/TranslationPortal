@@ -25,10 +25,16 @@ function transcriptProgressWords(entry) {
   if (entry.delayMilliseconds !== null) {
     return 'Voicing';
   }
-  if (entry.translated !== null) {
+  if (entry[transcriptVoicedPart(entry)] !== null) {
     return 'Waiting to be voiced';
   }
   return entry.recognized !== null ? 'Translating' : 'Recognizing';
+}
+
+// Which of an entry's texts is the one voiced: its translation, or for an outgoing entry under a same-language profile
+// its recognized text, since nothing is translated (G17, G18). An incoming one there is heard, never voiced.
+function transcriptVoicedPart(entry) {
+  return entry.direction === 'outgoing' && isSameLanguageEntry(entry) ? 'recognized' : 'translated';
 }
 
 // Shown where the texts will be while an utterance has neither text nor outcome; never copied, since it is not a text.

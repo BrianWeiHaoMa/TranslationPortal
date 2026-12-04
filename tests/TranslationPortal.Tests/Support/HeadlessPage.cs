@@ -158,6 +158,8 @@ public static class HeadlessPage
             displayWhenPosted.Select(post => post.TranslationVisible).ToArray(), state.VisibleIds, state.SelectedValues, state.FieldValues)
         {
             TranslationStartVisibleWhenPosted = displayWhenPosted.Select(post => post.TranslationStartVisible).ToArray(),
+            RecognitionVisibleWhenPosted = displayWhenPosted.Select(post => post.RecognitionVisible).ToArray(),
+            RecognitionStartVisibleWhenPosted = displayWhenPosted.Select(post => post.RecognitionStartVisible).ToArray(),
             Styles = state.Styles,
             Clipboard = state.Clipboard,
             SystemPrefersDark = state.SystemPrefersDark,
@@ -185,7 +187,7 @@ public static class HeadlessPage
 
     private sealed record ViewportDimensions(int Width, int Height);
 
-    private sealed record PostDisplay(string Text, bool TranslationVisible, bool TranslationStartVisible);
+    private sealed record PostDisplay(string Text, bool TranslationVisible, bool TranslationStartVisible, bool RecognitionVisible, bool RecognitionStartVisible);
 
     private sealed record ControlState(
         string[] VisibleIds,
@@ -261,8 +263,10 @@ public static class HeadlessPage
           webview.postMessage = (message) => {
             window.standInPosted.push(JSON.stringify(message));
             const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
+            const recognized = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-recognized');
             window.standInShown.push({ Text: document.body.innerText, TranslationVisible: textVisible(line),
-              TranslationStartVisible: textVisible(line, 'first') });
+              TranslationStartVisible: textVisible(line, 'first'), RecognitionVisible: textVisible(recognized),
+              RecognitionStartVisible: textVisible(recognized, 'first') });
           };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;
@@ -419,6 +423,11 @@ public sealed record PageRun(
     public IReadOnlyDictionary<string, string> Styles { get; init; } = new Dictionary<string, string>();
 
     public IReadOnlyList<bool> TranslationStartVisibleWhenPosted { get; init; } = [];
+
+    /// <summary>For each message posted, whether an acknowledged entry's recognized line was wholly visible and uncovered.</summary>
+    public IReadOnlyList<bool> RecognitionVisibleWhenPosted { get; init; } = [];
+
+    public IReadOnlyList<bool> RecognitionStartVisibleWhenPosted { get; init; } = [];
 
     /// <summary>Every text the page wrote to the clipboard, in order, by the end of the run's steps.</summary>
     public IReadOnlyList<string> Clipboard { get; init; } = [];
