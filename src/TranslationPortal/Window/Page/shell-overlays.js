@@ -144,7 +144,12 @@ window.tpOverlays = (() => {
     // Replacing a focused menu item also blurs it. Let its render restore focus first.
     if (activePopover && !event.relatedTarget) queueMicrotask(() => closeOutside(document.activeElement));
   });
-  document.addEventListener('click', event => closeOutside(event.target));
+  // A menu item that re-renders its menu leaves the click's target detached; the click's path still shows where it was.
+  document.addEventListener('click', event => {
+    if (activePopover && !event.composedPath().some(node => node === activePopover.trigger || node === activePopover.panel)) {
+      activePopover.close(false);
+    }
+  });
   window.addEventListener('blur', () => activePopover?.close(false));
   // The layout moved under an open popover (its pane scrolled, the window resized, the transcript dock came or went):
   // the popover follows its trigger while the window and every clipping box still show the trigger, and otherwise

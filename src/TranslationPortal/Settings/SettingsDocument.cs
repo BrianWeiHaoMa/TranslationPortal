@@ -87,11 +87,18 @@ public sealed record SettingsDocument
 
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
-    public Profile? IncomingProfile => IncomingProfileId is null ? null : FindProfile(IncomingProfileId);
+    /// <summary>The profile <see cref="SeparateIncomingProfileId"/> names, or null.</summary>
+    public Profile? IncomingProfile => SeparateIncomingProfileId is { } id ? FindProfile(id) : null;
 
-    /// <summary>The profile ID effectively governing <paramref name="direction"/>: <see cref="IncomingProfileId"/> falls back to <see cref="SelectedProfileId"/> (G16).</summary>
+    /// <summary>
+    /// The incoming direction's own profile, or null when one profile governs both (G16). An incoming profile equal to the
+    /// selected one, as an earlier build or an imported file may hold, is no separate profile; the document is read, never rewritten.
+    /// </summary>
+    public string? SeparateIncomingProfileId => IncomingProfileId == SelectedProfileId ? null : IncomingProfileId;
+
+    /// <summary>The profile ID effectively governing <paramref name="direction"/>: <see cref="SeparateIncomingProfileId"/> falls back to <see cref="SelectedProfileId"/> (G16).</summary>
     public string? GoverningProfileId(Direction direction) =>
-        direction == Direction.Incoming ? IncomingProfileId ?? SelectedProfileId : SelectedProfileId;
+        direction == Direction.Incoming ? SeparateIncomingProfileId ?? SelectedProfileId : SelectedProfileId;
 
     /// <summary>The profile effectively governing <paramref name="direction"/>, or null when none does (G16).</summary>
     public Profile? GoverningProfile(Direction direction) =>

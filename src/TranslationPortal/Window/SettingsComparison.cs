@@ -21,7 +21,7 @@ internal static class SettingsComparison
         var lines = new List<string>();
         AddProfiles(lines, saved, file);
         AddProfileSelection(lines, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
-        AddProfileSelection(lines, "Incoming profile", saved.IncomingProfileId, saved.IncomingProfile, file.IncomingProfileId, file.IncomingProfile, "Same as outgoing");
+        AddProfileSelection(lines, "Incoming profile", saved.SeparateIncomingProfileId, saved.IncomingProfile, file.SeparateIncomingProfileId, file.IncomingProfile, "Same as outgoing");
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
             AddHotkey(lines, $"{HotkeyMessages.Capitalized(action)} hotkey", saved.HotkeyFor(action), file.HotkeyFor(action), say);

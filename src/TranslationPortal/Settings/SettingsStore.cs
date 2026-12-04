@@ -141,9 +141,17 @@ public sealed partial class SettingsStore
             }
             : Refuse("That profile does not exist."));
 
+    /// <summary>
+    /// Selects the profile governing outgoing, and incoming too unless a separate incoming profile other than
+    /// <paramref name="id"/> is selected: selecting the incoming profile for outgoing leaves one profile governing both (G16).
+    /// </summary>
     public SettingsResult SelectProfile(string id) =>
         Change(document => document.FindProfile(id) is not null
-            ? document with { SelectedProfileId = id }
+            ? document with
+            {
+                SelectedProfileId = id,
+                IncomingProfileId = document.SeparateIncomingProfileId == id ? null : document.SeparateIncomingProfileId,
+            }
             : Refuse("That profile does not exist."));
 
     public SettingsResult AssignHotkey(HotkeyAction action, Hotkey hotkey) =>

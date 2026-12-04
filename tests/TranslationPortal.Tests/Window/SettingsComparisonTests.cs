@@ -157,6 +157,25 @@ public sealed class SettingsComparisonTests
         Assert.Contains("Incoming hotkey: Not assigned → key 68/0/None", lines);
     }
 
+    [Fact]
+    public void A_file_holding_one_profile_in_both_selections_is_said_to_end_a_separate_incoming_profile()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var apex = new Profile("p1", "Apex", Language.Japanese, Language.English, "");
+        var banter = new Profile("p2", "Banter", Language.MandarinChinese, Language.English, "");
+        var saved = defaults with { Profiles = [apex, banter], SelectedProfileId = "p1", IncomingProfileId = "p2" };
+
+        var lines = SettingsComparison.Differences(saved, saved with { SelectedProfileId = "p2" }, Say);
+
+        Assert.Equal(
+            ["Selected profile: Apex (Japanese → English) → Banter (Mandarin Chinese → English)",
+             "Incoming profile: Banter (Mandarin Chinese → English) → Same as outgoing"],
+            lines);
+        Assert.DoesNotContain(
+            SettingsComparison.Differences(saved with { IncomingProfileId = null }, saved with { IncomingProfileId = "p1" }, Say),
+            line => line.StartsWith("Incoming profile", StringComparison.Ordinal));
+    }
+
     private const string ProfileOrder = "The order of the profiles changes.";
 
     private static string Say(Hotkey hotkey) => $"key {hotkey.ScanCode}/{hotkey.VirtualKey}/{hotkey.Modifiers}";

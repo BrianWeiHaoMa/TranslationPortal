@@ -102,6 +102,38 @@ public static class HeadlessPageInspection
             $"Headless Edge did not write a screenshot to {outputPath}. stderr: {errors}");
     }
 
+    /// <summary>
+    /// Defines <c>profileNameStartsProblem()</c>: with a separate profile, each direction's name on the chip shows its
+    /// first characters inside the chip beside its direction's icon; returns what is wrong, or an empty string.
+    /// </summary>
+    internal const string ProfileNameStartsScript = """
+        function profileNameStartsProblem() {
+          const chip = document.getElementById('profile-chip').getBoundingClientRect();
+          const parts = [...document.querySelectorAll('#active-profile .profile-direction')];
+          if (parts.length !== 2) return 'expected two direction names, saw ' + parts.length;
+          for (const part of parts) {
+            const iconEl = part.querySelector('.icon');
+            const icon = iconEl.getBoundingClientRect();
+            const name = part.querySelector('.direction-name');
+            const box = name.getBoundingClientRect();
+            const start = document.createRange();
+            start.setStart(name.firstChild, 0);
+            start.setEnd(name.firstChild, Math.min(2, name.textContent.length));
+            const first = start.getBoundingClientRect();
+            const inside = (r) => r.left >= chip.left - 0.5 && r.right <= chip.right + 0.5 && r.width > 0;
+            if (!inside(icon) || !inside(first) || first.right > box.right + 0.5)
+              return 'start of "' + name.textContent + '" or its direction is not on the chip';
+            const hit = document.elementFromPoint(first.left + first.width / 2, first.top + first.height / 2);
+            if (!name.contains(hit)) return 'start of "' + name.textContent + '" is covered';
+            const iconStyle = getComputedStyle(iconEl);
+            if (iconStyle.visibility !== 'visible' || Number(iconStyle.opacity) === 0
+                || document.elementFromPoint(icon.left + icon.width / 2, icon.top + icon.height / 2) !== iconEl)
+              return 'direction icon beside "' + name.textContent + '" is not seen';
+          }
+          return '';
+        }
+        """;
+
     internal const string HandlerScript = """
         window.standInInstallTimers = () => {
           let now = 0;

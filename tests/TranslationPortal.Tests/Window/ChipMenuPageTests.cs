@@ -163,7 +163,6 @@ public sealed class ChipMenuPageTests
     [Theory]
     [InlineData("engine", "engine-menu-local", "Home", "engines-view", "engines-view")]
     [InlineData("engine", "engine-menu-manage", "End", "engines-view", "engines-view")]
-    [InlineData("profile", "profile-menu-separate", "ArrowDown", "profiles-view", "profiles-view")]
     [InlineData("profile", "profile-menu-manage", "End", "profiles-view", "profiles-view")]
     [InlineData("profile", "profile-menu-edit", "ArrowUp", "profiles-view", "profile-name")]
     public void A_navigating_keyboard_action_focuses_the_destination_panel_or_editor_field(
@@ -188,10 +187,6 @@ public sealed class ChipMenuPageTests
         if (item == "profile-menu-edit")
         {
             Assert.False(page.IsHidden("profile-editor"));
-        }
-        if (item == "profile-menu-separate")
-        {
-            Assert.True(page.Has("select-incoming-profile-1"));
         }
         Assert.Empty(Intents(page));
     }

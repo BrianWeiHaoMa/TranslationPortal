@@ -63,3 +63,12 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* The header chip with a separate Incoming profile: each name's start beside its direction's icon, inside the chip's width. */
+.chip.profile:has(.name.is-split) > .i-profile { display: none; }
+.chip .name.is-split { display: flex; flex: 1 1 auto; gap: 8px; }
+.chip .profile-direction { display: inline-flex; align-items: center; gap: 3px; flex: 1 1 0; min-width: 0; max-width: max-content; }
+.chip .profile-direction .icon { --icon-size: var(--icon-sm); flex: none; }
+.chip .profile-direction.is-out .icon { color: var(--teal); }
+.chip .profile-direction.is-in .icon { color: var(--violet); }
+.chip .direction-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

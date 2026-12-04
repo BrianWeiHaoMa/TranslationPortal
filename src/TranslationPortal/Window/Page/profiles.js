@@ -1,17 +1,11 @@
 'use strict';
 
 function makeProfilesView(postIntent) {
-  const active = document.getElementById('active-profile');
-  const activePair = document.getElementById('active-profile-pair');
-  const statusLabel = document.getElementById('profile-status-label');
-  const profileChip = document.getElementById('profile-chip');
-  const profileMenu = document.getElementById('profile-menu');
   const profilesView = document.getElementById('profiles-view');
   const profilesPage = document.getElementById('profiles-page');
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
   const showCatalogueNote = makeFeedback('profile-catalogue-note', 'profile languages notice');
-  const clearIncoming = document.getElementById('clear-incoming-profile');
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
   const editorScrim = document.getElementById('profile-editor-scrim');
@@ -36,6 +30,7 @@ function makeProfilesView(postIntent) {
   let stateKey = null;
   let catalogueKey = null;
   let pending = null;
+  let pendingFromForm = false;
   let editing = null;
   let deleting = null;
   let separateModeRequested = false;
@@ -52,7 +47,13 @@ function makeProfilesView(postIntent) {
     return Boolean(incoming) || items.length >= 2;
   }
 
-  function toggleSeparateMode(fromMenu) {
+  // The rows' Incoming actions, the switch and the chip's Incoming choices show while this holds.
+  function isSeparateActive(incoming) {
+    return Boolean(incoming) || separateModeRequested;
+  }
+
+  // Turning the separate profile on selects nothing: one profile governs both until the user picks the Incoming one.
+  function toggleSeparateMode() {
     if (!state) {
       return;
     }
@@ -66,9 +67,6 @@ function makeProfilesView(postIntent) {
     } else if (state.items.length >= 2) {
       separateModeRequested = true;
       showList();
-      if (fromMenu) {
-        window.tpShell.openView('profiles-view', true);
-      }
     }
   }
 
@@ -138,119 +136,24 @@ function makeProfilesView(postIntent) {
     return button;
   }
 
-  function menuButton(id, iconClass, labelText, endContent, selected, disabled, onClick) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'menu-item' + (selected ? ' is-selected' : '');
-    if (id) {
-      btn.id = id;
-    }
-    btn.setAttribute('role', 'menuitem');
-    btn.disabled = disabled;
-    if (iconClass) {
-      btn.append(iconEl(iconClass));
-    }
-    const nameSpan = document.createElement('span');
-    nameSpan.className = 'menu-item-name';
-    nameSpan.textContent = labelText;
-    btn.append(nameSpan);
-    if (endContent) {
-      const end = document.createElement('span');
-      end.className = 'end';
-      end.append(endContent);
-      btn.append(end);
-    }
-    btn.addEventListener('click', onClick);
-    return btn;
-  }
-
-  function renderProfileMenu() {
-    const box = document.createElement('div');
-    box.className = 'menu';
-    const label = document.createElement('div');
-    label.className = 'menu-label';
-    label.textContent = 'Profiles';
-    box.append(label);
-
-    const items = state?.items ?? [];
-    const selected = items.find((profile) => profile.id === state.selectedId);
-    const incoming = items.find((profile) => profile.id === state.incomingId);
-    const busy = pending !== null || isImportLocked();
-
-    if (items.length === 0) {
-      const none = document.createElement('p');
-      none.className = 'menu-note';
-      none.textContent = 'No profiles saved.';
-      box.append(none);
-    } else {
-      for (const [index, profile] of items.entries()) {
-        const isSelected = profile === selected;
-        const pair = document.createTextNode(langCode(profile.userLanguage) + ' ⇄ ' + langCode(profile.callLanguage));
-        const choice = menuButton('profile-menu-item-' + index, isSelected ? 'i-check' : 'i-profile', profile.name, pair, isSelected, busy || isSelected, () => {
-          menuControl.close(true);
-          ask('select-profile', { id: profile.id });
-        });
-        choice.dataset.focusKey = profile.id;
-        box.append(choice);
-      }
-    }
-
-    const rule1 = document.createElement('div');
-    rule1.className = 'menu-rule';
-    const separateActive = Boolean(incoming) || separateModeRequested;
-    const dot = document.createElement('span');
-    dot.className = 'switch-track';
-    dot.setAttribute('aria-hidden', 'true');
-    const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for incoming', dot, false, busy || !canUseSeparate(items, incoming), () => {
-      menuControl.close(true);
-      toggleSeparateMode(true);
-    });
-    separateBtn.setAttribute('role', 'menuitemcheckbox');
-    separateBtn.setAttribute('aria-checked', String(separateActive));
-    box.append(rule1, separateBtn);
-
-    const rule2 = document.createElement('div');
-    rule2.className = 'menu-rule';
-    box.append(rule2);
-    if (selected && state.languages.length > 0) {
-      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, busy, () => {
-        menuControl.close(false);
-        window.tpShell.openView('profiles-view', true);
-        if (!editor.hidden && editing && editing.profile.id === selected.id) {
-          name.focus();
-          return;
-        }
-        openEditor(selected, 'new-profile');
-      }));
-    }
-    box.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
-      menuControl.close(false);
+  const chip = makeProfileChip({
+    getState: () => state,
+    isBusy: () => pending !== null || isImportLocked(),
+    isSeparateActive,
+    canUseSeparate,
+    ask,
+    toggleSeparateMode,
+    editSelected(selected) {
       window.tpShell.openView('profiles-view', true);
-    }));
-    const note = document.createElement('p');
-    note.className = 'menu-note';
-    note.textContent = 'A new selection applies from the next utterance and empties the recent conversation.';
-    box.append(note);
-    profileMenu.replaceChildren(box);
-  }
-
-  const menuControl = window.tpOverlays.bindChipMenu(profileChip, profileMenu, renderProfileMenu);
-
-  function renderProfileHeader(selected, incoming) {
-    statusLabel.textContent = incoming ? 'Profiles' : 'Profile';
-    if (incoming) {
-      active.textContent = (selected ? selected.name : 'No outgoing profile') + ' · Incoming: ' + incoming.name;
-      activePair.hidden = !selected;
-      activePair.textContent = selected
-        ? langCode(selected.userLanguage) + ' → ' + langCode(selected.callLanguage) + ' / ' + langCode(incoming.callLanguage) + ' → ' + langCode(incoming.userLanguage)
-        : '';
-    } else {
-      active.textContent = selected?.name ?? 'No profile selected';
-      activePair.hidden = !selected;
-      activePair.textContent = selected ? langCode(selected.userLanguage) + ' ⇄ ' + langCode(selected.callLanguage) : '';
-    }
-    active.title = active.textContent;
-  }
+      if (!editor.hidden && editing && editing.profile.id === selected.id) {
+        name.focus();
+        return;
+      }
+      openEditor(selected, 'new-profile');
+    },
+    langCode,
+    langLabel,
+  });
 
   function buildProfileRow(profile, index, selected, incoming, separateActive, busy, hasCatalogue) {
     const isOutgoing = profile === selected;
@@ -334,12 +237,10 @@ function makeProfilesView(postIntent) {
     showCatalogueNote(hasCatalogue ? '' : 'Choose an available engine in Engines to choose profile languages.');
     const selected = state.items.find((profile) => profile.id === state.selectedId);
     const incoming = state.items.find((profile) => profile.id === state.incomingId);
-    const separateActive = Boolean(incoming) || separateModeRequested;
-    clearIncoming.hidden = !incoming;
-    clearIncoming.disabled = busy || !incoming;
+    const separateActive = isSeparateActive(incoming);
     separateToggle.disabled = busy || !canUseSeparate(state.items, incoming);
     separateToggle.setAttribute('aria-checked', String(separateActive));
-    renderProfileHeader(selected, incoming);
+    chip.renderHeader(selected, incoming);
 
     const activeEl = document.activeElement;
     const liveFocus = activeEl && list.contains(activeEl)
@@ -363,12 +264,12 @@ function makeProfilesView(postIntent) {
       const rowEl = focusTarget.profileId
         ? Array.from(list.children).find((item) => item.dataset.profileId === focusTarget.profileId)
         : null;
-      const nextFocus = preferred && list.contains(preferred) && !preferred.disabled
+      const nextFocus = preferred && (list.contains(preferred) || preferred === separateToggle) && !preferred.disabled
         ? preferred
         : rowEl?.querySelector('.end button:not(:disabled)') ?? null;
       nextFocus?.focus();
     }
-    menuControl.refresh();
+    chip.refresh();
   }
 
   function openEditor(profile, triggerId) {
@@ -438,15 +339,17 @@ function makeProfilesView(postIntent) {
 
   function ask(operation, arguments_) {
     pending = postIntent(operation, arguments_);
+    // Only the dialog's own save ends it; a selection made from the chip's menu leaves an open dialog and its draft.
+    pendingFromForm = ['create-profile', 'edit-profile', 'delete-profile'].includes(operation);
     showList();
     updateEditor();
   }
 
-  clearIncoming.addEventListener('click', () => {
-    separateModeRequested = false;
-    ask('clear-incoming-profile', {});
+  separateToggle.addEventListener('click', () => {
+    // Ending a separate profile disables the switch until the host answers; then focus comes back to it.
+    pendingRowFocus = { profileId: null, buttonId: separateToggle.id };
+    toggleSeparateMode();
   });
-  separateToggle.addEventListener('click', () => toggleSeparateMode(false));
   add.addEventListener('click', () => openEditor(null, 'new-profile'));
   for (const input of [name, context, userLanguage, callLanguage]) {
     input.addEventListener('input', updateEditor);
@@ -520,7 +423,7 @@ function makeProfilesView(postIntent) {
         return false;
       }
       pending = null;
-      if (answer.accepted) {
+      if (answer.accepted && pendingFromForm) {
         closeForms(true);
       }
       showList();

@@ -203,6 +203,73 @@ public sealed class IncomingSettingsTests : IDisposable
     }
 
     [Fact]
+    public void Selecting_the_incoming_profile_for_outgoing_leaves_one_profile_governing_both_across_a_restart()
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var a = settings.CreateProfile("A", Language.Japanese, Language.English, "").ProfileId!;
+        var b = settings.CreateProfile("B", Language.MandarinChinese, Language.English, "").ProfileId!;
+        var c = settings.CreateProfile("C", Language.English, Language.Japanese, "").ProfileId!;
+        Assert.True(settings.SelectProfile(a).IsSaved);
+        Assert.True(settings.SelectIncomingProfile(b).IsSaved);
+
+        Assert.True(settings.SelectProfile(b).IsSaved);
+        Assert.Null(settings.Current.IncomingProfileId);
+        Assert.Equal(b, settings.Current.GoverningProfileId(Direction.Incoming));
+
+        Assert.True(settings.SelectProfile(c).IsSaved);
+        var reopened = SettingsStore.Open(folder.Path).Current;
+        foreach (var document in new[] { settings.Current, reopened })
+        {
+            Assert.Equal(c, document.GoverningProfileId(Direction.Outgoing));
+            Assert.Equal(c, document.GoverningProfileId(Direction.Incoming));
+            Assert.Null(document.SeparateIncomingProfileId);
+        }
+
+        // A separate profile other than the one selected for outgoing stays.
+        Assert.True(settings.SelectIncomingProfile(a).IsSaved);
+        Assert.True(settings.SelectProfile(b).IsSaved);
+        Assert.Equal(a, settings.Current.IncomingProfileId);
+    }
+
+    [Fact]
+    public void Equal_saved_ids_are_one_profile_read_as_written_and_the_next_selection_governs_both()
+    {
+        var legacy = new JsonObject
+        {
+            ["version"] = "0.2.0",
+            ["profiles"] = new JsonArray(
+                new JsonObject { ["id"] = "p1", ["name"] = "One", ["userLanguage"] = "ja", ["callLanguage"] = "en", ["context"] = "" },
+                new JsonObject { ["id"] = "p2", ["name"] = "Two", ["userLanguage"] = "zh", ["callLanguage"] = "en", ["context"] = "" }),
+            ["selectedProfile"] = "p1",
+            ["incomingProfile"] = "p1",
+        };
+
+        // As an earlier build left it in settings.json.
+        File.WriteAllText(folder.File(SettingsStore.FileName), legacy.ToJsonString());
+        var settings = SettingsStore.Open(folder.Path);
+        Assert.Equal("p1", settings.Current.IncomingProfileId);
+        Assert.Null(settings.Current.SeparateIncomingProfileId);
+        Assert.Equal("p1", settings.Current.GoverningProfileId(Direction.Incoming));
+        Assert.True(settings.SelectProfile("p2").IsSaved);
+        Assert.Equal("p2", settings.Current.GoverningProfileId(Direction.Incoming));
+        Assert.Null(SettingsStore.Open(folder.Path).Current.IncomingProfileId);
+
+        // As an imported file holds it: replaced with exactly the file's, then interpreted (G31).
+        var exportFile = elsewhere.File("equal-ids.tpsettings");
+        File.WriteAllBytes(exportFile, SettingsImportTests.Seal(legacy));
+        var reading = settings.ReadImport(exportFile);
+        Assert.Null(reading.Refusal);
+        Assert.True(settings.Import(reading.Import!).IsSaved);
+        Assert.Equal("p1", settings.Current.SelectedProfileId);
+        Assert.Equal("p1", settings.Current.IncomingProfileId);
+        Assert.Equal("p1", SettingsStore.Open(folder.Path).Current.IncomingProfileId);
+        Assert.Null(settings.Current.SeparateIncomingProfileId);
+        Assert.True(settings.SelectProfile("p2").IsSaved);
+        Assert.Equal("p2", settings.Current.GoverningProfileId(Direction.Outgoing));
+        Assert.Equal("p2", settings.Current.GoverningProfileId(Direction.Incoming));
+    }
+
+    [Fact]
     public void DeleteProfile_obeys_all_three_G16_cases()
     {
         // Case 1: P1 outgoing, P2 incoming -> deleting P2 returns incoming to P1.

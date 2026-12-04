@@ -182,7 +182,7 @@ public sealed class StatusHeaderPageTests
         Assert.True(rig.Settings.DeleteProfile(outgoing.ProfileId!).IsSaved);
         Observe("selected profile deleted", "off", engine: "Cloud", profile: "No profile selected", missing: true);
 
-        RunAtCssViewport(width, height, [.. steps], HeaderInspection);
+        RunAtCssViewport(width, height, [.. steps], ProfileNameStartsScript + HeaderInspection);
     }
 
     [Theory]
@@ -249,7 +249,12 @@ public sealed class StatusHeaderPageTests
         RunInFrame(width, height, [.. rig.Sent.Select(Deliver), NoHorizontalOverflow(),
             ControlsFit(".status", ".seg, .chip"), TextInView("listening-indicator"),
             TextInView("outgoing-now"), TextInView("engine-name"), TextInView("engine-kind"),
-            FitsWithoutClipping("#active-profile-pair")]);
+            Inspect(true)], ProfileNameStartsScript + """
+            function inspectPage() {
+              const problem = profileNameStartsProblem();
+              if (problem) throw Error(problem);
+            }
+            """);
         if (width <= 512)
         {
             RunInFrame(width, height, [.. rig.Sent.Select(Deliver), Click("engine-chip"),
@@ -356,7 +361,8 @@ public sealed class StatusHeaderPageTests
           check(incomingPattern.test(incomingWords), 'G13 incoming phrase does not describe the current mode', incomingWords);
           const stateWord = expected.MissingApp ? 'not running' : expected.Starting ? 'starting' : expected.IncomingOn ? 'translating' : '';
           if (stateWord) check(wordVisible(read('incoming-now'), stateWord), 'incoming state clipped', incomingWords);
-          if (expected.Separate) check(window.standInTextVisible(read('active-profile-pair')), 'split language pair clipped');
+          // The chip shows each profile's name by direction; the pairs give way to them ("the chip truncates the incoming name away").
+          if (expected.Separate) check(!profileNameStartsProblem(), 'separate profile names cut away', profileNameStartsProblem());
           const listening = read('listening-indicator');
           check(expected.Listening ? /listening/i.test(listening.textContent) && window.standInTextVisible(listening)
                                   : listening.getClientRects().length === 0,
