@@ -128,10 +128,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
   }
 
   // A device's name and its state are separate parts, so the compact form can cut the name and keep the state (G21).
+  // Unchosen words given as [kept, more] let the compact form leave out `more` and still name the device.
   function renderDevice(foot, says, name, missing, unchosenWords) {
     const part = (className, text) => Object.assign(document.createElement('span'), { className, textContent: text });
+    const [kept, more] = [].concat(unchosenWords);
     says.replaceChildren(...(name === null
-      ? [part('device-state', unchosenWords)]
+      ? [part('device-state', kept), ...(more ? [part('device-state-more', more)] : [])]
       : [part('device-name', name), ...(missing ? [part('device-separator', ' · '), part('device-state', 'not connected')] : [])]));
     says.title = says.textContent;
     says.className = 'says' + (missing ? ' is-missing' : '');
@@ -330,7 +332,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
 
     const hp = view.headphones;
     const hpMissing = hp.name !== null && !hp.present;
-    renderDevice(headphonesFoot, headphonesName, hp.name, hpMissing, 'No headphones chosen');
+    renderDevice(headphonesFoot, headphonesName, hp.name, hpMissing, ['No headphones', ' chosen']);
   }
 
   // Confirmed-setting bindings: never leave an unsaved value shown before SettingsStore confirms via view (State: Settings).

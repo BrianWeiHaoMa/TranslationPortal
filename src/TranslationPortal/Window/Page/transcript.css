@@ -211,13 +211,17 @@
   .side.is-compact .device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .side.is-compact .device-state { flex: none; }
   .side.is-compact .device-separator { flex: none; white-space: pre; }
+  /* "No headphones" fits beside Incoming's heading at 800 x 580; "No headphones chosen" does not. */
+  .side.is-compact .device-state-more { display: none; }
   .side.is-compact .side-card.in h2 { grid-area: 1 / 1; }
   .side.is-compact .side-card.in .side-foot { grid-area: 1 / 2; justify-content: flex-end; margin-bottom: 4px; min-width: 0; max-width: 100%; }
   .side.is-compact .side-card.in { grid-template-columns: max-content minmax(0, 1fr); }
   .side.is-compact .side-card.out .side-foot { grid-area: 2 / 2; align-self: start; margin: 7px 9px 0 0; z-index: 1; }
   .side.is-compact .side-card.out .side-foot:not(.is-missing) { display: none; }
-  .side.is-compact .side-card.out :is(.device-name, .device-separator) { display: none; }
-  .side.is-compact .side-card.out .device-state::first-letter { text-transform: uppercase; }
+  /* A missing device's name would be cut to a sliver beside its state: the line says Not connected beside the device's
+     icon in its card, and its title keeps the name. */
+  .side.is-compact .side-foot.is-missing :is(.device-name, .device-separator) { display: none; }
+  .side.is-compact .side-foot.is-missing .device-state::first-letter { text-transform: uppercase; }
   .side.is-compact .side-card:has(> .recent-row) { padding-inline: 6px; }
   .side.is-compact .recent-row { gap: 4px; }
   .side.is-compact .recent-row h2 { letter-spacing: 0; text-transform: none; white-space: nowrap; }

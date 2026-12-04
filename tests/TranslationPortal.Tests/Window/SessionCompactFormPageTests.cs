@@ -267,6 +267,47 @@ public sealed class SessionCompactFormPageTests
             """);
     }
 
+    [Fact]
+    public void Unchosen_and_missing_headphones_fit_whole_beside_Incomings_heading_at_800_x_580()
+    {
+        using var rig = new AppRig();
+        var state = SessionFitStates.Ordinary(rig);
+        // Without headphones Incoming is off (G21).
+        PageStep Lacking(string? name) => state.Show(view =>
+        {
+            view["incoming"]!["on"] = false;
+            view["headphones"]!["name"] = name;
+            view["headphones"]!["present"] = false;
+        });
+        RunAtCssViewport(800, 580, [.. state.Shown(),
+            Lacking(null),
+            Inspect(new { step = "unchosen", says = "No headphones", title = "No headphones chosen" }),
+            Lacking(SessionFitStates.LongHeadphones),
+            Inspect(new { step = "long name missing", says = "not connected", title = SessionFitStates.LongHeadphones + " · not connected" }),
+            Lacking("Headphones"),
+            Inspect(new { step = "short name missing", says = "not connected", title = "Headphones · not connected" })],
+            SessionFitStates.Inspection + """
+            function inspectPage({ step, says: words, title }) {
+              const says = document.getElementById('session-headphones-name');
+              if (!side.classList.contains('is-compact')) throw new Error(step + ': the compact form is not showing');
+              if (says.scrollWidth > says.clientWidth) {
+                throw new Error(step + ': "' + says.textContent + '" needs ' + says.scrollWidth + ' px in ' + says.clientWidth + ' px');
+              }
+              const parts = [...says.children].filter(part => part.getClientRects().length > 0);
+              for (const part of parts) {
+                if (part.scrollWidth > part.clientWidth) {
+                  throw new Error(step + ': "' + part.textContent + '" is cut to ' + part.clientWidth + ' of ' + part.scrollWidth + ' px');
+                }
+              }
+              const state = says.querySelector('.device-state');
+              if (parts.length !== 1 || parts[0] !== state || state.textContent !== words || !window.standInTextVisible(state)) {
+                throw new Error(step + ': the line shows "' + parts.map(part => part.textContent).join('') + '", not "' + words + '"');
+              }
+              if (says.title !== title) throw new Error(step + ': the title is "' + says.title + '"');
+            }
+            """);
+    }
+
     private const string Reach = """
         function everythingReachable(step) {
           const bounds = side.getBoundingClientRect();
