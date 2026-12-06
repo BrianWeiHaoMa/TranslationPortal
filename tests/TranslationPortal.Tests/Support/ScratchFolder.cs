@@ -43,8 +43,20 @@ public sealed class ScratchFolder : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path))
+        if (!Directory.Exists(Path))
         {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(Path, recursive: true);
+        }
+        catch (IOException)
+        {
+            // A window's WebView2 browser processes end a moment after it closes, holding its data folder's files until
+            // then; only another process's hold is waited for, so a file this process left open still fails here.
+            FileHolders.WaitUntilEnded(Path, TimeSpan.FromSeconds(20));
             Directory.Delete(Path, recursive: true);
         }
     }
