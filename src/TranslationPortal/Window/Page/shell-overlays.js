@@ -10,7 +10,9 @@ window.tpOverlays = (() => {
     activePopover?.close(activePopover.panel.contains(document.activeElement));
   }
 
-  function bindPopover(chip, menu, onOpen) {
+  // canOpen, when given, can leave a closed popover closed so the trigger's own click acts instead (an entry's Copy
+  // with one text copies it at once).
+  function bindPopover(chip, menu, onOpen, canOpen) {
     function position() {
       const rect = chip.getBoundingClientRect();
       const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -43,6 +45,9 @@ window.tpOverlays = (() => {
         close(true);
         return;
       }
+      if (canOpen && !canOpen()) {
+        return;
+      }
       activePopover?.close(false);
       activePopover = entry;
       menu.hidden = false;
@@ -54,7 +59,7 @@ window.tpOverlays = (() => {
     return { close, position };
   }
 
-  function bindChipMenu(chip, menu, render) {
+  function bindChipMenu(chip, menu, render, { canOpen } = {}) {
     const items = () => Array.from(menu.querySelectorAll(':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'));
     const key = (item) => item.dataset.focusKey ?? item.id;
     function refresh() {
@@ -69,7 +74,7 @@ window.tpOverlays = (() => {
     const popover = bindPopover(chip, menu, () => {
       refresh();
       items()[0]?.focus();
-    });
+    }, canOpen);
     menu.addEventListener('keydown', (event) => {
       if (event.key === 'Tab') {
         // Let the browser continue from the trigger in the requested direction.

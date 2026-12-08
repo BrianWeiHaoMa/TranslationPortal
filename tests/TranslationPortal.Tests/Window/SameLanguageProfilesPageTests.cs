@@ -74,13 +74,14 @@ public sealed class SameLanguageProfilesPageTests
             """);
 
         var heading = isTest ? "Outgoing · Test" : "Outgoing";
-        Assert.Equal(heading + "\nRecognized: " + Recognized + "\nVoiced · 0.8 s delay", Assert.Single(page.Clipboard));
+        // Its one text, copied at once with no menu.
+        Assert.Equal(Recognized, Assert.Single(page.Clipboard));
         Assert.Equal("zh", LangOf(page, "entry-2-recognized"));
         Assert.Equal(page.Styles["#entry-3-recognized font-family"], page.Styles["#entry-2-recognized font-family"]);
 
-        var whole = Run(Deliver(WindowMessages.Entry(voiced)), Click("copy-transcript"));
-        Assert.Equal(heading + "\nRecognized: " + Recognized + "\nVoiced · 0.8 s delay", Assert.Single(whole.Clipboard));
-        Assert.DoesNotContain("Translated:", Assert.Single(whole.Clipboard), StringComparison.Ordinal);
+        var whole = Run(Deliver(WindowMessages.Entry(voiced)), Click("copy-transcript"), Click("copy-transcript-as-shown"),
+            Click("copy-transcript"), Click("copy-transcript-whole"));
+        Assert.Equal([heading + "\nRecognized: " + Recognized + "\nVoiced · 0.8 s delay", Recognized], whole.Clipboard);
     }
 
     [Fact]
@@ -96,7 +97,7 @@ public sealed class SameLanguageProfilesPageTests
         var page = Run(
             Deliver(WindowMessages.Entry(twoLanguages)), Deliver(WindowMessages.Entry(noMarks)),
             Deliver(WindowMessages.Entry(heard)), Deliver(WindowMessages.Entry(translated)),
-            Click("entry-1-copy"), Click("entry-3-copy"), Click("entry-4-copy"));
+            Click("entry-1-copy"), Click("entry-3-copy"), Click("entry-4-copy"), Click("entry-4-copy-both"));
 
         Assert.Equal("Translating", page.TextOf("entry-1-outcome"));
         Assert.Equal("Translating", page.TextOf("entry-2-outcome"));
@@ -105,9 +106,9 @@ public sealed class SameLanguageProfilesPageTests
         Assert.Equal("Waiting to be voiced", page.TextOf("entry-4-outcome"));
         Assert.Equal(
             [
-                "Outgoing\nRecognized: " + Recognized + "\nTranslating",
-                "Incoming\nRecognized: Nice, let's push now\nHeard",
-                "Outgoing\nRecognized: " + Recognized + "\nTranslated: Two enemies on the right\nWaiting to be voiced",
+                Recognized,
+                "Nice, let's push now",
+                Recognized + "\nTwo enemies on the right",
             ],
             page.Clipboard);
     }

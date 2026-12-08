@@ -9,61 +9,67 @@ using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// Copying the transcript, or one entry, to the clipboard as text (G18): each entry's text says what the entry shows,
-/// its direction, texts as far as they exist, cause, outcome or progress, delay and test mark, and nothing else; a voiced
-/// entry's translated text is exactly what was voiced. Through the page's files in headless Edge, the composed app
-/// supplying the voiced entry.
+/// Copying the transcript, or one entry, to the clipboard as text (G18). An entry's Copy copies its plain texts, through
+/// a menu naming its languages when it has more than one line; the transcript's Copy offers the whole run, each language
+/// alone, and the run as shown: each entry's direction, texts as far as they exist, cause, outcome or progress, delay and
+/// test mark, and nothing else. A voiced entry's translated text is exactly what was voiced. Through the page's files in
+/// headless Edge, the composed app supplying the voiced entry. The menus' choices by language are in
+/// <see cref="TranscriptCopyMenuPageTests"/>.
 /// </summary>
 public sealed class TranscriptCopyPageTests
 {
     private static readonly StepFailure Unreachable = new(FailureCause.ProviderUnreachable, "Gemini could not be reached.");
 
-    // One entry of each kind the transcript shows, as the host sends it, with the text its copy must be.
-    private static readonly (TranscriptEntry Entry, string Text)[] Kinds =
+    // One entry of each kind the transcript shows, as the host sends it, with the text it copies as shown and its plain
+    // lines, which its own Copy gives: at once for one line, through Both lines for more.
+    internal static readonly (TranscriptEntry Entry, string AsShown, string Plain)[] Kinds =
     [
-        (new(1, 3, Direction.Outgoing, "一つ目", "The first", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(1234)),
-            "Outgoing\nRecognized: 一つ目\nTranslated: The first\nVoiced · 1.2 s delay"),
-        (new(2, 3, Direction.Outgoing, "二つ目", "The second", UtteranceOutcome.CutShort, null, TimeSpan.FromMilliseconds(800)),
-            "Outgoing\nRecognized: 二つ目\nTranslated: The second\nCut short · 0.8 s delay"),
-        (new(3, 2, Direction.Outgoing, "三つ目", "The third", UtteranceOutcome.NotVoiced, null),
-            "Outgoing\nRecognized: 三つ目\nTranslated: The third\nNot voiced"),
-        (new(4, 2, Direction.Outgoing, "四つ目", null, UtteranceOutcome.Failed, Unreachable),
-            "Outgoing\nRecognized: 四つ目\nProvider unreachable: Gemini could not be reached.\nFailed"),
-        (new(5, 1, Direction.Outgoing, null, null, UtteranceOutcome.Failed, new StepFailure(FailureCause.NoSpeech, "No speech was heard.")),
-            "Outgoing\nNo speech: No speech was heard.\nFailed"),
-        (new(6, 1, Direction.Outgoing, null, null, null, null),
-            "Outgoing\nRecognizing"),
-        (new(7, 1, Direction.Outgoing, "七つ目", null, null, null),
-            "Outgoing\nRecognized: 七つ目\nTranslating"),
-        (new(8, 2, Direction.Outgoing, "八つ目", "The eighth", null, null),
-            "Outgoing\nRecognized: 八つ目\nTranslated: The eighth\nWaiting to be voiced"),
-        (new(9, 3, Direction.Outgoing, "九つ目", "The ninth", null, null, TimeSpan.FromMilliseconds(2050)),
-            "Outgoing\nRecognized: 九つ目\nTranslated: The ninth\nVoicing · 2.0 s delay"),
-        (new(10, 3, Direction.Outgoing, "テスト", "A test", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(900), IsTest: true),
-            "Outgoing · Test\nRecognized: テスト\nTranslated: A test\nVoiced · 0.9 s delay"),
+        (Stamped(new(1, 3, Direction.Outgoing, "一つ目", "The first", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(1234))),
+            "Outgoing\nRecognized: 一つ目\nTranslated: The first\nVoiced · 1.2 s delay", "一つ目\nThe first"),
+        (Stamped(new(2, 3, Direction.Outgoing, "二つ目", "The second", UtteranceOutcome.CutShort, null, TimeSpan.FromMilliseconds(800))),
+            "Outgoing\nRecognized: 二つ目\nTranslated: The second\nCut short · 0.8 s delay", "二つ目\nThe second"),
+        (Stamped(new(3, 2, Direction.Outgoing, "三つ目", "The third", UtteranceOutcome.NotVoiced, null)),
+            "Outgoing\nRecognized: 三つ目\nTranslated: The third\nNot voiced", "三つ目\nThe third"),
+        (Stamped(new(4, 2, Direction.Outgoing, "四つ目", null, UtteranceOutcome.Failed, Unreachable)),
+            "Outgoing\nRecognized: 四つ目\nProvider unreachable: Gemini could not be reached.\nFailed", "四つ目\nGemini could not be reached."),
+        (Stamped(new(5, 1, Direction.Outgoing, null, null, UtteranceOutcome.Failed, new StepFailure(FailureCause.NoSpeech, "No speech was heard."))),
+            "Outgoing\nNo speech: No speech was heard.\nFailed", "No speech was heard."),
+        (Stamped(new(6, 1, Direction.Outgoing, null, null, null, null)),
+            "Outgoing\nRecognizing", "Outgoing\nRecognizing"),
+        (Stamped(new(7, 1, Direction.Outgoing, "七つ目", null, null, null)),
+            "Outgoing\nRecognized: 七つ目\nTranslating", "七つ目"),
+        (Stamped(new(8, 2, Direction.Outgoing, "八つ目", "The eighth", null, null)),
+            "Outgoing\nRecognized: 八つ目\nTranslated: The eighth\nWaiting to be voiced", "八つ目\nThe eighth"),
+        (Stamped(new(9, 3, Direction.Outgoing, "九つ目", "The ninth", null, null, TimeSpan.FromMilliseconds(2050))),
+            "Outgoing\nRecognized: 九つ目\nTranslated: The ninth\nVoicing · 2.0 s delay", "九つ目\nThe ninth"),
+        (Stamped(new(10, 3, Direction.Outgoing, "テスト", "A test", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(900), IsTest: true)),
+            "Outgoing · Test\nRecognized: テスト\nTranslated: A test\nVoiced · 0.9 s delay", "テスト\nA test"),
     ];
 
     [Fact]
-    public void Each_entry_copies_what_it_shows_and_nothing_else()
+    public void Each_entry_copies_its_plain_text_and_says_so_on_its_button()
     {
-        foreach (var (entry, text) in Kinds)
+        foreach (var (entry, _, plain) in Kinds)
         {
             var copy = $"entry-{entry.Number}-copy";
+            PageStep[] choose = plain.Contains('\n', StringComparison.Ordinal) && entry.RecognizedText is not null
+                ? [Click(copy), Click(copy + "-both")]
+                : [Click(copy)];
             var page = RunAtCssViewport(1280, 800, [
                 Deliver(WindowMessages.Entry(entry)),
                 InstallPageTimers(),
-                Click(copy),
+                .. choose,
                 Inspect(new { id = copy, label = "Copied" }),
                 AdvancePageTimers(CopiedShows),
                 Inspect(new { id = copy, label = "Copy" }),
             ], InspectLabel);
 
-            Assert.Equal([text], page.Clipboard);
+            Assert.Equal([plain], page.Clipboard);
         }
     }
 
     [Fact]
-    public void The_whole_copy_holds_every_entry_in_order_at_its_latest_revision()
+    public void The_run_as_shown_holds_every_entry_in_order_at_its_latest_revision()
     {
         var empty = Run();
         Assert.True(empty.IsDisabled("copy-transcript"));
@@ -77,15 +83,26 @@ public sealed class TranscriptCopyPageTests
         steps.Add(Deliver(WindowMessages.Entry(first with { Revision = 2, Outcome = null, Delay = null })));
         steps.Add(InstallPageTimers());
         steps.Add(Click("entry-1-copy"));
+        steps.Add(Click("entry-1-copy-both"));
         steps.Add(Click("copy-transcript"));
+        steps.Add(Click("copy-transcript-as-shown"));
         steps.Add(Inspect(new { id = "copy-transcript", label = "Copied" }));
         steps.Add(AdvancePageTimers(CopiedShows));
         steps.Add(Inspect(new { id = "copy-transcript", label = "Copy" }));
+        steps.Add(Click("copy-transcript"));
+        steps.Add(Click("copy-transcript-whole"));
 
         var page = RunAtCssViewport(1280, 800, [.. steps], InspectLabel);
 
         Assert.False(page.IsDisabled("copy-transcript"));
-        Assert.Equal([Kinds[0].Text, string.Join("\n\n", Kinds.Select(kind => kind.Text))], page.Clipboard);
+        Assert.Equal(
+            [
+                Kinds[0].Plain,
+                string.Join("\n\n", Kinds.Select(kind => kind.AsShown)),
+                // The whole run in plain lines leaves out the entry still being recognized, which has no text.
+                string.Join("\n\n", Kinds.Where(kind => kind.Entry.Number != 6).Select(kind => kind.Plain)),
+            ],
+            page.Clipboard);
     }
 
     [Fact]
@@ -117,21 +134,24 @@ public sealed class TranscriptCopyPageTests
         var synthesized = rig.Steps.EndSynthesize();
         rig.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal("voiced", (string?)rig.Entry(1)["outcome"]);
-        var page = Run([.. rig.Sent.Select(Deliver), Click("entry-1-copy"), Click("copy-transcript")]);
+        var page = Run([.. rig.Sent.Select(Deliver), Click("entry-1-copy"), Click("entry-1-copy-en"),
+            Click("copy-transcript"), Click("copy-transcript-only-en"), Click("copy-transcript"), Click("copy-transcript-as-shown")]);
 
-        Assert.Equal(2, page.Clipboard.Count);
-        Assert.All(page.Clipboard, copied => Assert.Equal(page.Clipboard[0], copied));
-        var lines = page.Clipboard[0];
+        Assert.Equal(3, page.Clipboard.Count);
+        Assert.Equal(synthesized.Text, page.Clipboard[0]);
+        // One line per entry: a text the engine broke over lines is joined into one there.
+        Assert.Equal(System.Text.RegularExpressions.Regex.Replace(synthesized.Text.Trim(), @"\s*[\r\n]+\s*", " "), page.Clipboard[1]);
+        Assert.DoesNotContain("\n", page.Clipboard[1], StringComparison.Ordinal);
         var delay = (long)rig.Entry(1)["delayMilliseconds"]! / 1000.0;
         Assert.Equal(
             $"Outgoing\nRecognized: {recognized}\nTranslated: {synthesized.Text}\nVoiced · {delay.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)} s delay",
-            lines);
+            page.Clipboard[2]);
     }
 
     [Fact]
     public void A_refused_clipboard_says_nothing_was_copied()
     {
-        var page = Run(Deliver(WindowMessages.Entry(Kinds[0].Entry)), RefuseClipboard(), Click("entry-1-copy"));
+        var page = Run(Deliver(WindowMessages.Entry(Kinds[0].Entry)), RefuseClipboard(), Click("entry-1-copy"), Click("entry-1-copy-both"));
 
         Assert.Empty(page.Clipboard);
         // An entry's Copy is an icon: its accessible name and title say the result, and its icon changes (is-error).
@@ -161,6 +181,7 @@ public sealed class TranscriptCopyPageTests
             Inspect(new { button = entryCopy, neighbor = "#entry-7-outcome" }),
             Inspect(new { button = entryCopy, result, refuse }),
             PressKey("copy-transcript", "Enter"),
+            PressKey("copy-transcript-as-shown", "Enter"),
             Deliver(WindowMessages.Entry(voicing)),
             Inspect(new { button = "copy-transcript", neighbor = dock ? "#dock-open-session" : ".pane-head h1" }),
             Inspect(new { button = "copy-transcript", result, refuse }),
@@ -176,7 +197,7 @@ public sealed class TranscriptCopyPageTests
         Assert.Contains(revised.TranslatedText!, page.ShownWhenPosted[translated], StringComparison.Ordinal);
         Assert.True(page.TranslationVisibleWhenPosted[translated]);
         Assert.True(page.TranslationVisibleWhenPosted[voicingAck]);
-        Assert.Equal(refuse ? [] : [first.Text, Kinds[7].Text], page.Clipboard);
+        Assert.Equal(refuse ? [] : [first.Plain, Kinds[7].AsShown], page.Clipboard);
         Assert.Equal("copy-transcript", page.FocusedId);
         Assert.Equal(!dock, page.IsHidden("live-transcript-dock"));
         Assert.False(page.Has("copy-feedback"));
@@ -271,11 +292,14 @@ public sealed class TranscriptCopyPageTests
     }
 
     // How long a copy's result shows on its button before the button says Copy again.
-    private const int CopiedShows = 1500;
+    internal const int CopiedShows = 1500;
+
+    private static TranscriptEntry Stamped(TranscriptEntry entry) =>
+        entry with { RecognizedLanguage = Language.Japanese, TranslatedLanguage = Language.English };
 
     // What a copy button says: the transcript's Copy in its label; an entry's Copy, an icon, in its accessible name, whose
     // result also changes its icon (is-copied, is-error).
-    private const string SaidByCopy = """
+    internal const string SaidByCopy = """
         function said(button) {
           if (button.querySelector('span')) return button.innerText.trim();
           const name = button.getAttribute('aria-label');
@@ -292,7 +316,7 @@ public sealed class TranscriptCopyPageTests
         """;
 
     // The copy button's label at this step of the run, not as the final page has it once its timer may have ended.
-    private const string InspectLabel = SaidByCopy + """
+    internal const string InspectLabel = SaidByCopy + """
         function inspectPage({ id, label }) {
           const words = said(document.getElementById(id));
           if (words !== label) throw new Error('#' + id + ' says "' + words + '", expected "' + label + '"');

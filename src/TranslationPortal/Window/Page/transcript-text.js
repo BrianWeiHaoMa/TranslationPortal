@@ -46,8 +46,12 @@ function transcriptCauseName(failure) {
   return failure.cause.charAt(0).toUpperCase() + failure.cause.slice(1);
 }
 
+function transcriptDelaySeconds(entry) {
+  return (entry.delayMilliseconds / 1000).toFixed(1) + ' s';
+}
+
 function transcriptDelayWords(entry) {
-  return (entry.delayMilliseconds / 1000).toFixed(1) + ' s delay';
+  return transcriptDelaySeconds(entry) + ' delay';
 }
 
 function transcriptEntryText(entry) {
@@ -67,4 +71,38 @@ function transcriptEntryText(entry) {
 
 function transcriptText(entries) {
   return entries.map(transcriptEntryText).join('\n\n');
+}
+
+// The copy controls' plain text: an entry's texts with nothing added, each with the language its utterance's stamp
+// gives it, recognized then translated; a same-language entry's one text once (G17). A text not yet produced is absent.
+function transcriptLanguageLines(entry) {
+  const lines = [];
+  if (entry.recognized !== null) {
+    lines.push({ language: entry.recognizedLanguage || null, text: entry.recognized });
+  }
+  if (entry.translated !== null && !(isSameLanguageEntry(entry) && entry.translated === entry.recognized)) {
+    lines.push({ language: entry.translatedLanguage || null, text: entry.translated });
+  }
+  return lines;
+}
+
+// An entry's plain lines: its texts, then a failed entry's cause sentence (G19); never a label, stage or placeholder.
+function transcriptPlainLines(entry) {
+  const lines = transcriptLanguageLines(entry).map((line) => line.text);
+  if (entry.failure) {
+    lines.push(entry.failure.sentence);
+  }
+  return lines;
+}
+
+// The run as plain text: each entry's plain lines, a blank line between entries, entries without text left out.
+function transcriptPlainText(entries) {
+  return entries.map((entry) => transcriptPlainLines(entry).join('\n')).filter((text) => text !== '').join('\n\n');
+}
+
+// One line per entry that has a text in this language, in entry order, whichever of its texts that is; a text the
+// engine broke over lines is joined into one, so each entry stays one line.
+function transcriptLanguageText(entries, language) {
+  return entries.flatMap((entry) => transcriptLanguageLines(entry).filter((line) => line.language === language).slice(0, 1))
+    .map((line) => line.text.trim().replace(/\s*[\r\n]+\s*/g, ' ')).join('\n');
 }

@@ -397,6 +397,7 @@ function makeProfilesView(postIntent) {
   });
 
   return {
+    languageLabel: langLabel,
     leave: () => closeForms(false),
     show(view) {
       const prevIncomingId = state?.incomingId ?? null;

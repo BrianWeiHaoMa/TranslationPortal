@@ -1,6 +1,7 @@
 using System.Globalization;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
@@ -10,7 +11,8 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// A transcript entry's row in every form it takes (Session's wide and narrow panes, the dock on other views): its
-/// outcome or stage, its delay and its Copy icon on one line (G18); its texts' edges and its height steady through the
+/// outcome or stage and its delay on one line, beside the Copy icon when narrow and under the direction when wide, where
+/// the text column keeps one edge and width through every stage (G18); its texts' edges and its height steady through the
 /// revisions an utterance reaches; <c>Recognizing…</c> where the texts will be while it has neither text nor outcome,
 /// never copied (G18, G19); and the Copy icon's result in place. Through the page's files in headless Edge.
 /// </summary>
@@ -66,7 +68,7 @@ public sealed class TranscriptRowsPageTests
 
     [Theory]
     [MemberData(nameof(Forms))]
-    public void The_outcome_its_delay_and_the_copy_icon_share_one_line_in_every_form(int width, int height, bool dock, double tallest)
+    public void The_outcome_and_its_delay_share_one_line_beside_copy_when_narrow_and_under_the_direction_when_wide(int width, int height, bool dock, double tallest)
     {
         TranscriptEntry[] entries =
         [
@@ -92,10 +94,26 @@ public sealed class TranscriptRowsPageTests
                 const box = row.getBoundingClientRect();
                 if (box.height <= 0) throw new Error(row.id + ' is not shown');
                 const meta = row.querySelector('.entry-meta');
-                const parts = [...meta.children].map(part => part.getBoundingClientRect());
-                const middles = parts.map(r => (r.top + r.bottom) / 2);
-                if (Math.max(...middles) - Math.min(...middles) > 1) throw new Error(row.id + ': its outcome line is not one line');
-                if (!meta.lastElementChild.classList.contains('entry-copy')) throw new Error(row.id + ': Copy is not on the line');
+                const status = row.querySelector('.entry-status');
+                const copy = row.querySelector('.entry-copy');
+                const texts = row.querySelector('.entry-texts').getBoundingClientRect();
+                const statusParts = [...status.children].map(part => part.getBoundingClientRect());
+                const statusMiddles = statusParts.map(r => (r.top + r.bottom) / 2);
+                if (Math.max(...statusMiddles) - Math.min(...statusMiddles) > 1) throw new Error(row.id + ': its outcome and delay are not one line');
+                let parts;
+                if (getComputedStyle(meta).display === 'contents') {
+                  // Wide: the outcome and delay under the direction, Copy in a column of its own right of the texts.
+                  const direction = row.querySelector('.entry-dir').getBoundingClientRect();
+                  const line = status.getBoundingClientRect();
+                  if (line.top < direction.bottom - 0.5 || Math.abs(line.left - direction.left) > 0.5) throw new Error(row.id + ': its outcome is not under its direction');
+                  if (copy.getBoundingClientRect().left < texts.right - 0.5) throw new Error(row.id + ': Copy is not right of the texts');
+                  parts = [...statusParts, copy.getBoundingClientRect()];
+                } else {
+                  parts = [status, copy].map(part => part.getBoundingClientRect());
+                  const middles = parts.map(r => (r.top + r.bottom) / 2);
+                  if (Math.max(...middles) - Math.min(...middles) > 1) throw new Error(row.id + ': its outcome line is not one line');
+                  if (meta.lastElementChild !== copy) throw new Error(row.id + ': Copy is not on the line');
+                }
                 const others = [row.querySelector('.entry-texts'), ...row.querySelector('.entry-dir').children]
                   .map(element => element.getBoundingClientRect());
                 for (const part of parts) {
@@ -207,6 +225,7 @@ public sealed class TranscriptRowsPageTests
             Deliver(WindowMessages.Entry(test)),
             Click("entry-1-copy"),
             Click("copy-transcript"),
+            Click("copy-transcript-as-shown"),
             Inspect(new { waiting = new[] { 1, 4 }, none = new[] { 2, 3 } }),
             Deliver(WindowMessages.Entry(begun with { Revision = 2, RecognizedText = "右に敵" })),
             Inspect(new { waiting = new[] { 4 }, none = new[] { 1, 2, 3 } }),
@@ -256,6 +275,7 @@ public sealed class TranscriptRowsPageTests
             AdvancePageTimers(1500),
             Inspect(new { state = refuse ? "refused" : "rest" }),
             Click("copy-transcript"),
+            Click("copy-transcript-as-shown"),
             Inspect(new { state = "pane" }),
         ], """
             let restIcon;
@@ -299,10 +319,73 @@ public sealed class TranscriptRowsPageTests
             """);
     }
 
-    private static PageStep[] ReadySession()
+    [Theory]
+    [InlineData(ThemeChoice.Light)]
+    [InlineData(ThemeChoice.Dark)]
+    public void The_wide_rows_text_column_keeps_its_edge_and_width_through_every_stage_and_outcome(ThemeChoice theme)
+    {
+        // The widest each first-column line gets: a test's mark beside the direction, Cut short beside a three-digit delay.
+        var begun = new TranscriptEntry(1, 1, Direction.Outgoing, null, null, null, null, IsTest: true,
+            RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English);
+        var recognized = begun with { Revision = 2, RecognizedText = "右に敵が二人いる、気をつけて" };
+        // Long enough to wrap past the first column's two lines.
+        var translated = recognized with { Revision = 3, TranslatedText = "Two enemies on the right, watch out, one is behind the rock near the bridge and the other is climbing the tower by the river, so stay low and wait for me" };
+        var voicing = translated with { Revision = 4, Delay = TimeSpan.FromMilliseconds(123_400) };
+        (TranscriptEntry Entry, string Stage)[] revisions =
+        [
+            (begun, "Recognizing"), (recognized, "Translating"), (translated, "Waiting to be voiced"), (voicing, "Voicing"),
+            (voicing with { Revision = 5, Outcome = UtteranceOutcome.Voiced }, "Voiced"),
+            (voicing with { Revision = 5, Outcome = UtteranceOutcome.CutShort }, "Cut short"),
+            (translated with { Revision = 5, Outcome = UtteranceOutcome.NotVoiced }, "Not voiced"),
+            (recognized with { Revision = 5, Direction = Direction.Incoming, Outcome = UtteranceOutcome.Heard }, "Heard"),
+            (recognized with { Revision = 5, Outcome = UtteranceOutcome.Failed, Failure = new StepFailure(FailureCause.EngineError, "The local engine stopped.") }, "Failed"),
+        ];
+        // Each outcome is its own run of the same entry, so every revision is a later one.
+        foreach (var (entry, stage) in revisions.Skip(4))
+        {
+            List<PageStep> steps = [.. ReadySession(theme)];
+            foreach (var (each, eachStage) in revisions.Take(4).Append((entry, stage)))
+            {
+                steps.Add(Deliver(WindowMessages.Entry(each)));
+                steps.Add(Inspect(new { stage = eachStage }));
+                steps.Add(NoHorizontalOverflow());
+            }
+
+            RunAtCssViewport(1280, 800, [.. steps], """
+                let edge;
+                function inspectPage({ stage }) {
+                  if (document.getElementById('entry-1-outcome').textContent !== stage) throw new Error('#entry-1 should show ' + stage);
+                  const row = document.getElementById('entry-1');
+                  if (getComputedStyle(row.querySelector('.entry-meta')).display !== 'contents') throw new Error('The row is not in its wide form');
+                  const texts = row.querySelector('.entry-texts').getBoundingClientRect();
+                  const now = texts.left + ',' + texts.width;
+                  edge ??= now;
+                  if (now !== edge) throw new Error('At ' + stage + ' the text column moved from ' + edge + ' to ' + now);
+                  if (texts.width < 470) throw new Error('The text column is ' + texts.width + ' px wide');
+                  const status = row.querySelector('.entry-status');
+                  const direction = row.querySelector('.entry-dir');
+                  if (status.getBoundingClientRect().top - direction.getBoundingClientRect().bottom > 4.5) throw new Error('At ' + stage + ' the outcome drifts below the direction');
+                  for (const part of [status, direction]) {
+                    if (part.scrollWidth > part.clientWidth + 0.5 || part.getBoundingClientRect().right > texts.left) throw new Error('At ' + stage + ' the first column overflows into the texts');
+                  }
+                  const middles = [...status.children].map(part => { const box = part.getBoundingClientRect(); return (box.top + box.bottom) / 2; });
+                  if (Math.max(...middles) - Math.min(...middles) > 1 || status.getBoundingClientRect().height > 22.5) throw new Error('At ' + stage + ' the outcome line wraps');
+                  const transcript = document.getElementById('transcript');
+                  if (transcript.scrollWidth > transcript.clientWidth) throw new Error('The transcript scrolls sideways');
+                }
+                """);
+        }
+    }
+
+    private static PageStep[] ReadySession(ThemeChoice theme = ThemeChoice.MatchWindows)
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
+        if (theme != ThemeChoice.MatchWindows)
+        {
+            Assert.True(app.Settings.ChooseTheme(theme).IsSaved);
+        }
+
         app.PageLoaded();
         app.Settle();
         return [.. app.Sent.Select(Deliver)];

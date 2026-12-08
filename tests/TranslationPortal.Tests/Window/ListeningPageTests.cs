@@ -108,6 +108,6 @@ public sealed class ListeningPageTests
         Assert.False(page.Has("entry-1-translated"));
         Assert.False(page.Has("entry-1-delay"));
         Assert.Equal("Heard", page.TextOf("entry-1-outcome"));
-        Assert.Equal("Incoming\nRecognized: Has your sister found her keys?\nHeard", page.Clipboard.Single());
+        Assert.Equal("Has your sister found her keys?", page.Clipboard.Single());
     }
 }

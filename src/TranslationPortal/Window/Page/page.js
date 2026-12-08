@@ -41,7 +41,6 @@
 
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
-  const latestCopies = new WeakMap();
   const emptyConversationIntents = new Set();
   const { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered } = makeSettingSaves(postIntent);
   let nextIntent = 1;
@@ -63,6 +62,10 @@
   const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
   const sessionStart = makeSessionStart(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
+  const transcriptCopy = makeTranscriptCopy({
+    element, copyToClipboard, languageName: profiles.languageLabel,
+    entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
+  });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -322,6 +325,7 @@
     engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     engines.show(view);
     profiles.show(view);
+    transcriptCopy.show(view);
     outgoingSettings.show(view);
     general.show(view);
     audioDevices.show(view);
@@ -368,50 +372,6 @@
       () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
   }
 
-  // A labelled button says the result in its label; an icon button (an entry's) swaps its icon and keeps its name in its title.
-  function copyText(button, text) {
-    const label = button.querySelector('span');
-    const action = button.dataset.copyAction;
-    function restoreAction() {
-      if (label) {
-        label.textContent = 'Copy';
-        button.removeAttribute('title');
-      } else {
-        button.title = action;
-      }
-      button.setAttribute('aria-label', action);
-      button.classList.remove('is-error', 'is-copied');
-    }
-    restoreAction();
-    const write = Symbol();
-    latestCopies.set(button, write);
-    copyToClipboard(text, 'Copied', (words, failed, reason) => {
-      if (latestCopies.get(button) !== write) {
-        return;
-      }
-      if (label) {
-        label.textContent = words;
-      }
-      button.setAttribute('aria-label', action + '. ' + words + (failed ? ' ' + reason : ''));
-      if (failed) {
-        latestCopies.delete(button);
-        button.title = reason;
-        button.classList.add('is-error');
-      } else {
-        if (!label) {
-          button.title = words;
-        }
-        button.classList.add('is-copied');
-        setTimeout(() => {
-          if (latestCopies.get(button) === write) {
-            latestCopies.delete(button);
-            restoreAction();
-          }
-        }, 1500);
-      }
-    });
-  }
-
   function revealTranslation(line) {
     line.scrollIntoView({ block: 'start', container: 'nearest' });
     line.scrollIntoView({ block: 'nearest' });
@@ -433,7 +393,7 @@
       const previousScroll = transcript.scrollTop;
       const entryCopy = current?.row.querySelector('.entry-copy');
       const refocus = entryCopy === document.activeElement;
-      const row = buildTranscriptRow(entry, copyText, entryCopy, element);
+      const row = buildTranscriptRow(entry, transcriptCopy.rowCopy, entryCopy, element);
       if (current) {
         // A keyboard user on this entry's Copy keeps it through the revision.
         current.row.replaceWith(row);
@@ -528,10 +488,6 @@
   dockOpenSession.addEventListener('click', () => openView('session-view'));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', startHeadphoneTest);
-  copyTranscript.addEventListener('click', () => {
-    const entries = Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number);
-    copyText(copyTranscript, transcriptText(entries));
-  });
 
   side.addEventListener('scroll', placeSessionMeter);
   window.addEventListener('resize', placeSessionMeter);

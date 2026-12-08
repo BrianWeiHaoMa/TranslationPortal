@@ -1,9 +1,11 @@
 'use strict';
 
 // One transcript entry's row, in every form it takes (Session's wide and narrow panes, the dock on other views): its
-// direction, its texts each marked with the language they are in, and one line holding its outcome or stage, its delay
-// and its Copy icon (G18). Its words come from transcript-text.js; page.js puts the row in the document.
-function buildTranscriptRow(entry, copyText, copy, makeEl) {
+// direction, its texts each marked with the language they are in, its outcome or stage with its delay, and its Copy
+// icon (G18). Narrow, the outcome, delay and Copy share one line; wide, transcript.css puts the outcome and delay under
+// the direction and Copy in a column of its own. Its words come from transcript-text.js, its Copy from
+// transcript-copy.js (rowCopy keeps one button per entry across revisions); page.js puts the row in the document.
+function buildTranscriptRow(entry, rowCopy, copy, makeEl) {
   function makeIcon(name) {
     const el = makeEl('i', 'icon ' + name);
     el.setAttribute('aria-hidden', 'true');
@@ -61,6 +63,7 @@ function buildTranscriptRow(entry, copyText, copy, makeEl) {
   row.append(texts);
 
   const meta = makeEl('div', 'entry-meta');
+  const status = makeEl('div', 'entry-status');
   const outcomeKind = entry.outcome || 'pending';
   const outcome = makeEl('span', 'outcome ' + outcomeKind);
   const outcomeIcon = outcomeKind === 'voiced' ? 'i-check'
@@ -73,26 +76,19 @@ function buildTranscriptRow(entry, copyText, copy, makeEl) {
   const outcomeText = makeEl('span', null, transcriptProgressWords(entry));
   outcomeText.id = id + '-outcome';
   outcome.append(outcomeText);
-  meta.append(outcome);
+  status.append(outcome);
   if (entry.delayMilliseconds !== null) {
     const delay = makeEl('span', 'delay');
-    const delayText = makeEl('span', null, transcriptDelayWords(entry));
+    const delayText = makeEl('span', 'delay-words', transcriptDelayWords(entry));
     delayText.id = id + '-delay';
-    delay.append(makeIcon('i-clock'), delayText);
-    meta.append(delay);
+    // The wide row's first column holds "Cut short" beside "123.4 s" but not beside "123.4 s delay": there the short
+    // form is shown and the words are read, so no outcome widens the column or moves the texts.
+    const delayShort = makeEl('span', 'delay-short', transcriptDelaySeconds(entry));
+    delayShort.setAttribute('aria-hidden', 'true');
+    delay.append(makeIcon('i-clock'), delayText, delayShort);
+    status.append(delay);
   }
-  // Keep the button a pending clipboard write will report to when this entry gains a revision.
-  if (!copy) {
-    copy = makeEl('button', 'btn btn-small btn-ghost entry-copy');
-    copy.type = 'button';
-    copy.id = id + '-copy';
-    copy.dataset.copyAction = 'Copy this entry';
-    copy.setAttribute('aria-label', copy.dataset.copyAction);
-    copy.title = copy.dataset.copyAction;
-    copy.append(makeIcon('i-copy'));
-  }
-  copy.onclick = () => copyText(copy, transcriptEntryText(entry));
-  meta.append(copy);
+  meta.append(status, rowCopy(entry, copy));
   row.append(meta);
   return row;
 }

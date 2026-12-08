@@ -60,20 +60,26 @@
 .transcript { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
 .transcript > .entry:first-child { margin-top: auto; }
 
-/* An entry's outcome or stage, its delay and its Copy icon share one line of fixed height, and the texts keep their
-   edges through every revision. Narrow form (the dock, a narrow pane, a small window): that line is the direction's,
-   above the texts, which span the row. Wide form (below): three columns, the line in a fixed column wide enough for
-   the widest outcome, delay and icon together. */
+/* The texts keep their edges through every revision. Narrow form (the dock, a narrow pane, a small window): the
+   outcome or stage, its delay and the Copy icon share one line of fixed height beside the direction, above the texts,
+   which span the row. Wide form (below): the outcome and delay under the direction in a first column wide enough for
+   the widest of them ("Cut short" and a three-digit delay), the texts in the middle, Copy in a narrow column of its own. */
 .entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 4px 8px; padding: 9px 12px 9px 14px; border-top: 1px solid var(--border); flex: 0 0 auto; }
 .entry-dir { grid-area: 1 / 1; }
 .entry-meta { grid-area: 1 / 2; }
 .entry-texts { grid-area: 2 / 1 / 3 / 3; }
 @media (width > 960px) and (height > 620px) {
   @container transcript-pane (width >= 35rem) {
-    .view-content > .transcript-pane .entry { grid-template-columns: 88px minmax(0, 1fr) 13.5rem; gap: 12px; padding: 11px 16px 11px 18px; }
-    .view-content > .transcript-pane .entry-dir { flex-direction: column; align-items: flex-start; }
-    .view-content > .transcript-pane .entry-texts { grid-area: 1 / 2; }
-    .view-content > .transcript-pane .entry-meta { grid-area: 1 / 3; }
+    /* Texts taller than the first column grow its second row only, so the outcome stays just under the direction. */
+    .view-content > .transcript-pane .entry { grid-template-columns: 156px minmax(0, 1fr) 24px; grid-template-rows: auto 1fr; gap: 4px 8px; padding: 11px 10px 11px 16px; }
+    .view-content > .transcript-pane .entry-texts { grid-area: 1 / 2 / 3 / 3; }
+    .view-content > .transcript-pane .entry-meta { display: contents; }
+    /* The delay keeps the column's right edge, so it stays put when Voicing becomes Voiced or Cut short. */
+    .view-content > .transcript-pane .entry-status { grid-area: 2 / 1; justify-content: space-between; }
+    .view-content > .transcript-pane .entry-copy { grid-area: 1 / 3; }
+    /* "123.4 s" beside its clock is shown within the column; the full words are read, not shown. */
+    .view-content > .transcript-pane .delay-short { display: inline; }
+    .view-content > .transcript-pane .delay-words { position: absolute; inset: 0 auto auto 0; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   }
 }
 .entry:first-child { border-top: 0; }
@@ -100,7 +106,7 @@
 .cause-row .icon { --icon-size: var(--icon-sm); margin-top: 3px; }
 
 /* Outcomes: quiet voiced/heard text; pills for exceptions and live stages. */
-.entry-meta { display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 22px; min-width: 0; white-space: nowrap; }
+.entry-meta, .entry-status { display: flex; align-items: center; justify-content: flex-end; gap: 6px; height: 22px; min-width: 0; white-space: nowrap; }
 .outcome, .test-marker { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px; border-radius: 999px; font-size: var(--type-sm); font-weight: 700; white-space: nowrap; }
 .outcome .icon { --icon-size: var(--icon-sm); }
 .outcome.voiced { padding: 0; background: transparent; color: var(--text-2); font-weight: 600; }
@@ -112,13 +118,19 @@
 .entry.in .outcome.pending { border-color: var(--violet-line); color: var(--violet); }
 .outcome.pending::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 
-.delay { display: inline-flex; align-items: center; gap: 5px; font-size: var(--type-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.delay { position: relative; display: inline-flex; align-items: center; gap: 5px; font-size: var(--type-sm); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .delay .icon { --icon-size: var(--icon-sm); }
+.delay-short { display: none; }
 .entry-copy { flex: none; width: 24px; height: 22px; padding: 0; border-color: var(--edge); background: var(--surface); }
 .entry-copy .icon { --icon-size: var(--icon-sm); }
 /* A copy's result shows in place of the icon; the button's title and accessible name say it in words. */
 .entry-copy.is-copied .icon { --i: var(--ic-check); color: var(--green); }
 .entry-copy.is-error .icon { --i: var(--ic-alert); color: var(--red); }
+
+/* Copy menus: each choice's name, then a one-line preview of what it copies, cut where the menu ends. */
+.copy-menu { width: min(360px, calc(100vw - 16px)); }
+.copy-menu .menu-item .menu-item-name { flex: none; min-width: 7.5em; }
+.copy-menu .menu-item .end { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Mid-call side cards */
 .side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
@@ -295,7 +307,7 @@
 }
 @container transcript-pane (width < 13rem) {
   /* A wrapped outcome leaves the full height of a short dock available for translated text. */
-  .entry-meta { flex-wrap: wrap; height: auto; gap: 2px 6px; }
+  .entry-meta, .entry-status { flex-wrap: wrap; height: auto; gap: 2px 6px; }
   .entry-meta .outcome, .entry-meta .delay { max-width: 100%; height: auto; white-space: normal; }
   .entry-meta .outcome { min-height: 22px; }
 }
