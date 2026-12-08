@@ -21,11 +21,25 @@ internal sealed class LocalModelIntents(LocalEngine engine, DirectionsPart direc
 
     public bool IsRemoving => Volatile.Read(ref removal) is not null;
 
-    /// <summary>Raised at every change of <see cref="State"/>, on a pool thread.</summary>
-    public event Action<LocalModelsState> Changed
+    /// <summary>The bytes of the verified model files on the disk, which a stopped download keeps for the next one.</summary>
+    public long KeptBytes => models.KeptBytes;
+
+    /// <summary>Where the last load that served placed the models; null before any did.</summary>
+    internal LocalModelsHardware? RunningOn => engine.HostBuilds.RunningOn;
+
+    /// <summary>
+    /// Raised at every change of <see cref="State"/>, on a pool thread, and when a load changes <see cref="RunningOn"/>,
+    /// on the loading thread: a load settles where no change of the models' files would tell the page.
+    /// </summary>
+    public event Action Changed
     {
-        add => models.Changed += value;
-        remove => models.Changed -= value;
+        add
+        {
+            models.Changed += _ => value();
+            engine.HostBuilds.RunningOnChanged += value;
+        }
+
+        remove => throw new NotSupportedException("The window listens for the run.");
     }
 
     public static bool Handles(string name) => name is DownloadName or CancelName or RemoveName;

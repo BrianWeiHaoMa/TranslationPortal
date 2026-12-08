@@ -98,7 +98,7 @@ public sealed class WindowHost : IDirectionsListener
             if (localModelIntents is not null)
             {
                 // The page is sent the latest state, read on the window thread; a download goes on while no page listens.
-                localModelIntents.Changed += _ => toWindowThread(SendModelsState);
+                localModelIntents.Changed += () => toWindowThread(SendModelsState);
             }
 
             if (loadedBeforeDirections is { } generation)
@@ -406,7 +406,7 @@ public sealed class WindowHost : IDirectionsListener
 
         if (models is not null)
         {
-            SendIfLoaded(WindowMessages.LocalModels(models.State, models.IsRemoving));
+            SendIfLoaded(WindowMessages.LocalModels(models));
         }
     }
 

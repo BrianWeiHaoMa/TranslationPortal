@@ -26,7 +26,7 @@ internal sealed class SettingsIntents : IDisposable
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
             ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
             ["choose-call-app"] = intent => ChooseCallApp(intent, audio, settings, directions),
-            ["choose-engine"] = intent => ChooseEngine(intent, settings),
+            ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
@@ -162,11 +162,21 @@ internal sealed class SettingsIntents : IDisposable
             : IntentAnswer.No(result.Reason!);
     }
 
-    private static IntentAnswer ChooseEngine(Intent intent, SettingsStore settings)
+    // A choice never moves to an engine that is not ready (G21): keeping the saved engine, or the one in effect while
+    // another prepares, is always allowed. An import names an engine through its own path and is not judged here (G31).
+    private static IntentAnswer ChooseEngine(
+        Intent intent, SettingsStore settings, IReadOnlyDictionary<EngineName, IEngine> catalogues, DirectionsPart directions)
     {
         if (intent.Arguments.Count != 1 || !EngineNames.TryParse(intent.Arguments.GetValueOrDefault("engine"), out var engine))
         {
             return IntentAnswer.No("Choose an engine from the Engines view. The change was not saved.");
+        }
+
+        if (engine != settings.Current.Engine && engine != directions.EffectiveEngine && catalogues.GetValueOrDefault(engine) is not { IsReady: true })
+        {
+            return IntentAnswer.No(engine == EngineName.Local
+                ? "Download the local models before selecting the local engine. The change was not saved."
+                : "Save a Gemini API key before selecting Gemini. The change was not saved.");
         }
 
         var result = settings.ChooseEngine(engine);

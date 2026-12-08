@@ -36,7 +36,8 @@ public sealed class GeminiRegistrationTests
         {
             first.MakeEverythingPresent();
             first.PageLoaded();
-            first.PageChoosesEngine(EngineName.Gemini, 71);
+            // Gemini chosen without a key, as an imported file leaves it: the page cannot choose it unready.
+            Assert.True(first.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
             first.WaitForView(IsGemini);
             first.PageLoaded();
             Assert.Equal(0, checks);

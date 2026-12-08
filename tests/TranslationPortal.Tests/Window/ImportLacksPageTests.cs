@@ -57,7 +57,7 @@ public sealed partial class ImportLacksPageTests : IDisposable
         // The voiced utterance was in the recent conversation, and the file's profile governs now: both are said.
         Assert.Equal(["Recent conversation emptied for the new profile.", "Everything saved was replaced with moved.tpsettings."], ToastsShown(shown));
         Assert.False(shown.IsHidden("import-lacks"));
-        Assert.Equal(["devices", "engine", "call-app"], Lines(shown));
+        Assert.Equal(["engine", "devices", "call-app"], Lines(shown));
         var says = shown.TextOf("import-lacks");
         Assert.Contains("Microphone: " + LongMicrophone + " is not connected", says, StringComparison.Ordinal);
         Assert.Contains("Headphones: " + LongHeadphones + " is not connected", says, StringComparison.Ordinal);

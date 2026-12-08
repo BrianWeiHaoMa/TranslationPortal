@@ -141,7 +141,11 @@ public sealed class LocalModelsTests
         heard.WaitUntilEnded();
 
         Assert.Equal(new LocalModelsState(false, true, 2_691_440, null, null), models.State);
+        // Kept: the verified recognition model alone, never the translation model's temporary file the next download deletes.
+        Assert.Single(Directory.GetFiles(Path.Combine(data.Path, "models"), "*" + LocalModelManifest.TemporaryEnding));
+        Assert.Equal(40_000, models.KeptBytes);
         AssertInterruptedThenCompletes(data, source);
+        Assert.Equal(2_691_440, models.KeptBytes);
     }
 
     [Fact]

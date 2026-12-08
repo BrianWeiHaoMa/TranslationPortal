@@ -63,7 +63,7 @@ public static class HeadlessPageInspection
     public static PageStep PaneScrollsAsOne(string paneId) => new("pane-scrolls-as-one", paneId);
 
     /// <summary>
-    /// Replaces the page's <c>setTimeout</c> and <c>clearTimeout</c> with a clock that moves only when a check advances it,
+    /// Replaces the page's <c>setTimeout</c>, <c>clearTimeout</c> and <c>performance.now</c> with a clock that moves only when a check advances it,
     /// since every step shares one script turn and a page timer never fires by itself in a check.
     /// </summary>
     public static PageStep InstallPageTimers() => new("install-page-timers", "");
@@ -145,6 +145,8 @@ public static class HeadlessPageInspection
             return id;
           };
           window.clearTimeout = id => timers.delete(id);
+          // Elapsed time the page measures moves with the same clock.
+          Object.defineProperty(performance, 'now', { configurable: true, value: () => now });
           window.standInAdvanceTimers = milliseconds => {
             const end = now + milliseconds;
             while (true) {

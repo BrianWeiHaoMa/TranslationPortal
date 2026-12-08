@@ -66,6 +66,8 @@ public sealed class RunningPartsTests
         using var rig = new AppRig();
         var microphone = rig.MakeEverythingPresent();
         microphone.Sound = _ => 0.25f;
+        // Only a ready engine can be chosen from the page.
+        rig.Gemini.SetReady(true);
         rig.PageLoaded();
         Assert.True((bool)rig.PageAsks("pass-through", 71)["accepted"]!);
         rig.Advance(TimeSpan.FromMilliseconds(200));

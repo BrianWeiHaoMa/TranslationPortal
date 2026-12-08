@@ -146,6 +146,8 @@ public sealed class AudioDevicesPageTests
             rig.PageSays(ask.ToJsonString());
         }
 
+        // Only a ready engine can be chosen from the page.
+        rig.Gemini.SetReady(true);
         rig.PageChoosesEngine(EngineName.Gemini, 72);
         rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         rig.PageFails();

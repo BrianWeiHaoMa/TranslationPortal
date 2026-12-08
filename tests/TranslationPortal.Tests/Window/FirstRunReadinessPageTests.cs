@@ -1,12 +1,54 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 
 namespace TranslationPortal.Tests.Window;
 
 public sealed class FirstRunReadinessPageTests
 {
+    [Fact]
+    public void The_engine_leads_the_setup_list_and_its_row_starts_the_download_after_showing_its_size_and_the_reference_hardware()
+    {
+        // About 4.9 MB, a total no page could have typed in.
+        var source = new ScriptedModelSource(3, ("recognition.bin", 40_000), ("translation.gguf", 5_100_000));
+        using var app = new AppRig(withCable: false, openLocalModels: path => LocalModelsPage.Open(path, source));
+        app.PageLoaded();
+
+        var page = Run([.. app.Sent.Select(Deliver), Click("setup-engine")]);
+
+        var order = new[] { "setup-engine", "setup-devices", "setup-profile", "setup-virtual-microphone" }
+            .Select(id => page.Dom.IndexOf("id=\"" + id + "\"", StringComparison.Ordinal)).ToArray();
+        Assert.DoesNotContain(-1, order);
+        Assert.Equal(order.Order(), order);
+        var intent = Assert.Single(page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
+        Assert.Equal("download-local-models", (string?)intent["name"]);
+        var shownThen = page.ShownWhenPosted[page.Posted.ToList().FindIndex(text => text.Contains("\"intent\"", StringComparison.Ordinal))];
+        Assert.Contains("Not downloaded · 4.9 MB download", shownThen, StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", shownThen, StringComparison.Ordinal);
+
+        // While it runs the row shows its progress and that setup can go on; the button then opens Engines.
+        app.PageSays(intent.ToJsonString());
+        var running = LocalModelsPage.WaitFor(app, state => state["arrivedBytes"] is not null || (bool)state["ready"]!);
+        var downloading = Run([.. app.Sent.Select(Deliver),
+            Deliver(WindowMessages.LocalModels(new LocalModelsState(false, true, 5_140_000, 1_048_576, null), removing: false))]);
+        Assert.StartsWith("Downloading · 1.0 MB of 4.9 MB · 20%", downloading.TextOf("setup-engine-state"), StringComparison.Ordinal);
+        Assert.Equal("You can keep setting up meanwhile.", downloading.TextOf("setup-engine-note"));
+        Assert.False(downloading.IsHidden("setup-engine-progress"));
+        Assert.Equal("Engines", downloading.TextOf("setup-engine"));
+        Assert.NotNull(running);
+
+        // A failed download says why and what to do in the row it was started from, which offers the download again.
+        var failed = Run([.. app.Sent.Select(Deliver), Deliver(WindowMessages.LocalModels(
+            new LocalModelsState(false, true, 5_140_000, null, LocalModelDownloadFailure.Network), removing: false, keptBytes: 0))]);
+        Assert.StartsWith(
+            "The models could not be downloaded because the network or the download server failed. Check the network connection, then download the models again.",
+            failed.TextOf("setup-engine-note"), StringComparison.Ordinal);
+        Assert.Equal("Download models", failed.TextOf("setup-engine"));
+    }
+
     [Theory]
     [InlineData(800, 580)]
     [InlineData(384, 384)]

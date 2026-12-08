@@ -73,7 +73,8 @@ public sealed class ProfilesPageTests
         app.Settle();
         Assert.Equal(profile.ProfileId, app.Settings.Current.SelectedProfileId);
         Assert.False((bool)app.PageAsks("translating", 2)["accepted"]!);
-        app.PageChoosesEngine(EngineName.Gemini, 3);
+        // Gemini chosen without a key, as an imported file leaves it: the page cannot choose it unready.
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         var gemini = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("edit-profile-0"));
         Assert.False(gemini.IsDisabled(UserLanguage));

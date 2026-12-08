@@ -18,6 +18,12 @@ internal static class HostBuilds
     private static readonly string WhisperCudaFolder = Path.Combine(AppContext.BaseDirectory, "runtimes", "cuda12", "win-x64");
     private static readonly string LlamaCudaFolder = Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", "cuda12");
 
+    /// <summary>
+    /// Whether NVIDIA's display driver answered with at least one CUDA device when the card was allowed, so a load that
+    /// did not serve on the card can tell a card that failed from a PC with none to try.
+    /// </summary>
+    internal static bool CardFound { get; private set; }
+
     internal static void Choose(bool cardAllowed)
     {
         if (!cardAllowed)
@@ -29,6 +35,7 @@ internal static class HostBuilds
 
         // Whisper.net 1.9.1 tries its CUDA 12 build only when Windows finds `cudart64_12` by name, which on a PC with the
         // display driver and no CUDA toolkit it does not: the build folder's own copy, loaded by path, is the one found.
+        CardFound = CudaDevices.Found();
         NativeLibrary.TryLoad(Path.Combine(WhisperCudaFolder, "cudart64_12.dll"), out _);
         RuntimeOptions.RuntimeLibraryOrder = [RuntimeLibrary.Cuda12, RuntimeLibrary.Cpu, RuntimeLibrary.CpuNoAvx];
         NativeLibraryConfig.All.WithSelectingPolicy(new CudaFirst());
@@ -53,6 +60,34 @@ internal static class HostBuilds
         return self.Modules.Cast<ProcessModule>().Any(module =>
             string.Equals(module.ModuleName, library, StringComparison.OrdinalIgnoreCase)
             && string.Equals(Path.GetDirectoryName(module.FileName), folder, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// The driver's own count of CUDA devices, through `nvcuda.dll`, which only NVIDIA's display driver installs in
+    /// System32: none without that driver, or when it initializes no device.
+    /// </summary>
+    private static class CudaDevices
+    {
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate int CuInit(uint flags);
+
+        [UnmanagedFunctionPointer(CallingConvention.Winapi)]
+        private delegate int CuDeviceGetCount(out int count);
+
+        internal static bool Found()
+        {
+            if (!NativeLibrary.TryLoad("nvcuda.dll", typeof(HostBuilds).Assembly, DllImportSearchPath.System32, out var driver)
+                || !NativeLibrary.TryGetExport(driver, "cuInit", out var init)
+                || !NativeLibrary.TryGetExport(driver, "cuDeviceGetCount", out var getCount))
+            {
+                return false;
+            }
+
+            // CUDA_SUCCESS is 0.
+            return Marshal.GetDelegateForFunctionPointer<CuInit>(init)(0) == 0
+                && Marshal.GetDelegateForFunctionPointer<CuDeviceGetCount>(getCount)(out var count) == 0
+                && count > 0;
+        }
     }
 
     /// <summary>

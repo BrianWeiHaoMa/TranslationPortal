@@ -111,7 +111,7 @@ public sealed class GeminiKeySelectionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_Local_choice_made_during_the_key_check_is_kept_even_when_Local_is_unready(bool alreadyLocal)
+    public async Task A_Local_choice_made_during_the_key_check_keeps_a_saved_unready_Local_and_never_moves_to_it(bool alreadyLocal)
     {
         var gemini = new ScriptedGeminiEngine();
         using var app = new AppRig(gemini: gemini);
@@ -120,20 +120,23 @@ public sealed class GeminiKeySelectionTests
         app.PageLoaded();
         if (!alreadyLocal)
         {
-            app.PageChoosesEngine(EngineName.Gemini, 41);
-            AssertSelection(app, EngineName.Gemini);
+            SaveUnreadyGemini(app);
         }
 
         await WhileCheckingKey(app, gemini, () =>
         {
             app.PageChoosesEngine(EngineName.Local, 42);
-            Assert.True((bool)Answer(app, 42)["accepted"]!);
-            AssertSelection(app, EngineName.Local);
+            // Keeping the saved Local is a choice; moving to it while its models are missing is refused (G21).
+            Assert.Equal(alreadyLocal, (bool)Answer(app, 42)["accepted"]!);
+            AssertSelection(app, alreadyLocal ? EngineName.Local : EngineName.Gemini);
         });
 
         AssertKeyState(app, isChecked: true);
-        AssertSelection(app, EngineName.Local);
-        Assert.Equal(0, gemini.PreparationCount);
+        AssertSelection(app, alreadyLocal ? EngineName.Local : EngineName.Gemini);
+        if (alreadyLocal)
+        {
+            Assert.Equal(0, gemini.PreparationCount);
+        }
     }
 
     [Theory]
@@ -156,8 +159,7 @@ public sealed class GeminiKeySelectionTests
         app.PageLoaded();
         if (!alreadyLocal)
         {
-            app.PageChoosesEngine(EngineName.Gemini, 41);
-            AssertSelection(app, EngineName.Gemini);
+            SaveUnreadyGemini(app);
         }
 
         await WhileCheckingKey(app, gemini, () =>
@@ -349,6 +351,13 @@ public sealed class GeminiKeySelectionTests
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.Equal("voiced", (string?)app.EntriesSent[^1]["outcome"]);
         return translation;
+    }
+
+    // Gemini chosen without a key, as an imported file or a removed key leaves it: the page cannot choose it unready.
+    private static void SaveUnreadyGemini(AppRig app)
+    {
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        AssertSelection(app, EngineName.Gemini);
     }
 
     private static void AssertSelection(AppRig app, EngineName expected)

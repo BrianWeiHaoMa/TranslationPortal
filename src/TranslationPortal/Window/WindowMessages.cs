@@ -293,22 +293,40 @@ public static class WindowMessages
 
     /// <summary>
     /// The local models as their store says (State Models): ready, anything on the disk, the manifest's total, the bytes
-    /// arrived while a download runs (otherwise null), whether a removal is running, and the last failure with what to do.
+    /// arrived while a download runs (otherwise null), the verified bytes kept on the disk while none runs (otherwise
+    /// null), whether a removal is running, the last failure with what to do, and where the last load that served placed
+    /// the models (<c>graphics-card</c>, <c>processor-card-failed</c>, <c>processor-no-card</c>), null before any did.
     /// </summary>
-    internal static string LocalModels(LocalModelsState state, bool removing) => new JsonObject
+    internal static string LocalModels(LocalModelIntents models)
     {
-        ["type"] = LocalModelsType,
-        ["ready"] = state.IsReady,
-        ["onDisk"] = state.IsOnDisk,
-        ["totalBytes"] = state.TotalBytes,
-        ["arrivedBytes"] = state.ArrivedBytes,
-        ["removing"] = removing,
-        ["failure"] = state.Failure is null ? null : new JsonObject
+        var state = models.State;
+        // Read only between downloads: a running one says its own arrival, and is not made to wait on the disk.
+        return LocalModels(state, models.IsRemoving, state.ArrivedBytes is null ? models.KeptBytes : null, models.RunningOn);
+    }
+
+    internal static string LocalModels(LocalModelsState state, bool removing, long? keptBytes = null, LocalModelsHardware? runningOn = null) =>
+        new JsonObject
         {
-            ["text"] = state.Failure,
-            ["action"] = LocalModelsAction(state.Failure),
-        },
-    }.ToJsonString();
+            ["type"] = LocalModelsType,
+            ["ready"] = state.IsReady,
+            ["onDisk"] = state.IsOnDisk,
+            ["totalBytes"] = state.TotalBytes,
+            ["arrivedBytes"] = state.ArrivedBytes,
+            ["keptBytes"] = keptBytes,
+            ["removing"] = removing,
+            ["runningOn"] = runningOn switch
+            {
+                LocalModelsHardware.GraphicsCard => "graphics-card",
+                LocalModelsHardware.ProcessorAfterCardFailed => "processor-card-failed",
+                LocalModelsHardware.ProcessorWithoutCard => "processor-no-card",
+                _ => null,
+            },
+            ["failure"] = state.Failure is null ? null : new JsonObject
+            {
+                ["text"] = state.Failure,
+                ["action"] = LocalModelsAction(state.Failure),
+            },
+        }.ToJsonString();
 
     /// <summary>What the user does after <paramref name="failure"/>, one of the store's failure sentences.</summary>
     private static string LocalModelsAction(string failure) => failure switch

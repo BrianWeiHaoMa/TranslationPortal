@@ -75,6 +75,49 @@ public sealed class EngineChoiceTests
     }
 
     [Theory]
+    [InlineData(EngineName.Gemini)]
+    [InlineData(EngineName.Local)]
+    public void A_choice_of_an_engine_that_is_not_ready_is_refused_and_changes_nothing(EngineName unready)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        var ready = unready == EngineName.Gemini ? EngineName.Local : EngineName.Gemini;
+        rig.Gemini.SetReady(unready != EngineName.Gemini);
+        rig.Local.SetReady(unready != EngineName.Local);
+        Assert.True(rig.Settings.ChooseEngine(ready).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+
+        var answer = rig.PageAsks(80, "choose-engine", new JsonObject { ["engine"] = unready.Name() });
+
+        Assert.False((bool)answer["accepted"]!);
+        Assert.Contains("before selecting", (string?)answer["reason"], StringComparison.Ordinal);
+        Assert.Equal(ready, SettingsStore.Open(rig.Settings.Folder).Current.Engine);
+        Assert.Equal(ready.Name(), (string?)rig.View["engine"]!["name"]);
+        Assert.Equal(ready.Name(), (string?)rig.View["engine"]!["savedName"]);
+        Assert.Equal(0, (unready == EngineName.Gemini ? rig.Gemini : rig.Local).PreparationCount);
+    }
+
+    [Fact]
+    public async Task The_engine_in_effect_can_be_kept_while_another_prepares_even_once_it_is_not_ready()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.Gemini.SetReady(true);
+        rig.PageLoaded();
+        using var held = rig.Gemini.HoldPreparation();
+        rig.PageChoosesEngine(EngineName.Gemini, 80);
+        await held.Entered.WaitAsync(WaitLimit);
+        rig.Local.SetReady(false);
+        rig.Settle();
+
+        var answer = rig.PageAsks(81, "choose-engine", new JsonObject { ["engine"] = "local" });
+
+        Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
+        Assert.Equal(EngineName.Local, SettingsStore.Open(rig.Settings.Folder).Current.Engine);
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void A_denied_engine_choice_leaves_the_saved_effective_and_displayed_engine_unchanged(bool denyCreate)

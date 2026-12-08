@@ -11,8 +11,12 @@ function makeEnginesView(postIntent) {
   };
   const localReadiness = document.getElementById('local-engine-readiness');
   const geminiReadiness = document.getElementById('gemini-engine-readiness');
-  const localModelsLabel = document.getElementById('local-models-label');
   const localModelStatus = document.getElementById('local-model-status');
+  const modelMeanwhile = document.getElementById('local-model-meanwhile');
+  const downloadWords = document.getElementById('download-local-models-words');
+  const runningOnField = document.getElementById('local-running-on-field');
+  const runningOn = document.getElementById('local-running-on');
+  const runningOnHint = document.getElementById('local-running-on-hint');
   const modelControls = {
     download: document.getElementById('download-local-models'),
     cancel: document.getElementById('cancel-local-models-download'),
@@ -23,6 +27,7 @@ function makeEnginesView(postIntent) {
   const modelNote = document.getElementById('local-model-note');
   const hardware = document.getElementById('local-model-hardware');
   const hardwareToggle = document.getElementById('local-model-hardware-toggle');
+  hardware.textContent = localModelsReferenceHardware;
   const storedKeyBox = document.getElementById('gemini-stored-key-box');
   const storedKeyMask = document.getElementById('gemini-key-mask');
   const form = document.getElementById('gemini-key-form');
@@ -33,6 +38,10 @@ function makeEnginesView(postIntent) {
   const cancelReplacement = document.getElementById('cancel-gemini-key-replacement');
   const remove = document.getElementById('remove-gemini-key');
   const status = document.getElementById('gemini-key-status');
+  // A removal waits for an inline answer in its card; Keep is focused first and Escape keeps (G2, G3).
+  const modelRemoval = makeRemovalQuestion('local-remove-confirm', 'keep-local-models', 'confirm-remove-local-models', () => modelControls.remove);
+  const keyRemoval = makeRemovalQuestion('gemini-remove-confirm', 'keep-gemini-key', 'confirm-remove-gemini-key', () => remove);
+  const modelRemovalQuestion = document.getElementById('local-remove-question');
   const engineChip = document.getElementById('engine-chip');
   const engineMenu = document.getElementById('engine-menu');
 
@@ -51,6 +60,52 @@ function makeEnginesView(postIntent) {
   let hardwareShown = false;
   let unreadVerdict = false;
   let renderedMenuState = null;
+
+  // An inline question in a card before a removal: Keep is focused first, Keep or Escape closes it with nothing sent,
+  // and only its confirming button sends the removal. Focus returns to the control that asked.
+  function makeRemovalQuestion(boxId, keepId, confirmId, trigger) {
+    const box = document.getElementById(boxId);
+    const keep = document.getElementById(keepId);
+    const confirm = document.getElementById(confirmId);
+    let confirmed = () => {};
+    let refresh = () => {};
+    const question = {
+      isOpen: () => !box.hidden,
+      open(render) {
+        refresh = render;
+        box.hidden = false;
+        render();
+        keep.focus();
+      },
+      close(returnFocus) {
+        if (box.hidden) {
+          return;
+        }
+        box.hidden = true;
+        refresh();
+        const asker = trigger();
+        if (returnFocus && !asker.hidden && !asker.disabled) {
+          asker.focus();
+        }
+      },
+      onConfirm(handler) {
+        confirmed = handler;
+      },
+    };
+    keep.addEventListener('click', () => question.close(true));
+    confirm.addEventListener('click', () => {
+      box.hidden = true;
+      confirmed();
+    });
+    box.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        question.close(true);
+      }
+    });
+    return question;
+  }
 
   function revealKeyVerdict() {
     if (unreadVerdict && keyNotice.getClientRects().length) {
@@ -74,11 +129,15 @@ function makeEnginesView(postIntent) {
       const label = name === 'local' ? 'Local engine' : 'Gemini';
       const pending = name === saved && !selected;
       const action = pending ? 'Preparing…' : selected ? (name === saved ? 'Selected' : 'Keep selected') : 'Select';
+      // An engine that is not ready cannot be newly chosen (G21): its card offers only what readies it. The saved
+      // choice and the engine in effect keep their badge or Keep selected.
+      button.hidden = !isReady(name) && !selected && !pending;
       button.textContent = action;
       button.setAttribute('aria-label', label + ' · ' + action);
       button.disabled = effective === null || name === saved || choosing !== null;
       const isSelectedBadge = selected && name === saved;
-      button.className = 'btn' + (isSelectedBadge ? ' is-selected-badge' : !button.disabled && (action === 'Keep selected' || isReady(name)) ? ' btn-primary' : '');
+      // Only a card that can serve leads with its choice; an unready card's lead is what readies it.
+      button.className = 'btn' + (isSelectedBadge ? ' is-selected-badge' : !button.disabled && isReady(name) ? ' btn-primary' : '');
       cards[name].classList.toggle('is-selected', selected);
     }
     menuControl.refresh();
@@ -96,10 +155,15 @@ function makeEnginesView(postIntent) {
     form.hidden = !formOpen;
     replace.hidden = !stored || formOpen;
     replace.disabled = busy;
-    cancelReplacement.hidden = !stored;
+    // Both sit in the card's action row; the save button stays the key form's own submit button, so Enter submits.
+    save.hidden = !formOpen;
+    cancelReplacement.hidden = !stored || !formOpen;
     cancelReplacement.disabled = busy;
-    remove.hidden = !stored;
+    remove.hidden = !stored || keyRemoval.isOpen();
     remove.disabled = busy;
+    if (!stored || busy) {
+      keyRemoval.close(false);
+    }
     // Only the last four characters are ever shown, once, and never cut: the stylesheet's bullets give way first (G3).
     storedKeyMask.textContent = stored ? key.lastFour || '' : '';
     geminiReadiness.textContent = stored ? 'Ready' : 'Not ready';
@@ -125,32 +189,31 @@ function makeEnginesView(postIntent) {
     button.addEventListener('click', () => chooseEngine(name));
   }
 
-  // Sizes as Windows Explorer shows them: 1024-based, one decimal.
-  function size(bytes) {
-    const gigabytes = bytes / 1073741824;
-    return gigabytes >= 1 ? gigabytes.toFixed(1) + ' GB' : (bytes / 1048576).toFixed(1) + ' MB';
-  }
+  const runningOnWords = {
+    'graphics-card': 'Graphics card',
+    'processor-card-failed': 'Processor · the graphics card could not be used this run',
+    'processor-no-card': 'Processor · no supported graphics card',
+  };
 
   function showModelControls() {
     if (models === null) {
       return;
     }
     const downloading = models.arrivedBytes !== null;
-    const total = size(models.totalBytes);
     localReadiness.textContent = models.ready ? 'Ready' : 'Not ready';
     localReadiness.className = 'state ' + (models.ready ? 'ok' : 'warn');
-    localModelsLabel.textContent = downloading ? 'Downloading local models' : 'Local models';
-    if (models.removing) {
-      localModelStatus.textContent = 'Removing the local models…';
-    } else if (downloading) {
-      localModelStatus.textContent = 'Downloading local models · ' + size(models.arrivedBytes) + ' of ' + total;
-    } else if (models.ready) {
-      localModelStatus.textContent = 'Downloaded · ' + total;
-    } else {
-      localModelStatus.textContent = 'Not downloaded · ' + total + ' download';
-    }
+    localModelStatus.textContent = localModelsStatusWords(models);
+    modelMeanwhile.hidden = !downloading;
+    downloadWords.textContent = localModelsDownloadWords(models);
+    // Said once a load has settled where the models run, and only while they are there to run (State Models).
+    const placed = models.ready && runningOnWords[models.runningOn] !== undefined;
+    runningOnField.hidden = !placed;
+    runningOn.textContent = placed ? runningOnWords[models.runningOn] : '';
+    runningOnHint.hidden = !placed || models.runningOn !== 'processor-card-failed';
+    modelRemovalQuestion.textContent = 'Remove the ' + localModelsSize(models.keptBytes ?? models.totalBytes)
+      + ' of local models? Getting them back is a new download.';
     modelProgress.hidden = !downloading;
-    modelProgress.value = downloading && models.totalBytes > 0 ? (100 * models.arrivedBytes) / models.totalBytes : 0;
+    modelProgress.value = localModelsPercentValue(models);
     // The reference hardware stands beside the size whenever the models are not downloaded (P5); once they are, it
     // folds behind its disclosure.
     if (!models.ready) {
@@ -163,9 +226,12 @@ function makeEnginesView(postIntent) {
     modelFailure.textContent = models.failure === null ? '' : models.failure.text + ' ' + models.failure.action;
     modelControls.download.hidden = models.removing || downloading || models.ready;
     modelControls.cancel.hidden = models.removing || !downloading;
-    modelControls.remove.hidden = models.removing || downloading || !models.onDisk;
+    modelControls.remove.hidden = models.removing || downloading || !models.onDisk || modelRemoval.isOpen();
     for (const button of Object.values(modelControls)) {
       button.disabled = changingModels !== null;
+    }
+    if (models.removing || downloading || !models.onDisk || changingModels !== null) {
+      modelRemoval.close(false);
     }
     showChoices();
   }
@@ -256,16 +322,15 @@ function makeEnginesView(postIntent) {
 
   const menuControl = window.tpOverlays.bindChipMenu(engineChip, engineMenu, renderEngineMenu);
 
-  for (const [control, name] of [
-    ['download', 'download-local-models'],
-    ['cancel', 'cancel-local-models-download'],
-    ['remove', 'remove-local-models'],
-  ]) {
-    modelControls[control].addEventListener('click', () => {
-      changingModels = postIntent(name, {});
-      showModelControls();
-    });
+  function askModels(name) {
+    changingModels = postIntent(name, {});
+    showModelControls();
   }
+
+  modelControls.download.addEventListener('click', () => askModels('download-local-models'));
+  modelControls.cancel.addEventListener('click', () => askModels('cancel-local-models-download'));
+  modelControls.remove.addEventListener('click', () => modelRemoval.open(showModelControls));
+  modelRemoval.onConfirm(() => askModels('remove-local-models'));
 
   hardwareToggle.addEventListener('click', () => {
     hardwareShown = !hardwareShown;
@@ -294,7 +359,8 @@ function makeEnginesView(postIntent) {
     input.value = '';
     askKey('enter-gemini-key', { key: entered });
   });
-  remove.addEventListener('click', () => {
+  remove.addEventListener('click', () => keyRemoval.open(showKeyControls));
+  keyRemoval.onConfirm(() => {
     input.value = '';
     askKey('remove-gemini-key', {});
   });
@@ -328,7 +394,14 @@ function makeEnginesView(postIntent) {
     },
     showModels(state) {
       models = state;
+      localModelsProgress.observe(state);
       showModelControls();
+    },
+    // Session's Engine row starts the download through the card's own request, so one answer serves both.
+    downloadModels() {
+      if (changingModels === null && models !== null && !models.ready && models.arrivedBytes === null && !models.removing) {
+        askModels('download-local-models');
+      }
     },
     answer(answer) {
       if (changingModels === answer.id) {
@@ -336,6 +409,11 @@ function makeEnginesView(postIntent) {
         modelNote.hidden = answer.accepted;
         modelNote.textContent = answer.accepted ? '' : answer.reason;
         showModelControls();
+        // The confirming button folded away or was disabled: hand focus to what the card now offers first.
+        const active = document.activeElement;
+        if (!active || active === document.body || (cards.local.contains(active) && (active.disabled || !active.getClientRects().length))) {
+          [...cards.local.querySelectorAll('.engine-actions button')].find(button => !button.hidden && !button.disabled)?.focus();
+        }
         return true;
       }
       if (choosing === answer.id) {

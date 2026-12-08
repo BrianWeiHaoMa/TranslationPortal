@@ -223,7 +223,7 @@ public sealed class GeminiKeyPageTests
         var abandoned = (ScriptedStep<string>)rig.Steps.OpenStep<RecognizeGiven>();
 
         var before = rig.Sent.Count;
-        PageStep[] remove = [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key")];
+        PageStep[] remove = [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var asked = Assert.Single(Intents(Run(remove)));
         Assert.Equal("remove-gemini-key", (string?)asked["name"]);
         Assert.Empty(asked["arguments"]!.AsObject());
@@ -260,9 +260,10 @@ public sealed class GeminiKeyPageTests
         };
         using var rig = new AppRig(withCable: false, gemini: engine);
         rig.Edge.AddMicrophone("denied-mic", "Another microphone");
+        // Gemini stays chosen without a key, as an imported file can leave it; the page cannot choose it unready.
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         rig.PageLoaded();
         rig.PageSays(AppRig.EnterGeminiKey(40, Candidate));
-        rig.PageChoosesEngine(EngineName.Gemini, 41);
         rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         using (rig.DenyCreatingSettingsFiles())
         {

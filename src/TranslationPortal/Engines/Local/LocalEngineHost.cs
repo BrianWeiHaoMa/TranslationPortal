@@ -296,12 +296,13 @@ internal sealed partial class LocalEngineHost
             CancellationToken.None).ConfigureAwait(false);
         if (host.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
         {
-            return await LoadOnCpu(host).ConfigureAwait(false);
+            return await LoadOnCpu(host, answer).ConfigureAwait(false);
         }
 
         if (answer is { Cause: null })
         {
             host.Serving = true;
+            builds.Served(onCard: host.CardAllowed);
             return new Loaded(host, null);
         }
 
@@ -316,7 +317,7 @@ internal sealed partial class LocalEngineHost
     /// process, so the host that tried the card is not reused. A host this process had already ended, by a removal,
     /// <see cref="Shutdown"/> or an abandoned step's kill, settles nothing, and its load fails.
     /// </summary>
-    private async Task<Loaded> LoadOnCpu(HostProcess tried)
+    private async Task<Loaded> LoadOnCpu(HostProcess tried, EngineHostAnswer? answer)
     {
         bool settled;
         lock (gate)
@@ -326,7 +327,7 @@ internal sealed partial class LocalEngineHost
             settled = !tried.EndedHere;
             if (settled)
             {
-                builds.SettleOnCpu();
+                builds.SettleOnCpu(answer);
             }
         }
 

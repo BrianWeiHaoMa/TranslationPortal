@@ -67,7 +67,7 @@
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
-  const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element);
+  const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
   const quitQuestion = makeQuitQuestion(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
@@ -490,6 +490,7 @@
       engines.showKey(message);
     } else if (message.type === 'local-models') {
       engines.showModels(message);
+      session.showModels(message);
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
       session.showHotkeys(message);

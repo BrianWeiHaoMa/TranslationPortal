@@ -17,16 +17,17 @@ function setupLines(view) {
   const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
   const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
   const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
+  // The engine leads: its download is the one long wait, and the rest can be set up beside it.
   return [
-    { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
-      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone' },
-    { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
-      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone' },
     { id: 'engine', label: 'Engine', ready: view.engine.ready && !languageMismatch,
       detail: fixLanguages ? 'Profile language not supported' : engineState,
       lack: fixLanguages ? 'engine-language' : 'engine-not-ready' },
+    { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
+      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone' },
     { id: 'profile', label: 'Profile', ready: Boolean(profile),
       detail: profile ? 'Ready · ' + profile.name : profilePrompt, lack: 'profile' },
+    { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
+      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone' },
   ];
 }
 

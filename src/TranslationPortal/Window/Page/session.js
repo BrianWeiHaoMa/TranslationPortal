@@ -13,7 +13,7 @@ function sessionPercentWords(percent) {
   return percent > 0 && shown === 0 ? '<0.1%' : shown + '%';
 }
 
-function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
+function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, downloadModels) {
   const emptyHint = document.getElementById('transcript-empty-hint');
   const emptyTitle = document.getElementById('transcript-empty-title');
   const readiness = document.getElementById('session-readiness');
@@ -26,21 +26,24 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     button.type = 'button';
     state.id = button.id + '-state';
     button.setAttribute('aria-describedby', state.id);
-    button.addEventListener('click', () => openMessageView(button.dataset.destination));
     words.append(makeEl('strong', null, label), state);
+    const engineRow = id === 'engine' ? makeEngineSetupRow(words, state, button) : null;
+    button.addEventListener('click', () => (engineRow?.downloads() ? downloadModels() : openMessageView(button.dataset.destination)));
     row.append(words, button);
     readiness.append(row);
-    return (ready, detail, lack) => {
+    return (ready, detail, lack, shown) => {
       const [view, name] = fixingView(lack);
       state.textContent = detail;
       row.classList.toggle('is-ready', ready);
       button.textContent = name;
       button.dataset.destination = view;
       button.setAttribute('aria-label', 'Open ' + name + ' · ' + label);
+      engineRow?.update(lack, shown, localModels);
     };
   }
   // One row per setup line (setup-lines.js), made the first time the list shows, in the lines' order.
   const readinessRows = {};
+  let localModels = null;
 
   // Outgoing card
   const outSpeak = document.getElementById('session-outgoing-speak');
@@ -159,7 +162,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     }
     for (const line of lines) {
       readinessRows[line.id] ??= readinessRow(line.id, line.label);
-      readinessRows[line.id](line.ready, line.detail, line.lack);
+      readinessRows[line.id](line.ready, line.detail, line.lack, view);
     }
   }
 
@@ -444,6 +447,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl) {
     },
     pushToTalkWords() {
       return hotkeyWords.get('push-to-talk') || null;
+    },
+    showModels(models) {
+      localModels = models;
+      if (lastView) {
+        renderReadiness(lastView);
+      }
     },
     showHotkeys(message) {
       hotkeyWords.clear();

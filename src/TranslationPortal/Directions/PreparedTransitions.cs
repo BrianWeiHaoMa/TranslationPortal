@@ -5,9 +5,16 @@ namespace TranslationPortal.Directions;
 public sealed partial class DirectionsPart
 {
     private EngineName effectiveEngine;
+    private int effectiveEngineShared;
     private EnginePreparation? preparingSelection;
     private PreparedRoute? preparingRoute;
     private FailedPreparation? failedPreparation;
+
+    /// <summary>
+    /// The engine utterances are stamped with now, read off Directions' thread: the engine choice may always keep it, even
+    /// while it is not ready, as the saved choice can be kept.
+    /// </summary>
+    internal EngineName EffectiveEngine => (EngineName)Volatile.Read(ref effectiveEngineShared);
 
     private void TakeEngineChoice(EngineName? savedBefore, EngineName saved)
     {
@@ -15,6 +22,7 @@ public sealed partial class DirectionsPart
         {
             // The saved name is the initial selection. The run starts off, so a speech route still needs preparation.
             effectiveEngine = saved;
+            Volatile.Write(ref effectiveEngineShared, (int)saved);
             return;
         }
 
@@ -62,6 +70,7 @@ public sealed partial class DirectionsPart
     {
         var at = clock.Now;
         effectiveEngine = name;
+        Volatile.Write(ref effectiveEngineShared, (int)name);
         StartConversationGeneration(ConversationEmptying.Engine);
         RememberPreparation(failure);
         RememberIncomingPreparation(failure);

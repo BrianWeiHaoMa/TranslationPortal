@@ -121,12 +121,14 @@ internal sealed class HostSteps
             translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
             voice = request.VoiceModel is { } voiceModel ? HostVoice.Load(voiceModel, request.Voices ?? new Dictionary<string, string>()) : null;
             frontEnds = voice is null ? null : FrontEnds.Load();
-            return new(request.Id, RecognitionBuild: HostBuilds.Recognition(), TranslationBuild: translation is null ? null : HostBuilds.Translation());
+            return new(
+                request.Id, RecognitionBuild: HostBuilds.Recognition(), TranslationBuild: translation is null ? null : HostBuilds.Translation(),
+                CardFound: HostBuilds.CardFound);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
             Unload();
-            return new(request.Id, Cause: EngineHostWire.Causes.LoadFailed);
+            return new(request.Id, Cause: EngineHostWire.Causes.LoadFailed, CardFound: HostBuilds.CardFound);
         }
     }
 

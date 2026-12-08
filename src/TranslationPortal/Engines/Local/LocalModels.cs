@@ -53,6 +53,12 @@ public sealed class LocalModels : IDisposable
         }
     }
 
+    /// <summary>
+    /// The bytes of the manifest's files present under their final names, each verified before it was renamed (State
+    /// Models): what a stopped download keeps, never a temporary file the next download deletes.
+    /// </summary>
+    public long KeptBytes => PresentBytes();
+
     /// <summary>Raised at every change of <see cref="State"/>, in order, on a pool thread; never once the store is closed.</summary>
     public event Action<LocalModelsState>? Changed;
 

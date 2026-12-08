@@ -28,6 +28,8 @@ public sealed class EngineHostBuildsTests
         Assert.Null(loaded.Cause);
         Assert.Equal(EngineHostWire.Builds.Cpu, loaded.RecognitionBuild);
         Assert.Equal(EngineHostWire.Builds.Cpu, loaded.TranslationBuild);
+        // No NVIDIA driver here: the host found no CUDA device to try.
+        Assert.False(loaded.CardFound);
         var modules = ModulesOf(Assert.Single(RealLocalEngine.Hosts()));
         // Each library reached into its CUDA 12 build folder before settling on a CPU build.
         Assert.Contains(modules, module => In(module, WhisperCudaBuild));
@@ -58,10 +60,13 @@ public sealed class EngineHostBuildsTests
     {
         using var local = new RealLocalEngine();
         Assert.True(local.Engine.HostBuilds.CardAllowed);
+        Assert.Null(local.Engine.HostBuilds.RunningOn);
 
         // The first load tries the card; its answer says the card did not serve, and the same Prepare ends on the CPU builds.
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         Assert.False(local.Engine.HostBuilds.CardAllowed);
+        // With no CUDA device found there was no card to fail: no restart would help.
+        Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, local.Engine.HostBuilds.RunningOn);
         var first = RealLocalEngine.OneHost();
         AssertUntried(first);
         await local.AssertServes();
@@ -116,6 +121,7 @@ public sealed class EngineHostBuildsTests
         // S10: its end is the card failing; the CPU builds load inside the same Prepare, and no step fails for it.
         Assert.Null(await preparing.WaitAsync(Generous));
         Assert.False(local.Engine.HostBuilds.CardAllowed);
+        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, local.Engine.HostBuilds.RunningOn);
         Assert.Equal(FailureCause.NoSpeech, (await waiting.WaitAsync(Generous)).Failure?.Cause);
         var serving = RealLocalEngine.OneHost(not: tried);
         AssertUntried(serving);
@@ -225,6 +231,30 @@ public sealed class EngineHostBuildsTests
         AssertUntried(RealLocalEngine.OneHost(not: first));
         await local.AssertServes();
         Assert.False(local.Engine.HostBuilds.CardAllowed);
+    }
+
+    [Theory]
+    [InlineData(null, LocalModelsHardware.ProcessorAfterCardFailed)]
+    [InlineData(true, LocalModelsHardware.ProcessorAfterCardFailed)]
+    [InlineData(false, LocalModelsHardware.ProcessorWithoutCard)]
+    public void Where_the_models_run_is_unsaid_until_a_load_serves_and_a_card_load_that_did_not_serve_says_whether_a_card_was_found(
+        bool? cardFound, LocalModelsHardware expected)
+    {
+        var onCard = new EngineHostBuilds();
+        var told = 0;
+        onCard.RunningOnChanged += () => told++;
+        Assert.Null(onCard.RunningOn);
+        onCard.Served(onCard: true);
+        Assert.Equal(LocalModelsHardware.GraphicsCard, onCard.RunningOn);
+        onCard.Served(onCard: true);
+        Assert.Equal(1, told);
+
+        // A host that exited before answering (null) is taken as the card failing (S10).
+        var settled = new EngineHostBuilds();
+        settled.SettleOnCpu(cardFound is null ? null : new EngineHostAnswer(0, Cause: EngineHostWire.Causes.LoadFailed, CardFound: cardFound));
+        Assert.Null(settled.RunningOn);
+        settled.Served(onCard: false);
+        Assert.Equal(expected, settled.RunningOn);
     }
 
     // Nothing of a CUDA build or NVIDIA's, and the CPU builds' whisper.cpp and llama.cpp.

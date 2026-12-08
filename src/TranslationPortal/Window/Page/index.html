@@ -265,29 +265,45 @@
               <div class="card-head"><i class="icon i-engine" aria-hidden="true"></i><h2 id="local-title">Local engine</h2><span class="tag tag-local">Local</span><span class="end"><span class="state warn" id="local-engine-readiness">Not ready</span></span></div>
               <p class="dim">Works offline after download. Audio, text, and context from utterances started with this engine stay on this PC.</p>
               <div class="divider"></div>
-              <div class="field"><span class="field-label">Languages offered in either direction</span><span class="dim">English, Japanese, Mandarin Chinese</span></div>
+              <dl class="engine-compare" aria-label="Local engine at a glance">
+                <div><dt>Get ready</dt><dd>Download the models once</dd></div>
+                <div><dt>Speed</dt><dd>Quickest on an NVIDIA graphics card, slower on the processor</dd></div>
+                <div><dt>Cost</dt><dd>Free</dd></div>
+                <div><dt>Privacy</dt><dd>Nothing said leaves this PC</dd></div>
+              </dl>
               <div class="divider"></div>
               <div class="engine-details"><div class="field">
-                <span class="field-label" id="local-models-label">Local models</span>
+                <span class="field-label">Local models</span>
                 <p class="dim" id="local-model-status" role="status">Loading local model status…</p>
                 <progress class="local-model-progress" id="local-model-progress" max="100" value="0" aria-label="Local model download" hidden></progress>
+                <p class="hint" id="local-model-meanwhile" hidden>You can keep setting up meanwhile.</p>
                 <p class="hint is-error" id="local-model-failure" hidden></p>
                 <button type="button" class="hardware-disclosure" id="local-model-hardware-toggle" aria-expanded="false" aria-controls="local-model-hardware" hidden>Reference hardware<i class="icon i-chevron" aria-hidden="true"></i></button>
-                <p class="hint" id="local-model-hardware">Reference hardware: a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed. A graphics card is not required: without one the models run on the processor.</p>
+                <p class="hint" id="local-model-hardware"></p>
                 <p class="hint is-error" id="local-model-note" role="status" hidden></p>
+              </div>
+              <div class="field" id="local-running-on-field" hidden><span class="field-label">Running on</span><span class="dim" id="local-running-on"></span><span class="hint" id="local-running-on-hint" hidden>Restart TranslationPortal to try the graphics card again.</span></div>
+              <div class="engine-confirm" id="local-remove-confirm" role="group" aria-labelledby="local-remove-question" hidden>
+                <p id="local-remove-question"></p>
+                <div class="row"><button type="button" class="btn" id="keep-local-models">Keep models</button><button type="button" class="btn btn-danger-solid" id="confirm-remove-local-models"><i class="icon i-trash" aria-hidden="true"></i>Remove models</button></div>
               </div></div>
               <div class="row engine-actions">
-                <button type="button" class="btn" id="select-local" aria-label="Select Local engine" disabled>Select</button><span class="grow"></span>
-                <button type="button" class="btn btn-primary" id="download-local-models" hidden disabled><i class="icon i-download" aria-hidden="true"></i>Download models</button>
+                <button type="button" class="btn btn-primary" id="download-local-models" hidden disabled><i class="icon i-download" aria-hidden="true"></i><span id="download-local-models-words">Download models</span></button>
                 <button type="button" class="btn btn-ghost" id="cancel-local-models-download" hidden disabled>Cancel download</button>
+                <button type="button" class="btn" id="select-local" aria-label="Select Local engine" hidden disabled>Select</button><span class="grow"></span>
                 <button type="button" class="btn btn-ghost" id="remove-local-models" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove models</button>
               </div>
             </section>
             <section class="card engine-card" id="gemini-engine-card" aria-labelledby="gemini-title">
               <div class="card-head"><i class="icon i-cloud" aria-hidden="true"></i><h2 id="gemini-title">Gemini</h2><span class="tag tag-cloud">Cloud</span><span class="end"><span class="state warn" id="gemini-engine-readiness">Not ready</span></span></div>
-              <p class="dim">Anything sent from an utterance goes only to Google. You pay the provider’s charges.</p>
+              <p class="dim">Google’s Gemini API, reached with your own key. Anything sent from an utterance goes only to Google, and any charges Google makes are yours.</p>
               <div class="divider"></div>
-              <div class="field"><span class="field-label">Languages offered in either direction</span><span class="dim">English, Japanese, Mandarin Chinese</span></div>
+              <dl class="engine-compare" aria-label="Gemini at a glance">
+                <div><dt>Get ready</dt><dd>Paste an API key from Google AI Studio</dd></div>
+                <div><dt>Speed</dt><dd>Depends on your network and Google’s service</dd></div>
+                <div><dt>Cost</dt><dd>Google’s free tier, where it offers one, has rate limits; with billing turned on, Google charges for each use</dd></div>
+                <div><dt>Privacy</dt><dd>Utterances go to Google. On the free tier outside the EEA, the UK and Switzerland, people at Google may read them and Google may use them to improve its products; Google’s terms ask that nothing personal or confidential be sent on the free tier</dd></div>
+              </dl>
               <div class="divider"></div>
               <div class="engine-details">
                 <div class="field" id="gemini-stored-key-box" hidden>
@@ -295,14 +311,21 @@
                   <div class="row stored-key-row"><div class="input grow stored-key-display"><i class="icon i-lock" aria-hidden="true"></i><span class="secret" id="gemini-key-mask"></span></div><button type="button" class="btn" id="replace-gemini-key" disabled>Replace</button><button type="button" class="btn btn-ghost" id="remove-gemini-key" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove</button></div>
                   <span class="hint dim">Your saved key is readable only by your Windows account.</span>
                 </div>
+                <div class="engine-confirm" id="gemini-remove-confirm" role="group" aria-labelledby="gemini-remove-question" hidden>
+                  <p id="gemini-remove-question">Remove the stored Gemini key? Using Gemini again needs the key pasted again.</p>
+                  <div class="row"><button type="button" class="btn" id="keep-gemini-key">Keep key</button><button type="button" class="btn btn-danger-solid" id="confirm-remove-gemini-key"><i class="icon i-trash" aria-hidden="true"></i>Remove key</button></div>
+                </div>
                 <p class="gemini-key-status" id="gemini-key-status" role="status">Loading API key status…</p>
                 <p class="banner note" id="key-feedback" role="status" hidden></p>
                 <form class="gemini-key-form" id="gemini-key-form" autocomplete="off">
-                  <div class="field"><label class="field-label" for="gemini-key" id="gemini-key-label">Google AI Studio API key</label><input class="input" id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required disabled><span class="hint">Checked with Google when you save.</span></div>
-                  <div class="row"><button type="submit" class="btn btn-primary" id="save-gemini-key" disabled>Check and save key</button><button type="button" class="btn btn-ghost" id="cancel-gemini-key-replacement" hidden>Cancel</button></div>
+                  <div class="field"><label class="field-label" for="gemini-key" id="gemini-key-label">Google AI Studio API key</label><input class="input" id="gemini-key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your API key" required disabled aria-describedby="gemini-key-source"><span class="hint" id="gemini-key-source">Signed in with a Google account, create a key at aistudio.google.com under Get API key. It is checked with Google when you save.</span></div>
                 </form>
               </div>
-              <div class="row engine-actions"><button type="button" class="btn" id="select-gemini" aria-label="Select Gemini" disabled>Select</button></div>
+              <div class="row engine-actions">
+                <button type="submit" form="gemini-key-form" class="btn btn-primary" id="save-gemini-key" disabled>Check and save key</button>
+                <button type="button" class="btn btn-ghost" id="cancel-gemini-key-replacement" hidden>Cancel</button>
+                <button type="button" class="btn" id="select-gemini" aria-label="Select Gemini" hidden disabled>Select</button>
+              </div>
             </section>
           </div>
           <div class="banner"><i class="icon i-info" aria-hidden="true"></i><div class="banner-body"><div class="banner-title">Changing engines</div><p class="banner-text">Applies from the next utterance · Empties Recent conversation. Each engine has its own voices.</p></div></div>
@@ -468,7 +491,9 @@
 <script src="toasts.js"></script>
 <script src="messages.js"></script>
 <script src="setbacks.js"></script>
+<script src="local-models-status.js"></script>
 <script src="setup-lines.js"></script>
+<script src="setup-engine-row.js"></script>
 <script src="action-feedback.js"></script>
 <script src="audio-devices.js"></script>
 <script src="microphone-meter.js"></script>

@@ -151,8 +151,9 @@ internal sealed record EngineHostTurn(string Direction, string RecognizedText, s
 /// <summary>
 /// The host's answer to request <paramref name="Id"/>: its text, or its clip's samples (<see cref="EngineHostWire.Samples(float[])"/>)
 /// at their rate, or one of <see cref="EngineHostWire.Causes"/>; a load's success names, of
-/// <see cref="EngineHostWire.Builds"/>, the build serving recognition and, when it loaded one, translation.
+/// <see cref="EngineHostWire.Builds"/>, the build serving recognition and, when it loaded one, translation; and a load's
+/// answer says whether the host, allowed the card, found a CUDA device to try.
 /// </summary>
 internal sealed record EngineHostAnswer(
     long Id, string? Text = null, string? Cause = null, string? Samples = null, int? SampleRate = null, string? RecognitionBuild = null,
-    string? TranslationBuild = null);
+    string? TranslationBuild = null, bool? CardFound = null);

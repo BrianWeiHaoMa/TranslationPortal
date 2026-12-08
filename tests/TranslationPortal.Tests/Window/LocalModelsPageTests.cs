@@ -1,8 +1,11 @@
 using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
+using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 using static TranslationPortal.Tests.Support.LocalModelsPage;
 
 namespace TranslationPortal.Tests.Window;
@@ -61,7 +64,7 @@ public sealed class LocalModelsPageTests
         var reloadAt = app.Sent.Count;
         app.PageLoaded();
         var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("cancel-local-models-download")]);
-        Assert.Matches(@"^Downloading local models · \d\.\d MB of 2\.6 MB$", page.TextOf("local-model-status"));
+        Assert.Matches(@"^Downloading · \d\.\d MB of 2\.6 MB · \d{1,2}%$", page.TextOf("local-model-status"));
         Assert.True(page.IsShown("local-model-progress"));
         var progress = double.Parse(
             Regex.Match(page.Dom, "id=\"local-model-progress\"[^>]*value=\"([0-9.]+)\"|value=\"([0-9.]+)\"[^>]*id=\"local-model-progress\"") is { Success: true } found
@@ -137,7 +140,7 @@ public sealed class LocalModelsPageTests
         hold.Fail();
         var failed = WaitFor(app, state => state["failure"] is not null);
 
-        var page = Run([Deliver(failed.ToJsonString()), Click(OpenEngines), Click("remove-local-models"),
+        var page = Run([Deliver(failed.ToJsonString()), Click(OpenEngines), Click("remove-local-models"), Click("confirm-remove-local-models"),
             Deliver("""{"type":"answer","id":1,"accepted":false,"reason":"No local model files are on this PC."}"""), Reveal("local-model-note")]);
         Assert.True(page.IsShown("local-model-failure"));
         AssertHardwareInline(page);
@@ -149,6 +152,60 @@ public sealed class LocalModelsPageTests
         Assert.Equal("No local model files are on this PC.", page.TextOf("local-model-note"));
         Assert.True(page.IsShown("remove-local-models"));
         Assert.False(page.IsDisabled("remove-local-models"));
+    }
+
+    [Fact]
+    public async Task A_stopped_download_says_what_it_kept_and_offers_to_resume_on_the_card_and_in_Sessions_engine_row()
+    {
+        // The recognition model, 1.0 MB, arrives whole and verified; the translation model stops halfway.
+        var source = new ScriptedModelSource(0, ("recognition.bin", 1_100_000), ("translation.gguf", 2_621_440), ("voice.onnx", 30_000));
+        var hold = source.HoldInBody("translation.gguf");
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+        Assert.True(Ask(app, "download-local-models", 1));
+        await hold.Reached;
+        Assert.True(Ask(app, "cancel-local-models-download", 2));
+        var stopped = WaitFor(app, state => state["arrivedBytes"] is null);
+        Assert.Equal(1_100_000, (long)stopped["keptBytes"]!);
+
+        var card = Run([.. app.Sent.Select(Deliver), Click(OpenEngines)]);
+        Assert.Equal("Partly downloaded · 1.0 MB of 3.6 MB kept", card.TextOf("local-model-status"));
+        Assert.Equal("Resume download", card.TextOf("download-local-models-words"));
+        AssertHardwareInline(card);
+
+        // Session's row resumes it, with the size kept and the reference hardware shown before the request leaves (P5).
+        var session = Run([.. app.Sent.Select(Deliver), Click("setup-engine")]);
+        var resumed = Assert.Single(session.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
+        Assert.Equal("download-local-models", (string?)resumed["name"]);
+        var shownThen = session.ShownWhenPosted[session.Posted.ToList().FindIndex(text => text.Contains("\"intent\"", StringComparison.Ordinal))];
+        Assert.Contains("Partly downloaded · 1.0 MB of 3.6 MB kept", shownThen, StringComparison.Ordinal);
+        Assert.Contains("Resume download", shownThen, StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", shownThen, StringComparison.Ordinal);
+        hold.Release();
+    }
+
+    [Fact]
+    public void A_running_download_says_its_percent_and_its_time_left_once_measured_and_a_new_attempt_starts_unmeasured()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        const long total = 1_073_741_824;
+        static PageStep At(long? arrived) => Deliver(WindowMessages.LocalModels(
+            new LocalModelsState(false, true, total, arrived, null), removing: false, arrived is null ? 0 : null));
+        PageStep[] first = [InstallPageTimers(), .. app.Sent.Select(Deliver), Click(OpenEngines), At(0)];
+
+        var unmeasured = Run(first);
+        Assert.Equal("Downloading · 0.0 MB of 1.0 GB · 0%", unmeasured.TextOf("local-model-status"));
+        Assert.Equal("You can keep setting up meanwhile.", unmeasured.TextOf("local-model-meanwhile"));
+        Assert.False(unmeasured.IsHidden("local-model-meanwhile"));
+
+        // 100 MB in 20 s: 5 MB/s, with 924 MB left.
+        PageStep[] measured = [.. first, AdvancePageTimers(20_000), At(104_857_600)];
+        Assert.Equal("Downloading · 100.0 MB of 1.0 GB · 9% · about 3 min left", Run(measured).TextOf("local-model-status"));
+
+        // Stopped and started again: nothing of the earlier rate is carried over.
+        var again = Run([.. measured, At(null), AdvancePageTimers(60_000), At(104_857_600)]);
+        Assert.Equal("Downloading · 100.0 MB of 1.0 GB · 9%", again.TextOf("local-model-status"));
     }
 
     // Not downloaded: the reference hardware stands beside the size with nothing to open (P5).

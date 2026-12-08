@@ -23,7 +23,7 @@ public sealed class RealEngineCheck(ITestOutputHelper output)
         Assert.True(models.State.IsReady, $"The models under {RealModelsFactAttribute.DataFolder} do not match the built-in manifest.");
         var engine = new LocalEngine(models, RealLocalEngine.HostPath, EngineHostContainment.Contain);
         // R8's separate check runs on the CPU, even on a PC whose card could serve.
-        engine.HostBuilds.SettleOnCpu();
+        engine.HostBuilds.SettleOnCpu(answer: null);
         try
         {
             await Run(engine);

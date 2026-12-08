@@ -31,6 +31,44 @@
   -webkit-mask: var(--ic-check) center / contain no-repeat;
   mask: var(--ic-check) center / contain no-repeat;
 }
+/* Four rows that tell the engines apart, label beside words; the words wrap, never the label. */
+.engine-compare {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 0;
+}
+.engine-compare > div {
+  display: contents;
+}
+.engine-compare dt {
+  font-size: var(--type-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.engine-compare dd {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.engine-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.engine-confirm p {
+  margin: 0;
+  font-size: var(--type-md);
+}
+.engine-confirm .row {
+  flex-wrap: wrap;
+}
 .local-model-progress {
   -webkit-appearance: none;
   appearance: none;
@@ -140,5 +178,8 @@
   }
   .engine-card .engine-actions {
     margin-top: 8px;
+  }
+  .engine-compare {
+    gap: 3px 10px;
   }
 }

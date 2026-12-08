@@ -13,6 +13,8 @@ public sealed class SaveFeedbackOccurrenceTests
     public void A_fresh_refusal_changes_its_occurrence_while_an_unrelated_save_or_replay_keeps_it()
     {
         using var app = new AppRig();
+        // Only a ready engine can be chosen from the page.
+        app.Gemini.SetReady(true);
         app.PageLoaded();
         using (app.DenyCreatingSettingsFiles())
         {
@@ -52,6 +54,9 @@ public sealed class SaveFeedbackOccurrenceTests
     public void A_confirmation_is_told_once_to_the_page_that_saved_and_a_reloaded_page_hears_only_standing_refusals()
     {
         using var app = new AppRig();
+        // Only a ready engine can be chosen from the page.
+        app.Gemini.SetReady(true);
+        app.Local.SetReady(true);
         app.PageLoaded();
         var before = app.Sent.Count;
         app.PageChoosesEngine(EngineName.Gemini, 1);

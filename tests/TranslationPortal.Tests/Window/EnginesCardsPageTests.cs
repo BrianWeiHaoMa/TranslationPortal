@@ -155,7 +155,7 @@ public sealed class EnginesCardsPageTests
         rig.PageLoaded();
         rig.PageSays(AppRig.EnterGeminiKey(900, Candidate));
 
-        PageStep[] remove = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key")];
+        PageStep[] remove = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var asked = Run(remove);
         Assert.True(asked.IsHidden("gemini-key-form"));
         var intent = Assert.Single(Intents(asked));
@@ -172,7 +172,7 @@ public sealed class EnginesCardsPageTests
         var reloadAt = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        PageStep[] again = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("remove-gemini-key")];
+        PageStep[] again = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var retry = Assert.Single(Intents(Run(again)));
         var beforeRemoval = rig.Sent.Count;
         rig.PageSays(retry.ToJsonString());
