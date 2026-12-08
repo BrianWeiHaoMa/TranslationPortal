@@ -81,25 +81,12 @@ public static class HeadlessPageInspection
     public static void CaptureScreenshot(string outputPath, int width, int height, params PageStep[] steps)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
-        using var scratch = new ScratchFolder();
-        var indexPath = HeadlessPage.PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, appendReportElements: false);
-
-        var (_, errors) = HeadlessEdge.Run(
-            [
-                "--headless",
-                "--disable-gpu",
-                "--hide-scrollbars",
-                "--force-device-scale-factor=1",
-                $"--window-size={width},{height}",
-                "--no-first-run",
-                "--disable-extensions",
-                $"--user-data-dir={Path.Combine(scratch.Path, "profile")}",
-                $"--screenshot={Path.GetFullPath(outputPath)}",
-                new Uri(indexPath).AbsoluteUri,
-            ],
-            "Headless Edge screenshot capture did not finish within 30 seconds.");
-        Assert.True(File.Exists(outputPath) && new FileInfo(outputPath).Length > 0,
-            $"Headless Edge did not write a screenshot to {outputPath}. stderr: {errors}");
+        using var files = HeadlessPageFiles.ForRun(steps, appendReportElements: false);
+        File.WriteAllBytes(outputPath, HeadlessEdge.Screenshot(
+            files.Address,
+            ["--hide-scrollbars", "--force-device-scale-factor=1"],
+            (width, height),
+            "Headless Edge screenshot capture did not finish within 30 seconds."));
     }
 
     /// <summary>

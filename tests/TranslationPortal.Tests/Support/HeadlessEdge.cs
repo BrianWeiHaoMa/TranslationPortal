@@ -1,88 +1,332 @@
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace TranslationPortal.Tests.Support;
 
 /// <summary>
-/// Starts headless Microsoft Edge and returns once every process of that start has ended. Each start is fifteen or so
-/// processes, and a full run's parallel checks would otherwise start a dozen at once, a load (Edge's own, and Windows
-/// Defender scanning each new profile) that outlasts the other checks' waits (R8); so only a quarter as many starts as
-/// processors run at a time, all below normal priority, and waiting for a turn does not count against a start's own
-/// limit. Edge's helper processes can outlive its browser process and hold the scratch profile's files open, so they
-/// are ended with it before the profile is deleted.
+/// Loads pages in headless Microsoft Edge. A browser start is fifteen or so processes and a new profile for Windows
+/// Defender to scan, and a start per page was a full run's load and most of its minutes (R8); so one browser serves
+/// every page of the test process that asks for the same browser-wide flags, each page in a window and a browser
+/// context of its own, driven over the browser's DevTools pipe. A browser runs below normal priority, so it yields to
+/// the checks that wait on time, and its helper processes can outlive its browser process and hold the scratch
+/// profile's files open, so every process of it is ended, with the test process at the latest, before the profile is
+/// deleted.
 /// </summary>
 internal static class HeadlessEdge
 {
     internal const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
+
+    // What Edge's own --dump-dom prints: the doctype, then the document element.
+    private const string DocumentText =
+        "(document.doctype ? new XMLSerializer().serializeToString(document.doctype) + '\\n' : '') + document.documentElement.outerHTML";
+
     private const int ExtendedLimitInformation = 9;
     private const uint LimitPriorityClass = 0x20;
     private const uint KillOnJobClose = 0x2000;
     private const uint BelowNormalPriorityClass = 0x4000;
-    private static readonly SemaphoreSlim Turns = new(Math.Max(1, Environment.ProcessorCount / 4));
 
-    // An expected end: a start that is running alone finishes in a few seconds, and a page that never does still fails.
+    // An expected end: a page loads in well under a second, and one that never finishes still fails.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private static readonly object Starting = new();
+    private static readonly Dictionary<string, Browser> Browsers = [];
 
-    /// <summary>Runs Edge with <paramref name="arguments"/> and gives back what it wrote to standard output and error.</summary>
-    public static (string Output, string Errors) Run(IEnumerable<string> arguments, string notFinished)
+    // What outlives one page, all guarded by Starting: each browser's profile, and the folders callers keep for every page.
+    private static readonly Dictionary<string, string> LastingFolders = [];
+    private static ScratchFolder? lasting;
+    private static int profiles;
+
+    /// <summary>
+    /// The folder named <paramref name="name"/> that lasts until <see cref="EndEveryBrowser"/>, which deletes it once no
+    /// browser can hold its files; <paramref name="fill"/> is given it once, when it is made.
+    /// </summary>
+    public static string LastingFolder(string name, Action<string> fill)
     {
-        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
-        var start = new ProcessStartInfo(EdgePath)
+        lock (Starting)
         {
-            RedirectStandardOutput = true,
-            // Edge prints the document as UTF-8, whatever the console's code page.
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-        foreach (var argument in arguments)
-        {
-            start.ArgumentList.Add(argument);
-        }
-
-        Turns.Wait();
-        var job = CreateJobObject(IntPtr.Zero, null);
-        try
-        {
-            var limits = new ExtendedLimits
+            if (!LastingFolders.TryGetValue(name, out var folder))
             {
-                Basic = new BasicLimits { LimitFlags = LimitPriorityClass | KillOnJobClose, PriorityClass = BelowNormalPriorityClass },
-            };
-            if (job == IntPtr.Zero || !SetInformationJobObject(job, ExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimits>()))
-            {
-                throw new Win32Exception(Marshal.GetLastWin32Error());
+                folder = Directory.CreateDirectory((lasting ??= new ScratchFolder()).File(name)).FullName;
+                fill(folder);
+                LastingFolders[name] = folder;
             }
 
-            using var edge = Process.Start(start)!;
-            // The browser starts its helpers only after loading, well after this: each helper joins the job with it.
-            // One that has already ended, as at a failed start, cannot join, and leaves nothing behind to end.
-            if (!AssignProcessToJobObject(job, edge.Handle))
+            return folder;
+        }
+    }
+
+    /// <summary>
+    /// Ends every browser and deletes what lasted with them. <see cref="EndOfTestRun"/> calls it once every check has
+    /// run: the test host is killed a moment after it reports the run, too soon for a process-exit handler to finish.
+    /// </summary>
+    public static void EndEveryBrowser()
+    {
+        lock (Starting)
+        {
+            // Each is ended whatever ending another met: one left running would hold the files deleted last.
+            var failures = new List<Exception>();
+            foreach (var end in (Action[])[.. Browsers.Values.Select(browser => (Action)browser.End), () => lasting?.Dispose()])
             {
-                var error = Marshal.GetLastWin32Error();
-                if (!edge.HasExited)
+                try
                 {
-                    edge.Kill(entireProcessTree: true);
-                    throw new Win32Exception(error);
+                    end();
+                }
+                catch (Exception e)
+                {
+                    failures.Add(e);
                 }
             }
 
-            var output = edge.StandardOutput.ReadToEndAsync();
-            var errors = edge.StandardError.ReadToEndAsync();
-            var finished = edge.WaitForExit(Limit);
-            EndEveryProcess(job);
-            Assert.True(finished, notFinished);
-            edge.WaitForExit();
-            return (output.GetAwaiter().GetResult(), errors.GetAwaiter().GetResult());
+            Browsers.Clear();
+            LastingFolders.Clear();
+            lasting = null;
+            if (failures.Count > 0)
+            {
+                throw new AggregateException(failures);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The document at <paramref name="address"/> as text once it has loaded, in a window of
+    /// <paramref name="windowSize"/> (Edge's own without one) of a browser started with <paramref name="browserFlags"/>.
+    /// </summary>
+    public static string DumpDom(string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished) =>
+        InPage(address, browserFlags, windowSize, notFinished, page =>
+            (string)page("Runtime.evaluate", new JsonObject { ["expression"] = DocumentText, ["returnByValue"] = true })["result"]!["value"]!);
+
+    /// <summary>A PNG of the page at <paramref name="address"/> once it has loaded, as <see cref="DumpDom"/> loads it.</summary>
+    public static byte[] Screenshot(string address, IReadOnlyList<string> browserFlags, (int Width, int Height) windowSize, string notFinished) =>
+        InPage(address, browserFlags, windowSize, notFinished, page =>
+            Convert.FromBase64String((string)page("Page.captureScreenshot", new JsonObject { ["format"] = "png" })["data"]!));
+
+    private static T InPage<T>(
+        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> read)
+    {
+        Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
+        var browser = BrowserWith(browserFlags);
+        var started = Stopwatch.GetTimestamp();
+        TimeSpan Remaining() => Limit - Stopwatch.GetElapsedTime(started);
+        string? context = null;
+        string? session = null;
+        try
+        {
+            context = (string)browser.Pipe.Call("Target.createBrowserContext", null, null, Remaining())["browserContextId"]!;
+            // A window given no size would take the size of the browser's last one, another check's.
+            var (width, height) = windowSize ?? browser.OwnWindowSize;
+            var window = new JsonObject { ["url"] = "about:blank", ["browserContextId"] = context, ["newWindow"] = true, ["width"] = width, ["height"] = height };
+            var target = (string)browser.Pipe.Call("Target.createTarget", window, null, Remaining())["targetId"]!;
+            session = (string)browser.Pipe.Call("Target.attachToTarget", new JsonObject { ["targetId"] = target, ["flatten"] = true }, null, Remaining())["sessionId"]!;
+            var events = browser.Pipe.Listen(session);
+            JsonNode Page(string method, JsonObject? parameters) => browser.Pipe.Call(method, parameters, session, Remaining());
+            Page("Page.enable", null);
+            Page("Page.setLifecycleEventsEnabled", new JsonObject { ["enabled"] = true });
+            // A page fires focus events only while its window is the active one, which one window of many seldom is,
+            // and which the only window of a browser started for one page was or was not by chance: each page is told
+            // it has the focus, as the app's page has while its window is used.
+            Page("Emulation.setFocusEmulationEnabled", new JsonObject { ["enabled"] = true });
+            var navigation = Page("Page.navigate", new JsonObject { ["url"] = address });
+            Assert.True(navigation["errorText"] is null, $"Headless Edge could not open {address}: {navigation["errorText"]}");
+            var (frame, loader) = ((string)navigation["frameId"]!, (string)navigation["loaderId"]!);
+            while (true)
+            {
+                if (!events.TryTake(out var message, Remaining() is var left && left > TimeSpan.Zero ? left : TimeSpan.Zero))
+                {
+                    throw browser.Pipe.Ended ? new IOException($"Headless Edge ended while loading {address}.") : new TimeoutException();
+                }
+
+                // The main frame's load event of this navigation, which is when Edge's own --dump-dom reads the document.
+                if ((string?)message["method"] == "Page.lifecycleEvent" && message["params"] is { } lifecycle && (string?)lifecycle["name"] == "load"
+                    && (string?)lifecycle["frameId"] == frame && (string?)lifecycle["loaderId"] == loader)
+                {
+                    break;
+                }
+            }
+
+            return read(Page);
+        }
+        catch (TimeoutException)
+        {
+            throw Xunit.Sdk.FailException.ForFailure(notFinished);
         }
         finally
         {
-            if (job != IntPtr.Zero)
+            if (session is not null)
             {
-                CloseHandle(job);
+                browser.Pipe.StopListening(session);
             }
 
-            Turns.Release();
+            browser.Close(context);
+        }
+    }
+
+    private static Browser BrowserWith(IReadOnlyList<string> flags)
+    {
+        var key = string.Join(' ', flags);
+        lock (Starting)
+        {
+            if (Browsers.TryGetValue(key, out var browser))
+            {
+                if (!browser.Ended)
+                {
+                    return browser;
+                }
+
+                // Pages still loading in it fail with it: it had already ended, or stopped answering or closing pages.
+                Browsers.Remove(key);
+                browser.End();
+            }
+
+            return Browsers[key] = new Browser(flags);
+        }
+    }
+
+    /// <summary>One headless Edge, every process of it in a job, and its DevTools pipe.</summary>
+    private sealed class Browser
+    {
+        private readonly IntPtr job;
+        private readonly Process edge;
+        private readonly object ending = new();
+        private volatile bool unusable;
+        private bool hasEnded;
+
+        /// <summary>Starts it; the caller holds <see cref="Starting"/>.</summary>
+        public Browser(IReadOnlyList<string> flags)
+        {
+            var profile = (lasting ??= new ScratchFolder()).File($"profile-{++profiles}");
+            job = CreateJobObject(IntPtr.Zero, null);
+            try
+            {
+                var limits = new ExtendedLimits
+                {
+                    Basic = new BasicLimits { LimitFlags = LimitPriorityClass | KillOnJobClose, PriorityClass = BelowNormalPriorityClass },
+                };
+                if (job == IntPtr.Zero || !SetInformationJobObject(job, ExtendedLimitInformation, ref limits, (uint)Marshal.SizeOf<ExtendedLimits>()))
+                {
+                    throw new Win32Exception(Marshal.GetLastWin32Error());
+                }
+
+                // Edge reads commands from the first handle and writes answers to the second (--remote-debugging-io-pipes).
+                var toEdge = new AnonymousPipeServerStream(PipeDirection.Out, HandleInheritability.Inheritable);
+                var fromEdge = new AnonymousPipeServerStream(PipeDirection.In, HandleInheritability.Inheritable);
+                try
+                {
+                    var start = new ProcessStartInfo(EdgePath) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                    // Left to itself for minutes, Edge downloads its components into the profile, some 440 MB of them:
+                    // the two switches after --disable-extensions keep it off the network.
+                    foreach (var argument in (string[])
+                        [
+                            .. flags, "--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", "--disable-background-networking", "--disable-component-update",
+                            $"--user-data-dir={profile}",
+                            "--remote-debugging-pipe", $"--remote-debugging-io-pipes={toEdge.GetClientHandleAsString()},{fromEdge.GetClientHandleAsString()}", "about:blank",
+                        ])
+                    {
+                        start.ArgumentList.Add(argument);
+                    }
+
+                    edge = Process.Start(start)!;
+                }
+                finally
+                {
+                    // Edge's ends are closed here whether or not it started, so the pipe ends when Edge does, and
+                    // only then is the pipe read: on every path it owns both streams.
+                    toEdge.DisposeLocalCopyOfClientHandle();
+                    fromEdge.DisposeLocalCopyOfClientHandle();
+                    Pipe = new DevToolsPipe(toEdge, fromEdge);
+                }
+
+                // The browser starts its helpers only after loading, well after this: each helper joins the job with it.
+                if (!AssignProcessToJobObject(job, edge.Handle))
+                {
+                    var error = Marshal.GetLastWin32Error();
+                    edge.Kill(entireProcessTree: true);
+                    throw new Win32Exception(error);
+                }
+
+                // What Edge logs is read and dropped, so it never waits on a full pipe.
+                edge.OutputDataReceived += (_, _) => { };
+                edge.ErrorDataReceived += (_, _) => { };
+                edge.BeginOutputReadLine();
+                edge.BeginErrorReadLine();
+                try
+                {
+                    // The window Edge opened for itself has the size a start without --window-size gives a page.
+                    var own = Pipe.Call("Target.getTargets", null, null, Limit)["targetInfos"]!.AsArray().First(target => (string?)target!["type"] == "page")!;
+                    var bounds = Pipe.Call("Browser.getWindowForTarget", new JsonObject { ["targetId"] = (string)own["targetId"]! }, null, Limit)["bounds"]!;
+                    OwnWindowSize = ((int)bounds["width"]!, (int)bounds["height"]!);
+                }
+                catch (Exception e) when (e is TimeoutException or IOException)
+                {
+                    throw Xunit.Sdk.FailException.ForFailure($"Headless Edge did not start within {Limit.TotalSeconds:0} seconds: {e.Message}");
+                }
+            }
+            catch
+            {
+                End();
+                throw;
+            }
+        }
+
+        public DevToolsPipe Pipe { get; }
+
+        /// <summary>The outer size Edge gives a window by itself.</summary>
+        public (int Width, int Height) OwnWindowSize { get; }
+
+        /// <summary>Whether a page can no longer be loaded in it: it ended, or would not open or close a page.</summary>
+        public bool Ended => unusable || Pipe.Ended || edge.HasExited;
+
+        /// <summary>Closes a page's browser context and every window in it; <c>null</c> when the browser made it none.</summary>
+        public void Close(string? context)
+        {
+            try
+            {
+                if (context is null)
+                {
+                    unusable = true;
+                    return;
+                }
+
+                Pipe.Call("Target.disposeBrowserContext", new JsonObject { ["browserContextId"] = context }, null, Limit);
+            }
+            catch (Exception e) when (e is TimeoutException or IOException or InvalidOperationException)
+            {
+                // A browser that cannot open or close a page is replaced at the next page, so no later check waits
+                // on it; the check's own failure stands.
+                unusable = true;
+            }
+        }
+
+        public void End()
+        {
+            lock (ending)
+            {
+                if (hasEnded)
+                {
+                    return;
+                }
+
+                hasEnded = true;
+                unusable = true;
+                try
+                {
+                    if (job != IntPtr.Zero)
+                    {
+                        EndEveryProcess(job);
+                    }
+                }
+                finally
+                {
+                    Pipe?.Dispose();
+                    if (job != IntPtr.Zero)
+                    {
+                        CloseHandle(job);
+                    }
+
+                    edge?.Dispose();
+                }
+            }
         }
     }
 

@@ -15,8 +15,8 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 public static class HeadlessPage
 {
-    private const string PageScriptTag = "<script src=\"page.js\"></script>";
-    private static readonly Lazy<(int Width, int Height)> HeadlessChromeDelta = new(MeasureHeadlessChromeDelta);
+    // Measured again after a failure, so one failed measurement is one check's failure.
+    private static readonly Lazy<(int Width, int Height)> HeadlessChromeDelta = new(MeasureHeadlessChromeDelta, LazyThreadSafetyMode.PublicationOnly);
 
     /// <summary>The page files the build copied into the app folder.</summary>
     public static string PageFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Page");
@@ -95,27 +95,6 @@ public static class HeadlessPage
     /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
     public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
 
-    internal static string PreparePageFolder(string destination, PageStep[] steps, bool appendReportElements = true, string inspectionScript = "")
-    {
-        Directory.CreateDirectory(destination);
-        foreach (var file in Directory.EnumerateFiles(PageFolder))
-        {
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-        }
-
-        var indexPath = Path.Combine(destination, "index.html");
-        var index = File.ReadAllText(indexPath);
-        Assert.Contains(PageScriptTag, index, StringComparison.Ordinal);
-        File.WriteAllText(
-            indexPath,
-            index.Replace(PageScriptTag, "<script src=\"host-stand-in.js\"></script>" + PageScriptTag + "<script src=\"steps.js\"></script>", StringComparison.Ordinal));
-        File.WriteAllText(Path.Combine(destination, "host-stand-in.js"), HostStandIn);
-        File.WriteAllText(
-            Path.Combine(destination, "steps.js"),
-            $"const steps = {JsonSerializer.Serialize(steps.Select(step => new[] { step.Kind, step.Value }))};\nconst appendReport = {(appendReportElements ? "true" : "false")};\n{HeadlessPageInspection.HandlerScript}\n{inspectionScript}\n{TakeSteps}");
-        return indexPath;
-    }
-
     // A frame can match a monitor-clamped WebView even below Edge's minimum outer window width.
     internal static PageRun RunInFrame(int width, int height, params PageStep[] steps) =>
         RunInFrame(width, height, steps, "");
@@ -130,21 +109,8 @@ public static class HeadlessPage
 
     private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false, string inspectionScript = "", (int Width, int Height)? frame = null)
     {
-        using var scratch = new ScratchFolder();
-        var indexPath = PreparePageFolder(Path.Combine(scratch.Path, "page"), steps, inspectionScript: inspectionScript);
-        if (frame is { } viewport)
-        {
-            var folder = Path.GetDirectoryName(indexPath)!;
-            File.AppendAllText(Path.Combine(folder, "steps.js"), "\nparent.postMessage(document.documentElement.outerHTML, '*');");
-            indexPath = Path.Combine(folder, "frame.html");
-            File.WriteAllText(indexPath, $$"""
-                <!doctype html><meta charset="utf-8"><template id="result"></template>
-                <script>onmessage = event => document.getElementById('result').innerHTML = event.data;</script>
-                <iframe src="index.html" width="{{viewport.Width}}" height="{{viewport.Height}}" style="border:0"></iframe>
-                """);
-        }
-
-        var dom = DumpDom(indexPath, Path.Combine(scratch.Path, "profile"), size, systemDark, forceScaleOne);
+        using var files = HeadlessPageFiles.ForRun(steps, inspectionScript: inspectionScript, frame: frame);
+        var dom = DumpDom(files.Address, size, systemDark, forceScaleOne);
         var stepError = Regex.Match(dom, "<pre id=\"stand-in-error\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.False(stepError.Success, $"Page step failed: {WebUtility.HtmlDecode(stepError.Groups[1].Value)}");
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
@@ -178,7 +144,7 @@ public static class HeadlessPage
         File.WriteAllText(
             probePath,
             "<!doctype html><html><body><pre id=\"vp\"></pre><script>document.getElementById('vp').textContent=JSON.stringify({Width:innerWidth,Height:innerHeight});</script></body></html>");
-        var dom = DumpDom(probePath, Path.Combine(scratch.Path, "profile"), (probeWidth, probeHeight), null, forceScaleOne: true);
+        var dom = DumpDom(new Uri(probePath).AbsoluteUri, (probeWidth, probeHeight), null, forceScaleOne: true);
         var match = Regex.Match(dom, "<pre id=\"vp\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.True(match.Success, $"Could not measure headless Edge viewport chrome:\n{dom}");
         var measured = JsonSerializer.Deserialize<ViewportDimensions>(WebUtility.HtmlDecode(match.Groups[1].Value))!;
@@ -200,32 +166,27 @@ public static class HeadlessPage
         int ViewportWidth,
         int ViewportHeight);
 
-    private static string DumpDom(string index, string profile, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false)
+    private static string DumpDom(string address, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false)
     {
-        var arguments = new List<string>();
+        // Browser-wide flags: the runs that share them share a browser.
+        var browserFlags = new List<string>();
         if (forceScaleOne)
         {
-            arguments.Add("--force-device-scale-factor=1");
-        }
-
-        if (size is { } window)
-        {
-            arguments.Add($"--window-size={window.Width},{window.Height}");
+            browserFlags.Add("--force-device-scale-factor=1");
         }
 
         if (systemDark is { } dark)
         {
             // Blink's preferredColorScheme: 0 is dark and 1 is light (Edge 158 here); the run reports what the page saw.
-            arguments.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
+            browserFlags.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
         }
 
-        arguments.AddRange(["--headless", "--disable-gpu", "--no-first-run", "--disable-extensions", $"--user-data-dir={profile}", "--dump-dom", new Uri(index).AbsoluteUri]);
-        return HeadlessEdge.Run(arguments, "Headless Edge did not finish within 30 seconds.").Output;
+        return HeadlessEdge.DumpDom(address, browserFlags, size, "Headless Edge did not finish within 30 seconds.");
     }
 
     // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the
     // document's rendered text as it was when the page posted it. Text written to the clipboard is kept in order.
-    private const string HostStandIn = """
+    internal const string HostStandIn = """
         'use strict';
         window.standInPosted = [];
         window.standInShown = [];
@@ -277,7 +238,7 @@ public static class HeadlessPage
         })();
         """;
 
-    private const string TakeSteps = """
+    internal const string TakeSteps = """
         window.standInStyles = {};
         try {
         for (const [kind, value] of steps) {
