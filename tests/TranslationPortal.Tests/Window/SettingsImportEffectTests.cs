@@ -97,7 +97,7 @@ public sealed class SettingsImportEffectTests : IDisposable
         using var preparation = app.Gemini.HoldPreparation();
 
         Import(app, file);
-        await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await preparation.Entered.WaitAsync(EventWait.Limit);
 
         Assert.Equal(EngineName.Gemini, app.Settings.Current.Engine);
         Assert.Equal("local", (string?)app.View["engine"]!["name"]);

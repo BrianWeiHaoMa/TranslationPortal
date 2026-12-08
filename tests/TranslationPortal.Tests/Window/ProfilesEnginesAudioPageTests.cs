@@ -89,7 +89,7 @@ public sealed class ProfilesEnginesAudioPageTests
         // While Gemini is preparing, header .chip.engine keeps Local engine as effective and Local card keeps "Keep selected".
         using var preparingGemini = rig.Gemini.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
-        await preparingGemini.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await preparingGemini.Entered.WaitAsync(EventWait.Limit);
         rig.Settle();
 
         var pending = RunAtSize(width, height, [
@@ -361,7 +361,7 @@ public sealed class ProfilesEnginesAudioPageTests
         // Finding 8: while Gemini is preparing over an unready Local effective engine, Engine menu offers Keep selected.
         using var preparingGemini = rig.Gemini.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
-        await preparingGemini.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await preparingGemini.Entered.WaitAsync(EventWait.Limit);
         rig.Settle();
 
         var keepFromMenu = Run([.. rig.Sent.Select(Deliver), Click("engine-chip"), Click("engine-menu-local")]);

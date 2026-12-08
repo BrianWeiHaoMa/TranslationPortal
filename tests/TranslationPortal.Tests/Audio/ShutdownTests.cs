@@ -91,7 +91,7 @@ public sealed class ShutdownTests
         // Another thread is in the middle of handing the listener a report when shutdown begins.
         var arrival = new Thread(() => rig.Edge.AddMicrophone("mic-2", "USB Microphone")) { IsBackground = true };
         arrival.Start();
-        Assert.True(held.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(held.Wait(EventWait.Limit));
         var heardBeforeReturning = false;
         var shutdown = new Thread(() =>
         {
@@ -125,6 +125,6 @@ public sealed class ShutdownTests
         var shutdown = new Thread(rig.Router.Shutdown) { IsBackground = true };
         shutdown.Start();
 
-        Assert.True(shutdown.Join(TimeSpan.FromSeconds(10)), "Shutdown waited on a drain that had ended.");
+        Assert.True(shutdown.Join(EventWait.Limit), "Shutdown waited on a drain that had ended.");
     }
 }

@@ -18,7 +18,7 @@ namespace TranslationPortal.Tests.Window;
 public sealed class SettingsExportIntentTests : IDisposable
 {
     private const string Key = "synthetic-export-key-Q7R8";
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
     private readonly ScratchFolder elsewhere = new();
 
     public void Dispose() => elsewhere.Dispose();

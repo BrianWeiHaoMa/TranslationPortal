@@ -121,7 +121,7 @@ public sealed class HeadphoneTestSwitchTests
         rig.MakeIncomingReady(silenceModeSounds: true);
         using var preparation = rig.Local.HoldPreparation();
         Assert.True(Start(rig).Accepted);
-        var shared = await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        var shared = await preparation.Entered.WaitAsync(EventWait.Limit);
         Assert.True((await rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
 
         Assert.True(Stop(rig).Accepted);

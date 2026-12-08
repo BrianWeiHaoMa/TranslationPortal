@@ -221,7 +221,7 @@ public sealed class LagLimitQueueTests
         using (var failed = rig.Local.HoldPreparation())
         {
             Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
-            await failed.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+            await failed.Entered.WaitAsync(EventWait.Limit);
             failed.Finish(unreachable);
         }
 

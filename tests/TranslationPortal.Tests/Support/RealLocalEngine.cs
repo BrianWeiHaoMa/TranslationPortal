@@ -173,6 +173,25 @@ internal sealed class RealLocalEngine : IDisposable
         return process.TotalProcessorTime;
     }
 
+    /// <summary>The bytes host <paramref name="id"/> has read so far; once it has loaded, only requests on its standard input.</summary>
+    public static ulong ReadBy(int id)
+    {
+        using var process = Process.GetProcessById(id);
+        Assert.True(GetProcessIoCounters(process.Handle, out var counters), $"Engine host {id}'s reads could not be counted.");
+        return counters.ReadTransferCount;
+    }
+
+    /// <summary>Waits until host <paramref name="id"/> has read more than <paramref name="read"/> bytes: a request written since reached it.</summary>
+    public static void WaitUntilRead(int id, ulong read) =>
+        Assert.True(SpinWait.SpinUntil(() => ReadBy(id) > read, EventWait.Limit), $"Engine host {id} read no request.");
+
+    /// <summary>Suspends every thread of host <paramref name="id"/>: it reads, computes and answers nothing until it is ended.</summary>
+    public static void Freeze(int id)
+    {
+        using var process = Process.GetProcessById(id);
+        Assert.Equal(0, NtSuspendProcess(process.Handle));
+    }
+
     /// <summary>The one host this process runs, once there is exactly one other than <paramref name="not"/>, within 30 s.</summary>
     public static int OneHost(int? not = null)
     {
@@ -237,4 +256,22 @@ internal sealed class RealLocalEngine : IDisposable
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr handle);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct IoCounters
+    {
+        public ulong ReadOperationCount;
+        public ulong WriteOperationCount;
+        public ulong OtherOperationCount;
+        public ulong ReadTransferCount;
+        public ulong WriteTransferCount;
+        public ulong OtherTransferCount;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
+
+    [DllImport("ntdll.dll")]
+    private static extern int NtSuspendProcess(IntPtr process);
 }

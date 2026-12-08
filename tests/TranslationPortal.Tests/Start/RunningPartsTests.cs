@@ -62,7 +62,7 @@ public sealed class RunningPartsTests
     [Fact]
     public async Task Shutdown_stops_the_cable_while_a_committed_engine_save_finishes()
     {
-        var limit = TimeSpan.FromSeconds(5);
+        var limit = EventWait.Limit;
         using var rig = new AppRig();
         var microphone = rig.MakeEverythingPresent();
         microphone.Sound = _ => 0.25f;

@@ -428,7 +428,7 @@ public sealed class HotkeyAssignmentTests
             app.Keyboard.Down(KeyboardKey.F7);
             app.Clock.Advance(TimeSpan.FromMilliseconds(10));
             app.Keyboard.Up(KeyboardKey.F7);
-            Assert.True(SpinWait.SpinUntil(() => app.Settings.Current.Hotkeys.ContainsKey(HotkeyAction.Off), TimeSpan.FromSeconds(10)));
+            Assert.True(SpinWait.SpinUntil(() => app.Settings.Current.Hotkeys.ContainsKey(HotkeyAction.Off), EventWait.Limit));
         }
 
         // A stop from the new page waits for the outcome to be recorded, and the state it sends carries anything left to tell.

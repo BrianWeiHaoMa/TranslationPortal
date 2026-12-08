@@ -9,7 +9,7 @@ namespace TranslationPortal.Tests.Window;
 
 public sealed class EngineChoiceTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
     public async Task A_saved_cloud_choice_keeps_showing_and_stamping_the_old_engine_until_prepared()

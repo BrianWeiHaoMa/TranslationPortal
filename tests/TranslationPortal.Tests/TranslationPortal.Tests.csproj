@@ -5,6 +5,11 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
 
+  <PropertyGroup>
+    <!-- xUnit runs checks on pool threads and they block them: below this, the work their waits need queues for slow thread injection. -->
+    <ThreadPoolMinThreads>128</ThreadPoolMinThreads>
+  </PropertyGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />

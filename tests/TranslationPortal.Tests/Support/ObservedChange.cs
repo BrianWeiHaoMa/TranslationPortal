@@ -8,8 +8,7 @@ internal static class ObservedChange
     public static void Wait(object gate, Func<bool> observed, string description)
     {
         var started = Stopwatch.GetTimestamp();
-        // Room for a full run's load: the wait returns as soon as the change is observed, and one never made still fails.
-        var timeout = TimeSpan.FromSeconds(20);
+        var timeout = EventWait.Limit;
         lock (gate)
         {
             while (!observed())

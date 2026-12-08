@@ -30,7 +30,7 @@ public sealed class StandInWindowThread : IDisposable
             action();
             done.Set();
         });
-        Assert.True(done.Wait(TimeSpan.FromSeconds(10)), "The window's thread did not run the action.");
+        Assert.True(done.Wait(EventWait.Limit), "The window's thread did not run the action.");
     }
 
     /// <summary>Waits until everything queued before the call has run.</summary>
@@ -46,7 +46,7 @@ public sealed class StandInWindowThread : IDisposable
             holding.Set();
             free.Wait();
         });
-        Assert.True(holding.Wait(TimeSpan.FromSeconds(10)), "The window's thread was not held.");
+        Assert.True(holding.Wait(EventWait.Limit), "The window's thread was not held.");
         return new Release(free);
     }
 

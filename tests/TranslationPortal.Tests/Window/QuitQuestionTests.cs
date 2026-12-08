@@ -411,6 +411,6 @@ public sealed class QuitQuestionTests
         }
 
         /// <summary>A close queued from Audio's report reaches the window's thread by way of the thread pool.</summary>
-        public void WaitForClose() => Assert.True(closed.Wait(TimeSpan.FromSeconds(10)), "The window was not closed.");
+        public void WaitForClose() => Assert.True(closed.Wait(EventWait.Limit), "The window was not closed.");
     }
 }

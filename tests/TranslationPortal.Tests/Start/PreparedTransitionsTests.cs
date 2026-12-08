@@ -7,7 +7,7 @@ namespace TranslationPortal.Tests.Start;
 
 public sealed class PreparedTransitionsTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     [Fact]

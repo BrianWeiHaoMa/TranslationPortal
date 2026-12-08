@@ -108,8 +108,8 @@ public sealed class WindowHostTests
             var asked = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off));
 
             // Each times out, failing the check, if Directions waited for the window's thread.
-            await rig.Directions.Drained().WaitAsync(TimeSpan.FromSeconds(5));
-            answer = await asked.WaitAsync(TimeSpan.FromSeconds(5));
+            await rig.Directions.Drained().WaitAsync(EventWait.Limit);
+            answer = await asked.WaitAsync(EventWait.Limit);
             Assert.Equal(sentBefore, rig.Sent.Count);
         }
 

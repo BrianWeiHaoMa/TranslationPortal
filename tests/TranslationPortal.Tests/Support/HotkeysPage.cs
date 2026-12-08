@@ -7,7 +7,7 @@ namespace TranslationPortal.Tests.Support;
 /// <summary>The Hotkeys &amp; sounds view's intents and state message as the page sends and reads them, through the composed app.</summary>
 internal static class HotkeysPage
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     /// <summary>The page sends intent <paramref name="name"/> as number <paramref name="id"/>; returns its answer.</summary>
     public static JsonObject Ask(AppRig app, string name, long id, JsonObject? arguments = null)

@@ -293,7 +293,7 @@ public sealed class SettingsImportIntentTests : IDisposable
             app.Host.Receive("""{"type":"loaded"}""");
         });
 
-        Assert.True(SpinWait.SpinUntil(() => app.Settings.Current.Theme == ThemeChoice.Dark, TimeSpan.FromSeconds(5)), "The confirmed import was dropped.");
+        Assert.True(SpinWait.SpinUntil(() => app.Settings.Current.Theme == ThemeChoice.Dark, EventWait.Limit), "The confirmed import was dropped.");
     }
 
     internal static JsonObject ImportState(AppRig app) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using TranslationPortal.Clock;
+using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Clock;
 
@@ -33,7 +34,7 @@ public sealed class ClockTests
             woken.Release();
         });
 
-        Assert.True(woken.Wait(TimeSpan.FromSeconds(10)));
+        Assert.True(woken.Wait(EventWait.Limit));
         lock (wokenAt)
         {
             Assert.True(Assert.Single(wokenAt) >= at);

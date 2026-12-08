@@ -110,8 +110,8 @@ internal sealed class ScriptedModelSource
 
         public int At { get; } = at;
 
-        /// <summary>Completes once the reader has every byte before the hold and asks for more; fails after five seconds.</summary>
-        public Task Reached => reached.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        /// <summary>Completes once the reader has every byte before the hold and asks for more; fails past the limit for an event that must come.</summary>
+        public Task Reached => reached.Task.WaitAsync(EventWait.Limit);
 
         /// <summary>The source stops: the next read fails as a dropped connection does.</summary>
         public void Fail() => ended.TrySetResult(false);

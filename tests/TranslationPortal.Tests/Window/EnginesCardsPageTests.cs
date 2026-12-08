@@ -128,7 +128,7 @@ public sealed class EnginesCardsPageTests
         var beforeAcceptance = rig.Sent.Count;
         // The earlier page's rejection carried the same intent id, so wait for this answer itself.
         rig.PageSays(retry.ToJsonString());
-        Assert.True(SpinWait.SpinUntil(() => rig.Sent.Skip(beforeAcceptance).Any(IsAnswer), TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => rig.Sent.Skip(beforeAcceptance).Any(IsAnswer), EventWait.Limit));
         var accepted = Run([.. fresh, .. rig.Sent.Skip(beforeAcceptance).Select(Deliver)]);
         Assert.True(accepted.IsHidden("gemini-key-form"));
         Assert.Empty(accepted.FieldValues["gemini-key"]);
@@ -176,7 +176,7 @@ public sealed class EnginesCardsPageTests
         var retry = Assert.Single(Intents(Run(again)));
         var beforeRemoval = rig.Sent.Count;
         rig.PageSays(retry.ToJsonString());
-        Assert.True(SpinWait.SpinUntil(() => rig.Sent.Skip(beforeRemoval).Any(IsAnswer), TimeSpan.FromSeconds(5)));
+        Assert.True(SpinWait.SpinUntil(() => rig.Sent.Skip(beforeRemoval).Any(IsAnswer), EventWait.Limit));
         var removed = Run([.. again, .. rig.Sent.Skip(beforeRemoval).Select(Deliver)]);
         Assert.Equal(["The Gemini API key was removed."], ToastsShown(removed));
         Assert.True(removed.IsHidden("key-feedback"));

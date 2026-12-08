@@ -275,7 +275,7 @@ public sealed class AudioDevicesPageTests
         rig.MakeEverythingPresent();
         using var selectingLocal = rig.Local.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
-        await selectingLocal.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await selectingLocal.Entered.WaitAsync(EventWait.Limit);
         Assert.Equal("gemini", (string?)rig.View["engine"]!["name"]);
         Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         rig.Settle();

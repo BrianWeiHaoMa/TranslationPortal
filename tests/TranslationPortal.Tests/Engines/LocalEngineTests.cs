@@ -251,13 +251,18 @@ public sealed class LocalEngineTests
 
         var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
         RealLocalEngine.WaitUntilComputing(first, idle);
-        var waiting = local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None);
+        var read = RealLocalEngine.ReadBy(first);
+        // Short, so its request and the abandon both fit the host's input pipe unread and neither write waits on a frozen host.
+        var waiting = local.Engine.Recognize(new float[160], Language.English, CancellationToken.None);
+        RealLocalEngine.WaitUntilRead(first, read);
+        // The real host stops an abandoned step at once when it can; frozen, it certainly does not stop it in time.
+        RealLocalEngine.Freeze(first);
         Assert.NotSame(waiting, await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(1))));
         await abandon.CancelAsync();
 
         // Composition Engines: the host's exit is "a failure of every step it held", and G19 retries nothing.
         Assert.Equal(StepFailure.EngineStopped, (await waiting.WaitAsync(Generous)).Failure);
-        Assert.True(RealLocalEngine.Ends(first, TimeSpan.FromSeconds(10)));
+        Assert.True(RealLocalEngine.Ends(first, EventWait.Limit));
         var second = RealLocalEngine.OneHost(not: first);
         var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
         Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
@@ -274,7 +279,7 @@ public sealed class LocalEngineTests
 
         local.Engine.Shutdown();
 
-        Assert.Equal(StepFailure.EngineStopped, await preparing.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.Equal(StepFailure.EngineStopped, await preparing.WaitAsync(EventWait.Limit));
     }
 
     [Fact]

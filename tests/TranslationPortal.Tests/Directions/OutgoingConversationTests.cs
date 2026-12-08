@@ -88,7 +88,7 @@ public sealed class OutgoingConversationTests
         Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         rig.Settle();
         Assert.Equal(EngineName.Local, rig.View.Engine);
-        await pending.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await pending.Entered.WaitAsync(EventWait.Limit);
 
         rig.Hold();
         rig.EndRecognize("local while preparation is pending");

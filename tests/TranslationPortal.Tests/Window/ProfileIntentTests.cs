@@ -8,7 +8,7 @@ namespace TranslationPortal.Tests.Window;
 
 public sealed class ProfileIntentTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
     public void Page_selects_the_first_profile_on_creation_and_reopens_the_saved_profiles()

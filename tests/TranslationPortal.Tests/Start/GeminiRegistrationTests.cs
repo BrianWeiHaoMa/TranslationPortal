@@ -12,7 +12,7 @@ public sealed class GeminiRegistrationTests
     private const string Candidate = "synthetic-registered-key-A1B2";
     private const string Replacement = "synthetic-registered-key-C3D4";
     private const string RemoveKey = """{"type":"intent","id":75,"name":"remove-gemini-key","arguments":{}}""";
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
     public void The_production_registration_checks_an_explicit_entry_and_reopens_a_saved_unready_choice()

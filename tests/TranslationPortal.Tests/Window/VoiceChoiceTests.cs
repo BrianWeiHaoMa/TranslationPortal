@@ -85,7 +85,7 @@ public sealed class VoiceChoiceTests
         app.Gemini.SetReady(true);
         var preparation = app.Gemini.HoldPreparation();
         app.PageChoosesEngine(EngineName.Gemini, id: 2);
-        await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(10));
+        await preparation.Entered.WaitAsync(EventWait.Limit);
         app.Settle();
         // Saved but not yet in effect: utterances still go to the local engine, so its voices are the ones listed.
         Assert.Equal("local", (string?)Voices(app)["engine"]);

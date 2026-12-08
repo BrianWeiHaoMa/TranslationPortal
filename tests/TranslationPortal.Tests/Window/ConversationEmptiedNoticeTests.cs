@@ -18,7 +18,7 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
 {
     private const string ProfileNotice = "Conversation memory cleared for the new profile.";
     private const string EngineNotice = "Conversation memory cleared for the new engine.";
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
     private readonly ScratchFolder elsewhere = new();
     private readonly ScratchFolder otherPc = new();
     private int voiced;

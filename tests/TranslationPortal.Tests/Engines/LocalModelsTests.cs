@@ -328,7 +328,7 @@ public sealed class LocalModelsTests
 
         models.StartDownload();
 
-        Assert.True(closed.Wait(TimeSpan.FromSeconds(5)), "Closing from a listener waited on its own download.");
+        Assert.True(closed.Wait(EventWait.Limit), "Closing from a listener waited on its own download.");
     }
 
     [Fact]
@@ -370,7 +370,7 @@ public sealed class LocalModelsTests
         await hold.Reached;
 
         // Times out if closing waits on the held body.
-        await Task.Run(models.Dispose).WaitAsync(TimeSpan.FromSeconds(5));
+        await Task.Run(models.Dispose).WaitAsync(EventWait.Limit);
 
         Assert.False(models.State.IsReady);
         Assert.Null(models.State.ArrivedBytes);

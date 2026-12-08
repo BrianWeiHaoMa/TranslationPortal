@@ -48,7 +48,7 @@ public sealed class StatusHeaderPageTests
         rig.Gemini.SetReady(true);
         using var preparation = rig.Gemini.HoldPreparation();
         rig.PageChoosesEngine(EngineName.Gemini, 1);
-        await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await preparation.Entered.WaitAsync(EventWait.Limit);
         rig.WaitForView(view => (string?)view["engine"]!["savedName"] == "gemini");
         Observe("Local engine", "Local", false);
         preparation.Finish();

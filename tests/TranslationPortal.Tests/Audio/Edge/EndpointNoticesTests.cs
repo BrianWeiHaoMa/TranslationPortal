@@ -1,4 +1,5 @@
 using TranslationPortal.Audio.Edge;
+using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Audio.Edge;
 
@@ -8,7 +9,7 @@ namespace TranslationPortal.Tests.Audio.Edge;
 /// </summary>
 public sealed class EndpointNoticesTests
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Patience = EventWait.Limit;
 
     [Fact]
     public async Task A_notification_returns_before_the_notice_is_raised_and_the_notice_runs_on_another_thread()

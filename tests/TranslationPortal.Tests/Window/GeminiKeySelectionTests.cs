@@ -12,7 +12,7 @@ public sealed class GeminiKeySelectionTests
 {
     private const string Candidate = "synthetic-auto-selection-key-A1B2";
     private const long KeyIntent = 40;
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
     private static readonly ConversationTurn First = new(Direction.Outgoing, "First speech", "First translation");
     private static readonly ConversationTurn WhilePreparing = new(Direction.Outgoing, "Second speech", "Second translation");
     private static readonly ConversationTurn AcrossSwitch = new(Direction.Outgoing, "Third speech", "Third translation");

@@ -97,7 +97,7 @@ public sealed class IncomingIsolationTests
 
         using var held = rig.Local.HoldPreparation();
         rig.Press(HotkeyAction.Incoming);
-        await held.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Entered.WaitAsync(EventWait.Limit);
         Assert.False(rig.View.Incoming.On);
         Assert.True(rig.View.Incoming.Pending);
 

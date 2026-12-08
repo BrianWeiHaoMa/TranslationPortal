@@ -195,7 +195,7 @@ public sealed class HeadphoneTestPageTests
         using var preparation = rig.Local.HoldPreparation();
         var start = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("start-headphone-test"));
         rig.PageSays(IntentPost(start, "start-headphone-test"));
-        var abandoned = await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        var abandoned = await preparation.Entered.WaitAsync(EventWait.Limit);
 
         // Until prepared the test is not on, so a cancel leaves its preparation alone (G12); the switch turns it off (G29).
         Assert.True((bool)rig.PageAsks(2, "cancel")["accepted"]!);
@@ -223,7 +223,7 @@ public sealed class HeadphoneTestPageTests
         rig.PageLoaded();
         using var test = rig.Local.HoldPreparation();
         rig.PageSays("""{"type":"intent","id":1,"name":"start-headphone-test","arguments":{}}""");
-        var preparing = await test.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        var preparing = await test.Entered.WaitAsync(EventWait.Limit);
         using var translating = rig.Local.HoldPreparation();
         Assert.True((bool)rig.PageAsks("translating", id: 2)["accepted"]!);
 

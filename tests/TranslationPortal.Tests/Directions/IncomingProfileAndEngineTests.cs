@@ -80,7 +80,7 @@ public sealed class IncomingProfileAndEngineTests
 
         using var held = rig.Local.HoldPreparation();
         Assert.True(rig.SwitchIncoming(true).Accepted);
-        await held.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        await held.Entered.WaitAsync(EventWait.Limit);
         // While prepare() is held, incoming stays off and pending.
         Assert.False(rig.View.Incoming.On);
         Assert.True(rig.View.Incoming.Pending);

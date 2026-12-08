@@ -59,7 +59,7 @@ public sealed class HeadphoneTestTests
         SaveOpenMic(rig);
         using var preparation = rig.Local.HoldPreparation();
         Assert.True(Start(rig).Accepted);
-        var pending = await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+        var pending = await preparation.Entered.WaitAsync(EventWait.Limit);
         using var separatePreparation = rig.Local.HoldPreparation();
         Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);

@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Window;
 
 public sealed class GeminiKeyPageTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
     private const string Candidate = "synthetic-key-only-for-tests-ABC1";
     private const string Replacement = "synthetic-replacement-only-for-tests-DEF2";

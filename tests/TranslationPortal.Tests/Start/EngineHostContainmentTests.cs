@@ -67,7 +67,7 @@ public sealed class EngineHostContainmentTests
             }
 
             app.Kill();
-            Assert.True(RealLocalEngine.Ends(host.Value, TimeSpan.FromSeconds(10)), "The host outlived the executable that started it.");
+            Assert.True(RealLocalEngine.Ends(host.Value, EventWait.Limit), "The host outlived the executable that started it.");
             Assert.False(RealLocalEngine.Ends(opened.Value, TimeSpan.Zero), "What the app opened ended with it.");
         }
         finally

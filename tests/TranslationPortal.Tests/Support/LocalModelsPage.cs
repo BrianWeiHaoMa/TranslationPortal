@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 internal static class LocalModelsPage
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     // The scripted files, with the first as the recognition model the local engine needs a path for.
     public static LocalModels Open(string path, ScriptedModelSource source) =>

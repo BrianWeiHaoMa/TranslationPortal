@@ -29,8 +29,8 @@ public sealed class MicrophoneLevelDeliveryTests
                 rig.Edge.Advance(TimeSpan.FromMilliseconds(200));
                 microphone.Sound = _ => 0.75f;
                 rig.Edge.Advance(TimeSpan.FromMilliseconds(200));
-            }).WaitAsync(TimeSpan.FromSeconds(5));
-            await rig.Directions.Drained().WaitAsync(TimeSpan.FromSeconds(5));
+            }).WaitAsync(EventWait.Limit);
+            await rig.Directions.Drained().WaitAsync(EventWait.Limit);
             Assert.Single(rig.Steps.Given<RecognizeGiven>());
             Assert.Equal(before, rig.Sent.Count);
         }

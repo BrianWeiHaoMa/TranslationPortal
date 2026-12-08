@@ -5,7 +5,7 @@ namespace TranslationPortal.Tests.Window;
 
 public sealed class SettingsIntentConcurrencyTests
 {
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
     public async Task A_held_device_save_neither_delays_a_raw_mode_switch_nor_leaves_the_microphone_open_after_release()

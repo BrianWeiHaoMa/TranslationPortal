@@ -38,7 +38,7 @@ public sealed class DirectionsUtteranceTests
         try
         {
             Assert.True(rig.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
-            Assert.True(viewInProgress.Wait(TimeSpan.FromSeconds(5)));
+            Assert.True(viewInProgress.Wait(EventWait.Limit));
             Assert.True(rig.Settings.ChooseMicrophone(new DeviceChoice(second.Endpoint.Id, second.Endpoint.Name)).IsSaved);
             // The old device's blocks are handed in behind the committed choice, before Audio applies it.
             rig.Edge.AfterCapture = null;
