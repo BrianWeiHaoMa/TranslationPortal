@@ -77,7 +77,7 @@ public sealed class SessionPageTests
         Assert.False(empty.IsHidden("transcript-empty"));
         Assert.True(empty.IsHidden("transcript"));
         Assert.Contains("class=\"kbd\"", empty.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
-        Assert.Contains("pass-through", empty.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
+        Assert.Contains("Translate on/off", empty.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
         Assert.Contains(AppRig.MicrophoneName, empty.TextOf("microphone-name"), StringComparison.Ordinal);
         Assert.Contains(headphones.Endpoint.Name, empty.TextOf("session-headphones-name"), StringComparison.Ordinal);
         Assert.Equal("0 of 8", empty.TextOf("recent-conversation-count"));
@@ -316,11 +316,11 @@ public sealed class SessionPageTests
                 Click("session-capture-open-mic"),
                 ChangeValue("session-original-volume", "40"),
                 ChangeValue("session-monitor-volume", "50"),
-                Click("session-listening"),
+                ChangeValue("session-outgoing-voice-volume", "60"),
             ]);
         var posted = Intents(acceptedRun);
         Assert.Equal(
-            ["set-outgoing-capture-style", "set-outgoing-original-volume", "set-monitor-volume", "set-listening"],
+            ["set-outgoing-capture-style", "set-outgoing-original-volume", "set-monitor-volume", "set-outgoing-voice-volume"],
             posted.Select(i => (string)i["name"]!));
         var nextId = 10;
         foreach (var intent in posted)
@@ -332,21 +332,21 @@ public sealed class SessionPageTests
         Assert.Equal(OutgoingCaptureStyle.OpenMic, app.Settings.Current.OutgoingCaptureStyle);
         Assert.Equal(0.4, app.Settings.Current.OutgoingOriginalVolume);
         Assert.Equal(0.5, app.Settings.Current.MonitorVolume);
-        Assert.True(app.Settings.Current.Listening);
+        Assert.Equal(0.6, app.Settings.Current.OutgoingVoiceVolume);
 
         var syncedSession = RunAtSize(1280, 800, [.. app.Sent.Select(Deliver)]);
         Assert.Equal("40", syncedSession.FieldValues["session-original-volume"]);
         Assert.Equal("40%", syncedSession.TextOf("session-original-volume-value"));
         Assert.Equal("50", syncedSession.FieldValues["session-monitor-volume"]);
         Assert.Equal("50%", syncedSession.TextOf("session-monitor-volume-value"));
-        Assert.Equal("true", syncedSession.FieldValues["session-listening"]);
+        Assert.Equal("60", syncedSession.FieldValues["session-outgoing-voice-volume"]);
         Assert.Contains("id=\"session-capture-open-mic\" data-session-capture-style=\"open-mic\" aria-pressed=\"true\"", syncedSession.Dom, StringComparison.Ordinal);
 
         var syncedSettings = RunAtSize(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-outgoing")]);
         Assert.Equal("open-mic", OutgoingControlsPage.SelectedCaptureStyle(syncedSettings));
         Assert.Equal("40", syncedSettings.FieldValues["outgoing-original-volume"]);
         Assert.Equal("50", syncedSettings.FieldValues["monitor-volume"]);
-        Assert.Equal("true", syncedSettings.FieldValues["listening"]);
+        Assert.Equal("60", syncedSettings.FieldValues["outgoing-voice-volume"]);
 
         // 2. Refused saves (settings.json replacement denied) keep confirmed values on Session and Settings and show #save-feedback.
         var beforeRefusal = app.Sent.Count;
@@ -361,12 +361,12 @@ public sealed class SessionPageTests
                     Click("session-capture-push-to-talk"),
                     ChangeValue("session-original-volume", "85"),
                     ChangeValue("session-monitor-volume", "90"),
-                    Click("session-listening"),
+                    ChangeValue("session-outgoing-voice-volume", "95"),
                 ]);
             // Immediately after interaction (before any reply), Session still displays confirmed values (no optimistic drift).
             Assert.Equal("40", refusedAttempt.FieldValues["session-original-volume"]);
             Assert.Equal("50", refusedAttempt.FieldValues["session-monitor-volume"]);
-            Assert.Equal("true", refusedAttempt.FieldValues["session-listening"]);
+            Assert.Equal("60", refusedAttempt.FieldValues["session-outgoing-voice-volume"]);
 
             foreach (var intent in Intents(refusedAttempt))
             {
@@ -386,7 +386,8 @@ public sealed class SessionPageTests
         Assert.Equal("40%", afterRefusal.TextOf("session-original-volume-value"));
         Assert.Equal("50", afterRefusal.FieldValues["session-monitor-volume"]);
         Assert.Equal("50%", afterRefusal.TextOf("session-monitor-volume-value"));
-        Assert.Equal("true", afterRefusal.FieldValues["session-listening"]);
+        Assert.Equal("60", afterRefusal.FieldValues["session-outgoing-voice-volume"]);
+        Assert.Equal("60%", afterRefusal.TextOf("session-outgoing-voice-volume-value"));
         Assert.Contains("id=\"session-capture-open-mic\" data-session-capture-style=\"open-mic\" aria-pressed=\"true\"", afterRefusal.Dom, StringComparison.Ordinal);
         Assert.False(afterRefusal.IsHidden("save-feedback"));
         Assert.Contains("could not be saved", afterRefusal.TextOf("save-feedback"), StringComparison.OrdinalIgnoreCase);

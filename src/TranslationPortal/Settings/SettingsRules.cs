@@ -72,7 +72,7 @@ public static class SettingsRules
             ?? CheckIncoming(document)
             ?? (IsRecentConversationLengthValid(document.RecentConversationLength)
                 ? null
-                : $"The recent conversation length must be from {MinRecentConversationLength} to {MaxRecentConversationLength} utterances.");
+                : $"The conversation memory length must be from {MinRecentConversationLength} to {MaxRecentConversationLength} utterances.");
     }
 
     private static string? CheckProfiles(SettingsDocument document)
@@ -292,12 +292,12 @@ public static class SettingsRules
 
         if (!(document.OutgoingOriginalVolume >= 0.0 && document.OutgoingOriginalVolume <= 1.0))
         {
-            return "The outgoing original volume is from silent to full.";
+            return "Your mic in the call must be from silent to full.";
         }
 
         if (!(document.MonitorVolume >= 0.0 && document.MonitorVolume <= 1.0))
         {
-            return "The monitor volume must be from silent to full.";
+            return "Hear the translation must be from silent to full.";
         }
 
         return null;

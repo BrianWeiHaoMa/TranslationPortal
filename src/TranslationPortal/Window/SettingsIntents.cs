@@ -242,10 +242,10 @@ internal sealed class SettingsIntents : IDisposable
         Register<int>("set-open-mic-pause", "Open mic pause length", TryNonNegativeInteger, settings.SetOpenMicPauseMilliseconds);
         Register<int>("set-open-mic-maximum", "Open mic maximum utterance length", TryNonNegativeInteger, settings.SetOpenMicMaximumMilliseconds);
         Register<double>("set-outgoing-voice-volume", "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
-        Register<double>("set-outgoing-original-volume", "Own voice volume", TryVolume, settings.SetOutgoingOriginalVolume);
-        Register<double>("set-monitor-volume", "Monitor volume", TryVolume, settings.SetMonitorVolume);
+        Register<double>("set-outgoing-original-volume", "Your mic in the call", TryVolume, settings.SetOutgoingOriginalVolume);
+        Register<double>("set-monitor-volume", "Hear the translation", TryVolume, settings.SetMonitorVolume);
         Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);
-        Register<int>("set-recent-conversation-length", "Recent conversation length", TryNonNegativeInteger, settings.SetRecentConversationLength);
+        Register<int>("set-recent-conversation-length", "Conversation memory length", TryNonNegativeInteger, settings.SetRecentConversationLength);
         Register<bool>("set-mode-sounds-silenced", "Silencing the mode sounds", TryBoolean, settings.SetModeSoundsSilenced);
         Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
         Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);

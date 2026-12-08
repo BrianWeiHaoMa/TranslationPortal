@@ -72,7 +72,7 @@ internal static class HotkeysPage
 
     /// <summary>The words each hotkey of the long fixture is shown in, by the row's name.</summary>
     public static IReadOnlyDictionary<string, string> LongHotkeyWords { get; } = LongHotkeys.ToDictionary(
-        hotkey => HotkeyMessages.Label(hotkey.Action), hotkey => "Ctrl + Alt + Shift + Win + " + hotkey.Name);
+        hotkey => HotkeyMessages.Name(hotkey.Action), hotkey => "Ctrl + Alt + Shift + Win + " + hotkey.Name);
 
     private static (HotkeyAction Action, int ScanCode, string Name)[] LongHotkeys =>
     [

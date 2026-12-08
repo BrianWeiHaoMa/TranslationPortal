@@ -132,7 +132,9 @@ public sealed class MessageBannerPageTests
         Assert.True(app.Settings.ChooseCallApp(CallApp).IsSaved);
         app.Settle();
         var steps = Start(app);
-        Send(app, steps, Click("session-listening"), "set-listening", 0);
+        steps.Add(Click("nav-incoming"));
+        Send(app, steps, Click("listening"), "set-listening", 0);
+        steps.Add(Click("nav-session"));
         Send(app, steps, ClickMode("pass-through"), "outgoing-mode", 1);
         app.WaitForView(view => (bool?)view["incoming"]?["listeningActive"] == true);
         steps.AddRange([Show(app), Shown("listening-indicator", "Listening"), Hidden(ListeningNotice)]);
@@ -355,15 +357,21 @@ public sealed class MessageBannerPageTests
         Send(app, steps, Click("incoming-on"), "incoming-mode", 1);
         steps.Add(Shown(IncomingNotice, "could not capture"));
         process.RefusesToOpen = false;
-        Send(app, steps, Click("session-listening"), "set-listening", 2);
+        steps.Add(Click("nav-incoming"));
+        Send(app, steps, Click("listening"), "set-listening", 2);
+        steps.Add(Click("nav-session"));
         app.WaitForView(view => (bool?)view["incoming"]?["listeningActive"] == true);
         steps.AddRange([Show(app), Calm(IncomingNotice, "Turn Incoming on")]);
-        Send(app, steps, Click("session-listening"), "set-listening", 3);
+        steps.Add(Click("nav-incoming"));
+        Send(app, steps, Click("listening"), "set-listening", 3);
+        steps.Add(Click("nav-session"));
         Assert.False((bool)app.View["incoming"]!["listeningActive"]!);
         steps.AddRange([Show(app), Calm(IncomingNotice, "Turn Incoming on"), Close(IncomingNotice), Hidden(IncomingNotice)]);
 
         process.RefusesToOpen = true;
-        Send(app, steps, Click("session-listening"), "set-listening", 4);
+        steps.Add(Click("nav-incoming"));
+        Send(app, steps, Click("listening"), "set-listening", 4);
+        steps.Add(Click("nav-session"));
         app.WaitForView(view => view["incoming"]?["listeningBlocked"] is not null);
         RunPage([.. steps, Show(app), Shown(IncomingNotice, "could not capture")]);
     }

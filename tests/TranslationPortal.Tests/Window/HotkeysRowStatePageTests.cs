@@ -69,7 +69,7 @@ public sealed class HotkeysRowStatePageTests
             Click("assign-pass-through-hotkey"), .. app.Sent.Skip(loaded).Select(Deliver),
             Inspect(new { Action = "accepted", Hotkey = "pass-through", Words = "Key 41" }),
         ], Inspection);
-        Assert.Equal(["Key 41 is now the pass-through hotkey."], ToastsShown(page));
+        Assert.Equal(["Key 41 is now the Translate on/off hotkey."], ToastsShown(page));
 
         // A page loaded afterwards shows the new words and no toast or words of the outcome.
         var reloaded = app.Sent.Count;
@@ -111,7 +111,7 @@ public sealed class HotkeysRowStatePageTests
     [Fact]
     public void A_refusal_lands_on_the_hotkey_the_host_names_after_a_reload_too_and_a_dismissed_one_returns_when_refused_again()
     {
-        const string Conflict = "Key 43 is already the pass-through hotkey. Off stays unassigned.";
+        const string Conflict = "Key 43 is already the Translate on/off hotkey. Off stays unassigned.";
         using var app = new AppRig();
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));

@@ -47,8 +47,8 @@ internal static class SettingsComparison
         Add(lines, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
         // Named as the Outgoing view labels them.
         AddVolume(lines, "Translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
-        AddVolume(lines, "Your own voice", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
-        AddVolume(lines, "Hear it yourself", saved.MonitorVolume, file.MonitorVolume);
+        AddVolume(lines, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
+        AddVolume(lines, "Hear the translation", saved.MonitorVolume, file.MonitorVolume);
         Add(lines, "Lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
         Add(lines, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
         Add(lines, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
@@ -56,7 +56,7 @@ internal static class SettingsComparison
         Add(lines, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
         Add(lines, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
         Add(lines, "Mode sounds", ModeSounds(saved.ModeSoundsSilenced), ModeSounds(file.ModeSoundsSilenced));
-        Add(lines, "Recent conversation length",
+        Add(lines, "Conversation memory length",
             saved.RecentConversationLength.ToString(CultureInfo.InvariantCulture), file.RecentConversationLength.ToString(CultureInfo.InvariantCulture));
 
         // Settings' own writer decides whether anything differs, so a difference no line above words is never said as nothing.

@@ -73,7 +73,7 @@ public sealed class SeparateIncomingProfilePageTests
               const pair = document.getElementById('active-profile-pair');
               if (!Separate) {
                 if (active.textContent !== {{Js(outgoingName)}} || active.title !== active.textContent || pair.hidden
-                    || pair.textContent !== 'JA ⇄ EN' || chip.hasAttribute('aria-label'))
+                    || pair.textContent !== 'JA → EN' || chip.hasAttribute('aria-label'))
                   throw Error('One profile for both no longer reads as before: ' + chip.textContent);
                 return;
               }

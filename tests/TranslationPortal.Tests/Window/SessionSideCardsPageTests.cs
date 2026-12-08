@@ -373,14 +373,14 @@ public sealed class SessionSideCardsPageTests
 
         RunAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver), Deliver(hotkeys.ToJsonString()), Inspect(true)], """
             function inspectPage() {
-              const session = document.querySelector('label[for="session-listening"] .name').textContent;
+              // Listening is set in Settings → Incoming alone; Session's Incoming card shows whether it listens.
               const settings = document.querySelector('label[for="listening"]').textContent;
-              if (session !== 'Listen while Incoming is off' || session !== settings) {
-                throw new Error('Session says "' + session + '", Settings "' + settings + '"');
+              if (document.getElementById('session-listening') || settings !== 'Listen while Incoming is off') {
+                throw new Error('Listening is set on Session, or Settings says "' + settings + '"');
               }
               const labels = id => [...document.getElementById(id).children].map(chip => chip.lastChild.textContent).join(', ');
               if (labels('session-incoming-keys') !== 'Incoming on / off') throw new Error('Incoming reminder: ' + labels('session-incoming-keys'));
-              if (labels('session-outgoing-keys') !== 'pass-through, off, cancel') throw new Error('Outgoing reminders: ' + labels('session-outgoing-keys'));
+              if (labels('session-outgoing-keys') !== 'Translate on/off, off, cancel') throw new Error('Outgoing reminders: ' + labels('session-outgoing-keys'));
             }
             """);
     }
@@ -408,7 +408,7 @@ public sealed class SessionSideCardsPageTests
         // A value above silent never reads as silent or off, and keeps the own voice's amber mark (G6, G26, G28).
         Saved(0.004, 0.004, "0.4%", "0.4%", "0.4%", "0.4%");
         Saved(0.0000001, 0.0000001, "<0.1%", "<0.1%", "0.00001%", "0.00001%");
-        Saved(0, 0, "Silent", "Off", "Silent", "Off");
+        Saved(0, 0, "Off", "Off", "Off", "Off");
         RunAtCssViewport(800, 580, [.. steps], """
             let baseline;
             function inspectPage({ ownWords, monitorWords, ownExact, monitorExact }) {
@@ -433,7 +433,7 @@ public sealed class SessionSideCardsPageTests
                 }
               }
               const own = document.getElementById('session-original-volume-value');
-              if (own.classList.contains('is-own-voice') !== (ownWords !== 'Silent')) throw new Error('The own voice mark is wrong at ' + ownWords);
+              if (own.classList.contains('is-own-voice') !== (ownWords !== 'Off')) throw new Error('The own voice mark is wrong at ' + ownWords);
             }
             """);
     }

@@ -13,7 +13,7 @@ internal static class HotkeyMessages
 {
     public const string HotkeysType = "hotkeys";
 
-    // The page's names for the hotkeys, which are also their words in a sentence, in the view's order.
+    // The page's hotkey identifiers in the view's order.
     private static readonly (HotkeyAction Action, string Name)[] Rows =
     [
         (HotkeyAction.PushToTalk, "push-to-talk"),
@@ -38,8 +38,10 @@ internal static class HotkeyMessages
         return false;
     }
 
+    public static string Name(HotkeyAction action) => Rows.First(row => row.Action == action).Name;
+
     /// <summary>The hotkey's name within a sentence, as "the off hotkey".</summary>
-    public static string Label(HotkeyAction action) => Rows.First(row => row.Action == action).Name;
+    public static string Label(HotkeyAction action) => action == HotkeyAction.PassThrough ? Hotkey.TranslateOnOffLabel : Name(action);
 
     public static string Capitalized(HotkeyAction action)
     {
@@ -67,10 +69,10 @@ internal static class HotkeyMessages
         {
             ["type"] = HotkeysType,
             ["rows"] = rows,
-            ["waiting"] = state.Waiting is { } waiting ? Label(waiting) : null,
+            ["waiting"] = state.Waiting is { } waiting ? Name(waiting) : null,
             ["refusal"] = state.Refusal is not { } refusal ? null : new JsonObject
             {
-                ["hotkey"] = Label(refusal.Hotkey),
+                ["hotkey"] = Name(refusal.Hotkey),
                 ["text"] = refusal.Words,
                 ["occurrence"] = refusal.Occurrence,
             },

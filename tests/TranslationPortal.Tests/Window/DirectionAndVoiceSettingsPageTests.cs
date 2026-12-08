@@ -156,7 +156,8 @@ public sealed class DirectionAndVoiceSettingsPageTests
         Assert.Contains("id=\"session-capture-open-mic\" data-session-capture-style=\"open-mic\" aria-pressed=\"true\"", syncedSession.Dom, StringComparison.Ordinal);
         Assert.Equal("35", syncedSession.FieldValues["session-original-volume"]);
         Assert.Equal("45", syncedSession.FieldValues["session-monitor-volume"]);
-        Assert.Equal("true", syncedSession.FieldValues["session-listening"]);
+        // Listening is set in Settings → Incoming alone; Session's Incoming card only says whether it listens.
+        Assert.Equal("true", syncedSession.FieldValues["listening"]);
 
         // 2. Refused saves keep both native and visual controls at confirmed values and surface #save-feedback.
         var beforeRefusal = app.Sent.Count;

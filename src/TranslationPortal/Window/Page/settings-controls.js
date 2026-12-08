@@ -12,10 +12,10 @@ function lagLimitValue(milliseconds) {
 
 const incomingVolumeIntent = 'set-incoming-voice-volume';
 
-// Both Incoming ranges let Edge step from the newest request while its save is outstanding.
-function bindIncomingVolumeKeys(slider, pendingSettingValue) {
+// A voice-volume range lets Edge step from the newest request while its save is outstanding.
+function bindPendingVolumeKeys(slider, pendingSettingValue, intent) {
   slider.addEventListener('keydown', event => {
-    const pending = pendingSettingValue(incomingVolumeIntent);
+    const pending = pendingSettingValue(intent);
     if (pending === undefined || event.defaultPrevented) return;
     const down = ['ArrowLeft', 'ArrowDown', 'PageDown', 'Home'].includes(event.key);
     const up = ['ArrowRight', 'ArrowUp', 'PageUp', 'End'].includes(event.key);

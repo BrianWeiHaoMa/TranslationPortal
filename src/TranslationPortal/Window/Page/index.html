@@ -113,11 +113,14 @@
           <div class="transcript-empty-inner">
             <i class="icon i-session empty-icon" aria-hidden="true"></i>
             <p class="big" id="transcript-empty-title">Nothing said yet this run</p>
-            <p id="transcript-empty-hint">Press your pass-through key in any program to start translating, then hold your push-to-talk key and speak.</p>
+            <p id="transcript-empty-hint">Press your Translate on/off key in any program to start translating, then hold your push-to-talk key and speak.</p>
             <ul id="session-readiness" aria-label="Session setup" hidden></ul>
             <div class="actions" id="transcript-empty-actions">
-              <button type="button" class="btn btn-primary" id="start-headphone-test" hidden disabled><i class="icon i-test" aria-hidden="true"></i><span id="start-headphone-test-label">Test without a call</span></button>
+              <button type="button" class="btn btn-primary" id="start-call" hidden disabled><i class="icon i-translate" aria-hidden="true"></i><span id="start-call-label">Start translating</span></button>
+              <button type="button" class="btn" id="start-headphone-test" hidden disabled><i class="icon i-test" aria-hidden="true"></i><span id="start-headphone-test-label">Test in headphones</span></button>
             </div>
+            <p class="start-reason" id="start-headphone-test-reason" hidden></p>
+            <p class="start-key-line" id="incoming-key-line" hidden>Incoming has no key · <button type="button" class="link-button" id="assign-incoming-from-session">Assign</button></p>
           </div>
         </div>
         <ol class="transcript" id="transcript" hidden></ol>
@@ -150,7 +153,7 @@
                   <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                 </div>
                 <div class="field">
-                  <div class="field-label"><label id="outgoing-original-volume-label" for="outgoing-original-volume">Your own voice</label><span class="muted is-own-voice" id="outgoing-original-state" hidden></span></div>
+                  <div class="field-label"><label id="outgoing-original-volume-label" for="outgoing-original-volume">Your mic in the call</label><span class="muted is-own-voice" id="outgoing-original-state" hidden></span></div>
                   <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-labelledby="outgoing-original-volume-label" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-original-hint">Above silent (0%), the call also hears your microphone beside the translation: while you hold <span id="outgoing-own-voice-ptt-wrap">your push-to-talk key</span> in push-to-talk, all the time in open mic.</p>
                 </div>
@@ -162,7 +165,7 @@
               <section class="card outgoing-card" aria-labelledby="outgoing-monitor-title">
                 <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2 id="outgoing-monitor-title">What you hear of it</h2></div>
                 <div class="field">
-                  <label class="field-label" id="monitor-volume-label" for="monitor-volume">Hear it yourself</label>
+                  <label class="field-label" id="monitor-volume-label" for="monitor-volume">Hear the translation</label>
                   <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-labelledby="monitor-volume-label" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-monitor-hint">Plays each translation in your headphones as the call hears it, so you know when it has been said.</p>
                 </div>
@@ -208,7 +211,7 @@
               </section>
               <section class="card incoming-card" aria-labelledby="listening-title">
                 <div class="card-head"><i class="icon i-ear" aria-hidden="true"></i><h2 id="listening-title">Listening</h2></div>
-                <div class="toggle-row listening-toggle-row"><div class="text"><div class="title"><label for="listening">Listen while Incoming is off</label><button type="button" class="info-button" id="listening-info" aria-label="About listening" aria-expanded="false" aria-controls="listening-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="listening-hint" hidden>While Incoming is off, TranslationPortal recognizes the call app's speech for the recent conversation and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</span></div></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></div>
+                <div class="toggle-row listening-toggle-row"><div class="text"><div class="title"><label for="listening">Listen while Incoming is off</label><button type="button" class="info-button" id="listening-info" aria-label="About listening" aria-expanded="false" aria-controls="listening-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="listening-hint" hidden>While Incoming is off, TranslationPortal recognizes the call app's speech for conversation memory and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</span></div></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></div>
                 <p class="hint is-error" id="listening-blocked-cause" role="status" hidden></p>
               </section>
             </div>
@@ -329,7 +332,7 @@
               </div>
             </section>
           </div>
-          <div class="banner"><i class="icon i-info" aria-hidden="true"></i><div class="banner-body"><div class="banner-title">Changing engines</div><p class="banner-text">Applies from the next utterance · Empties Recent conversation. Each engine has its own voices.</p></div></div>
+          <div class="banner"><i class="icon i-info" aria-hidden="true"></i><div class="banner-body"><div class="banner-title">Changing engines</div><p class="banner-text">Applies from the next utterance and clears conversation memory. Each engine has its own voices.</p></div></div>
         </div>
       </section>
       <section class="profiles-view" id="profiles-view" data-panel="profiles-view" tabindex="-1" aria-labelledby="profiles-title" hidden>
@@ -338,7 +341,7 @@
           <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
           <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p></section>
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
-          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and empties the recent conversation.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
+          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and clears conversation memory.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
         <div class="scrim" id="profile-editor-scrim" hidden>
           <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
@@ -370,7 +373,7 @@
               <p class="dim">Hotkeys work in any program on your desktop.<button type="button" class="info-button" id="hotkeys-administrator-info" aria-label="About programs run as administrator" aria-expanded="false" aria-controls="hotkeys-administrator-note"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="hotkeys-administrator-note" hidden>While a program that runs as administrator has focus, your hotkeys reach TranslationPortal only if it runs as administrator too.</span></p>
               <ul class="hotkey-list">
                 <li class="hotkey-row" data-hotkey-row="push-to-talk"><div class="text"><div class="title">Push-to-talk</div><p class="sub">Hold to speak while Translating</p></div><div class="hotkey" id="push-to-talk-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="push-to-talk-hotkey-words"></kbd></span><button type="button" class="btn btn-small" id="assign-push-to-talk-hotkey" data-hotkey="push-to-talk" aria-label="Assign the push-to-talk hotkey" disabled>Assign</button></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="push-to-talk-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-push-to-talk-hotkey" aria-label="Stop assigning the push-to-talk hotkey">Stop</button></span><span class="hotkey-status" id="push-to-talk-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="push-to-talk-hotkey-refusal" role="status" hidden></p></li>
-                <li class="hotkey-row" data-hotkey-row="pass-through"><div class="text"><div class="title">Pass-through</div><p class="sub">Switches Translating ⇄ Pass-through; from Off, starts Translating</p></div><div class="hotkey" id="pass-through-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="pass-through-hotkey-words"></kbd></span><button type="button" class="btn btn-small" id="assign-pass-through-hotkey" data-hotkey="pass-through" aria-label="Assign the pass-through hotkey" disabled>Assign</button></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="pass-through-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-pass-through-hotkey" aria-label="Stop assigning the pass-through hotkey">Stop</button></span><span class="hotkey-status" id="pass-through-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="pass-through-hotkey-refusal" role="status" hidden></p></li>
+                <li class="hotkey-row" data-hotkey-row="pass-through"><div class="text"><div class="title">Translate on/off</div><p class="sub">Pass-through if Translating. Otherwise starts Translating.</p></div><div class="hotkey" id="pass-through-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="pass-through-hotkey-words"></kbd></span><button type="button" class="btn btn-small" id="assign-pass-through-hotkey" data-hotkey="pass-through" aria-label="Assign the Translate on/off hotkey" disabled>Assign</button></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="pass-through-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-pass-through-hotkey" aria-label="Stop assigning the Translate on/off hotkey">Stop</button></span><span class="hotkey-status" id="pass-through-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="pass-through-hotkey-refusal" role="status" hidden></p></li>
                 <li class="hotkey-group-label"><div class="menu-label">Optional</div></li>
                 <li class="hotkey-row" data-hotkey-row="cancel"><div class="text"><div class="title">Cancel</div><p class="sub">Stops the voice and drops what is waiting; stays in Translating</p></div><div class="hotkey" id="cancel-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="cancel-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-cancel-hotkey" data-hotkey="cancel" aria-label="Assign the cancel hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-cancel-hotkey" aria-label="Clear the cancel hotkey" hidden disabled>Clear</button></span></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="cancel-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-cancel-hotkey" aria-label="Stop assigning the cancel hotkey">Stop</button></span><span class="hotkey-status" id="cancel-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="cancel-hotkey-refusal" role="status" hidden></p></li>
                 <li class="hotkey-row" data-hotkey-row="incoming"><div class="text"><div class="title">Incoming</div><p class="sub">Turns Incoming on or off</p></div><div class="hotkey" id="incoming-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="incoming-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-incoming-hotkey" data-hotkey="incoming" aria-label="Assign the incoming hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-incoming-hotkey" aria-label="Clear the incoming hotkey" hidden disabled>Clear</button></span></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="incoming-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-incoming-hotkey" aria-label="Stop assigning the incoming hotkey">Stop</button></span><span class="hotkey-status" id="incoming-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="incoming-hotkey-refusal" role="status" hidden></p></li>
@@ -414,11 +417,11 @@
           </section>
           <div class="columns general-columns">
             <section class="card general-card" aria-labelledby="recent-conversation-title">
-              <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="recent-conversation-title">Recent conversation</h2></div>
+              <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="recent-conversation-title">Conversation memory</h2></div>
               <div class="field">
                 <label class="field-label" for="recent-conversation-length">Length</label>
-                <div class="row"><div class="stepper-input" role="group" aria-label="Recent conversation length"><button type="button" class="btn-step" id="recent-conversation-decrease" data-length-step="-1" aria-label="Decrease recent conversation length" disabled>−</button><select class="stepper-select recent-length-select" id="recent-conversation-length" aria-describedby="recent-conversation-hint" disabled></select><button type="button" class="btn-step" id="recent-conversation-increase" data-length-step="1" aria-label="Increase recent conversation length" disabled>+</button></div></div>
-                <p class="hint" id="recent-conversation-hint">0 to 20 utterances from both sides, given to the engine with every translation. Choose 0 to keep the conversation empty.</p>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Conversation memory length"><button type="button" class="btn-step" id="recent-conversation-decrease" data-length-step="-1" aria-label="Decrease conversation memory length" disabled>−</button><select class="stepper-select recent-length-select" id="recent-conversation-length" aria-describedby="recent-conversation-hint" disabled></select><button type="button" class="btn-step" id="recent-conversation-increase" data-length-step="1" aria-label="Increase conversation memory length" disabled>+</button></div></div>
+                <p class="hint" id="recent-conversation-hint">0 to 20 utterances from both sides, given to the engine with every translation. Choose 0 to keep conversation memory empty.</p>
               </div>
             </section>
             <section class="card general-card" aria-labelledby="export-import-title">
@@ -456,8 +459,9 @@
             </div>
           </div>
           <div class="ctl"><span class="name">Capture</span><span class="end"><span class="segmented small" role="group" aria-label="Capture style"><button type="button" class="seg" id="session-capture-push-to-talk" data-session-capture-style="push-to-talk" aria-pressed="false" disabled>Push-to-talk</button><button type="button" class="seg" id="session-capture-open-mic" data-session-capture-style="open-mic" aria-pressed="false" disabled>Open mic</button></span></span></div>
-          <div class="ctl"><label class="name" for="session-original-volume">Your own voice</label><span class="end"><input type="range" class="mini-range is-amber" id="session-original-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-original-volume-value">Silent</span></span></div>
-          <div class="ctl"><label class="name" for="session-monitor-volume">Hear it yourself</label><span class="end"><input type="range" class="mini-range plain" id="session-monitor-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-monitor-volume-value">Off</span></span></div>
+          <div class="ctl"><label class="name" for="session-outgoing-voice-volume">Translated voice</label><span class="end"><input type="range" class="mini-range" id="session-outgoing-voice-volume" min="1" max="100" step="any" value="100" disabled><span class="value" id="session-outgoing-voice-volume-value">100%</span></span></div>
+          <div class="ctl"><label class="name" for="session-original-volume">Your mic in the call</label><span class="end"><input type="range" class="mini-range is-amber" id="session-original-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-original-volume-value">Off</span></span></div>
+          <div class="ctl"><label class="name" for="session-monitor-volume">Hear the translation</label><span class="end"><input type="range" class="mini-range plain" id="session-monitor-volume" min="0" max="100" step="any" value="0" disabled><span class="value" id="session-monitor-volume-value">Off</span></span></div>
           <div class="keys-line" id="session-outgoing-keys" hidden></div>
           <div class="side-foot" id="session-microphone-foot"><i class="icon i-mic" aria-hidden="true"></i><span class="says" id="microphone-name"></span></div>
         </section>
@@ -471,12 +475,11 @@
             </div>
           </div>
           <div class="ctl"><label class="name" for="session-incoming-voice-volume">Translated voice</label><span class="end"><input type="range" class="mini-range incoming" id="session-incoming-voice-volume" min="1" max="100" step="any" value="100" disabled><span class="value" id="session-incoming-voice-volume-value">100%</span></span></div>
-          <label class="ctl" for="session-listening"><span class="name">Listen while Incoming is off</span><span class="end"><span class="switch-wrap"><input type="checkbox" class="switch-input" id="session-listening" disabled><span class="switch-track" aria-hidden="true"></span></span></span></label>
           <div class="keys-line" id="session-incoming-keys" hidden></div>
           <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
-        <section class="side-card" data-panel="session-view" aria-label="Recent conversation">
-          <div class="recent-row"><h2>Recent conversation</h2><span id="recent-conversation-count" title="Retained utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" disabled>Empty</button></div>
+        <section class="side-card" data-panel="session-view" aria-label="Conversation memory">
+          <div class="recent-row"><h2>Conversation memory</h2><span id="recent-conversation-count" title="Remembered utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" disabled>Clear</button></div>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
@@ -513,7 +516,9 @@
 <script src="voices.js"></script>
 <script src="transcript-text.js"></script>
 <script src="transcript-row.js"></script>
+<script src="mode-words.js"></script>
 <script src="session.js"></script>
+<script src="session-start.js"></script>
 <script src="session-card-form.js"></script>
 <script src="headphone-test-prompt.js"></script>
 <script src="navigation-rail.js"></script>

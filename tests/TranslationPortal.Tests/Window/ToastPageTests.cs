@@ -105,9 +105,9 @@ public sealed class ToastPageTests
                 .. app.Sent.Skip(before).Select(Deliver),
                 Inspect(new { toasts = new[] { EngineSaved } }),
                 AdvancePageTimers(1000),
-                Inspect(new { show = new[] { "conversation", "Recent conversation emptied." }, toasts = new[] { EngineSaved, "Recent conversation emptied." }, clear = true }),
+                Inspect(new { show = new[] { "conversation", "Conversation memory cleared." }, toasts = new[] { EngineSaved, "Conversation memory cleared." }, clear = true }),
                 AdvancePageTimers(Lifetime - 1000),
-                Inspect(new { toasts = new[] { "Recent conversation emptied." } }),
+                Inspect(new { toasts = new[] { "Conversation memory cleared." } }),
                 AdvancePageTimers(1000),
                 Inspect(new { toasts = Array.Empty<string>() }),
             ], ToastInspection);
@@ -155,7 +155,7 @@ public sealed class ToastPageTests
         view["recentConversation"]!["count"] = 2;
         PageStep[] click = [Deliver(view.ToJsonString()), InstallPageTimers(), Click("empty-conversation")];
         var id = (long)JsonNode.Parse(Assert.Single(Intents(Run(click))))!["id"]!;
-        var reason = "Emptying the recent conversation takes no arguments.";
+        var reason = "Clearing conversation memory takes no arguments.";
 
         static string Answer(long id, bool accepted, string words) => new JsonObject
         {
@@ -173,8 +173,8 @@ public sealed class ToastPageTests
         var accepted = RunAtCssViewport(800, 580,
             [
                 .. click, Deliver(Answer(id, false, reason)), Click("empty-conversation"),
-                Deliver(Answer(id + 1, true, "Recent conversation emptied.")),
-                Inspect(new { toasts = new[] { "Recent conversation emptied." } }),
+                Deliver(Answer(id + 1, true, "Conversation memory cleared.")),
+                Inspect(new { toasts = new[] { "Conversation memory cleared." } }),
             ], ToastInspection);
         Assert.True(accepted.IsHidden("conversation-feedback"));
     }

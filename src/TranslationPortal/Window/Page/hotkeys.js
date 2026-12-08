@@ -10,9 +10,10 @@ function makeHotkeysView(postIntent) {
   const rowRefusals = new Map(assignButtons.map((button) => {
     const hotkey = button.dataset.hotkey;
     const box = document.getElementById(hotkey + '-hotkey-box');
+    const label = hotkey === 'pass-through' ? button.closest('.hotkey-row').querySelector('.title').textContent : hotkey;
     return [
       hotkey,
-      makeFeedback(hotkey + '-hotkey-refusal', 'the refusal of the ' + hotkey + ' hotkey', {
+      makeFeedback(hotkey + '-hotkey-refusal', 'the refusal of the ' + label + ' hotkey', {
         focusReturn: () => button,
         onDismiss: () => box.classList.remove('is-error'),
       }),
@@ -83,7 +84,7 @@ function makeHotkeysView(postIntent) {
       box.classList.toggle('is-recording', waiting === hotkey);
       keepFocus(hotkey, waiting === hotkey);
       const status = document.getElementById(hotkey + '-hotkey-status');
-      const prompt = waiting === hotkey ? 'Press a key or combination for ' + (row?.label ?? hotkey) + '.' : '';
+      const prompt = waiting === hotkey ? 'Press a key or combination for ' + (row?.label ?? button.closest('.hotkey-row').querySelector('.title').textContent) + '.' : '';
       if (status.textContent !== prompt) {
         status.textContent = prompt;
       }

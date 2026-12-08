@@ -18,6 +18,11 @@
 /* Keep #cancel on its themed surface and text colour even when disabled. */
 #cancel, #cancel:disabled { background: var(--surface-2); color: var(--text); border: 1px solid var(--edge); }
 #cancel:disabled { opacity: .5; }
+/* From the smallest admitted window up, a target that can be hit mid-call; the heading's row grows with it in every
+   state, so nothing below moves. A monitor-clamped client below it shrinks the button with the cards. */
+@media (width >= 800px) and (height >= 580px) {
+  #session-cancel-slot #cancel { min-block-size: 32px; }
+}
 .pane-head .btn-ghost:disabled { border-color: transparent; border-style: solid; opacity: .5; }
 
 .headphone-test-status { flex: 0 0 auto; margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--border); background: var(--teal-soft); color: var(--text); font-size: var(--type-md); font-weight: 500; }
@@ -46,7 +51,10 @@
 }
 .transcript-empty .empty-icon { width: 34px; height: 34px; color: var(--border-strong); margin-bottom: 10px; }
 .transcript-empty .big { color: var(--text); font-size: var(--type-lg); font-weight: 600; margin-bottom: 6px; }
-.transcript-empty .actions { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.transcript-empty .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
+.transcript-empty .start-reason, .transcript-empty .start-key-line { margin-top: 8px; font-size: var(--type-sm); color: var(--text-2); }
+.link-button { padding: 0; border: 0; background: transparent; color: var(--teal); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.link-button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
 /* Scrollable transcript anchored to the newest entry at the bottom without clipping top overflow (G18). */
 .transcript { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
@@ -121,14 +129,22 @@
 .side-card.out h2 .icon { color: var(--teal); }
 .side-card.in h2 .icon { color: var(--violet); }
 
-/* Reserve room for wrapped status text so live updates never move the controls below. */
-.speak { display: flex; align-items: flex-start; gap: 10px; block-size: 72px; margin-bottom: 8px; padding: 8px 12px; border-radius: var(--radius); background: var(--surface-2); border: 1px solid var(--border-strong); font-size: var(--type-base); font-weight: 600; line-height: 1.3; }
+/* Reserve room for wrapped status text so live updates never move the controls below. Idle and faultless, a box is
+   unfilled with its border kept transparent, so it never changes size; live, capturing, pass-through, Incoming on and a
+   fault fill it. */
+.speak { display: flex; align-items: flex-start; gap: 10px; block-size: 72px; margin-bottom: 8px; padding: 8px 12px; border-radius: var(--radius); background: transparent; border: 1px solid transparent; font-size: var(--type-base); font-weight: 600; line-height: 1.3; }
 .side-card.in .speak { block-size: 92px; }
 .speak-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .speak-heading { display: flex; align-items: flex-start; gap: 8px; }
 .speak .sub { display: block; margin-top: 2px; font-size: var(--type-sm); font-weight: 500; color: var(--text-2); }
-/* The saved push-to-talk key takes the box's spare line; a long combination is cut, its full words in the line's title. */
-#session-outgoing-push-to-talk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The saved push-to-talk key, or while translating the own-voice disclosure, takes the box's spare line; the newest
+   utterance and a missing part each keep one line. What is cut is whole in the line's title. */
+#session-outgoing-push-to-talk, #capture-style-status.is-entry, #session-outgoing-speak-title.is-missing { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#session-outgoing-speak-title.is-missing { display: block; min-width: 0; color: var(--red); }
+.speak-heading.is-line > #session-outgoing-speak-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Nothing is captured while a part is missing, so the title takes the meter's room. */
+.speak.is-missing #session-speak-meter { display: none; }
+#session-outgoing-push-to-talk.is-own-voice { color: var(--amber); }
 .speak .icon { --icon-size: var(--icon-lg); color: var(--text-2); }
 .speak-heading .end { margin-left: auto; display: inline-flex; align-items: center; flex: none; }
 #incoming-summary-call-app {
@@ -189,8 +205,8 @@
 
 /* Compact form, which session-card-form.js chooses where the column lacks room for the full form. Every text and
    control keeps its full size: the cards tighten their spacing and leave out the hotkey reminders (Settings shows
-   them), Incoming's headphones sit beside its heading, and a missing microphone shows on the Outgoing status box's
-   first line, which says Off whenever the microphone is missing (G21). Below 800 x 580 the shrinking rules apply. */
+   them), Incoming's headphones sit beside its heading, and a missing microphone is the Outgoing status box's title
+   (G21). Below 800 x 580 the shrinking rules apply. */
 @media (width >= 800px) and (height >= 580px) {
   .side.is-compact { gap: 6px; }
   .side.is-compact .side-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; padding: 6px 8px; }
@@ -216,8 +232,8 @@
   .side.is-compact .side-card.in h2 { grid-area: 1 / 1; }
   .side.is-compact .side-card.in .side-foot { grid-area: 1 / 2; justify-content: flex-end; margin-bottom: 4px; min-width: 0; max-width: 100%; }
   .side.is-compact .side-card.in { grid-template-columns: max-content minmax(0, 1fr); }
-  .side.is-compact .side-card.out .side-foot { grid-area: 2 / 2; align-self: start; margin: 7px 9px 0 0; z-index: 1; }
-  .side.is-compact .side-card.out .side-foot:not(.is-missing) { display: none; }
+  /* The Outgoing box's title names a missing microphone, so its line leaves the compact form altogether. */
+  .side.is-compact .side-card.out .side-foot { display: none; }
   /* A missing device's name would be cut to a sliver beside its state: the line says Not connected beside the device's
      icon in its card, and its title keeps the name. */
   .side.is-compact .side-foot.is-missing :is(.device-name, .device-separator) { display: none; }
@@ -308,7 +324,6 @@
   .mini-range { width: 56px; }
   .ctl .value { width: 34px; font-size: var(--type-xs); }
   .segmented.small .seg { height: 18px; padding: 0 5px; font-size: var(--type-xs); }
-  .side-card .switch-track { --switch-width: 28px; --switch-height: 15px; }
   .keys-line { margin-top: 2px; padding-top: 2px; gap: 2px 8px; font-size: var(--type-xs); }
   .keys-line .kbd { font-size: var(--type-xs); line-height: 13px; }
   .side-foot { margin-top: 2px; font-size: var(--type-xs); }

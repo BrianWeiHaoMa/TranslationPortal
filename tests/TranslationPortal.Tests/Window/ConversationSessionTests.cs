@@ -242,8 +242,8 @@ public sealed class ConversationSessionTests
         Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
 
         var cleared = Run([.. click, .. app.Sent.Skip(before.Length).Select(Deliver)]);
-        // "confirmations as short-lived toasts that push nothing": the accepted Empty confirms in a toast, not in its card.
-        Assert.Contains("Recent conversation emptied.", ToastsShown(cleared));
+        // "confirmations as short-lived toasts that push nothing": the accepted Clear confirms in a toast, not in its card.
+        Assert.Contains("Conversation memory cleared.", ToastsShown(cleared));
         Assert.Contains("data-key=\"conversation\"", cleared.Dom, StringComparison.Ordinal);
         Assert.True(cleared.IsHidden("conversation-feedback"));
         Assert.Equal("0 of 8", cleared.TextOf("recent-conversation-count"));

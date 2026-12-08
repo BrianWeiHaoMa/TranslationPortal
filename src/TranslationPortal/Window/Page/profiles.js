@@ -204,11 +204,9 @@ function makeProfilesView(postIntent) {
     // A same-language profile names its one language and the mark, never what the call or the user would hear.
     sub.textContent = isSameLanguageProfile(profile)
       ? (incoming && isOutgoing ? 'You speak ' : isIncoming ? 'The call speaks ' : '') + langLabel(profile.userLanguage) + ' · ' + sameLanguageMark
-      : incoming && isOutgoing
-        ? 'You speak ' + langLabel(profile.userLanguage) + ' → the call hears ' + langLabel(profile.callLanguage)
-        : isIncoming
-          ? 'The call speaks ' + langLabel(profile.callLanguage) + ' → you hear ' + langLabel(profile.userLanguage)
-          : langLabel(profile.userLanguage) + ' ⇄ ' + langLabel(profile.callLanguage);
+      : isIncoming && !isOutgoing
+        ? 'The call speaks ' + langLabel(profile.callLanguage) + ' → you hear ' + langLabel(profile.userLanguage)
+        : 'You speak ' + langLabel(profile.userLanguage) + ' → the call hears ' + langLabel(profile.callLanguage);
     main.append(titleRow, sub);
     if (profile.context) {
       const preview = document.createElement('div');

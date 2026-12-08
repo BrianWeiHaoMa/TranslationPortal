@@ -379,7 +379,7 @@ public sealed class SameLanguageProfilesPageTests
           const profileChip = document.getElementById('profile-chip');
           const words = profileChip.title + ' ' + (profileChip.getAttribute('aria-label') || '');
           if (state === 'pair') {
-            if (pair.textContent !== 'JA ⇄ EN' || active.title !== name) throw Error('A two-language profile reads ' + pair.textContent);
+            if (pair.textContent !== 'JA → EN' || active.title !== name) throw Error('A two-language profile reads ' + pair.textContent);
             fits(pair);
           } else if (state === 'same' || state === 'same-rows') {
             if (pair.textContent !== 'JA · voice only' || active.title !== name || active.textContent !== name) throw Error('The chip reads ' + profileChip.textContent);
@@ -397,7 +397,7 @@ public sealed class SameLanguageProfilesPageTests
           if (state === 'same-rows' || state === 'same-incoming' || state === 'same-outgoing') {
             const subs = [...document.querySelectorAll('#profile-list .sub')];
             for (const sub of subs) fits(sub);
-            const expected = state === 'same-rows' ? ['Japanese · voice only', 'Japanese ⇄ English']
+            const expected = state === 'same-rows' ? ['Japanese · voice only', 'You speak Japanese → the call hears English']
               : state === 'same-incoming' ? ['The call speaks Japanese · voice only', 'You speak Japanese → the call hears English']
               : ['You speak Japanese · voice only', 'The call speaks English → you hear Japanese'];
             const shown = subs.map(sub => sub.textContent);

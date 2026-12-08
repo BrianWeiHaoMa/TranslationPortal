@@ -60,7 +60,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       const isCurrent = profile === current;
       const pair = incomingGroup
         ? sameLanguagePair(profile, profile.callLanguage, profile.userLanguage, ' → ', langCode)
-        : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, separateActive ? ' → ' : ' ⇄ ', langCode);
+        : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, ' → ', langCode);
       const id = (incomingGroup ? 'profile-menu-incoming-' : 'profile-menu-item-') + index;
       const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, busy || isCurrent, () => {
         menuControl.close(true);
@@ -130,7 +130,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';
-    note.textContent = 'A new selection applies from the next utterance and empties the recent conversation.';
+    note.textContent = 'A new selection applies from the next utterance and clears conversation memory.';
     box.append(note);
     profileMenu.replaceChildren(box);
   }
@@ -175,7 +175,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       active.textContent = selected?.name ?? 'No profile selected';
       active.title = active.textContent;
       activePair.hidden = !selected;
-      activePair.textContent = selected ? sameLanguagePair(selected, selected.userLanguage, selected.callLanguage, ' ⇄ ', langCode) : '';
+      activePair.textContent = selected ? sameLanguagePair(selected, selected.userLanguage, selected.callLanguage, ' → ', langCode) : '';
       profileChip.removeAttribute('title');
       profileChip.removeAttribute('aria-label');
     }

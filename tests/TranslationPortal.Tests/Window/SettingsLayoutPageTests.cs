@@ -73,18 +73,18 @@ public sealed class SettingsLayoutPageTests
         ], CardWidths);
     }
 
-    // From the smallest admitted window up, Session's switch has the full size in both forms of its side cards.
+    // From the smallest admitted window up, the Settings switches have their full size. Session has none: listening is set
+    // in Settings → Incoming alone.
     [Theory]
     [InlineData(800, 580)]
     [InlineData(1280, 580)]
     [InlineData(1280, 800)]
-    public void Session_and_Settings_switches_keep_their_full_size(int width, int height)
+    public void Settings_switches_keep_their_full_size(int width, int height)
     {
         using var app = new AppRig();
         app.PageLoaded();
         RunAtCssViewport(width, height, [
-            .. app.Sent.Select(Deliver), Click("nav-session"), Inspect(new { id = "session-listening", compact = false }),
-            Click("nav-incoming"), Inspect(new { id = "listening", compact = false }),
+            .. app.Sent.Select(Deliver), Click("nav-incoming"), Inspect(new { id = "listening", compact = false }),
             Click("nav-hotkeys"), Inspect(new { id = "mode-sounds-switch", compact = false }),
         ], SwitchSizes);
     }
@@ -147,8 +147,8 @@ public sealed class SettingsLayoutPageTests
         app.PageLoaded();
         (string Tab, string Id, string Label, string Minimum)[] fields = [
             (Outgoing, Voice, "Translated voice", "1"),
-            (Outgoing, Original, "Your own voice", "0"),
-            (Outgoing, MonitorVolume, "Hear it yourself", "0"),
+            (Outgoing, Original, "Your mic in the call", "0"),
+            (Outgoing, MonitorVolume, "Hear the translation", "0"),
             ("nav-incoming", "incoming-voice-volume", "Translated voice", "1"),
         ];
         List<PageStep> steps = [Show(app)];
@@ -175,7 +175,7 @@ public sealed class SettingsLayoutPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        RunAtCssViewport(800, 580, [
+        var page = RunAtCssViewport(800, 580, [
             Show(app), Click("nav-outgoing"),
             Hint(Original, "microphone.*translation.*(key|push-to-talk).*open mic"),
             Hint(MonitorVolume, "translation.*headphones"),
@@ -187,13 +187,15 @@ public sealed class SettingsLayoutPageTests
             .. OpenedHint("incoming-pause-info", "incoming-pause", "pause.*ends?.*utterance"),
             Hint("incoming-maximum", "capture.*new utterance"),
             .. OpenedHint("incoming-lag-info", "incoming-lag-limit", "stale speech.*skipped"),
-            .. OpenedHint("listening-info", "listening", "recent conversation.*without voicing.*first direction switch"),
+            .. OpenedHint("listening-info", "listening", "conversation memory.*without voicing.*first direction switch"),
             Click("nav-hotkeys"),
             Hint("mode-sounds-switch", "warning and failure sounds play even with these off.*headphones only"),
             Click("nav-general"),
-            Hint("recent-conversation-length", "both sides.*engine.*0.*empty"),
+            Hint("recent-conversation-length", "both sides.*engine.*0.*keep conversation memory empty"),
             Inspect(new { id = "export-settings", words = "(never|no).*cloud key.*(call|transcript)", disclosure = true }),
         ], AccessibleHints);
+
+        Assert.Equal("Conversation memory", page.TextOf("recent-conversation-title"));
     }
 
     private static PageStep Hint(string id, string words) => Inspect(new { id, words });

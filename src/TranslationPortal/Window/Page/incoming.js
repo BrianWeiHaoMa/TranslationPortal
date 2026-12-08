@@ -115,7 +115,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   listeningSummary.addEventListener('click', () => openMessageView('incoming-view'));
 
   const volumeSlider = document.getElementById('slider-incoming-voice-volume');
-  bindIncomingVolumeKeys(volumeSlider, pendingSettingValue);
+  bindPendingVolumeKeys(volumeSlider, pendingSettingValue, incomingVolumeIntent);
   const numericControls = [
     { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
     { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },

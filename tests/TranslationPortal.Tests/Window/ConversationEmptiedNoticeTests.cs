@@ -78,7 +78,7 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
         Hold(app, 3);
 
         var empty = app.PageAsks(10, "empty-conversation");
-        Assert.Equal("Recent conversation emptied.", (string?)empty["reason"]);
+        Assert.Equal("Conversation memory cleared.", (string?)empty["reason"]);
         AssertCount(app, 0);
 
         Hold(app, 2);

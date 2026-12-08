@@ -32,6 +32,8 @@ public enum HotkeyModifiers
 /// </summary>
 public readonly record struct Hotkey
 {
+    internal const string TranslateOnOffLabel = "Translate on/off";
+
     public const HotkeyModifiers AllModifiers = HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Shift | HotkeyModifiers.Win;
 
     private Hotkey(int scanCode, bool extended, int virtualKey, HotkeyModifiers modifiers)

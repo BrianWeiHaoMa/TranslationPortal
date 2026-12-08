@@ -18,6 +18,32 @@ public sealed class ProfilesPageTests
     private const string Save = "save-profile";
 
     [Fact]
+    public void Profile_rows_say_which_language_you_speak_and_which_the_call_hears()
+    {
+        using var app = new AppRig();
+        Assert.True(app.Settings.CreateProfile("Japanese to English", Language.Japanese, Language.English, "").IsSaved);
+        Assert.True(app.Settings.CreateProfile("English to Japanese", Language.English, Language.Japanese, "").IsSaved);
+        Assert.True(app.Settings.CreateProfile("Japanese practice", Language.Japanese, Language.Japanese, "").IsSaved);
+        app.PageLoaded();
+
+        var page = RunAtCssViewport(800, 580, [Deliver(app.View.ToJsonString()), Click(OpenProfiles), Inspect(true)], """
+            function inspectPage() {
+              const rows = [...document.querySelectorAll('#profile-list .sub')];
+              const expected = [
+                'You speak Japanese → the call hears English',
+                'You speak English → the call hears Japanese',
+                'Japanese · voice only',
+              ];
+              const shown = rows.map(row => row.textContent);
+              if (shown.join('|') !== expected.join('|')) throw Error('Profile rows: ' + shown.join('|'));
+            }
+            """);
+
+        Assert.Contains("Selecting a profile applies from the next utterance and clears conversation memory.",
+            page.TextOf("separate-profile-card"), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_page_creates_a_draft_from_effective_engine_choices_and_counts_the_context()
     {
         using var app = new AppRig();

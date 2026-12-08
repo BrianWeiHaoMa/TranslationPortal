@@ -200,7 +200,6 @@ public sealed class VisualSystemPageTests
 
     private static IEnumerable<PageStep> ObserveSwitches(bool checkedState) =>
     [
-        Click("nav-session"), Inspect(new { id = "session-listening", checkedState }),
         Click("nav-incoming"), Inspect(new { id = "listening", checkedState }),
         Click("nav-hotkeys"), Inspect(new { id = "mode-sounds-switch", checkedState }),
         Click("nav-profiles"), Inspect(new { id = "separate-incoming-toggle", checkedState }),

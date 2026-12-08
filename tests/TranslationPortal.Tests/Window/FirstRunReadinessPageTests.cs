@@ -65,7 +65,10 @@ public sealed class FirstRunReadinessPageTests
             Row("setup-profile", "Profile", "Create a profile", "profiles-view"),
         ], InspectRow);
         Assert.False(page.IsShown("transcript-empty-hint"));
-        Assert.False(page.IsShown("start-headphone-test"));
+        // The test stays on the page, unavailable, saying what it needs.
+        Assert.False(page.IsHidden("start-headphone-test"));
+        Assert.True(page.IsDisabled("start-headphone-test"));
+        Assert.StartsWith("Test needs: ", page.TextOf("start-headphone-test-reason"));
     }
 
     [Theory]
@@ -103,7 +106,10 @@ public sealed class FirstRunReadinessPageTests
             Row("setup-profile", "Profile", "Ready · Imported conversation", "profiles-view"),
         ], InspectRow);
         Assert.False(imported.IsShown("transcript-empty-hint"));
-        Assert.False(imported.IsShown("start-headphone-test"));
+        // The test stays on the page, unavailable, saying what it needs.
+        Assert.False(imported.IsHidden("start-headphone-test"));
+        Assert.True(imported.IsDisabled("start-headphone-test"));
+        Assert.StartsWith("Test needs: ", imported.TextOf("start-headphone-test-reason"));
     }
 
     [Fact]
@@ -131,7 +137,10 @@ public sealed class FirstRunReadinessPageTests
         Assert.True(app.Settings.DeleteProfile(app.Settings.Current.SelectedProfileId!).IsSaved);
         Check("setup-profile", "Profile", "Create a profile", "profiles-view");
         var page = RunInFrame(800, 580, [.. steps], InspectRow);
-        Assert.False(page.IsShown("start-headphone-test"));
+        // The test stays on the page, unavailable, saying what it needs.
+        Assert.False(page.IsHidden("start-headphone-test"));
+        Assert.True(page.IsDisabled("start-headphone-test"));
+        Assert.StartsWith("Test needs: ", page.TextOf("start-headphone-test-reason"));
     }
 
     [Fact]
@@ -147,7 +156,10 @@ public sealed class FirstRunReadinessPageTests
             Deliver(app.View.ToJsonString()),
             Row("setup-engine", "Engine", "Profile language not supported", "profiles-view"),
         ], InspectRow);
-        Assert.False(page.IsShown("start-headphone-test"));
+        // The test stays on the page, unavailable, saying what it needs.
+        Assert.False(page.IsHidden("start-headphone-test"));
+        Assert.True(page.IsDisabled("start-headphone-test"));
+        Assert.StartsWith("Test needs: ", page.TextOf("start-headphone-test-reason"));
     }
 
     [Fact]

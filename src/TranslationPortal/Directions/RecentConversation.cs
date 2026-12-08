@@ -142,11 +142,11 @@ public sealed partial class DirectionsPart
     {
         if (intent.Arguments is not { Count: 0 })
         {
-            return IntentAnswer.No("Emptying the recent conversation takes no arguments.");
+            return IntentAnswer.No("Clearing conversation memory takes no arguments.");
         }
 
         conversation.Empty();
         Publish();
-        return new(true, "Recent conversation emptied.");
+        return new(true, "Conversation memory cleared.");
     }
 }

@@ -164,7 +164,7 @@ public sealed partial class SettingsStore
     public SettingsResult ClearHotkey(HotkeyAction action) =>
         Change(document => CanClearHotkey(action)
             ? document with { Hotkeys = document.Hotkeys.Remove(action) }
-            : Refuse("Push-to-talk and pass-through always have a hotkey; give it another key instead."));
+            : Refuse($"Push-to-talk and {Hotkey.TranslateOnOffLabel} always have a hotkey; give it another key instead."));
 
     public SettingsResult ChooseMicrophone(DeviceChoice microphone) =>
         Change(document => document with { Microphone = microphone });

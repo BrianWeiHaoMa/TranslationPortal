@@ -61,7 +61,7 @@ public sealed class SettingsImportIntentTests : IDisposable
             Assert.Equal("moved.tpsettings", (string?)pending["file"]);
             var differences = pending["differences"]!.AsArray().Select(line => (string)line!).ToList();
             Assert.Contains("Profile “Chat” is added (Mandarin Chinese → English).", differences);
-            Assert.Contains($"Pass-through hotkey: {changedWords} → {exportedWords}", differences);
+            Assert.Contains($"Translate on/off hotkey: {changedWords} → {exportedWords}", differences);
             Assert.Contains("Theme: Dark → Light", differences);
             Assert.Equal(3, differences.Count);
             Assert.Same(changed, app.Settings.Current);

@@ -19,7 +19,6 @@
   const dockOpenSession = document.getElementById('dock-open-session');
   const emptyConversation = document.getElementById('empty-conversation');
   const startTest = document.getElementById('start-headphone-test');
-  const startTestLabel = document.getElementById('start-headphone-test-label');
   const paneActions = document.getElementById('session-pane-actions');
   const emptyActions = document.getElementById('transcript-empty-actions');
   const testStatus = document.getElementById('headphone-test-status');
@@ -39,12 +38,6 @@
   const viewButtons = Array.from(document.querySelectorAll('.rail [data-view], .tabs [data-view]'));
   const viewPanels = Array.from(document.querySelectorAll('[data-panel]'));
   const settingsViews = new Set(['outgoing-view', 'incoming-view', 'hotkeys-view', 'voices-view', 'general-view']);
-
-  const nowWords = {
-    'off': 'call hears nothing',
-    'pass-through': 'call hears your own voice',
-    'translating': 'call hears the translation',
-  };
 
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
@@ -68,6 +61,7 @@
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
   const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
+  const sessionStart = makeSessionStart(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
@@ -158,19 +152,14 @@
 
   // Keep #start-headphone-test in the rich empty state when empty and in .pane-head once entries exist (G29).
   function placeHeadphoneTestButton() {
-    if (shown.size === 0) {
-      if (startTest.parentElement !== emptyActions) {
-        emptyActions.append(startTest);
-      }
-      startTest.className = 'btn btn-primary';
-      startTestLabel.textContent = 'Test without a call';
-    } else {
-      if (startTest.parentElement !== paneActions) {
-        paneActions.prepend(startTest);
-      }
-      startTest.className = 'btn btn-small';
-      startTestLabel.textContent = 'Test in headphones';
+    const empty = shown.size === 0;
+    const place = empty ? emptyActions : paneActions;
+    if (startTest.parentElement !== place) {
+      if (empty) emptyActions.append(startTest);
+      else paneActions.prepend(startTest);
     }
+    startTest.className = empty ? 'btn' : 'btn btn-small';
+    sessionStart.transcriptEmpty(empty);
   }
 
   function openView(requested, focusPanel = false) {
@@ -268,8 +257,6 @@
 
   function showHeadphoneTest(mode, test, settings) {
     const previousPrompt = testStatus.textContent;
-    startTest.hidden = mode !== 'off' || test.active || test.lacks.length > 0;
-    startTest.disabled = startTest.hidden;
     cancel.disabled = mode !== 'translating' && !test.active;
     testStatus.hidden = !test.active;
     shownTest = [test, settings];
@@ -303,7 +290,7 @@
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     }
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
-    outgoingNow.textContent = '· ' + (mode === 'translating' && ownVoiceHeard ? 'call also hears your own voice' : nowWords[mode]);
+    outgoingNow.textContent = '· ' + outgoingModeEffect(mode, outgoing.carriesOwnVoice);
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
     const requestedMode = outgoing.setback?.mode;
     const passThrough = requestedMode === 'pass-through';
@@ -317,6 +304,7 @@
             run: () => postIntent('outgoing-mode', { mode: requestedMode }) }
         : null,
     });
+    sessionStart.show(view);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     emptyConversation.disabled = false;
     showDetectorFailure(outgoing.speechDetectionFailure
@@ -457,6 +445,7 @@
         transcript.insertBefore(row, later || null);
       }
       shown.set(entry.number, { revision: entry.revision, row, entry });
+      session.showEntry(entry);
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       copyTranscript.disabled = false;
@@ -501,6 +490,7 @@
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
       session.showHotkeys(message);
+      sessionStart.showHotkeys(message);
       // A reassigned push-to-talk key rewords a waiting test's prompt; no new view follows it.
       testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
       outgoingSettings.showHotkeys(message);

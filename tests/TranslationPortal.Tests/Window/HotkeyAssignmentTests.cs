@@ -30,7 +30,7 @@ public sealed class HotkeyAssignmentTests
         Assert.Equal(HotkeysRig.Key(KeyboardKey.F7), app.Settings.Current.Hotkeys[HotkeyAction.PassThrough]);
         Assert.Equal("Key 41", Words(state, "pass-through"));
         // Confirmed once, never as standing words in the view: "not at the top of the card".
-        Assert.Equal(["Key 41 is now the pass-through hotkey."], Confirmations(app));
+        Assert.Equal(["Key 41 is now the Translate on/off hotkey."], Confirmations(app));
         Assert.Null(Refusal(state));
         Assert.Equal("off", app.Mode);
         app.Tap(KeyboardKey.F7);
@@ -53,7 +53,7 @@ public sealed class HotkeyAssignmentTests
         var state = PressForAssignment(app, KeyboardKey.F9);
 
         Assert.Equal("off", app.Mode);
-        Assert.Equal(("off", "Key 43 is already the pass-through hotkey. Off stays unassigned."), Refusal(state));
+        Assert.Equal(("off", "Key 43 is already the Translate on/off hotkey. Off stays unassigned."), Refusal(state));
         Assert.Empty(Confirmations(app));
         Assert.Null(Words(state, "off"));
         Assert.Equal("Key 43", Words(state, "pass-through"));
@@ -65,7 +65,7 @@ public sealed class HotkeyAssignmentTests
         Assert.True(Assign(app, "pass-through", id: 3));
         state = PressForAssignment(app, KeyboardKey.F9);
         Assert.Null(Refusal(state));
-        Assert.Equal(["Key 43 is now the pass-through hotkey."], Confirmations(app));
+        Assert.Equal(["Key 43 is now the Translate on/off hotkey."], Confirmations(app));
         Assert.Equal("translating", app.Mode);
         app.Tap(KeyboardKey.F9);
         Assert.Equal("pass-through", app.Mode);
@@ -98,7 +98,7 @@ public sealed class HotkeyAssignmentTests
         Assert.True(Assign(app, "pass-through", id: 1));
         var state = PressForAssignment(app, KeyboardKey.F8);
 
-        Assert.Equal(("pass-through", "F8 is already the push-to-talk hotkey. Pass-through still uses Key 43."), Refusal(state));
+        Assert.Equal(("pass-through", "F8 is already the push-to-talk hotkey. Translate on/off still uses Key 43."), Refusal(state));
         Assert.Equal(HotkeysRig.Key(KeyboardKey.F9), app.Settings.Current.Hotkeys[HotkeyAction.PassThrough]);
     }
 
@@ -353,7 +353,7 @@ public sealed class HotkeyAssignmentTests
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));
         var first = PressForAssignment(app, KeyboardKey.F9);
-        var refused = ("off", "Key 43 is already the pass-through hotkey. Off stays unassigned.");
+        var refused = ("off", "Key 43 is already the Translate on/off hotkey. Off stays unassigned.");
         Assert.Equal(refused, Refusal(first));
         var occurrence = (long)first["refusal"]!["occurrence"]!;
 

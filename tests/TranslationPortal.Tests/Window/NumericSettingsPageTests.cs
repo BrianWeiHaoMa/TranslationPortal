@@ -12,6 +12,24 @@ public sealed class NumericSettingsPageTests
     private const string IncomingVoice = "incoming-voice-volume";
     private const int TypingPauseMilliseconds = 1000;
 
+    [Theory]
+    [InlineData("set-outgoing-original-volume", "invalid", "Your mic in the call needs a valid value. The change was not saved.")]
+    [InlineData("set-monitor-volume", "invalid", "Hear the translation needs a valid value. The change was not saved.")]
+    [InlineData("set-outgoing-original-volume", "1.1", "Your mic in the call must be from silent to full.")]
+    [InlineData("set-monitor-volume", "1.1", "Hear the translation must be from silent to full.")]
+    [InlineData("set-recent-conversation-length", "invalid", "Conversation memory length needs a valid value. The change was not saved.")]
+    [InlineData("set-recent-conversation-length", "21", "The conversation memory length must be from 0 to 20 utterances.")]
+    public void Refusals_name_the_setting_as_it_appears_in_settings(string intent, string value, string reason)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        var answer = app.PageAsks(900, intent, new JsonObject { ["value"] = value });
+
+        Assert.False((bool)answer["accepted"]!);
+        Assert.Equal(reason, (string?)answer["reason"]);
+    }
+
     [Fact]
     public void A_typing_pause_saves_only_the_latest_number_while_focus_stays_in_the_field()
     {

@@ -315,7 +315,7 @@ function makeEnginesView(postIntent) {
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';
-    note.textContent = 'Applies from the next utterance and empties Recent conversation.';
+    note.textContent = 'Applies from the next utterance and clears conversation memory.';
     box.append(note);
     engineMenu.replaceChildren(box);
   }

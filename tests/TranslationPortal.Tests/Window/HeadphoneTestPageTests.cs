@@ -139,7 +139,9 @@ public sealed class HeadphoneTestPageTests
 
         rig.PageLoaded();
         var page = HeadlessPage.Run(ShowView(rig));
-        Assert.False(page.IsShown("start-headphone-test"));
+        // Unavailable on the empty transcript, it says what it needs.
+        Assert.True(page.IsDisabled("start-headphone-test"));
+        Assert.Contains("Headphones", page.TextOf("start-headphone-test-reason"), StringComparison.Ordinal);
         rig.PageSays("""{"type":"intent","id":1,"name":"start-headphone-test","arguments":{}}""");
         rig.PageFails();
         rig.PageLoaded();

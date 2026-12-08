@@ -48,6 +48,7 @@ public sealed class ChipMenuPageTests
         ], MenuFocusInspection);
 
         Assert.Equal(completed, page.IsDisabled("engine-menu-local"));
+        Assert.Contains("<p class=\"menu-note\">Applies from the next utterance and clears conversation memory.</p>", page.Dom, StringComparison.Ordinal);
         Assert.Contains(completed ? "Downloaded" : "2.0 MB of 4.0 MB", page.TextOf("local-model-status"), StringComparison.Ordinal);
         Assert.Empty(Intents(page));
     }
@@ -82,6 +83,9 @@ public sealed class ChipMenuPageTests
 
         var secondRow = selected ? "profile-menu-item-1" : "profile-menu-item-0";
         Assert.Contains("Second", page.TextOf(secondRow), StringComparison.Ordinal);
+        Assert.Contains(">JA → EN</span>", page.TextOf(secondRow), StringComparison.Ordinal);
+        Assert.DoesNotContain("⇄", page.TextOf(secondRow), StringComparison.Ordinal);
+        Assert.Contains("<p class=\"menu-note\">A new selection applies from the next utterance and clears conversation memory.</p>", page.Dom, StringComparison.Ordinal);
         Assert.Equal(selected, page.IsDisabled(secondRow));
         Assert.Empty(Intents(page));
     }

@@ -16,7 +16,7 @@ internal sealed partial class LocalEngineHost
     internal static readonly StepFailure StepError = new(FailureCause.EngineError, "The local engine could not recognize the utterance.");
     internal static readonly StepFailure TranslationError = new(FailureCause.EngineError, "The local engine could not translate the utterance.");
     internal static readonly StepFailure DoesNotFit = new(
-        FailureCause.EngineError, "The utterance, the profile's context and the recent conversation are too long for the local engine to translate together.");
+        FailureCause.EngineError, "The utterance, the profile's context and conversation memory are too long for the local engine to translate together.");
     internal static readonly StepFailure SynthesisError = new(FailureCause.EngineError, "The local engine could not voice the translation.");
     internal static readonly StepFailure ReplyUnended = new(FailureCause.EngineError, "The local engine's translation did not end.");
     internal static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");

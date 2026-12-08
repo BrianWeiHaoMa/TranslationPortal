@@ -255,7 +255,11 @@ public sealed class SessionCompactFormPageTests
               } else if (step === 'headphones missing') {
                 saysMissing(document.getElementById('session-headphones-name'), document.getElementById('incoming-summary'), step);
               } else if (step === 'microphone missing') {
-                saysMissing(document.getElementById('microphone-name'), document.querySelector('.side-card.out'), step);
+                // The Outgoing box's title names it, in red, in place of Off.
+                const title = document.getElementById('session-outgoing-speak-title');
+                if (!document.querySelector('.side-card.out').contains(title) || !window.standInTextVisible(title)
+                    || !title.textContent.startsWith('Microphone')) throw new Error(step + ': the missing device is not said in its card');
+                if (getComputedStyle(title).color !== getComputedStyle(probe).color) throw new Error(step + ': the missing device is not red');
               } else {
                 const activity = document.getElementById('incoming-summary-activity');
                 // Read as a block: a glyph run is taller than its 1.3 line, so the line's own corners miss it.

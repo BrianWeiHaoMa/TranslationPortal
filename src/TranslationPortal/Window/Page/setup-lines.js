@@ -6,12 +6,8 @@
 function setupLines(view) {
   const cable = view.virtualMicrophone;
   const devicesReady = view.microphone.present && view.headphones.present;
-  const missingDevices = [];
-  for (const [label, device] of [['Microphone', view.microphone], ['Headphones', view.headphones]]) {
-    if (!device.present) {
-      missingDevices.push(label + (device.name ? ': ' + device.name + ' is not connected' : ' not chosen'));
-    }
-  }
+  const missingDevices = ['microphone', 'headphones']
+    .filter(lack => !view[lack].present).map(lack => setupLackWords(view, lack));
   const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
   const fixLanguages = view.engine.ready && languageMismatch;
   const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
@@ -29,6 +25,30 @@ function setupLines(view) {
     { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
       detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone' },
   ];
+}
+
+// One lack in the words Session's setup list says it, for a line or a status box's title (G21). A title leaves the
+// device's name to the line under it.
+function setupLackWords(view, lack, named = true) {
+  switch (lack) {
+    case 'microphone':
+    case 'headphones': {
+      const device = view[lack];
+      const label = lack === 'microphone' ? 'Microphone' : 'Headphones';
+      if (!device.name) return label + ' not chosen';
+      return named ? label + ': ' + device.name + ' is not connected' : label + ' not connected';
+    }
+    case 'virtual-microphone':
+      return 'Virtual microphone missing';
+    case 'profile':
+      return view.profiles.items.length ? 'No profile chosen' : 'No profile yet';
+    case 'engine-language':
+      return 'Profile language not supported';
+    case 'engine-not-ready':
+      return 'Engine not ready';
+    default:
+      return 'Setup incomplete';
+  }
 }
 
 // The chosen call app, when the incoming direction lacks it: not running, or the program that started TranslationPortal

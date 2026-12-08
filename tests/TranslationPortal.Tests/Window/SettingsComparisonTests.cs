@@ -33,6 +33,25 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void The_preview_uses_the_names_shown_in_settings()
+    {
+        var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion) with { RecentConversationLength = 8 };
+        var alternate = Hotkey.FromVirtualKey(0x79, HotkeyModifiers.None);
+        var file = saved with
+        {
+            Hotkeys = saved.Hotkeys.SetItem(HotkeyAction.PassThrough, alternate),
+            OutgoingOriginalVolume = 0.25,
+            MonitorVolume = 0.5,
+            RecentConversationLength = 4,
+        };
+
+        Assert.Equal(
+            ["Translate on/off hotkey: F9 → F10", "Your mic in the call: 0 % → 25 %",
+             "Hear the translation: 0 % → 50 %", "Conversation memory length: 8 → 4"],
+            SettingsComparison.Differences(saved, file, key => key == alternate ? "F10" : "F9"));
+    }
+
+    [Fact]
     public void Profiles_only_reordered_are_still_said_to_differ()
     {
         using var data = new ScratchFolder();
@@ -90,7 +109,7 @@ public sealed class SettingsComparisonTests
 
         var line = Assert.Single(SettingsComparison.Differences(defaults, defaults with { OutgoingOriginalVolume = 0.00004 }, Say));
 
-        Assert.StartsWith("Your own voice: 0.01", line, StringComparison.Ordinal);
+        Assert.StartsWith("Your mic in the call: 0.01", line, StringComparison.Ordinal);
         Assert.Contains("→ 0.004", line, StringComparison.Ordinal);
     }
 
@@ -118,7 +137,7 @@ public sealed class SettingsComparisonTests
             defaults, defaults with { OutgoingOriginalVolume = 0.00004, Microphone = new("mic-2", "Headset Microphone") }, Say);
 
         Assert.Contains("Microphone: Headset Microphone → another device named Headset Microphone", lines);
-        Assert.Contains(lines, line => line.StartsWith("Your own voice: 0 % → 0.004", StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("Your mic in the call: 0 % → 0.004", StringComparison.Ordinal));
     }
 
     [Fact]

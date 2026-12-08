@@ -25,9 +25,26 @@ public sealed class HotkeysPageTests
         Assert.True(app.Settings.SetModeSoundsSilenced(true).IsSaved);
         app.PageLoaded();
 
-        var page = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
+        var page = RunAtCssViewport(800, 580, [.. app.Sent.Select(Deliver), Click(OpenHotkeys), Inspect(true)], """
+            function inspectPage() {
+              const row = document.querySelector('[data-hotkey-row="pass-through"]');
+              const title = row.querySelector('.title').textContent;
+              const hint = row.querySelector('.sub').textContent;
+              if (title !== 'Translate on/off') throw Error('Hotkey title: ' + title);
+              if (hint !== 'Pass-through if Translating. Otherwise starts Translating.') throw Error('Hotkey hint: ' + hint);
+              const assign = document.getElementById('assign-pass-through-hotkey');
+              const stop = document.getElementById('stop-assigning-pass-through-hotkey');
+              const dismiss = row.querySelector('.message-close');
+              if (assign.getAttribute('aria-label') !== 'Assign the Translate on/off hotkey'
+                  || stop.getAttribute('aria-label') !== 'Stop assigning the Translate on/off hotkey'
+                  || dismiss.getAttribute('aria-label') !== 'Dismiss the refusal of the Translate on/off hotkey')
+                throw Error('Assignment controls lack the hotkey name');
+            }
+            """);
 
         Assert.True(page.IsShown("hotkeys-view"));
+        Assert.Equal("Translate on/off", (string?)Latest(app)["rows"]!.AsArray()
+            .Single(row => (string?)row!["hotkey"] == "pass-through")!["label"]);
         Assert.Equal("F8", page.TextOf("push-to-talk-hotkey-words"));
         Assert.Equal("Key 43", page.TextOf("pass-through-hotkey-words"));
         Assert.Equal("Not assigned", page.TextOf("off-hotkey-words"));
@@ -105,7 +122,7 @@ public sealed class HotkeysPageTests
         var page = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
 
         // On the row that was being assigned, "not at the top of the card".
-        Assert.Equal("Key 43 is already the pass-through hotkey. Off stays unassigned.", page.TextOf("off-hotkey-refusal-text"));
+        Assert.Equal("Key 43 is already the Translate on/off hotkey. Off stays unassigned.", page.TextOf("off-hotkey-refusal-text"));
         Assert.False(page.IsHidden("off-hotkey-refusal"));
         Assert.Equal("Not assigned", page.TextOf("off-hotkey-words"));
         Assert.Equal("Key 43", page.TextOf("pass-through-hotkey-words"));
