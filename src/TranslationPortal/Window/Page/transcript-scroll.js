@@ -74,19 +74,36 @@ function makeTranscriptScroll(transcript, shown) {
     settle();
   }
 
-  // Brings a line into view in its scroller and any clipping ancestor: its start at the top when it is taller than the
-  // scroller, otherwise the least movement that shows it whole. Scroll positions snap to whole pixels, which can leave a
-  // fraction of the line outside; that is corrected.
+  // What of the scroller shows a line: below its row's status line where that sticks at the top over the line's columns
+  // (the strip's narrow row; the wide row's status sits beside the texts), all of it otherwise. scroll-padding-top in
+  // transcript.css only sets where a line revealed at the start sits; it is not what the status line covers.
+  function lineView(line, scroller) {
+    const box = line.getBoundingClientRect();
+    let inset = 0;
+    for (const part of line.closest('.entry')?.querySelectorAll('.entry-meta, .transcript-jump') ?? []) {
+      const style = getComputedStyle(part);
+      const rect = part.getBoundingClientRect();
+      if (style.position === 'sticky' && rect.width > 0 && rect.left < box.right && rect.right > box.left) {
+        inset = Math.max(inset, (parseFloat(style.top) || 0) + rect.height);
+      }
+    }
+    return { inset, height: scroller.clientHeight - inset };
+  }
+
+  // Brings a line into view in its scroller and any clipping ancestor, aligned by `block`: 'start' puts its start at the
+  // top of what shows it; 'nearest' moves least to show it whole when it fits there. Scroll positions snap to whole
+  // pixels, which can leave a fraction of the line outside; that is corrected.
   function revealLine(line, scroller, block) {
+    const shows = lineView(line, scroller);
     line.scrollIntoView({ block, container: 'nearest' });
     line.scrollIntoView({ block: 'nearest' });
     const view = scroller.getBoundingClientRect();
     const box = line.getBoundingClientRect();
-    const above = view.top + scroller.clientTop - box.top;
+    const above = view.top + scroller.clientTop + shows.inset - box.top;
     const below = box.bottom - (view.top + scroller.clientTop + scroller.clientHeight);
     if (above > 0) {
       scroller.scrollTop -= Math.ceil(above);
-    } else if (below > 0 && box.height <= scroller.clientHeight) {
+    } else if (below > 0 && box.height <= shows.height) {
       scroller.scrollTop += Math.ceil(below);
     }
   }
@@ -117,7 +134,7 @@ function makeTranscriptScroll(transcript, shown) {
     if (!restart) {
       pinnedRow.scrollTop = keptScroll;
     } else if (voiced) {
-      revealLine(voiced, pinnedRow, voiced.offsetHeight > pinnedRow.clientHeight ? 'start' : 'nearest');
+      revealLine(voiced, pinnedRow, voiced.offsetHeight > lineView(voiced, pinnedRow).height ? 'start' : 'nearest');
     } else {
       pinnedRow.scrollTop = 0;
     }

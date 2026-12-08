@@ -142,6 +142,34 @@ public sealed class TranscriptScrollHoldPageTests
         Assert.True(page.TranslationStartVisibleWhenPosted[page.AcknowledgmentIndex(19, 2)], "An oversized text's start was hidden when acknowledged.");
     }
 
+    // Heights near the strip's: in the dock (a strip of about 150 px under a 22 px status line), 9 lines fit the strip but
+    // not below its status line, and 8 fit below it though not below the strip's 30 px scroll padding; on Session the
+    // status sits beside the texts, so 27 lines that fit the strip of about 650 px fit whole.
+    [Theory]
+    [InlineData(true, 800, 580, 9, "underStatus")]
+    [InlineData(true, 800, 580, 8, "belowStatus")]
+    [InlineData(false, 1280, 800, 27, "belowStatus")]
+    public void A_voiced_text_near_the_strips_height_starts_below_its_status_line_and_shows_whole_when_it_fits_there(bool dock, int width, int height,
+        int lineCount, string band)
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, lineCount).Select(n => $"Line {n}: keep the corridor clear."));
+        var page = RunAtCssViewport(width, height, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            Inspect(new { scrollTo = "top" }),
+            Deliver(WindowMessages.Entry(Arriving(18, 2, LongRecognized, lines))),
+            Inspect(new { held = true, strip = 18, count = 1, band }),
+        ], InspectHold);
+
+        Assert.True(page.TranslationStartVisibleWhenPosted[page.AcknowledgmentIndex(18, 2)], "The voiced text's start was covered when acknowledged.");
+        if (band == "belowStatus")
+        {
+            Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(18, 2)], "A voiced text that fits below the status line was clipped.");
+        }
+    }
+
     [Fact]
     public void The_place_survives_the_dock_hiding_and_showing_again()
     {
@@ -241,7 +269,7 @@ public sealed class TranscriptScrollHoldPageTests
             list.dispatchEvent(new Event('scroll'));
             return;
           }
-          if (list.clientHeight === 0 && !step.oversized && !step.voicedWhole) fail('The list is not shown');
+          if (list.clientHeight === 0 && !step.oversized && !step.voicedWhole && !step.band) fail('The list is not shown');
           if (step.held && list.scrollTop !== window.readerTop) fail('The list moved from ' + window.readerTop + ' to ' + list.scrollTop);
           if (step.following && gap() > 1) fail('The list is ' + gap() + ' px above its bottom');
           if (step.noStrip && !strip.hidden) fail('The strip is shown');
@@ -265,6 +293,21 @@ public sealed class TranscriptScrollHoldPageTests
             const row = strip.querySelector('.transcript-pinned-row');
             if (step.whole && (!window.standInTextVisible(voiced) || row.scrollHeight > row.clientHeight)) fail('The row is not whole');
             if (step.voicedWhole && !window.standInTextVisible(voiced)) fail('The voiced text is not whole');
+            if (step.band) {
+              // The case this step pins, from the strip as laid out: where the status line covers the texts' columns, and the
+              // strip's scroll padding, which is not that.
+              const status = strip.querySelector('.entry-meta').getBoundingClientRect();
+              const voicedBox = voiced.getBoundingClientRect();
+              const covers = status.width > 0 && status.left < voicedBox.right && status.right > voicedBox.left;
+              const statusBand = covers ? status.bottom - row.getBoundingClientRect().top - row.clientTop : 0;
+              const padding = parseFloat(getComputedStyle(row).scrollPaddingTop);
+              const fits = step.band === 'underStatus'
+                ? voiced.offsetHeight <= row.clientHeight && voiced.offsetHeight > row.clientHeight - statusBand
+                : voiced.offsetHeight <= row.clientHeight - statusBand && voiced.offsetHeight > row.clientHeight - padding;
+              if (!fits) fail('The voiced text is ' + voiced.offsetHeight + ' px in a ' + row.clientHeight + ' px strip under a ' + statusBand + ' px status line');
+              if (covers && voicedBox.top < status.bottom - 0.5) fail('The voiced text starts under the status line');
+              if (step.band === 'belowStatus' && !window.standInTextVisible(voiced)) fail('The voiced text is not whole');
+            }
             // Wrapped as wide as in the list, a text that fits the list fits the strip.
             const listed = document.getElementById('entry-' + step.strip + '-translated');
             if (step.sameWidth && Math.abs(voiced.getBoundingClientRect().width - listed.getBoundingClientRect().width) > 0.5) fail('The strip narrows the text');
