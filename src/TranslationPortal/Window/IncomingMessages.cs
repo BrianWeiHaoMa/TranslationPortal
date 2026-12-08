@@ -127,13 +127,13 @@ public static class IncomingMessages
         {
             IncomingLacks.CallAppNotChosen => new Words(
                 "No call app is chosen.",
-                "Choose a running call app in Settings → Incoming."),
+                "Choose a running call app on Audio."),
             IncomingLacks.CallAppNotRunning => new Words(
                 $"{callAppName} is not running.",
-                "Start the call app, or choose another running program in Settings → Incoming."),
+                "Start the call app, or choose another running program on Audio."),
             IncomingLacks.CallAppStartedTranslationPortal => new Words(
                 $"{callAppName} started TranslationPortal and cannot be captured.",
-                "Start TranslationPortal outside that program, or choose another running call app in Settings → Incoming."),
+                "Start TranslationPortal outside that program, or choose another running call app on Audio."),
             IncomingLacks.CallAppCaptureFailed => new Words(
                 $"TranslationPortal could not capture sound from {callAppName}.",
                 "Check that the call app is running and playing sound in shared mode, then turn Incoming on again."),

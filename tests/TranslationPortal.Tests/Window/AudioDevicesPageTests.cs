@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
@@ -188,7 +189,8 @@ public sealed class AudioDevicesPageTests
         match.FailStream();
         rig.Settle();
         var failed = Run([.. initial, Click(OpenDevices), .. rig.Sent.Skip(start).Select(Deliver)]);
-        Assert.Equal("match", failed.SelectedValues[Microphone]);
+        Assert.Equal("", failed.SelectedValues[Microphone]);
+        Assert.Contains(name + " · not working", failed.TextOf(Microphone), StringComparison.Ordinal);
         Assert.Contains("Missing", failed.TextOf("microphone-status"), StringComparison.Ordinal);
         Assert.False((bool)rig.View["microphone"]!["present"]!);
 
@@ -340,6 +342,70 @@ public sealed class AudioDevicesPageTests
         Assert.Equal("The second", back.TextOf("entry-2-translated"));
         Assert.Equal("Voiced", back.TextOf("entry-1-outcome"));
         Assert.Equal("Voiced", back.TextOf("entry-2-outcome"));
+    }
+
+    [Fact]
+    public void A_missing_chosen_microphone_reads_not_connected_in_red_and_counts_the_others_connected()
+    {
+        using var rig = new AppRig();
+        var chosen = rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        chosen.Remove();
+        rig.Settle();
+        rig.PageLoaded();
+        var none = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices),
+            ReadStyle("#microphone-choice", "border-top-color"), ReadStyle("#headphones-choice", "border-top-color")]);
+        Assert.Equal("", none.SelectedValues[Microphone]);
+        Assert.Contains(">" + AppRig.MicrophoneName + " · not connected<", none.TextOf(Microphone), StringComparison.Ordinal);
+        Assert.Matches("<select[^>]*class=\"[^\"]*is-missing", Regex.Match(none.Dom, "<select[^>]*id=\"microphone-choice\"[^>]*>").Value);
+        Assert.NotEqual(none.Styles["#headphones-choice border-top-color"], none.Styles["#microphone-choice border-top-color"]);
+        Assert.Equal("No other microphones are connected. Check the connection.", none.TextOf("microphone-missing-hint"));
+
+        var start = rig.Sent.Count;
+        rig.Edge.AddMicrophone("other-1", "Desk microphone");
+        rig.Settle();
+        var one = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices)]);
+        Assert.Equal("1 other microphone is connected. Choose it, or check the connection.", one.TextOf("microphone-missing-hint"));
+        Assert.Contains(">" + AppRig.MicrophoneName + " · not connected<", one.TextOf(Microphone), StringComparison.Ordinal);
+
+        rig.Edge.AddMicrophone("other-2", "Webcam microphone");
+        rig.Settle();
+        var two = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices)]);
+        Assert.Equal("2 other microphones are connected. Choose one, or check the connection.", two.TextOf("microphone-missing-hint"));
+        Assert.True(rig.Sent.Count > start);
+    }
+
+    [Fact]
+    public void The_disabled_test_sound_says_why_dimmed_and_never_over_a_newer_answer()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.PageLoaded();
+        var unchosen = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices),
+            ReadStyle("#headphone-test", "border-top-style"), ReadStyle("#headphone-test", "opacity")]);
+        Assert.True(unchosen.IsDisabled(TestSound));
+        Assert.Equal("Choose headphones first.", unchosen.TextOf(Feedback));
+        Assert.Equal("solid", unchosen.Styles["#headphone-test border-top-style"]);
+        Assert.Equal("0.5", unchosen.Styles["#headphone-test opacity"]);
+
+        var headphones = rig.MakeHeadphonesPresent();
+        var present = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices)]);
+        Assert.False(present.IsDisabled(TestSound));
+        Assert.Equal("", present.TextOf(Feedback));
+
+        // A refusal answered after the headphones went is newer than the reason, and stays.
+        var gone = rig.View.DeepClone();
+        gone["headphones"]!["present"] = false;
+        var refused = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices), Click(TestSound), Deliver(gone.ToJsonString()),
+            Deliver("""{"type":"answer","id":1,"accepted":false,"reason":"The test sound could not play.","coveredBySetback":false}""")]);
+        Assert.Equal("The test sound could not play.", refused.TextOf(Feedback));
+        Assert.True(refused.IsDisabled(TestSound));
+
+        headphones.Remove();
+        rig.Settle();
+        var missing = Run([.. rig.Sent.Select(Deliver), Click(OpenDevices)]);
+        Assert.True(missing.IsDisabled(TestSound));
+        Assert.Equal("Connect your headphones first.", missing.TextOf(Feedback));
     }
 
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>

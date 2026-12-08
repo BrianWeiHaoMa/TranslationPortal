@@ -50,7 +50,8 @@
   let shownTest = [{ active: false }, null];
   let incomingOn = false;
   let listeningActive = false;
-  const audioDevices = makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard);
+  const audioDevices = makeAudioDevicesView(postIntent);
+  const callAppCard = makeCallAppCard(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
   const profiles = makeProfilesView(postIntent);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
@@ -326,6 +327,7 @@
     outgoingSettings.show(view);
     general.show(view);
     audioDevices.show(view);
+    callAppCard.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
   }
@@ -334,7 +336,7 @@
     if (general.exportAnswered(answer) || general.importAnswered(answer)) {
       return;
     }
-    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || incoming.answer(answer) || general.answer(answer)) {
+    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || general.answer(answer)) {
       if (!answer.accepted && !saveFeedback.hidden) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }

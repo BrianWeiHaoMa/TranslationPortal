@@ -65,14 +65,13 @@ public sealed class DirectionAndVoiceSettingsPageTests
             NoHorizontalOverflow(),
             FullViewWidth("incoming-view"),
             IconRendered("#incoming-view .icon"),
-            Reveal("call-app-choice"), WithinViewport("call-app-choice"),
             Reveal("incoming-voice-volume"), WithinViewport("incoming-voice-volume"),
             Reveal("incoming-pause"), WithinViewport("incoming-pause"),
             Reveal("incoming-maximum"), WithinViewport("incoming-maximum"),
             Reveal("incoming-lag-limit"), WithinViewport("incoming-lag-limit"),
             Reveal("listening"), WithinViewport("listening"),
         ]);
-        Assert.Equal("Running", incoming.TextOf("call-app-status"));
+        Assert.DoesNotContain("id=\"call-app-choice\"", incoming.Dom.Split("id=\"incoming-view\"")[1].Split("id=\"audio-devices-view\"")[0], StringComparison.Ordinal);
         Assert.Contains("call app's own sound always plays unchanged", incoming.TextOf("call-app-unchanged-note"), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("incoming-original-volume", incoming.Dom, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("call-app-volume", incoming.Dom, StringComparison.OrdinalIgnoreCase);

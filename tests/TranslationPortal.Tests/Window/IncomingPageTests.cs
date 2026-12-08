@@ -17,6 +17,7 @@ namespace TranslationPortal.Tests.Window;
 public sealed class IncomingPageTests
 {
     private const string NavIncoming = "nav-incoming";
+    private const string NavAudio = "nav-audio-devices";
     private const string CallAppSelect = "call-app-choice";
     private const string Pause = "incoming-pause";
     private const string Maximum = "incoming-maximum";
@@ -182,7 +183,7 @@ public sealed class IncomingPageTests
     }
 
     [Fact]
-    public void Incoming_chooser_validates_running_programs_keeps_absent_and_parent_choices_and_surfaces_relocation_save_failure()
+    public void Audio_call_app_chooser_validates_running_programs_keeps_absent_and_parent_choices_and_surfaces_relocation_save_failure()
     {
         using var storage = new ScratchFolder();
         using (var app = new AppRig(storage: storage))
@@ -192,12 +193,12 @@ public sealed class IncomingPageTests
             app.Settle();
             app.PageLoaded();
 
-            var choose = Run([.. app.Sent.Select(Deliver), Click(NavIncoming), ChooseOption(CallAppSelect, Discord.Path)]);
+            var choose = Run([.. app.Sent.Select(Deliver), Click(NavAudio), ChooseOption(CallAppSelect, Discord.Path)]);
             Assert.Equal(1, SendIntents(app, choose, firstId: 1));
             Assert.True((bool)Answer(app, 1)["accepted"]!);
             Assert.Equal(Discord, app.Settings.Current.CallApp);
 
-            var chosenPage = Run([.. app.Sent.Select(Deliver), Click(NavIncoming)]);
+            var chosenPage = Run([.. app.Sent.Select(Deliver), Click(NavAudio)]);
             Assert.Equal(Discord.Path, chosenPage.SelectedValues[CallAppSelect]);
             Assert.Equal("Running", chosenPage.TextOf("call-app-status"));
 
@@ -218,7 +219,7 @@ public sealed class IncomingPageTests
             // Exit Discord: chosen call app stays shown and named Not running, including in the header.
             app.Edge.RemoveProcess(discord);
             app.Settle();
-            var absentPage = Run([.. app.Sent.Select(Deliver), Click(NavIncoming)]);
+            var absentPage = Run([.. app.Sent.Select(Deliver), Click(NavAudio)]);
             Assert.Contains("Discord", absentPage.TextOf(CallAppSelect), StringComparison.Ordinal);
             Assert.Contains("Not running", absentPage.TextOf("call-app-status"), StringComparison.Ordinal);
             Assert.Contains("Discord · not running", absentPage.TextOf("incoming-summary-call-app"), StringComparison.Ordinal);
@@ -229,14 +230,14 @@ public sealed class IncomingPageTests
         using (var restarted = new AppRig(storage: storage))
         {
             restarted.PageLoaded();
-            var page = Run([.. restarted.Sent.Select(Deliver), Click(NavIncoming)]);
+            var page = Run([.. restarted.Sent.Select(Deliver), Click(NavAudio)]);
             Assert.Contains("Discord", page.TextOf(CallAppSelect), StringComparison.Ordinal);
             Assert.Contains("Not running", page.TextOf("call-app-status"), StringComparison.Ordinal);
 
             // A running program at the same path with different product metadata stays independently selectable (P2).
             restarted.Edge.AddProcess(105, 0, 205, Discord.Path, "Discord Canary", "Discord Inc.", format: Mono16k);
             restarted.Settle();
-            var updatedPage = Run([.. restarted.Sent.Select(Deliver), Click(NavIncoming), ChooseOption(CallAppSelect, Discord.Path)]);
+            var updatedPage = Run([.. restarted.Sent.Select(Deliver), Click(NavAudio), ChooseOption(CallAppSelect, Discord.Path)]);
             Assert.Equal(1, SendIntents(restarted, updatedPage, firstId: 1));
             Assert.True((bool)Answer(restarted, 1)["accepted"]!);
             Assert.Equal("Discord Canary", restarted.Settings.Current.CallApp?.ProductName);
@@ -252,7 +253,7 @@ public sealed class IncomingPageTests
             parentApp.Settle();
             parentApp.PageLoaded();
 
-            var page = Run([.. parentApp.Sent.Select(Deliver), Click(NavIncoming)]);
+            var page = Run([.. parentApp.Sent.Select(Deliver), Click(NavAudio)]);
             Assert.Contains("Launcher", page.TextOf(CallAppSelect), StringComparison.Ordinal);
             Assert.Contains("Started TranslationPortal", page.TextOf("call-app-status"), StringComparison.Ordinal);
             Assert.Contains("outside", page.TextOf("call-app-status"), StringComparison.OrdinalIgnoreCase);
@@ -351,7 +352,7 @@ public sealed class IncomingPageTests
             Assert.Equal(0.65, app.Settings.Current.IncomingVoiceVolume);
 
             // Minimum window size fit check.
-            string[] ids = [CallAppSelect, Pause, Maximum, Voice, LagLimit];
+            string[] ids = [Pause, Maximum, Voice, LagLimit];
             var compact = RunAtSize(800, 560, [.. app.Sent.Select(Deliver), Click(NavIncoming),
                 .. ids.SelectMany(id => new[] { Reveal(id), WithinViewport(id) })]);
             Assert.Equal("0.25", compact.FieldValues[Pause]);

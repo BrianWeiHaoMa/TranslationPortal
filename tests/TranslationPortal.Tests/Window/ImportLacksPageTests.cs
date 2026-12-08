@@ -63,10 +63,14 @@ public sealed partial class ImportLacksPageTests : IDisposable
         Assert.Contains("Headphones: " + LongHeadphones + " is not connected", says, StringComparison.Ordinal);
         Assert.Contains("Discord is not running", says, StringComparison.Ordinal);
         Assert.True(shown.IsHidden("file-feedback"));
-        foreach (var (line, view) in new[] { ("devices", "audio-devices-view"), ("engine", "engines-view"), ("call-app", "incoming-view") })
+        foreach (var (line, view) in new[] { ("devices", "audio-devices-view"), ("engine", "engines-view"), ("call-app", "audio-devices-view") })
         {
             Assert.False(Run([.. confirmed, Click("import-lack-" + line)]).IsHidden(view));
         }
+
+        // The call app's line lands on Audio's call-app card itself, even in the smallest window where it starts below.
+        var landed = RunAtCssViewport(800, 580, [.. confirmed, Click("import-lack-call-app"), WithinViewport("call-app-choice")]);
+        Assert.False(landed.IsHidden("audio-devices-view"));
 
         // Each line follows the views: storing Gemini's key makes the engine ready and takes only its line away.
         var beforeKey = app.Sent.Count;

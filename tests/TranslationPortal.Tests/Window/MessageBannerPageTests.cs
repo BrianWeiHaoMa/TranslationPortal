@@ -62,7 +62,7 @@ public sealed class MessageBannerPageTests
     [InlineData(false, "No microphone", "nav-audio-devices", "Audio")]
     [InlineData(false, "No profile", "nav-profiles", "Profiles")]
     [InlineData(false, "local engine is not ready", "nav-engines", "Engines")]
-    [InlineData(true, "No call app", "nav-incoming", "Incoming")]
+    [InlineData(true, "No call app", "nav-audio-devices", "Audio")]
     public void Each_missing_item_opens_the_view_where_it_can_be_fixed(bool incoming, string item, string nav, string label)
     {
         using var app = new AppRig();

@@ -59,7 +59,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 FitsWithoutClipping(".device-card"),
                 FitsWithoutClipping(".device-card .card-head"),
                 FitsWithoutClipping("#chooser-microphone-reading"),
-                FitsWithoutClipping("#virtual-microphone-card .name-box"),
+                FitsWithoutClipping("#virtual-microphone-card .steps-list"),
                 Reveal("microphone-choice"),
                 Reveal("headphones-choice"),
                 Reveal("headphone-test"),

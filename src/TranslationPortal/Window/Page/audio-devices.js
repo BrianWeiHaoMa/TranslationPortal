@@ -1,32 +1,35 @@
 'use strict';
 
-function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
+// Audio's "On this PC" column: the microphone and headphones pickers and the test sound (G21, G31, G33). The call app's
+// card is audio-call-app.js.
+function makeAudioDevicesView(postIntent) {
   const test = document.getElementById('headphone-test');
   const testFeedback = makeActionFeedback('headphone-test-feedback');
-  const railMicrophone = document.getElementById('virtual-microphone-rail');
-  const railState = document.getElementById('rail-microphone-state');
-  const vmState = document.getElementById('audio-virtual-mic-state');
-  const vmPresentBox = document.getElementById('audio-virtual-mic-present-box');
-  const vmName = document.getElementById('audio-virtual-mic-name');
-  const vmStepName = document.getElementById('audio-virtual-mic-step-name');
-  const vmCopy = document.getElementById('copy-virtual-mic-name');
-  const copyFeedback = makeActionFeedback('copy-virtual-mic-feedback');
-  const vmMissingBox = document.getElementById('audio-virtual-mic-missing-box');
-  const vmMissingSays = document.getElementById('audio-virtual-mic-missing-says');
-  const vmRemedy = document.getElementById('audio-virtual-mic-remedy');
-  const vmSteps = document.getElementById('audio-virtual-mic-steps');
-  const vmStepsDivider = document.getElementById('audio-virtual-mic-steps-divider');
-  const microphone = chooser('microphone', 'Choose a microphone', 'No microphones found');
-  const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found');
+  const microphone = chooser('microphone', 'Choose a microphone', 'No microphones found', ['microphone', 'microphones']);
+  const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found', ['playback device', 'playback devices']);
   let pending = null;
-  let headphonesPresent = false;
-  let currentVirtualMicName = '';
+  let headphonesUnready = '';
+  // Why the test button is disabled is said beside it whenever that reason changes, and taken away only while it is
+  // still what the slot shows: a newer answer there stays.
+  let saidReason = '';
+  let showingReason = false;
 
   function disableWhilePending() {
     microphone.disable(Boolean(pending));
     headphones.disable(Boolean(pending));
     // The test sound is offered only while the chosen headphones are present (G33).
-    test.disabled = Boolean(pending) || !headphonesPresent;
+    test.disabled = Boolean(pending) || Boolean(headphonesUnready);
+    if (pending || headphonesUnready === saidReason) {
+      return;
+    }
+    saidReason = headphonesUnready;
+    if (saidReason) {
+      testFeedback.noted(saidReason);
+      showingReason = true;
+    } else if (showingReason) {
+      testFeedback.clear();
+      showingReason = false;
+    }
   }
 
   // A device choice shows as waiting only through its disabled list: its confirmation is a toast and a refusal stays
@@ -39,7 +42,7 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
     disableWhilePending();
   }
 
-  function chooser(kind, emptyLabel, noOptionsLabel) {
+  function chooser(kind, emptyLabel, noOptionsLabel, [one, many]) {
     const select = document.getElementById(kind + '-choice');
     const status = document.getElementById(kind + '-status');
     const missingHint = document.getElementById(kind + '-missing-hint');
@@ -58,10 +61,13 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
 
     return {
       show(device) {
-        selected = device.endpointId || '';
         hasOptions = device.options.length > 0;
         const missing = device.name !== null && !device.present;
-        const placeholder = device.name !== null && !selected ? device.name : hasOptions ? emptyLabel : noOptionsLabel;
+        // A missing choice is shown as itself, never as a device that is connected (G21, G31). One Windows still lists
+        // but whose stream failed is not working rather than not connected.
+        selected = missing ? '' : device.endpointId || '';
+        const placeholder = missing ? device.name + (device.endpointId ? ' · not working' : ' · not connected')
+          : device.name !== null && !selected ? device.name : hasOptions ? emptyLabel : noOptionsLabel;
         const listing = JSON.stringify([placeholder, device.options]);
         if (listing !== renderedOptions) {
           const empty = new Option(placeholder, '');
@@ -70,9 +76,16 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
           renderedOptions = listing;
         }
         select.value = selected;
+        select.classList.toggle('is-missing', missing);
         status.textContent = missing ? 'Missing' : device.present ? 'Connected' : '';
         status.className = 'state' + (missing ? ' bad is-missing' : device.present ? ' ok' : '');
         missingHint.hidden = !missing;
+        if (missing) {
+          const others = device.options.filter((option) => option.id !== device.endpointId).length;
+          missingHint.textContent = (others === 0 ? 'No other ' + many + ' are connected'
+            : others === 1 ? '1 other ' + one + ' is connected' : others + ' other ' + many + ' are connected')
+            + (others === 0 ? '. Check the connection.' : '. Choose ' + (others === 1 ? 'it' : 'one') + ', or check the connection.');
+        }
       },
       disable(waiting) {
         select.disabled = waiting || !hasOptions;
@@ -94,53 +107,19 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
     });
   }
 
-  function showVirtualMicrophone(vm) {
-    const present = Boolean(vm && vm.present);
-    const displayName = (vm && (vm.name || vm.says)) || '';
-    currentVirtualMicName = present ? displayName : '';
-    const state = present ? 'Installed' : vm?.cableListed ? 'Not working' : 'Missing';
-    railState.textContent = state;
-    railMicrophone.dataset.state = state;
-    vmState.textContent = state;
-    vmState.className = 'state ' + (present ? 'ok' : 'bad');
-    vmPresentBox.hidden = !present;
-    vmMissingBox.hidden = present;
-    vmSteps.hidden = !present;
-    vmStepsDivider.hidden = !present;
-    if (present) {
-      vmName.textContent = displayName;
-      vmStepName.textContent = displayName;
-      vmCopy.disabled = !currentVirtualMicName;
-    } else if (vm) {
-      vmMissingSays.textContent = vm.says || '';
-      fillRemedy(vmRemedy, vm);
-      copyFeedback.clear();
-    }
-  }
-
   test.addEventListener('click', () => {
     testFeedback.clear();
+    showingReason = false;
     ask('play-headphone-test', {}, true);
-  });
-  vmCopy.addEventListener('click', () => {
-    if (!currentVirtualMicName) {
-      return;
-    }
-    copyToClipboard(currentVirtualMicName, 'Name copied.', (words, failed, reason) => {
-      if (failed) {
-        copyFeedback.failed(words + ' ' + reason);
-      } else {
-        copyFeedback.succeeded(words);
-      }
-    });
   });
 
   return {
     show(view) {
       microphone.show(view.microphone);
       headphones.show(view.headphones);
-      headphonesPresent = Boolean(view.headphones.present);
-      showVirtualMicrophone(view.virtualMicrophone);
+      headphonesUnready = view.headphones.present ? ''
+        : view.headphones.name === null ? 'Choose headphones first.'
+          : view.headphones.endpointId ? 'Your headphones are listed but not working.' : 'Connect your headphones first.';
       disableWhilePending();
     },
     answer(answer) {
@@ -151,6 +130,10 @@ function makeAudioDevicesView(postIntent, fillRemedy, copyToClipboard) {
         testFeedback.succeeded('Test sound started.');
       } else if (pending.playingTest) {
         testFeedback.failed(answer.reason);
+      }
+      if (pending.playingTest) {
+        showingReason = false;
+        saidReason = headphonesUnready;
       }
       pending = null;
       disableWhilePending();

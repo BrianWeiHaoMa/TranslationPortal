@@ -16,14 +16,19 @@ function fillRemedy(target, words) {
 }
 
 function fixingView(lack) {
-  if (lack?.startsWith('call-app-')) {
-    return ['incoming-view', 'Settings → Incoming'];
-  }
   switch (lack) {
+    // The call app is chosen on Audio, beside the devices and the virtual microphone it is set up with.
+    case 'call-app-not-chosen':
+    case 'call-app-not-running':
+    case 'call-app-started-translation-portal':
+      return ['audio-devices-view', 'Audio', 'call-app-title'];
     case 'microphone':
     case 'virtual-microphone':
     case 'headphones':
       return ['audio-devices-view', 'Audio'];
+    // Capture is retried by switching Incoming or Listening again; Listening's switch is on Settings → Incoming.
+    case 'call-app-capture-failed':
+      return ['incoming-view', 'Settings → Incoming'];
     case 'profile':
     case 'engine-language':
       return ['profiles-view', 'Profiles'];
@@ -34,8 +39,16 @@ function fixingView(lack) {
   }
 }
 
-function openMessageView(view) {
+// A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the
+// lack and not on what is above it.
+function openMessageView(view, targetId) {
   window.tpShell.openView(view);
+  const target = targetId ? document.getElementById(targetId) : null;
+  if (target) {
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'start' });
+    return;
+  }
   document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
 }
 
@@ -57,10 +70,10 @@ function setbackItem(item, missing) {
   }
   const destination = missing ? fixingView(item.lack) : null;
   if (destination) {
-    const [view, label] = destination;
+    const [view, label, targetId] = destination;
     const fix = messageButton('Open ' + label);
     fix.setAttribute('aria-label', 'Open ' + label + ' · ' + says.textContent);
-    fix.addEventListener('click', () => openMessageView(view));
+    fix.addEventListener('click', () => openMessageView(view, targetId));
     row.append(' ', fix);
   }
   return row;

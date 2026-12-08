@@ -71,6 +71,42 @@ public sealed class NavigationRailPageTests
     [Theory]
     [InlineData(800, 580, ThemeChoice.Light)]
     [InlineData(800, 580, ThemeChoice.Dark)]
+    [InlineData(1280, 800, ThemeChoice.Light)]
+    [InlineData(1280, 800, ThemeChoice.Dark)]
+    public void The_virtual_microphone_foot_is_a_quiet_line_once_installed_and_a_tile_while_it_needs_action(int width, int height, ThemeChoice theme)
+    {
+        const string Transparent = "rgba(0, 0, 0, 0)";
+        PageStep[] Read() => [
+            ReadStyle(".rail-foot", "border-top-color"), ReadStyle(".rail-foot", "background-color"),
+            ReadStyle(".rail-microphone-icon", "display"), ReadStyle(".rail-foot > span:last-child", "position"),
+        ];
+        using (var installed = new AppRig())
+        {
+            Assert.True(installed.Settings.ChooseTheme(theme).IsSaved);
+            installed.PageLoaded();
+            var page = RunAtCssViewport(width, height, [.. installed.Sent.Select(Deliver), .. Read(), Click("virtual-microphone-rail")]);
+            Assert.Equal(Transparent, page.Styles[".rail-foot border-top-color"]);
+            Assert.Equal(Transparent, page.Styles[".rail-foot background-color"]);
+            Assert.Equal("flex", page.Styles[".rail-microphone-icon display"]);
+            // Below 1080 px the words leave the rail for a label beside the icon; above it they stay in the line.
+            Assert.Equal(width < 1080 ? "fixed" : "static", page.Styles[".rail-foot > span:last-child position"]);
+            Assert.Equal("Installed", page.TextOf("rail-microphone-state"));
+            Assert.Matches("<button[^>]*id=\"virtual-microphone-rail\"[^>]*aria-controls=\"audio-devices-view\"", page.Dom);
+            Assert.False(page.IsHidden("audio-devices-view"));
+        }
+
+        using var missing = new AppRig(withCable: false);
+        Assert.True(missing.Settings.ChooseTheme(theme).IsSaved);
+        missing.PageLoaded();
+        var tile = RunAtCssViewport(width, height, [.. missing.Sent.Select(Deliver), .. Read()]);
+        Assert.Equal("Missing", tile.TextOf("rail-microphone-state"));
+        Assert.NotEqual(Transparent, tile.Styles[".rail-foot border-top-color"]);
+        Assert.NotEqual(Transparent, tile.Styles[".rail-foot background-color"]);
+    }
+
+    [Theory]
+    [InlineData(800, 580, ThemeChoice.Light)]
+    [InlineData(800, 580, ThemeChoice.Dark)]
     [InlineData(1080, 580, ThemeChoice.Dark)]
     [InlineData(1081, 580, ThemeChoice.Light)]
     [InlineData(1082, 580, ThemeChoice.Dark)]
@@ -161,7 +197,7 @@ public sealed class NavigationRailPageTests
         const rail = () => document.querySelector('nav.rail');
         const nav = () => [...rail().querySelectorAll('.nav-item')];
         const tile = () => rail().querySelector('.rail-foot');
-        const heading = (words) => [...document.querySelectorAll('main h1, main h2')]
+        const heading = (words) => [...document.querySelectorAll('main h1, main h2, main h3')]
           .find(element => visible(element) && normalize(element.innerText) === words);
 
         function check(condition, message) {
@@ -352,11 +388,16 @@ public sealed class NavigationRailPageTests
 
           pausedHit?.click();
           check(!visible(menu), 'Listening paused opened the Engine menu');
-          check(heading('Listening') && nav().some(button => name(button) === 'Settings' &&
-              button.getAttribute('aria-current') === 'page'), 'Listening paused did not open Settings → Incoming');
-          const reason = [...document.querySelectorAll('main [role="status"]')].find(element =>
-            visible(element) && normalize(element.innerText).includes(cause));
-          check(reason, 'Incoming settings no longer names the listening prerequisite after dismissal');
+          // The missing call app is chosen on Audio, so that is where the summary leads.
+          check(heading('Audio') && nav().some(button => name(button) === 'Audio' &&
+              button.getAttribute('aria-current') === 'page'), 'Listening paused did not open Audio');
+          const chooser = document.getElementById('call-app-choice');
+          const status = document.getElementById('call-app-status');
+          const expected = cause === 'No call app is chosen.' ? 'No call app chosen.'
+            : 'Not running · start ' + cause.replace(/ is not running\.?$/, '');
+          check(visible(chooser) && visible(status) && normalize(status.innerText).includes(expected),
+            'Audio does not show the call app chooser and what it lacks after dismissal');
+          check(/Open Audio\.$/.test(paused?.getAttribute('aria-label') ?? ''), 'Listening paused does not say it opens Audio');
         }
 
         function inspectPage({ Action: action, Expected: expected }) {

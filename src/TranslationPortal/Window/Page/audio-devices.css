@@ -36,18 +36,45 @@
   max-width: 100%;
   height: 6px;
 }
-.device-card .name-box {
-  flex-wrap: wrap;
-  font-size: var(--type-base);
-  gap: 10px;
-}
-.device-card .vm-name {
-  flex: 1 1 200px;
-  min-width: 0;
+.call-app-status {
+  color: var(--text-2);
+  font-size: var(--type-md);
   overflow-wrap: anywhere;
+}
+.call-app-status:empty {
+  display: none;
 }
 .device-card .is-missing {
   color: var(--red);
+}
+/* A chosen device that is gone reads as missing in its own picker (G21). */
+.device-card select.select.is-missing {
+  border-color: var(--red);
+  font-weight: 600;
+}
+.device-card select.select.is-missing option:enabled {
+  color: var(--text);
+  font-weight: 400;
+}
+.audio-column {
+  min-width: 0;
+}
+.column-label {
+  margin: 0 0 -4px 2px;
+  color: var(--text-2);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.call-app-subhead h3 {
+  margin: 0;
+  min-width: 0;
+  font-size: var(--type-md);
+  font-weight: 600;
+}
+.call-app-subhead .icon {
+  --icon-size: var(--icon-md);
 }
 /* The chooser's level row keeps its place before the first level, so the reading's arrival moves no card. */
 .device-card .microphone-level.no-reading {
@@ -87,9 +114,26 @@
   padding: 0;
   list-style: none;
 }
+/* The virtual microphone's name is the exact words to pick in the call app: one token that wraps inside itself. */
 .device-card .steps-list b {
+  display: inline-block;
+  max-width: 100%;
+  padding: 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
   color: var(--text);
   overflow-wrap: anywhere;
+}
+.device-card .steps-list li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.device-card .steps-list .action-row {
+  margin-top: 6px;
+}
+.device-card .steps-list .example:empty,
+.device-card .steps-list .example[hidden] {
+  display: none;
 }
 @container view-content (max-width: 720px) {
   .audio-columns {

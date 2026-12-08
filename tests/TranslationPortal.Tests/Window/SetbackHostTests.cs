@@ -78,7 +78,7 @@ public sealed class SetbackHostTests
         app.Tap(KeyboardKey.F7);
         var first = Setback(app, "incoming");
         var callApp = Item(first, "call-app-not-chosen", missing: true);
-        Assert.Equal("Choose a running call app in Settings → Incoming.", (string?)callApp["remedy"]);
+        Assert.Equal("Choose a running call app on Audio.", (string?)callApp["remedy"]);
         Item(app.View["incoming"]!["listeningBlocked"]!, "call-app-not-chosen", missing: true);
 
         app.Tap(KeyboardKey.F7);

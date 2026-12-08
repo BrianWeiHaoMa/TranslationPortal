@@ -38,6 +38,14 @@
   font-size: var(--type-sm);
 }
 .rail-foot strong { display: block; color: var(--text); }
+/* Once installed, the virtual microphone needs nothing: a quiet status line. The tile stays while it needs action. */
+.rail .rail-foot[data-state="Installed"] { background: transparent; border-color: transparent; color: var(--text-3); }
+.rail .rail-foot[data-state="Installed"]:hover { background: var(--surface-2); color: var(--text-2); }
+.rail-foot[data-state="Installed"] strong { display: inline; color: var(--text-2); font-weight: 500; }
+@media (width >= 1080px) {
+  .rail .rail-foot[data-state="Installed"] { gap: 8px; padding-inline: 6px; font-size: var(--type-xs); white-space: nowrap; }
+}
+.rail-foot[data-state="Installed"] strong::before { content: "· "; }
 .rail-microphone-icon { position: relative; display: flex; }
 .rail-microphone-icon::after {
   content: "";

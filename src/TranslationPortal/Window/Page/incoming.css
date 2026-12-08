@@ -1,26 +1,6 @@
 .incoming-card {
   min-width: 0;
 }
-.incoming-card select.select {
-  width: 100%;
-  min-width: 0;
-  text-overflow: ellipsis;
-}
-.incoming-card select.select:disabled {
-  opacity: .65;
-  cursor: default;
-}
-.incoming-status {
-  color: var(--text-2);
-  font-size: var(--type-md);
-  overflow-wrap: anywhere;
-}
-.incoming-status:empty {
-  display: none;
-}
-.incoming-status.is-missing {
-  color: var(--red);
-}
 .unchanged-box {
   display: flex;
   align-items: flex-start;
