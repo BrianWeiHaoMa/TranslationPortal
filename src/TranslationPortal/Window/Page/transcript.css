@@ -23,6 +23,9 @@
 @media (width >= 800px) and (height >= 580px) {
   #session-cancel-slot #cancel { min-block-size: 32px; }
 }
+.pane-head .test-switch { gap: 6px; }
+.pane-head .test-switch .switch-track { --switch-width: 26px; --switch-height: 14px; }
+.pane-head .test-switch-short { display: none; }
 .pane-head .btn-ghost:disabled { border-color: transparent; border-style: solid; opacity: .5; }
 
 .headphone-test-status { flex: 0 0 auto; margin: 0; padding: 8px 18px; border-bottom: 1px solid var(--border); background: var(--teal-soft); color: var(--text); font-size: var(--type-md); font-weight: 500; }
@@ -293,7 +296,8 @@
     overflow-y: auto;
     scrollbar-gutter: stable;
   }
-  .transcript-pane :is(.transcript, .transcript-empty) { flex-basis: min(2lh, 28%); flex-shrink: 0; }
+  /* At least one whole line of the transcript, since the headphone test's prompt stays up beside it while the test is on. */
+  .transcript-pane :is(.transcript, .transcript-empty) { flex-basis: min(2lh, max(calc(1lh + 4px), 28%)); flex-shrink: 0; }
 }
 @media (max-height: 400px) {
   /* Notices may shorten the pane without changing whether the side cards are beside it. */
@@ -309,7 +313,10 @@
 /* Size entries and the header to the reading pane, which also depends on the rail and side cards. */
 @container transcript-pane (width < 35rem) {
   .pane-head .muted { display: none; }
-  .pane-head #start-headphone-test { padding-inline: 6px; }
+  .pane-head .test-switch { padding-inline: 6px; }
+  /* A narrow pane keeps its head on one row: the switch's name stays whole for assistive technology. */
+  .pane-head .test-switch-long { display: none; }
+  .pane-head .test-switch-short { display: inline; }
 }
 /* Too narrow for the direction (with a test's mark) beside the widest outcome line: the line takes its own row. */
 @container transcript-pane (width < 23rem) {

@@ -121,8 +121,10 @@ public sealed class HeadphoneTestPageTests
         Assert.Equal("こんにちは", finished.TextOf("entry-1-recognized"));
         Assert.Equal("Hello", finished.TextOf("entry-1-translated"));
         Assert.True(finished.IsShown("entry-1-delay"));
-        Assert.True(finished.IsShown("start-headphone-test"));
-        Assert.True(finished.IsDisabled("cancel"));
+        // The test stays on after its utterance (G29): the head's switch can turn it off, and Cancel stays available.
+        Assert.True(finished.IsShown("headphone-test-switch"));
+        Assert.False(finished.IsShown("start-headphone-test"));
+        Assert.False(finished.IsDisabled("cancel"));
     }
 
     [Theory]
@@ -162,7 +164,7 @@ public sealed class HeadphoneTestPageTests
     }
 
     [Fact]
-    public void The_sessions_cancel_button_ends_a_test_that_has_not_yet_captured()
+    public void The_sessions_cancel_button_leaves_a_test_that_has_not_yet_captured_on()
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
@@ -174,15 +176,17 @@ public sealed class HeadphoneTestPageTests
         var posted = JsonNode.Parse(IntentPost(cancel, "cancel"))!.AsObject();
         posted["id"] = 2;
         rig.PageSays(posted.ToJsonString());
-        rig.Hold();
         Assert.Empty(rig.EntriesSent);
-        var ended = HeadlessPage.Run(ShowView(rig));
-        Assert.True(ended.IsDisabled("cancel"));
-        Assert.True(ended.IsShown("start-headphone-test"));
+        // With nothing to stop or discard, a cancel changes nothing, and the test stays on (G12, G29).
+        var stillOn = HeadlessPage.Run(ShowView(rig));
+        Assert.False(stillOn.IsDisabled("cancel"));
+        Assert.True(stillOn.IsShown("headphone-test-status"));
+        rig.Hold();
+        Assert.True((bool)rig.Entry(1)["isTest"]!);
     }
 
     [Fact]
-    public async Task The_sessions_cancel_button_ends_a_test_while_preparation_is_pending()
+    public async Task The_transcript_switch_ends_a_test_while_preparation_is_pending()
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
@@ -193,12 +197,15 @@ public sealed class HeadphoneTestPageTests
         rig.PageSays(IntentPost(start, "start-headphone-test"));
         var abandoned = await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
 
-        var page = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("cancel"));
+        // Until prepared the test is not on, so a cancel leaves its preparation alone (G12); the switch turns it off (G29).
+        Assert.True((bool)rig.PageAsks(2, "cancel")["accepted"]!);
+        Assert.False(abandoned.IsCancellationRequested);
+        var page = HeadlessPage.Run(ShowView(rig), HeadlessPage.Click("headphone-test-switch"));
         Assert.False(page.IsDisabled("cancel"));
         Assert.False(page.IsShown("start-headphone-test"));
         Assert.DoesNotContain("Hold your push-to-talk", page.TextOf("headphone-test-status"), StringComparison.OrdinalIgnoreCase);
-        var posted = JsonNode.Parse(IntentPost(page, "cancel"))!.AsObject();
-        posted["id"] = 2;
+        var posted = JsonNode.Parse(IntentPost(page, "stop-headphone-test"))!.AsObject();
+        posted["id"] = 3;
         rig.PageSays(posted.ToJsonString());
         Assert.True(abandoned.IsCancellationRequested);
         preparation.Finish();

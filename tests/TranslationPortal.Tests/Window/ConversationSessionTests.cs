@@ -63,7 +63,8 @@ public sealed class ConversationSessionTests
         ChangeMode(app, "off", 10);
         Assert.Equal("off", app.Mode);
 
-        Assert.Equal(1, SendIntents(app, Render(app, actions: [Click("start-headphone-test")]), 11));
+        // With entries on the transcript, the head's switch turns the test on (G29).
+        Assert.Equal(1, SendIntents(app, Render(app, actions: [Click("headphone-test-switch")]), 11));
         AssertRequest(Translate(app, SecondTurn), SecondTurn, First);
         Synthesize(app, SecondTurn, Clip(TimeSpan.FromMilliseconds(200), -0.25f));
         AcknowledgeFromPage(app, 2, SecondTurn);

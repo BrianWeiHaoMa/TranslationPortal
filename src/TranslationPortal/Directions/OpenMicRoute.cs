@@ -22,7 +22,7 @@ public sealed partial class DirectionsPart
     private OutgoingSettingsView OutgoingSettingsForView(SettingsDocument saved)
     {
         var effectiveStyle = saved.OutgoingCaptureStyle;
-        if (mode == OutgoingMode.Translating || headphoneTestArmed)
+        if (mode == OutgoingMode.Translating || HeadphoneTestActive)
         {
             effectiveStyle = OpenMicEffective ? OutgoingCaptureStyle.OpenMic : OutgoingCaptureStyle.PushToTalk;
         }
@@ -77,7 +77,7 @@ public sealed partial class DirectionsPart
     {
         ResetSpeechDetection();
         holdAllowedFrom = at;
-        if ((mode == OutgoingMode.Translating || headphoneTestArmed)
+        if ((mode == OutgoingMode.Translating || HeadphoneTestActive)
             && OpenMicSelected && outgoing.Held is null && !waitingForCancelledHoldRelease)
         {
             StartOpenMic(at);
@@ -103,7 +103,7 @@ public sealed partial class DirectionsPart
 
     private void ApplyCaptureStyleAfterRelease(Instant at)
     {
-        if (OpenMicSelected)
+        if (OpenMicSelected && (mode == OutgoingMode.Translating || HeadphoneTestActive))
         {
             StartOpenMic(at);
         }
@@ -189,23 +189,11 @@ public sealed partial class DirectionsPart
                 return false;
             }
 
-            detectedSpeech = outgoing.BeginDetected(started.At, stamp, isTest: headphoneTestArmed);
-            if (detectedSpeech.IsTest)
-            {
-                ConsumeHeadphoneTest();
-            }
+            detectedSpeech = outgoing.BeginDetected(started.At, stamp, isTest: HeadphoneTestActive);
         }
         else if (boundary is SpeechEnded ended && detectedSpeech is { } active)
         {
             detectedSpeech = null;
-            if (active.IsTest)
-            {
-                // Stop at the first end, including a maximum with continuation in this delivery.
-                ResetSpeechDetection();
-                outgoing.CompleteDetection(active, ended);
-                return false;
-            }
-
             outgoing.CompleteDetection(active, ended);
             if (ended.At >= switchToHoldAfter)
             {
@@ -221,12 +209,7 @@ public sealed partial class DirectionsPart
     {
         var active = detectedSpeech;
         detectedSpeech = null;
-        if (mode == OutgoingMode.Off)
-        {
-            ConsumeHeadphoneTest();
-            ResetSpeechDetection();
-        }
-        else if (switchToHoldAfter is not null)
+        if (switchToHoldAfter is not null)
         {
             SwitchToHold(Latest(clock.Now, capturedThrough));
         }
@@ -252,12 +235,6 @@ public sealed partial class DirectionsPart
         // After a loss, Reconsider turns the route off and marks its open entry not voiced.
         if (reportedMicrophoneStream is not null)
         {
-            if (detectedSpeech is { IsTest: true })
-            {
-                FailOpenMic("The microphone changed during capture.");
-                return;
-            }
-
             if (detectedSpeech is { } active)
             {
                 outgoing.FailDetection(active, "The microphone changed during capture.");

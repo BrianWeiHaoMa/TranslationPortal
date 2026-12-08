@@ -43,6 +43,10 @@ public sealed class HeadphoneTestAcceptanceTests
         microphone.Feed(held);
         rig.Advance(Second + 2 * phrase);
         Assert.Empty(rig.Steps.Given<RecognizeGiven>());
+        // The press before the test started, in Off with no test on, was answered by the Off sound (G30), long finished.
+        var pressCue = Signals.NonSilent(headphones.HandedToEveryStream);
+        Assert.NotEmpty(pressCue);
+        var afterCue = headphones.Handed.Length;
         rig.Keyboard.Up(KeyboardKey.F8);
         rig.Settle();
         microphone.Sound = _ => 0.75f;
@@ -61,12 +65,10 @@ public sealed class HeadphoneTestAcceptanceTests
         Assert.Equal(Language.English, synthesis.Language);
         Assert.Equal(rig.Local.Voices(Language.English)[1], synthesis.Voice);
         Assert.False((bool)StartTest(rig, id: 2)["accepted"]!);
-        rig.Hold();
-        Assert.Single(rig.Steps.Given<RecognizeGiven>());
 
         rig.Acknowledge(1, earlierRevision);
         rig.Advance(Second);
-        Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
+        Assert.Equal(pressCue, Signals.NonSilent(headphones.HandedToEveryStream));
         Assert.Null(rig.Entry(1)["delayMilliseconds"]);
         Assert.True((bool)rig.Entry(1)["isTest"]!);
         Assert.Equal("outgoing", (string?)rig.Entry(1)["direction"]);
@@ -75,15 +77,16 @@ public sealed class HeadphoneTestAcceptanceTests
 
         rig.Acknowledge(1);
         rig.Advance(Second);
-        AssertWholeVoice(PlayedNonSilent(headphones), ShortClip);
-        Assert.Equal(-0.3f, PlayedNonSilent(headphones)[0]);
+        AssertWholeVoice(PlayedNonSilent(headphones, afterCue), ShortClip);
+        Assert.Equal(-0.3f, PlayedNonSilent(headphones, afterCue)[0]);
         var voiced = AssertTestOutcome(rig, "voiced");
         Assert.NotNull(voiced["delayMilliseconds"]);
 
+        // The test stays on (G29): the next hold is the next test utterance, with no new start.
         rig.Hold();
-        Assert.Single(rig.Steps.Given<RecognizeGiven>());
-        Assert.All(rig.EntriesSent, entry => Assert.Equal(1, (int)entry["number"]!));
-        AssertWholeVoice(PlayedNonSilent(headphones), ShortClip);
+        Assert.Equal(2, rig.Steps.Given<RecognizeGiven>().Count);
+        Assert.True((bool)rig.Entry(2)["isTest"]!);
+        AssertWholeVoice(PlayedNonSilent(headphones, afterCue), ShortClip);
         Assert.Equal("off", rig.Mode);
         AssertCableSilent(rig);
     }
@@ -129,6 +132,7 @@ public sealed class HeadphoneTestAcceptanceTests
         // With this fixture the detector starts speech at sample 5120 and starts the final pause at 31744.
         const int pauseEnd = 31_744 + pause * CaptureRate / 1000;
         Assert.Equal(signal[5120..pauseEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
+        Assert.False((bool)rig.View["microphoneMeter"]!["capturing"]!);
         AssertOpenMicTestPlayback(rig, headphones);
 
         microphone.Feed([.. vowels, .. new float[CaptureRate]]);
@@ -159,11 +163,8 @@ public sealed class HeadphoneTestAcceptanceTests
         rig.Advance(3 * Second);
         AssertOneOpenMicTest(rig, headphones);
 
-        Assert.True((bool)StartTest(rig, id: 2)["accepted"]!);
-        var next = SpeechSamples.Vowels(2 * CaptureRate).Select(sample => -sample).ToArray();
-        microphone.Feed(next);
-        rig.Advance(TimeSpan.FromMilliseconds(1200));
-        Assert.Equal(next[onset..maximumEnd], rig.Steps.Given<RecognizeGiven>()[1].Samples);
+        // The test is still on (G29), so there is nothing to start again; the continuation was its next utterance.
+        Assert.False((bool)StartTest(rig, id: 2)["accepted"]!);
         Assert.True((bool)rig.Entry(2)["isTest"]!);
         AssertCableSilent(rig);
     }
@@ -195,7 +196,6 @@ public sealed class HeadphoneTestAcceptanceTests
 
     private static void AssertOpenMicTestPlayback(AppRig rig, StandInEndpoint headphones)
     {
-        Assert.False((bool)rig.View["microphoneMeter"]!["capturing"]!);
         Assert.Equal(Language.Japanese, rig.Steps.EndRecognize(Recognized).Language);
         var recognizedRevision = (int)rig.Entry(1)["revision"]!;
         var translation = rig.Steps.EndTranslate(Translated);
@@ -225,12 +225,13 @@ public sealed class HeadphoneTestAcceptanceTests
         AssertTestOutcome(rig, "voiced");
     }
 
+    // The test stays on after its first utterance (G29), so the speech after it is the next test utterance.
     private static void AssertOneOpenMicTest(AppRig rig, StandInEndpoint headphones)
     {
         Assert.Equal("off", rig.Mode);
-        Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
-        Assert.Single(rig.Steps.Given<RecognizeGiven>());
-        Assert.All(rig.EntriesSent, entry => Assert.Equal(1, (int)entry["number"]!));
+        Assert.True((bool)rig.View["headphoneTest"]!["active"]!);
+        Assert.Equal(2, rig.Steps.Given<RecognizeGiven>().Count);
+        Assert.All(rig.EntriesSent, entry => Assert.True((bool)entry["isTest"]!));
         AssertWholeVoice(PlayedNonSilent(headphones), ShortClip);
         AssertCableSilent(rig);
     }
@@ -328,15 +329,17 @@ public sealed class HeadphoneTestAcceptanceTests
             Assert.True((bool)rig.PageAsks("off", id: 3)["accepted"]!);
         }
 
-        // A delayed acknowledgment, even after the headphones return or the mode is off again, cannot revive the test.
+        // A delayed acknowledgment, even after the headphones return or the mode is off again, cannot revive the utterance.
         rig.Acknowledge(1, textRevision);
         rig.Acknowledge(1);
-        rig.Hold();
         rig.Advance(clipLength);
         Assert.Equal(handedBeforeEnd, Signals.NonSilent(headphones.HandedToEveryStream));
         AssertCableSilent(rig);
-        Assert.Single(rig.Steps.Given<RecognizeGiven>());
+        // Open mic keeps capturing while the first test utterance is translated and voiced (G29), so a second is recognized.
+        Assert.Equal(openMic ? 2 : 1, rig.Steps.Given<RecognizeGiven>().Count);
         AssertTestOutcome(rig, alreadyPlaying ? "cut-short" : "not-voiced");
+        // A cancel leaves the test on (G12); a mode change or a lost need ends it (G29).
+        Assert.Equal(end.StartsWith("cancel", StringComparison.Ordinal), (bool)rig.View["headphoneTest"]!["active"]!);
     }
 
     [Theory]
@@ -358,14 +361,14 @@ public sealed class HeadphoneTestAcceptanceTests
         rig.Advance(TimeSpan.FromMilliseconds(100));
         rig.Keyboard.Up(KeyboardKey.F8);
         rig.Settle();
-        rig.Hold();
 
         Assert.Empty(rig.Steps.Given<RecognizeGiven>());
         AssertTestOutcome(rig, "not-voiced");
         Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
         Assert.Equal("off", rig.Mode);
 
-        Assert.True((bool)StartTest(rig, id: 3)["accepted"]!);
+        // A cancel leaves the test on (G12, G29): the next hold is tested with no new start.
+        Assert.False((bool)StartTest(rig, id: 3)["accepted"]!);
         rig.Hold();
         CompleteSpeech(rig, ShortClip, number: 2);
         rig.Acknowledge(2);
@@ -451,7 +454,7 @@ public sealed class HeadphoneTestAcceptanceTests
         rig.Advance(Second);
         Assert.Empty(rig.Steps.Given<TranslateGiven>());
         Assert.Equal(started ? 1 : 0, rig.Steps.Given<RecognizeGiven>().Count);
-        Assert.Empty(PlayedNonSilent(headphones));
+        Assert.Empty(rig.Steps.Given<SynthesizeGiven>());
         Assert.True((bool)StartTest(rig, id: 3)["accepted"]!);
     }
 
@@ -577,7 +580,8 @@ public sealed class HeadphoneTestAcceptanceTests
         Assert.Equal("engine error", (string?)failed["failure"]?["cause"]);
         Assert.Equal(failure, (string?)failed["failure"]?["sentence"]);
         Assert.Null(failed["delayMilliseconds"]);
-        Assert.Single(rig.Steps.Given<RecognizeGiven>());
+        // Later utterances are attempted as usual (G19) while the test stays on (G29).
+        Assert.Equal(2, rig.Steps.Given<RecognizeGiven>().Count);
         Assert.Single(rig.Steps.Given<TranslateGiven>());
         Assert.Empty(rig.Steps.Given<SynthesizeGiven>());
         Assert.NotEmpty(PlayedNonSilent(headphones, beforeFailure));

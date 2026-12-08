@@ -19,6 +19,9 @@ public enum ProductSound
 
     /// <summary>The control beside the headphones' chooser (G33).</summary>
     HeadphonesTest,
+
+    /// <summary>A cancel stopped voicing or discarded an utterance (G12, G30).</summary>
+    Cancelled,
 }
 
 /// <summary>The samples of each <see cref="ProductSound"/>: short tones, mono, at <see cref="SampleRate"/>, made once.</summary>
@@ -29,8 +32,8 @@ internal static class ProductSounds
     private const double Level = 0.3;
 
     // Rising for translating, one tone for pass-through, falling for off, a rising fifth for incoming on, a falling
-    // fifth for incoming off, three quick low beeps for the warning, a low falling pair for a failure, and a longer
-    // two-tone chord for the test: told apart without a look at the window.
+    // fifth for incoming off, three quick low beeps for the warning, a low falling pair for a failure, a longer
+    // two-tone chord for the test, and one soft short low tone for a cancel: told apart without a look at the window.
     private static readonly IReadOnlyDictionary<ProductSound, float[]> Made = new Dictionary<ProductSound, float[]>
     {
         [ProductSound.EnteredTranslating] = Tones((660, 0, 90), (880, 0, 120)),
@@ -41,6 +44,7 @@ internal static class ProductSounds
         [ProductSound.Warning] = Tones((400, 0, 70), (0, 0, 40), (400, 0, 70), (0, 0, 40), (400, 0, 70)),
         [ProductSound.Failure] = Tones((330, 0, 150), (220, 0, 220)),
         [ProductSound.HeadphonesTest] = Tones((523, 659, 600)),
+        [ProductSound.Cancelled] = Tones((587, 0, 60)),
     };
 
     public static float[] Samples(ProductSound sound) => Made[sound];

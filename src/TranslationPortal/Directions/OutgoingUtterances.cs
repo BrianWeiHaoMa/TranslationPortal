@@ -37,9 +37,6 @@ internal sealed class OutgoingUtterances(
     /// <summary>The utterance whose hold is on, or null.</summary>
     public OutgoingUtterance? Held { get; private set; }
 
-    public bool HasActiveTest => inOrder.Any(utterance => utterance.IsTest)
-        || voicing is { Utterance.IsTest: true, Stopping: false };
-
     /// <summary>The engines stamped on the utterances that remain: captured, in steps, waiting, or being voiced.</summary>
     public IEnumerable<EngineName> StampedEngines() =>
         inOrder.Select(utterance => utterance.Stamp.Engine.Name)
@@ -99,10 +96,11 @@ internal sealed class OutgoingUtterances(
     /// <summary>
     /// Leaving translating, or a cancel (G12): the clip being voiced is stopped, its outcome waiting for Audio's report
     /// of its end; the hold ends; and the utterance being captured and every one not yet voiced are discarded, their
-    /// steps abandoned and their entries marked not voiced.
+    /// steps abandoned and their entries marked not voiced. Whether a clip was stopped or an utterance discarded (G30).
     /// </summary>
-    public void DiscardUnvoiced()
+    public bool DiscardUnvoiced()
     {
+        var stopsOrDiscards = voicing is { Stopping: false } || inOrder.Count > 0;
         if (voicing is { Stopping: false } current)
         {
             current.Stopping = true;
@@ -132,6 +130,7 @@ internal sealed class OutgoingUtterances(
 
         inOrder.Clear();
         WakeAtNextLatestStart();
+        return stopsOrDiscards;
     }
 
     /// <summary>At shutdown: every open step is abandoned.</summary>

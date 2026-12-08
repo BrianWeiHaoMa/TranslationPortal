@@ -121,8 +121,8 @@ public sealed class ManualChecksTests
         Assert.Contains("first profile is selected automatically", setup, StringComparison.Ordinal);
         Assert.Contains("**Not ready**", setup, StringComparison.Ordinal);
         var spoken = entries.Single(entry => entry.StartsWith("A spoken test in headphones", StringComparison.Ordinal));
-        Assert.Contains("transcript empty, choose **Test without a call**", spoken, StringComparison.Ordinal);
-        Assert.Contains("**Test in headphones** above the transcript", spoken, StringComparison.Ordinal);
+        Assert.Contains("transcript empty, choose **Test in headphones** beside **Start call**", spoken, StringComparison.Ordinal);
+        Assert.Contains("**Test in headphones** switch in the transcript's head", spoken, StringComparison.Ordinal);
     }
 
     [Fact]

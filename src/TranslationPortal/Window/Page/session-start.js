@@ -33,8 +33,8 @@ function makeSessionStart(postIntent) {
     startCall.disabled = !startable;
     startCallLabel.textContent = callAppChosen() ? 'Start call · Translating + Incoming' : 'Start translating';
 
-    // On the empty transcript an unready test stays in view with what it needs; beside entries it steps aside.
-    startTest.hidden = !off || test.active || (!empty && test.lacks.length > 0);
+    // On the empty transcript an unready test stays in view with what it needs; once on, the head's switch turns it off.
+    startTest.hidden = !idleEmpty;
     startTest.disabled = startTest.hidden || test.lacks.length > 0;
     const reason = idleEmpty && test.lacks.length > 0 ? 'Test needs: ' + setupLackWords(view, test.lacks[0]) : '';
     testReason.hidden = !reason;

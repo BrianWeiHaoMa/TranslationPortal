@@ -207,8 +207,11 @@ public sealed class OutgoingSoundTests
         microphone.Sound = null;
         Switch(rig, "pass-through", fromKey: true, id: 2);
         Assert.Equal("pass-through", rig.Mode);
+        rig.Hold();
         Switch(rig, "off", fromKey: false, id: 3);
         Assert.Equal("off", rig.Mode);
+        // The push-to-talk press cue (G30) plays only while the headphones are present, never later.
+        rig.Hold();
         Switch(rig, "translating", fromKey: true, id: 4);
         Assert.Equal("translating", rig.Mode);
         microphone.Remove();
@@ -227,6 +230,33 @@ public sealed class OutgoingSoundTests
         rig.Advance(Observation);
 
         Assert.Empty(TrimSilence(headphones.HandedToEveryStream[start..]));
+        AssertCableSilent(rig);
+    }
+
+    [Fact]
+    public void A_push_to_talk_key_held_into_auto_repeat_in_off_plays_the_off_sound_once()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        var headphones = ChooseHeadphones(rig);
+        rig.Advance(Observation);
+        var start = headphones.Handed.Length;
+
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        for (var repeat = 0; repeat < 5; repeat++)
+        {
+            rig.Advance(TimeSpan.FromMilliseconds(100));
+            rig.Keyboard.Down(KeyboardKey.F8);
+            rig.Settle();
+        }
+
+        rig.Keyboard.Up(KeyboardKey.F8);
+        rig.Settle();
+        rig.Advance(Observation);
+
+        Assert.Equal("off", rig.Mode);
+        AssertCue(ProductSound.WentOff, headphones.Handed[start..]);
         AssertCableSilent(rig);
     }
 
@@ -281,7 +311,15 @@ public sealed class OutgoingSoundTests
 
         Assert.Equal(cancel ? "translating" : "off", rig.Mode);
         Assert.Equal("not-voiced", (string?)rig.Entry(1)["outcome"]);
-        Assert.Empty(TrimSilence(headphones.Handed[start..]));
+        // The cancel discarded the held utterance, so its own sound plays (G30); the late failure adds nothing.
+        if (cancel)
+        {
+            AssertCue(ProductSound.Cancelled, headphones.Handed[start..]);
+        }
+        else
+        {
+            Assert.Empty(TrimSilence(headphones.Handed[start..]));
+        }
         AssertCableSilent(rig);
     }
 

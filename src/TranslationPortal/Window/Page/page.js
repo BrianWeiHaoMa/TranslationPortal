@@ -20,7 +20,6 @@
   const emptyConversation = document.getElementById('empty-conversation');
   const startTest = document.getElementById('start-headphone-test');
   const paneActions = document.getElementById('session-pane-actions');
-  const emptyActions = document.getElementById('transcript-empty-actions');
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
@@ -61,6 +60,7 @@
   const voices = makeVoicesView(postIntent, element);
   const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
   const sessionStart = makeSessionStart(postIntent);
+  const testSwitch = makeHeadphoneTestSwitch(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
   const transcriptScroll = makeTranscriptScroll(transcript, shown);
   const transcriptCopy = makeTranscriptCopy({
@@ -77,7 +77,7 @@
     onDismiss: syncSetbacks,
   });
   const showTestSetback = makeSetback('headphone-test-refusal', 'headphone test message', {
-    focusReturn: () => startTest,
+    focusReturn: () => (startTest.hidden ? testSwitch.element : startTest),
     onDismiss: syncSetbacks,
   });
   const showDetectorFailure = makeFeedback('speech-detection-failure', 'speech detection failure', {
@@ -85,7 +85,7 @@
   });
   const showNote = makeFeedback('note', 'answer');
   const showSaveFeedback = makeSaveFeedback();
-  const showConversationFeedback = makeFeedback('conversation-feedback', 'recent conversation feedback', {
+  const showConversationFeedback = makeFeedback('conversation-feedback', 'conversation memory feedback', {
     focusReturn: () => emptyConversation,
   });
   let importInFlight = false;
@@ -159,16 +159,11 @@
     }
   }
 
-  // Keep #start-headphone-test in the rich empty state when empty and in .pane-head once entries exist (G29).
+  // The empty transcript offers its own button to turn the test on; the head's switch serves once entries exist (G29).
   function placeHeadphoneTestButton() {
     const empty = shown.size === 0;
-    const place = empty ? emptyActions : paneActions;
-    if (startTest.parentElement !== place) {
-      if (empty) emptyActions.append(startTest);
-      else paneActions.prepend(startTest);
-    }
-    startTest.className = empty ? 'btn' : 'btn btn-small';
     sessionStart.transcriptEmpty(empty);
+    testSwitch.transcriptEmpty(empty);
   }
 
   function openView(requested, focusPanel = false) {
@@ -309,10 +304,11 @@
         : null,
     });
     sessionStart.show(view);
+    testSwitch.show(view);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     emptyConversation.disabled = false;
     showDetectorFailure(outgoing.speechDetectionFailure
-      ? outgoing.speechDetectionFailure + (mode === 'off' ? ' Start another headphone test.' : ' Use Cancel to retry capture.')
+      ? outgoing.speechDetectionFailure + ' Use Cancel to retry capture.'
       : '', { occurrence: outgoing.speechDetectionFailure });
     incoming.show(view);
     session.show(view);

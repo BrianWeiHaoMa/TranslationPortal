@@ -1,22 +1,25 @@
 using TranslationPortal.Audio;
+using TranslationPortal.Clock;
 
 namespace TranslationPortal.Directions;
 
 public sealed partial class DirectionsPart
 {
-    private bool headphoneTestArmed;
+    // On from the end of the test's preparation until the user turns it off, the outgoing direction leaves off, or
+    // something it needs goes missing (G29): it outlasts every utterance, cancel, and edit in between.
+    private bool headphoneTestOn;
     private HeadphoneTestSetback? headphoneTestSetback;
     private HeadphoneOutput headphoneTestOutput;
 
-    private bool HeadphoneTestActive => mode == OutgoingMode.Off && (headphoneTestArmed || outgoing.HasActiveTest);
+    private bool HeadphoneTestActive => mode == OutgoingMode.Off && headphoneTestOn;
 
     private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts)
     {
         var lost = headphoneTestSetback?.LostOutput;
         return new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
-            headphoneTestArmed && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
+            HeadphoneTestActive && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
         {
-            AwaitingSpeech = headphoneTestArmed && OpenMicEffective,
+            AwaitingSpeech = HeadphoneTestActive && OpenMicEffective,
             SetbackOutputStillReported = headphones.LostOutputStillReported(lost),
             SetbackOutputChanged = headphones.WorkingOutputChanged(lost),
         };
@@ -50,16 +53,32 @@ public sealed partial class DirectionsPart
         return IntentAnswer.Yes;
     }
 
-    private void ArmHeadphoneTest()
+    /// <summary>Turns the test off at the user's request (G29), whether it is on or still being prepared; incoming is untouched.</summary>
+    private IntentAnswer StopHeadphoneTest()
+    {
+        if (EndHeadphoneTest())
+        {
+            failedPreparation?.TakeFailure();
+            Publish();
+        }
+
+        return IntentAnswer.Yes;
+    }
+
+    private void TurnHeadphoneTestOn()
     {
         headphoneTestSetback = null;
         var at = clock.Now;
-        headphoneTestArmed = true;
+        headphoneTestOn = true;
         ResetOutgoingCapture(at);
         RememberOutgoingStamp(at);
         Publish();
     }
 
+    /// <summary>
+    /// The test's end (G29): its pending preparation is dropped (a preparation incoming shares goes on), and any test
+    /// voicing stops and every test utterance being captured or waiting is discarded. False when there was no test.
+    /// </summary>
     private bool EndHeadphoneTest()
     {
         var pendingTest = preparingRoute is { TestRequested: true } pending ? pending : null;
@@ -74,16 +93,28 @@ public sealed partial class DirectionsPart
             return pendingTest is not null;
         }
 
-        ConsumeHeadphoneTest();
+        headphoneTestOn = false;
+        stamps.Reset();
+        waitingForCancelledHoldRelease = false;
         ResetSpeechDetection();
         outgoing.DiscardUnvoiced();
         return true;
     }
 
-    private void ConsumeHeadphoneTest()
+    /// <summary>
+    /// A cancel while the test is on (G12): test voicing stops and test utterances being captured or waiting are
+    /// discarded, the rest of a held press is neither captured nor carried, and the test stays on. Whether it stopped
+    /// or discarded anything.
+    /// </summary>
+    private bool CancelHeadphoneTestWork(Instant at)
     {
-        headphoneTestArmed = false;
-        stamps.Reset();
+        failedPreparation?.TakeFailure();
+        var held = outgoing.Held;
+        waitingForCancelledHoldRelease |= held is not null;
+        var discarded = outgoing.DiscardUnvoiced();
+        ResetOutgoingCapture(held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held));
+        Publish();
+        return discarded;
     }
 
     private void ReconsiderHeadphoneTest(OutgoingFacts facts)

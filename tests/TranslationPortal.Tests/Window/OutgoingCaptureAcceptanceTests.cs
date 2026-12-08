@@ -108,7 +108,7 @@ public sealed class OutgoingCaptureAcceptanceTests
     }
 
     [Fact]
-    public void From_the_page_an_open_mic_test_prompts_for_speech_and_voices_once_without_a_cable()
+    public void From_the_page_an_open_mic_test_prompts_for_speech_and_keeps_testing_without_a_cable()
     {
         using var app = new AppRig(withCable: false);
         var microphone = app.MakeEverythingPresent(new(Rate, 1));
@@ -134,8 +134,9 @@ public sealed class OutgoingCaptureAcceptanceTests
         Assert.Equal("voiced", (string?)app.Entry(1)["outcome"]);
         Assert.Equal(Enumerable.Repeat(0.25f, 9600), Signals.NonSilent(headphones.HandedToEveryStream));
         app.Advance(Ms(1800));
-        Assert.Single(app.Steps.Given<RecognizeGiven>());
-        Assert.All(app.EntriesSent, entry => Assert.Equal(1, (int)entry["number"]!));
+        // The test stays on (G29), so the speech past the maximum length is the next test utterance (G10).
+        Assert.Equal(2, app.Steps.Given<RecognizeGiven>().Count);
+        Assert.All(app.EntriesSent, entry => Assert.True((bool)entry["isTest"]!));
         Assert.Equal("off", app.Mode);
     }
 

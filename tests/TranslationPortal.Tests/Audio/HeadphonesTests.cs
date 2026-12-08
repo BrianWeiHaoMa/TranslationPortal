@@ -261,7 +261,7 @@ public sealed class HeadphonesTests
             heard.Add(handed[first..(last + 1)]);
         }
 
-        Assert.Equal(8, heard.Count);
+        Assert.Equal(9, heard.Count);
         for (var one = 0; one < heard.Count; one++)
         {
             for (var other = one + 1; other < heard.Count; other++)

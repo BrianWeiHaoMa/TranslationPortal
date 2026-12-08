@@ -309,7 +309,8 @@ public sealed class PreparedTransitionsTests
         }
         else if (headphoneTest)
         {
-            rig.PageSays("""{"type":"intent","id":32,"name":"cancel","arguments":{}}""");
+            // Turning the switch off ends a test still waiting on preparation; a cancel would leave it (G12, G29).
+            rig.PageSays("""{"type":"intent","id":32,"name":"stop-headphone-test","arguments":{}}""");
         }
         else
         {

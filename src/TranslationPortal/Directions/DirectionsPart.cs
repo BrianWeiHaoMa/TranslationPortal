@@ -193,7 +193,7 @@ public sealed partial class DirectionsPart : IDisposable
         TakeEngineChoice(engineBefore, handed.Engine);
         CheckPrerequisites(hadCallAppCapture: hadCallAppCapture);
 
-        if (mode == OutgoingMode.Translating || headphoneTestArmed)
+        if (mode == OutgoingMode.Translating || HeadphoneTestActive)
         {
             TakeOutgoingCaptureChoices(before, Latest(takenAt, capturedThrough));
         }
@@ -315,15 +315,17 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>
-    /// A push-to-talk press begins a translating hold or consumes an armed headphone test. Both use the same stamp
-    /// and capture. Only translating opens the virtual microphone's gain (G6, G8, G26, G29).
+    /// A push-to-talk press begins a translating hold or a test hold while the headphone test is on. Both use the same
+    /// stamp and capture. Only translating opens the virtual microphone's gain (G6, G8, G26, G29). In off with no test
+    /// on, or in pass-through, the press is answered by that mode's sound (G30).
     /// </summary>
     private void BeginHold(Instant at)
     {
+        PlayPressedModeSound();
         var isTest = mode == OutgoingMode.Off;
         if (outgoing.Held is not null || waitingForCancelledHoldRelease
             || holdAllowedFrom is not { } since || at < since
-            || (isTest ? !headphoneTestArmed : mode != OutgoingMode.Translating))
+            || (isTest ? !HeadphoneTestActive : mode != OutgoingMode.Translating))
         {
             return;
         }
@@ -335,13 +337,9 @@ public sealed partial class DirectionsPart : IDisposable
 
         var begun = Latest(at, capturedThrough);
         outgoing.BeginHold(begun, stamp, isTest);
-        if (isTest)
+        stamps.ForgetBefore(at);
+        if (!isTest)
         {
-            ConsumeHeadphoneTest();
-        }
-        else
-        {
-            stamps.ForgetBefore(at);
             router!.SetMicrophoneGain(MicrophoneGain(), begun);
         }
 
@@ -365,26 +363,24 @@ public sealed partial class DirectionsPart : IDisposable
 
         var end = HoldEndsAt(at, held);
         outgoing.Release(at, end, capturedThrough);
-        if (!held.IsTest)
-        {
-            ApplyCaptureStyleAfterRelease(end);
-        }
+        ApplyCaptureStyleAfterRelease(end);
 
         Publish();
     }
 
     /// <summary>
     /// A cancel (G12): while translating, does what leaving translating does and stays translating; a hold being
-    /// captured ends at <paramref name="at"/>, the microphone closing from there. A headphone test also ends.
+    /// captured ends at <paramref name="at"/>, the microphone closing from there. While the headphone test is on it
+    /// does the same to test work and leaves the test on; otherwise it does nothing. The cancel sound answers only a
+    /// cancel that stopped voicing or discarded an utterance (G30).
     /// </summary>
     private void Cancel(Instant at)
     {
         if (mode != OutgoingMode.Translating)
         {
-            if (EndHeadphoneTest())
+            if (HeadphoneTestActive && CancelHeadphoneTestWork(at))
             {
-                failedPreparation?.TakeFailure();
-                Publish();
+                PlayCancelSound();
             }
 
             return;
@@ -395,13 +391,18 @@ public sealed partial class DirectionsPart : IDisposable
         var gainBefore = MicrophoneGain();
         // A saved style must not reopen the microphone during the remainder of a cancelled hold (G12).
         waitingForCancelledHoldRelease |= held is not null;
-        outgoing.DiscardUnvoiced();
+        var discarded = outgoing.DiscardUnvoiced();
         var end = held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held);
         ResetOutgoingCapture(end);
         var gainAfter = MicrophoneGain();
         if (held is not null || gainBefore != gainAfter)
         {
             router!.SetMicrophoneGain(gainAfter, end);
+        }
+
+        if (discarded)
+        {
+            PlayCancelSound();
         }
 
         Publish();
@@ -428,6 +429,13 @@ public sealed partial class DirectionsPart : IDisposable
             return intent.Arguments is { Count: 0 }
                 ? StartHeadphoneTest()
                 : IntentAnswer.No("Starting a headphone test takes no arguments.");
+        }
+
+        if (intent.Name == Intent.StopHeadphoneTestName)
+        {
+            return intent.Arguments is { Count: 0 }
+                ? StopHeadphoneTest()
+                : IntentAnswer.No("Stopping a headphone test takes no arguments.");
         }
 
         if (intent.Name == Intent.CancelName)

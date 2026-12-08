@@ -237,19 +237,19 @@ public sealed class SessionPageTests
         rig.Advance(TimeSpan.FromSeconds(1));
         Assert.True((bool)rig.PageAsks("off", id: 2)["accepted"]!);
 
-        // In off with populated transcript, #start-headphone-test is still visible and operable in .pane-head.
+        // In off with populated transcript, the head's "Test in headphones" switch is visible and operable (G29).
         var offWithHistory = RunAtSize(
             800,
             560,
             [
                 .. rig.Sent.Select(Deliver),
                 NoHorizontalOverflow(),
-                WithinViewport("start-headphone-test"),
-                Click("start-headphone-test"),
+                WithinViewport("headphone-test-switch"),
+                Click("headphone-test-switch"),
             ]);
-        Assert.True(offWithHistory.IsShown("start-headphone-test"));
-        RunInFrame(384, 384, [.. rig.Sent.Select(Deliver), RevealNearest("start-headphone-test"),
-            ControlsFit("#session-pane-actions", "#start-headphone-test")]);
+        Assert.True(offWithHistory.IsShown("headphone-test-switch"));
+        RunInFrame(384, 384, [.. rig.Sent.Select(Deliver), RevealNearest("headphone-test-switch"),
+            ControlsFit("#session-pane-actions", "#headphone-test-switch")]);
         Assert.True(offWithHistory.IsHidden("transcript-empty"));
         var startIntent = Assert.Single(Intents(offWithHistory));
         Assert.Equal("start-headphone-test", (string?)startIntent["name"]);
@@ -289,10 +289,12 @@ public sealed class SessionPageTests
         Assert.Equal("cancel", (string?)cancelIntent["name"]);
         cancelIntent["id"] = 4;
         rig.PageSays(cancelIntent.ToJsonString());
-        Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
+        // A cancel leaves the test on (G12); losing the headphones ends it (G29).
+        Assert.True((bool)rig.View["headphoneTest"]!["active"]!);
 
         headphones.Remove();
         rig.Settle();
+        Assert.False((bool)rig.View["headphoneTest"]!["active"]!);
         var missingOutput = Run([.. rig.Sent.Select(Deliver)]);
         Assert.True(missingOutput.IsHidden("transcript-empty"));
         Assert.False(missingOutput.IsShown("start-headphone-test"));

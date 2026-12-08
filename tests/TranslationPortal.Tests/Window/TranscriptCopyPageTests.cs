@@ -260,7 +260,7 @@ public sealed class TranscriptCopyPageTests
         PageStep[] navigation = dock ? [Click("nav-profiles")] : [];
         var page = RunAtCssViewport(800, 580, [
             ready, .. navigation, entry, Inspect(new { header = true }),
-            RevealNearest("start-headphone-test"), Click("start-headphone-test"),
+            RevealNearest("headphone-test-switch"), Click("headphone-test-switch"),
             active, RevealNearest("cancel"),
             Inspect(new { cancelLocation = dock ? "#live-transcript-dock .pane-head" : ".side-card.out" }),
             Click("cancel"),

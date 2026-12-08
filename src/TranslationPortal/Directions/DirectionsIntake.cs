@@ -15,8 +15,11 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
     /// <summary>Play the test sound on the chosen headphones (G33): no arguments.</summary>
     public const string PlayHeadphoneTestName = "play-headphone-test";
 
-    /// <summary>Start a one-utterance test in the headphones (G29), with no arguments.</summary>
+    /// <summary>Turn the headphone test on (G29), with no arguments.</summary>
     public const string StartHeadphoneTestName = "start-headphone-test";
+
+    /// <summary>Turn the headphone test off (G29), with no arguments.</summary>
+    public const string StopHeadphoneTestName = "stop-headphone-test";
 
     internal const string EmptyConversationName = "empty-conversation";
 

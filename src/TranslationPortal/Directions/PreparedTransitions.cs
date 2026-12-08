@@ -288,7 +288,7 @@ public sealed partial class DirectionsPart
         }
         else if (route.TestRequested)
         {
-            ArmHeadphoneTest();
+            TurnHeadphoneTestOn();
         }
 
         if (route.IncomingRequested)

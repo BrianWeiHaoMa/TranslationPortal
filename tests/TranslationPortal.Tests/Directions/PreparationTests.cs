@@ -1,3 +1,4 @@
+using TranslationPortal.Audio;
 using TranslationPortal.Clock;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
@@ -48,7 +49,9 @@ public sealed class PreparationTests
         Assert.Empty(rig.Local.Steps);
         Assert.Empty(rig.Gemini.Steps);
         Assert.Equal(fromPassThrough, rig.ClipFrames().Count > cableStart);
-        Assert.All(headphones.Handed[cueStart..], sample => Assert.Equal(0, sample));
+        // Until prepared, the press is answered by the old mode's own sound and nothing else (G30).
+        HeardCues.AssertCue(fromPassThrough ? ProductSound.EnteredPassThrough : ProductSound.WentOff, headphones.Handed[cueStart..]);
+        cueStart = headphones.Handed.Length;
 
         preparation.Finish();
         rig.WaitForView(view => view.Mode == OutgoingMode.Translating);
@@ -245,28 +248,13 @@ public sealed class PreparationTests
         Assert.Empty(engine.Steps);
         Assert.Equal(1, engine.PreparationCount);
 
+        // A test stays on after its failed utterance (G29), so every route's next hold makes the new attempt.
         using var retry = engine.HoldPreparation();
-        if (isTest)
-        {
-            Assert.True(StartTest(rig).Accepted);
-        }
-        else
-        {
-            rig.Hold();
-        }
-
+        rig.Hold();
         await Entered(retry);
         retry.Finish();
-        if (isTest)
-        {
-            rig.WaitForView(view => view.HeadphoneTest.AwaitingHold);
-            rig.Hold();
-        }
-        else
-        {
-            engine.WaitForStep<RecognizeGiven>();
-            rig.Settle();
-        }
+        engine.WaitForStep<RecognizeGiven>();
+        rig.Settle();
 
         rig.EndRecognize("Second utterance");
         rig.EndTranslate("Second.");
@@ -286,7 +274,7 @@ public sealed class PreparationTests
     }
 
     [Fact]
-    public async Task A_pending_test_is_not_armed_and_leaves_no_utterance_when_cancelled()
+    public async Task A_pending_test_turned_off_is_not_turned_on_and_leaves_no_utterance()
     {
         using var rig = new DirectionsRig(withCable: false);
         rig.MakeEverythingPresent();
@@ -297,7 +285,10 @@ public sealed class PreparationTests
         var cancelled = await Entered(test);
         rig.Hold();
         rig.Cancel();
+        Assert.False(cancelled.IsCancellationRequested);
+        Assert.True(rig.Ask(new Intent("stop-headphone-test", new Dictionary<string, string>())).Accepted);
         Assert.True(cancelled.IsCancellationRequested);
+        Assert.False(rig.View.HeadphoneTest.Active);
         test.Finish(Unreachable);
         rig.Hold();
         Assert.Empty(rig.Entries);
@@ -388,7 +379,8 @@ public sealed class PreparationTests
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);
         Assert.Empty(rig.Entries);
         Assert.Empty(rig.ClipFrames());
-        Assert.All(headphones.Handed[afterWarning..], sample => Assert.Equal(0, sample));
+        // Only the press in off is answered, by off's own sound (G30): no translating cue is restored.
+        HeardCues.AssertCue(ProductSound.WentOff, headphones.Handed[afterWarning..]);
     }
 
     [Theory]

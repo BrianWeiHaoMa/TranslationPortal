@@ -42,7 +42,9 @@ public sealed class HeadphoneTestTests
         var input = Assert.Single(rig.Given<RecognizeGiven>());
         Assert.Equal(phrase[Onset..(Onset + Rate)], input.Samples);
         Assert.True(rig.Entry(1).IsTest);
-        Assert.All(rig.Entries, entry => Assert.Equal(1, entry.Number));
+        // The test stays on (G29), so the maximum-length continuation is a test too (G10).
+        Assert.All(rig.Entries, entry => Assert.True(entry.IsTest));
+        rig.Advance(Ms(1500));
         Assert.False(rig.View.MicrophoneMeter.Capturing);
     }
 
@@ -155,7 +157,7 @@ public sealed class HeadphoneTestTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_detector_error_ends_the_test_and_a_fresh_arm_can_listen(bool duringSpeech)
+    public void A_detector_error_keeps_the_test_on_and_a_cancel_listens_again(bool duringSpeech)
     {
         using var rig = new DirectionsRig();
         var mic = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
@@ -169,7 +171,7 @@ public sealed class HeadphoneTestTests
         rig.Advance(Ms(800));
 
         Assert.Contains("speech detector", rig.View.SpeechDetectionFailure, StringComparison.Ordinal);
-        Assert.False(rig.View.HeadphoneTest.Active);
+        Assert.True(rig.View.HeadphoneTest.Active);
         Assert.False(rig.View.MicrophoneMeter.Capturing);
         Assert.Empty(rig.Local.Steps);
         Assert.NotEmpty(Signals.NonSilent(headphones.HandedToEveryStream));
@@ -186,13 +188,10 @@ public sealed class HeadphoneTestTests
         }
 
         rig.Advance(Ms(400));
-        using var retry = rig.Local.HoldPreparation();
-        Assert.True(Start(rig).Accepted);
-        Assert.True(rig.View.HeadphoneTest.Active);
-        Assert.False(rig.View.HeadphoneTest.AwaitingSpeech);
+        Assert.False(Start(rig).Accepted);
+        rig.Cancel();
+        Assert.True(rig.View.HeadphoneTest.AwaitingSpeech);
         Assert.Null(rig.View.SpeechDetectionFailure);
-        retry.Finish();
-        rig.WaitForView(view => view.HeadphoneTest.AwaitingSpeech);
         var phrase = SpeechSamples.Vowels(2 * Rate);
         mic.Feed(phrase);
         rig.Advance(Ms(1400));
@@ -229,7 +228,9 @@ public sealed class HeadphoneTestTests
         }
 
         rig.Settle();
-        Assert.False(rig.View.HeadphoneTest.Active);
+        // A cancel or another microphone ends the utterance, not the test (G12, G29).
+        var stays = end is "cancel" or "microphone-changed";
+        Assert.Equal(stays, rig.View.HeadphoneTest.Active);
         Assert.False(rig.View.MicrophoneMeter.Capturing);
         Assert.Equal(end == "microphone-changed" ? UtteranceOutcome.Failed : UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
         if (end == "translating")
@@ -249,12 +250,27 @@ public sealed class HeadphoneTestTests
         }
 
         rig.Settle();
-        Assert.True(Start(rig).Accepted);
+        Assert.Equal(!stays, Start(rig).Accepted);
+        var fresh = 2;
+        if (end == "cancel")
+        {
+            // The test stayed on, so speech after the cut is its own test utterance, never part of the discarded one.
+            rig.Advance(Ms(1400));
+            Assert.True(rig.Entry(2).IsTest);
+            rig.FailStep<RecognizeGiven>(FailureCause.EngineError, "Discarded by the check.");
+            rig.Settle();
+            fresh = 3;
+        }
+
         var phrase = SpeechSamples.Vowels(2 * Rate);
         mic.Feed(phrase);
         rig.Advance(Ms(1400));
-        Assert.Equal(phrase[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
-        Assert.True(rig.Entry(2).IsTest);
+        // The detector restarts on its own window grid after the cut, so where the fresh utterance starts shifts with
+        // it; what it must hold is fresh speech alone, a run of the new phrase with nothing from before the end.
+        var recognized = rig.Given<RecognizeGiven>().Last().Samples;
+        Assert.True(recognized.Length >= Rate / 2, $"The fresh utterance held {recognized.Length} samples.");
+        Assert.True(IsRunOf(phrase, recognized), "The fresh utterance holds samples that are not a run of the new phrase.");
+        Assert.True(rig.Entry(fresh).IsTest);
         Assert.Empty(rig.ClipFrames());
     }
 
@@ -330,7 +346,7 @@ public sealed class HeadphoneTestTests
     }
 
     [Fact]
-    public void Cancelling_an_armed_test_discards_no_entry_and_a_later_test_can_start()
+    public void A_cancel_with_no_test_work_leaves_the_test_on_for_the_next_hold()
     {
         using var rig = new DirectionsRig();
         rig.MakeEverythingPresent();
@@ -338,11 +354,10 @@ public sealed class HeadphoneTestTests
         Assert.True(Start(rig).Accepted);
         Assert.False(Start(rig).Accepted);
         rig.Cancel();
-        rig.Hold();
         Assert.Empty(rig.Entries);
-        Assert.Empty(rig.Local.Steps);
-        Assert.True(Start(rig).Accepted);
+        Assert.True(rig.View.HeadphoneTest.AwaitingHold);
         rig.Hold();
+        Assert.True(rig.Entry(1).IsTest);
         Assert.Single(rig.Local.Steps);
     }
 
@@ -398,7 +413,11 @@ public sealed class HeadphoneTestTests
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
         Assert.Equal(FailureCause.ProviderUnreachable, rig.Entry(1).Failure?.Cause);
         Assert.Single(rig.Local.Steps);
-        Assert.True(Start(rig).Accepted);
+        // The test stays on after a failure (G19, G29): the next hold is attempted with no click.
+        Assert.True(rig.View.HeadphoneTest.AwaitingHold);
+        rig.Hold();
+        Assert.Equal(2, rig.Local.Steps.Count);
+        Assert.True(rig.Entry(2).IsTest);
     }
 
     private static IntentAnswer Start(DirectionsRig rig) => rig.Ask(new Intent("start-headphone-test", new Dictionary<string, string>()));
@@ -409,6 +428,9 @@ public sealed class HeadphoneTestTests
         Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(1000).IsSaved);
         rig.Settle();
     }
+
+    private static bool IsRunOf(float[] whole, float[] part) =>
+        Enumerable.Range(0, whole.Length - part.Length + 1).Any(start => whole.AsSpan(start, part.Length).SequenceEqual(part));
 
     private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 
