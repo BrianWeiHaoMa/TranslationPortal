@@ -310,7 +310,8 @@ public sealed class SameLanguageProfilesPageTests
               geometry ??= boxes;
               if (geometry !== boxes) throw Error('Moved from ' + geometry + ' to ' + boxes + ' at ' + session);
               const nowBox = now.getBoundingClientRect();
-              const slot = now.closest('.status-group').getBoundingClientRect();
+              // The label is the phrase's slot: below 1080 px its group is display: contents and has no box.
+              const slot = now.closest('.status-label').getBoundingClientRect();
               if (nowBox.right > slot.right + 0.5 || nowBox.left < slot.left - 0.5) throw Error('The header phrase leaves its slot');
             }
             """);
@@ -367,7 +368,10 @@ public sealed class SameLanguageProfilesPageTests
         }
         function inspectPage({ state }) {
           const status = document.querySelector('.status');
-          const geometry = [status, ...status.querySelectorAll('.status-group'), document.getElementById('profile-chip')].map(box).join(' | ');
+          // The chip sizes to its name, so only its width may change.
+          const chipBox = document.getElementById('profile-chip').getBoundingClientRect();
+          const geometry = [...[status, ...status.querySelectorAll('.status-group')].map(box),
+            [chipBox.x, chipBox.y, chipBox.height].join(',')].join(' | ');
           chip ??= geometry;
           if (chip !== geometry) throw Error('The header moved from ' + chip + ' to ' + geometry + ' at ' + state);
           const active = document.getElementById('active-profile');

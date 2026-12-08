@@ -56,13 +56,19 @@ public sealed class SeparateIncomingProfilePageTests
             let geometry;
             function inspectPage({ Separate }) {
               const header = document.querySelector('.status');
-              const boxes = [header, ...header.querySelectorAll('.status-group'), document.getElementById('profile-chip')]
-                .map(element => { const r = element.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); }).join(' | ');
+              const chip = document.getElementById('profile-chip');
+              const chipBox = chip.getBoundingClientRect();
+              // The chip sizes to its names, so only its width may change; it starts where it did and moves nothing else.
+              const boxes = [...[header, ...header.querySelectorAll('.status-group')]
+                .map(element => { const r = element.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(','); }),
+                [chipBox.x, chipBox.y, chipBox.height].join(',')].join(' | ');
               if (geometry && geometry !== boxes) throw Error('Header moved from ' + geometry + ' to ' + boxes);
               geometry = boxes;
-              const chip = document.getElementById('profile-chip');
+              const headerBox = header.getBoundingClientRect();
+              const room = headerBox.right - parseFloat(getComputedStyle(header).paddingRight) - chipBox.left;
               const profileWidth = parseFloat(getComputedStyle(header).getPropertyValue('--profile-width'));
-              if (Math.abs(chip.getBoundingClientRect().width - profileWidth) > 0.5) throw Error('Chip is not --profile-width wide');
+              if (chipBox.width < Math.min(profileWidth, room) - 0.5 || chipBox.width > 400.5 || chipBox.right > headerBox.right + 0.5)
+                throw Error('Chip is ' + chipBox.width + ' px wide, outside --profile-width to 400 px or the header');
               const active = document.getElementById('active-profile');
               const pair = document.getElementById('active-profile-pair');
               if (!Separate) {

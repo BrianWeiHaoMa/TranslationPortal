@@ -39,6 +39,9 @@ public sealed record IntentAnswer(bool Accepted, string? Reason)
 
     internal bool CoveredBySetback { get; init; }
 
+    /// <summary>The selection an accepted save confirms, for joining its confirmation to what it caused.</summary>
+    internal string? Subject { get; init; }
+
     public static IntentAnswer No(string reason) => new(false, reason);
 
     internal static IntentAnswer WithSetback(string reason) => new(false, reason) { CoveredBySetback = true };

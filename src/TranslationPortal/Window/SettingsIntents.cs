@@ -29,10 +29,10 @@ internal sealed class SettingsIntents : IDisposable
             ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
-            ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectProfile, directions, "Profile selection saved."),
-            ["select-incoming-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.SelectIncomingProfile, directions, "Incoming profile selection saved."),
+            ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectProfile, directions, name => $"“{name}” selected."),
+            ["select-incoming-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectIncomingProfile, directions, name => $"“{name}” selected for Incoming."),
             ["clear-incoming-profile"] = intent => ProfileIntents.ClearIncoming(intent, settings, directions),
-            ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings.DeleteProfile, directions, "Profile deleted."),
+            ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.DeleteProfile, directions, name => $"“{name}” deleted."),
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
             ["choose-theme"] = intent => ChooseTheme(intent, settings),
             [VoiceMessages.ChooseVoiceName] = intent => ChooseVoice(intent, settings, catalogues, directions),
@@ -180,7 +180,7 @@ internal sealed class SettingsIntents : IDisposable
         }
 
         var result = settings.ChooseEngine(engine);
-        return result.IsSaved ? new(true, "Engine choice saved.") : IntentAnswer.No(result.Reason!);
+        return result.IsSaved ? SelectionConfirmations.Engine(engine) : IntentAnswer.No(result.Reason!);
     }
 
     private static IntentAnswer ChooseVoice(

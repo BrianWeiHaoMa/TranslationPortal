@@ -9,13 +9,14 @@ using static TranslationPortal.Tests.Support.OutgoingControlsPage;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// Confirmations as short-lived green toasts that push nothing, cover neither the transcript nor a control, take no
-/// focus and answer one event once, while refusals stay where they are, red, until dismissed or resolved.
+/// Confirmations as short-lived toasts that push nothing, cover neither the transcript nor a control, take no focus and
+/// answer one event once, while refusals stay where they are, red, until dismissed or resolved. "A 6 px-radius card on
+/// the surface colour with a green check and a close ×, kept in the band, its timer paused under the pointer".
 /// </summary>
 public sealed class ToastPageTests
 {
     private const int Lifetime = 4000;
-    private const string EngineSaved = "Engine choice saved.";
+    private const string EngineSaved = "Local engine selected.";
 
     [Theory]
     [InlineData(800, 580, false)]
@@ -214,6 +215,37 @@ public sealed class ToastPageTests
         Assert.True(app.Sent.Count > before);
     }
 
+    [Theory]
+    [InlineData(800, 580)]
+    [InlineData(1280, 800)]
+    public void A_toast_closes_at_once_on_its_cross_and_waits_while_pointed_at_or_focused(int width, int height)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        var before = app.Sent.Count;
+        app.PageChoosesEngine(EngineName.Local, 1);
+        PageStep[] shown = [.. app.Sent.Take(before).Select(Deliver), Click("nav-settings"), InstallPageTimers(), .. app.Sent.Skip(before).Select(Deliver)];
+        string[] one = [EngineSaved];
+
+        RunAtCssViewport(width, height,
+            [
+                .. shown,
+                Inspect(new { act = "enter" }), AdvancePageTimers(Lifetime * 3), Inspect(new { toasts = one, clear = true }),
+                Inspect(new { act = "leave" }), AdvancePageTimers(Lifetime - 1), Inspect(new { toasts = one }),
+                AdvancePageTimers(1), Inspect(new { toasts = Array.Empty<string>() }),
+            ], ToastInspection);
+
+        // Keyboard focus on the cross holds the toast too; closing it ends the toast at once and gives focus to the view.
+        var closed = RunAtCssViewport(width, height,
+            [
+                .. shown,
+                Inspect(new { act = "focus-close" }), AdvancePageTimers(Lifetime * 3), Inspect(new { toasts = one }),
+                Inspect(new { act = "click-close" }), Inspect(new { toasts = Array.Empty<string>() }),
+            ], ToastInspection);
+        Assert.StartsWith("nav-", closed.FocusedId, StringComparison.Ordinal);
+    }
+
     // Rectangles are clipped by every scrolling or clipping ancestor, so a control scrolled out of sight under the band
     // does not count as covered.
     private const string ToastInspection = """
@@ -263,13 +295,26 @@ public sealed class ToastPageTests
                 throw new Error('The toast "' + toast.textContent + '" covers ' + describe(element) + ' at ' + innerWidth + 'x' + innerHeight);
               }
             }
-            for (const [x, y] of [[box.left + 1, box.top + 1], [box.right - 1, box.top + 1], [box.left + 1, box.bottom - 1], [box.right - 1, box.bottom - 1]]) {
-              const hit = document.elementFromPoint(x, y);
-              if (hit && hit.closest('#toasts')) throw new Error('The toast takes pointer input at ' + x + ',' + y);
-            }
+          }
+          // Only a card takes the pointer: the band's empty width beside the cards leaves what is under it reachable.
+          const band = document.getElementById('toasts').getBoundingClientRect();
+          const first = toasts[0].getBoundingClientRect();
+          const last = toasts[toasts.length - 1].getBoundingClientRect();
+          for (const x of [band.left + 2, (band.left + first.left) / 2, (last.right + band.right) / 2, band.right - 2]) {
+            const hit = document.elementFromPoint(x, (first.top + first.bottom) / 2);
+            if (hit && hit.closest('#toasts')) throw new Error('The band takes pointer input at ' + x);
           }
         }
-        function inspectPage({ record, same, show, toasts, clear, entry, refusal, cardRefusal, focused, value, live, theme }) {
+        function inspectPage({ record, same, show, toasts, clear, entry, refusal, cardRefusal, focused, value, live, theme, act }) {
+          if (act) {
+            const toast = shownToasts()[0];
+            const close = toast.querySelector('.toast-close');
+            if (act === 'enter') toast.dispatchEvent(new PointerEvent('pointerenter'));
+            if (act === 'leave') toast.dispatchEvent(new PointerEvent('pointerleave'));
+            if (act === 'focus-close') close.focus();
+            if (act === 'click-close') close.click();
+            return;
+          }
           if (record) window.toastLayouts[record] = layout();
           if (same) {
             const [first, second] = same.map((name) => window.toastLayouts[name]);
@@ -317,20 +362,24 @@ public sealed class ToastPageTests
           if (live) {
             const host = document.getElementById('toasts');
             if (host.getAttribute('role') !== 'status' || host.getAttribute('aria-live') !== 'polite') throw new Error('The toasts are not a polite live region');
-            if (host.querySelector('button, input, select, textarea, a[href], [tabindex]')) throw new Error('A toast holds something focusable');
+            if (host.querySelector('button:not(.toast-close), input, select, textarea, a[href], [tabindex]')) throw new Error('A toast holds something focusable beside its close button');
+            if (host.contains(document.activeElement)) throw new Error('A toast took focus');
           }
           if (theme) {
             if (document.documentElement.dataset.theme !== theme) throw new Error('The page shows ' + document.documentElement.dataset.theme);
             const toast = shownToasts()[0];
             const probe = document.createElement('div');
-            probe.style.backgroundColor = 'var(--green-fill)';
-            probe.style.color = 'var(--green-ink)';
+            probe.style.backgroundColor = 'var(--surface)';
+            probe.style.color = 'var(--green)';
             document.querySelector('.window').append(probe);
             const want = getComputedStyle(probe);
-            const got = getComputedStyle(toast);
-            const pair = [want.backgroundColor, want.color, got.backgroundColor, got.color];
+            const card = getComputedStyle(toast);
+            const check = getComputedStyle(toast.querySelector('.i-check'));
+            const seen = [want.backgroundColor, card.backgroundColor, want.color, check.backgroundColor, card.borderTopLeftRadius];
             probe.remove();
-            if (pair[0] !== pair[2] || pair[1] !== pair[3]) throw new Error('The toast is not the theme green: ' + JSON.stringify(pair));
+            if (seen[0] !== seen[1] || seen[2] !== seen[3] || seen[4] !== '6px') throw new Error('The toast is not a 6px surface card with a green check: ' + JSON.stringify(seen));
+            const close = toast.querySelector('button.toast-close');
+            if (!close || close.getAttribute('aria-label') !== 'Close confirmation' || !close.querySelector('.i-close')) throw new Error('The toast has no close ×');
           }
         }
         """;

@@ -262,7 +262,8 @@ a { color: var(--teal); }
   grid-column: 2;
   display: grid;
   /* Reserve the Incoming switch and Listening paused action even before they appear. */
-  grid-template-columns: var(--outgoing-width) minmax(172px, 1fr) var(--engine-width) minmax(0, var(--profile-width));
+  /* The Profile column is as wide as the chip can grow, so a longer name moves no other control. */
+  grid-template-columns: var(--outgoing-width) minmax(172px, 1fr) var(--engine-width) minmax(0, 400px);
   align-items: start;
   align-content: center;
   gap: 8px;
@@ -304,7 +305,8 @@ a { color: var(--teal); }
 .engine-detail { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .engine-detail:has(#engine-readiness:not([hidden])) .tag { padding-block: 0; line-height: 14px; }
 #engine-readiness { color: var(--amber); font-size: var(--type-xs); line-height: 14px; }
-.chip.profile { width: var(--profile-width); }
+/* The Profile chip grows with its names up to 400px, and never below the width it had before they fit. */
+.chip.profile { width: auto; min-width: min(var(--profile-width), 100%); max-width: min(400px, 100%); }
 .chip-menu { position: fixed; z-index: 25; width: min(312px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto; }
 .chip-menu .menu { margin-top: 0; }
 .tag { display: inline-block; padding: 1px 6px; border-radius: var(--radius-sm); font-size: var(--type-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
@@ -315,7 +317,8 @@ a { color: var(--teal); }
 .tag-warn { background: var(--surface-3); color: var(--text); }
 
 .view { grid-column: 2; position: relative; display: flex; flex-direction: column; gap: 12px; padding: var(--view-pad-top) 24px 16px; min-width: 0; min-height: 0; overflow: clip; }
-.settings-shell { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; }
+/* Inset as the scrolling pages' content is, so tabs and cards share one left edge. */
+.settings-shell { display: flex; flex-direction: column; gap: 10px; flex: 0 0 auto; padding-inline: 4px; }
 .view-chrome { display: contents; }
 
 /* Shared notices and setbacks */
@@ -381,10 +384,30 @@ a { color: var(--teal); }
 }
 .says.is-missing { color: var(--red); }
 
-@media (width < 1080px) {
+/* From the smallest admitted window up, the chips drop their caption lines and join the switches on one row: the
+   groups give their labels and controls to the header's grid, and the Incoming label runs over the chips' empty
+   caption space. Labels never size a column. */
+@media (800px <= width < 1080px) {
+  .status { grid-template-columns: minmax(var(--outgoing-width), auto) auto auto minmax(0, 1fr); grid-template-rows: 18px auto; row-gap: 4px; align-items: center; }
+  .status > .status-group { display: contents; }
+  .status > .status-group > .status-label { grid-row: 1; contain: inline-size; }
+  .status > .status-group:nth-child(2) > .status-label { grid-column: 2 / -1; }
+  .status > .has-menu > .status-label { display: none; }
+  .status .incoming-controls { display: contents; }
+  .status .mode, .status .incoming-mode, .status .chip { grid-row: 2; }
+  .status .chip.profile { justify-self: start; }
+  /* The name has the chip's room; its language pair stays in the menu and on Profiles. */
+  .status .chip.profile .pair { display: none; }
+  /* Listening and Listening paused join the label row at its end, so they take no width from the chips. */
+  .status :is(.listening, #listening-blocked-summary) { grid-area: 1 / 3 / 2 / -1; justify-self: end; }
+  .status #listening-blocked-summary { min-height: 18px; height: 18px; }
+  .status:has(:is(.listening, #listening-blocked-summary):not([hidden])) > .status-group:nth-child(2) > .status-label { grid-column: 2 / 4; }
+}
+@media (width < 800px) {
   .status { grid-template-columns: minmax(var(--outgoing-width), 1fr) minmax(0, 1fr); }
   /* The shorter Engine chip leaves room to the left when the Incoming column narrows. */
   .status .profile-summary { justify-self: end; width: max(100%, var(--profile-width)); }
+  .chip.profile { width: var(--profile-width); }
 }
 @media (width < 1100px) {
   .view-main.has-dock {

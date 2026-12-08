@@ -4,6 +4,7 @@ using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -116,7 +117,7 @@ public sealed class TranscriptPageTests
             Assert.Equal(openView == "nav-engines", page.IsShown("key-feedback"));
             // "confirmations as short-lived toasts that push nothing": the profile's confirmation is a toast, clear of the line.
             Assert.True(page.IsHidden("save-feedback"));
-            Assert.Contains(">Profile created.</p>", page.Dom, StringComparison.Ordinal);
+            Assert.Contains("Profile created.", ToastsShown(page));
         }
 
         Assert.Equal(translated, page.TextOf("entry-1-translated"));

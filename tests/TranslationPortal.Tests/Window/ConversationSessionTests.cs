@@ -3,6 +3,7 @@ using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 using static TranslationPortal.Tests.Support.OutgoingControlsPage;
 
 namespace TranslationPortal.Tests.Window;
@@ -242,7 +243,7 @@ public sealed class ConversationSessionTests
 
         var cleared = Run([.. click, .. app.Sent.Skip(before.Length).Select(Deliver)]);
         // "confirmations as short-lived toasts that push nothing": the accepted Empty confirms in a toast, not in its card.
-        Assert.Contains(">Recent conversation emptied.</p>", cleared.Dom, StringComparison.Ordinal);
+        Assert.Contains("Recent conversation emptied.", ToastsShown(cleared));
         Assert.Contains("data-key=\"conversation\"", cleared.Dom, StringComparison.Ordinal);
         Assert.True(cleared.IsHidden("conversation-feedback"));
         Assert.Equal("0 of 8", cleared.TextOf("recent-conversation-count"));

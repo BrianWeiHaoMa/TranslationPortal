@@ -71,7 +71,7 @@ public sealed partial class DirectionsPart
         var at = clock.Now;
         effectiveEngine = name;
         Volatile.Write(ref effectiveEngineShared, (int)name);
-        StartConversationGeneration(ConversationEmptying.Engine);
+        StartConversationGeneration(new ConversationSelection(ConversationEmptying.Engine, name, null, null));
         RememberPreparation(failure);
         RememberIncomingPreparation(failure);
         RememberOutgoingStamp(at);

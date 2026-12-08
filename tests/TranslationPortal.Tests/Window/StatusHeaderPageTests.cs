@@ -322,20 +322,20 @@ public sealed class StatusHeaderPageTests
           const compact = box => [box.x, box.y, box.width, box.height];
           const sameRow = (first, second) => Math.min(first.bottom, second.bottom) > Math.max(first.top, second.top);
           const [outgoing, incoming, engine, profile] = boxes;
-          const wide = innerWidth >= 1080;
-          const arranged = sameRow(outgoing, incoming) && sameRow(engine, profile)
-            && outgoing.left < incoming.left && engine.left < profile.left
-            && (wide ? sameRow(incoming, engine) && incoming.left < engine.left
-                     : Math.max(outgoing.bottom, incoming.bottom) <= Math.min(engine.top, profile.top));
-          check(arranged, 'expected ' + (wide ? 'one row' : 'two rows, directions above chips'),
+          // "Below 1080 px the chips drop their caption lines and join the switches on one row."
+          const arranged = sameRow(outgoing, incoming) && sameRow(incoming, engine) && sameRow(engine, profile)
+            && outgoing.left < incoming.left && incoming.left < engine.left && engine.left < profile.left;
+          check(arranged, 'expected one row',
             selectors.map((selector, i) => selector + '=[' + compact(boxes[i]) + ']').join(', '));
           const coordinates = [header.getBoundingClientRect(), ...boxes,
             ...Array.from(header.querySelectorAll('.status-group'), group => group.getBoundingClientRect())].map(compact);
           baseline ??= coordinates;
           for (const [i, label] of ['header', ...selectors, 'Outgoing', 'Incoming', 'Engine', 'Profile'].entries()) {
-            check(coordinates[i].every((n, j) => n === baseline[i][j]),
+            // The Profile chip sizes to its names (208 to 400 px where the window allows), so only its width may change.
+            check(coordinates[i].every((n, j) => n === baseline[i][j] || (label === '#profile-chip' && j === 2)),
               label + ' moved or resized from startup', '[' + baseline[i] + '] -> [' + coordinates[i] + ']');
           }
+          check(profile.right <= header.getBoundingClientRect().right && profile.width <= 400, 'Profile chip past the header or wider than 400px', compact(profile));
           if (!expected.MissingApp) {
             const view = expected.Navigation ?? 'nav-session';
             const top = read('view-main').getBoundingClientRect().top;

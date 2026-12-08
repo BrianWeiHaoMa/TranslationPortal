@@ -157,7 +157,7 @@ public sealed class AudioDevicesPageTests
         var page = Run([.. rig.Sent.Skip(before).Select(Deliver)]);
         Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
         // "confirmations as short-lived toasts": a reloaded page shows no confirmation of a save made before it.
-        Assert.DoesNotContain("Engine choice saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Gemini selected", page.TextOf("save-feedback"), StringComparison.Ordinal);
         Assert.DoesNotContain("class=\"toast\"", page.Dom, StringComparison.Ordinal);
         Assert.Equal("Gemini", page.TextOf("engine-name"));
         Assert.Equal(old.Endpoint.Id, page.SelectedValues[Microphone]);

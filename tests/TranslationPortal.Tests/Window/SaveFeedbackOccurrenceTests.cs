@@ -33,8 +33,8 @@ public sealed class SaveFeedbackOccurrenceTests
         PageStep[] stillClosed = [.. closed, Click("nav-profiles"), .. app.Sent.Skip(before).Select(Deliver)];
         var samePage = Run(stillClosed);
         // Confirmations are short-lived toasts that push nothing; the dismissed refusal stays dismissed beside one.
-        Assert.Equal(["Engine choice saved."], Toasts(samePage));
-        Assert.DoesNotContain("Engine choice saved", samePage.TextOf("save-feedback-text"), StringComparison.Ordinal);
+        Assert.Equal(["Gemini selected."], Toasts(samePage));
+        Assert.DoesNotContain("Gemini selected", samePage.TextOf("save-feedback-text"), StringComparison.Ordinal);
         Assert.True(samePage.IsHidden("save-feedback"));
         var freshPage = Run([.. app.Sent.Skip(replayFrom).Select(Deliver)]);
         Assert.False(freshPage.IsHidden("save-feedback"));
@@ -60,7 +60,7 @@ public sealed class SaveFeedbackOccurrenceTests
         app.PageLoaded();
         var before = app.Sent.Count;
         app.PageChoosesEngine(EngineName.Gemini, 1);
-        Assert.Equal("Engine choice saved.", (string?)Latest(app.Sent.Skip(before))["confirmation"]);
+        Assert.Equal("Gemini selected.", (string?)Latest(app.Sent.Skip(before))["confirmation"]);
 
         var replayFrom = app.Sent.Count;
         app.PageLoaded();
@@ -74,7 +74,7 @@ public sealed class SaveFeedbackOccurrenceTests
         before = app.Sent.Count;
         app.PageChoosesEngine(EngineName.Local, 12);
         var beside = Latest(app.Sent.Skip(before));
-        Assert.Equal("Engine choice saved.", (string?)beside["confirmation"]);
+        Assert.Equal("Local engine selected.", (string?)beside["confirmation"]);
         Assert.Contains("could not be saved", (string?)beside["text"], StringComparison.Ordinal);
         Assert.False((bool)beside["accepted"]!);
 
@@ -86,14 +86,14 @@ public sealed class SaveFeedbackOccurrenceTests
         var reloaded = Run([.. app.Sent.Skip(replayFrom).Select(Deliver)]);
         Assert.Empty(Toasts(reloaded));
         Assert.True(reloaded.IsShown("save-feedback"));
-        Assert.DoesNotContain("Engine choice saved", reloaded.TextOf("save-feedback-text"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Local engine selected", reloaded.TextOf("save-feedback-text"), StringComparison.Ordinal);
     }
 
     private static JsonObject Latest(IEnumerable<string> sent) =>
         sent.Select(text => JsonNode.Parse(text)!.AsObject()).Last(message => (string?)message["type"] == WindowMessages.SaveFeedbackType);
 
     private static List<string> Toasts(PageRun page) =>
-        [.. System.Text.RegularExpressions.Regex.Matches(page.Dom, "<p class=\"toast\"[^>]*>([^<]*)</p>").Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value))];
+        [.. System.Text.RegularExpressions.Regex.Matches(page.Dom, "<span class=\"toast-words\">([^<]*)</span>").Select(match => System.Net.WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     private static string Refusal(AppRig app) => Assert.Single(Occurrences(app))!.GetValue<string>();
 

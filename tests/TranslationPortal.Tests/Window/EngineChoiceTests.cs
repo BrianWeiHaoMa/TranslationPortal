@@ -3,6 +3,7 @@ using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -28,7 +29,7 @@ public sealed class EngineChoiceTests
         Assert.Equal("Local engine", pending.TextOf("engine-name"));
         Assert.Equal("Local", pending.TextOf("engine-kind"));
         // "confirmations as short-lived toasts that push nothing": the save confirms in a toast, not in #save-feedback.
-        Assert.Contains("<p class=\"toast\" data-key=\"save\" title=\"Engine choice saved.\">Engine choice saved.</p>", pending.Dom, StringComparison.Ordinal);
+        Assert.Equal(["Gemini selected."], ToastsShown(pending));
         Assert.True(pending.IsHidden("save-feedback"));
         rig.Hold();
         Assert.IsType<RecognizeGiven>(Assert.Single(rig.Local.Steps).Given);

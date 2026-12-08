@@ -119,7 +119,8 @@ public sealed partial class DirectionsPart
         if (before?.GoverningProfileId(Direction.Outgoing) != handed.GoverningProfileId(Direction.Outgoing)
             || before?.GoverningProfileId(Direction.Incoming) != handed.GoverningProfileId(Direction.Incoming))
         {
-            StartConversationGeneration(ConversationEmptying.Profile);
+            StartConversationGeneration(new ConversationSelection(ConversationEmptying.Profile, null,
+                handed.GoverningProfileId(Direction.Outgoing), handed.GoverningProfileId(Direction.Incoming)));
         }
 
         if (before?.RecentConversationLength != handed.RecentConversationLength)
@@ -129,11 +130,11 @@ public sealed partial class DirectionsPart
     }
 
     // Only a selection says so: the Empty control answers for itself, and a length of zero or an empty conversation changes nothing worth saying.
-    private void StartConversationGeneration(ConversationEmptying cause)
+    private void StartConversationGeneration(ConversationSelection selection)
     {
         if (conversation.StartGeneration())
         {
-            listener.ConversationEmptied(cause);
+            listener.ConversationEmptied(selection);
         }
     }
 

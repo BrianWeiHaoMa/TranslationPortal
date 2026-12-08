@@ -258,7 +258,8 @@ public sealed class InfoPopoverPageTests
           button.click();
           const gap = box(popover).top - box(button).top;
           const before = box(button).top;
-          pane.scrollTop += 40;
+          // Scroll whichever way the pane has room: a centred button may sit near either end of a short scroll range.
+          pane.scrollTop += pane.scrollTop + pane.clientHeight + 40 <= pane.scrollHeight ? 40 : -40;
           pane.dispatchEvent(new Event('scroll'));
           check(Math.abs(box(button).top - before) > 20, 'The pane did not move #' + Button);
           check(!popover.hidden && Math.abs(box(popover).top - box(button).top - gap) < 1,

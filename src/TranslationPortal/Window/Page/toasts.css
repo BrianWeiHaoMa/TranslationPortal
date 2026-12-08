@@ -1,12 +1,13 @@
-/* Confirmation toasts (toasts.js). The host takes the view's grid area, so it moves nothing; its pills sit in the band
-   between the status header's controls and the view's content, which --view-pad-top keeps at least 21px tall. */
+/* Confirmation toasts (toasts.js). The host takes the view's grid area, so it moves nothing; its cards sit in the band
+   between the status header's controls and the view's content, which --view-pad-top keeps at least 21px tall. Only a
+   card takes the pointer, so the band's empty width never blocks what lies under it. */
 .window { position: relative; }
 
 .toasts {
   grid-column: 2;
   grid-row: 2;
   position: absolute;
-  /* A client shorter than the smallest admitted window keeps 8px: the pill then stays clear of the header's controls. */
+  /* A client shorter than the smallest admitted window keeps 8px: the card then stays clear of the header's controls. */
   top: max(-7px, calc(var(--view-pad-top) - 21px));
   left: 0;
   right: 0;
@@ -22,18 +23,39 @@
 .toast {
   flex: 0 1 auto;
   min-width: 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   height: 20px;
   margin: 0;
-  padding: 2px 12px;
-  border-radius: 999px;
-  background: var(--green-fill);
-  box-shadow: inset 0 0 0 1px var(--fill-edge);
-  color: var(--green-ink);
+  padding: 0 1px 0 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
   font: 600 var(--type-sm)/16px var(--font);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  pointer-events: auto;
 }
+.toast > .i-check { --icon-size: var(--icon-sm); color: var(--green); }
+.toast-words { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.toast-close .icon { --icon-size: var(--icon-sm); }
+.toast-close:hover { background: var(--surface-3); color: var(--text); }
+.toast-close:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 
 @media (max-width: 960px) {
   .toasts { padding-inline: 12px; }

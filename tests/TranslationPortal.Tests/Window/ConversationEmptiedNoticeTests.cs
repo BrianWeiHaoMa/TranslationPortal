@@ -9,15 +9,15 @@ using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// "Say what changed: 'recent conversation emptied' after a profile or engine switch" (G24): a selection that empties a
-/// recent conversation holding something says so once, when it takes effect, from any view, beside the save's own
-/// confirmation; nothing else says it, and neither later views nor a reloaded page repeat it. Through the composed app
-/// and the shipped page.
+/// "One confirmation per action naming its object" (G16, G24): a selection that empties conversation memory holding
+/// something says so once, when it takes effect, from any view, in the same toast as the save's confirmation naming the
+/// selected profile or engine; nothing else says it, and neither later views nor a reloaded page repeat it. Through the
+/// composed app and the shipped page.
 /// </summary>
 public sealed class ConversationEmptiedNoticeTests : IDisposable
 {
-    private const string ProfileNotice = "Recent conversation emptied for the new profile.";
-    private const string EngineNotice = "Recent conversation emptied for the new engine.";
+    private const string ProfileNotice = "Conversation memory cleared for the new profile.";
+    private const string EngineNotice = "Conversation memory cleared for the new engine.";
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(5);
     private readonly ScratchFolder elsewhere = new();
     private readonly ScratchFolder otherPc = new();
@@ -57,14 +57,16 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
         var reloaded = app.Sent.Skip(beforeReload).ToList();
         Assert.Empty(Notices(reloaded));
 
-        // The shipped page shows the notice and the save's confirmation side by side, each for its own lifetime, while
-        // the user is on another view; a page given only what came after its reload shows neither.
+        // The shipped page shows one toast naming the selection and the clearing, for one lifetime, while the user is on
+        // another view; a page given only what came after its reload shows nothing of it.
+        const string merged = "“Other” selected · conversation memory cleared.";
         PageStep[] onProfiles = [InstallPageTimers(), Click("nav-profiles"), .. app.Sent.Take(afterSwitch).Select(Deliver)];
-        Assert.Equal([ProfileNotice, "Profile selection saved."], ToastsShown(Run(onProfiles)));
-        Assert.Equal([ProfileNotice, "Profile selection saved."], ToastsShown(Run([.. onProfiles, AdvancePageTimers(3999)])));
+        Assert.Equal([merged], ToastsShown(Run(onProfiles)));
+        Assert.Equal([merged], ToastsShown(Run([.. onProfiles, AdvancePageTimers(3999)])));
         Assert.Empty(ToastsShown(Run([.. onProfiles, AdvancePageTimers(4000)])));
-        Assert.Single(ToastsShown(Run([InstallPageTimers(), .. app.Sent.Take(beforeReload).Select(Deliver)])), ProfileNotice);
-        Assert.DoesNotContain(ProfileNotice, ToastsShown(Run([InstallPageTimers(), .. reloaded.Select(Deliver)])));
+        // The later saves' own confirmations take the one toast saves share.
+        Assert.Equal([SaveFeedback.ChangeSaved], ToastsShown(Run([InstallPageTimers(), .. app.Sent.Take(beforeReload).Select(Deliver)])));
+        Assert.Empty(ToastsShown(Run([InstallPageTimers(), .. reloaded.Select(Deliver)])));
     }
 
     [Fact]
@@ -115,16 +117,85 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
         await preparation.Entered.WaitAsync(WaitLimit);
         app.Settle();
 
-        Assert.Contains(app.Sent, text => text.Contains("Engine choice saved.", StringComparison.Ordinal));
+        Assert.Contains(app.Sent, text => text.Contains("Gemini selected.", StringComparison.Ordinal));
         Assert.Empty(Notices(app.Sent));
         AssertCount(app, 3);
         Assert.Equal("local", (string?)app.View["engine"]!["name"]);
+        var saved = app.Sent.Count;
 
         preparation.Finish();
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         app.Settle();
         Assert.Equal([EngineNotice], Notices(app.Sent));
         AssertCount(app, 0);
+
+        // The selection's toast stays while Gemini is prepared, however long that takes, and the clearing joins it once
+        // Gemini takes effect; it then lasts its own lifetime. Closed meanwhile, the clearing says so on its own.
+        const string merged = "Gemini selected · conversation memory cleared.";
+        PageStep[] confirmed = [InstallPageTimers(), .. app.Sent.Take(saved).Select(Deliver)];
+        PageStep[] tookEffect = [.. confirmed, AdvancePageTimers(30000), .. app.Sent.Skip(saved).Select(Deliver)];
+        Assert.Equal(["Gemini selected."], ToastsShown(Run([.. confirmed, AdvancePageTimers(30000)])));
+        Assert.Equal([merged], ToastsShown(Run(tookEffect)));
+        Assert.Equal([merged], ToastsShown(Run([.. tookEffect, AdvancePageTimers(3999)])));
+        Assert.Empty(ToastsShown(Run([.. tookEffect, AdvancePageTimers(4000)])));
+        Assert.Equal([EngineNotice],
+            ToastsShown(Run([.. confirmed, PointerClick("#toasts .toast-close"), .. app.Sent.Skip(saved).Select(Deliver)])));
+    }
+
+    [Fact]
+    public async Task A_quick_second_engine_choice_is_confirmed_alone_and_takes_the_clearing_only_if_it_caused_it()
+    {
+        using var app = Started();
+        app.Gemini.SetReady(true);
+        Hold(app, 3);
+        var before = app.Sent.Count;
+        using (var preparation = app.Gemini.HoldPreparation())
+        {
+            app.PageChoosesEngine(EngineName.Gemini, 10);
+            await preparation.Entered.WaitAsync(WaitLimit);
+            // Chosen again before Gemini was prepared: the local engine stays in effect and nothing is cleared.
+            app.PageChoosesEngine(EngineName.Local, 11);
+            app.Settle();
+        }
+
+        app.Settle();
+        Assert.Equal("local", (string?)app.View["engine"]!["name"]);
+        Assert.Empty(Notices(app.Sent));
+        AssertCount(app, 3);
+        Assert.Equal(["Local engine selected."], ToastsShown(Run([InstallPageTimers(), .. app.Sent.Select(Deliver)])));
+        Assert.True(app.Sent.Count > before);
+    }
+
+    [Fact]
+    public void A_selection_or_deletion_names_its_profile_and_adds_the_clearing_only_when_it_emptied_something()
+    {
+        using var app = Started();
+        var other = app.Settings.CreateProfile("Family", Language.Japanese, Language.English, "").ProfileId!;
+        var third = app.Settings.CreateProfile("Work calls – Mandarin", Language.MandarinChinese, Language.English, "").ProfileId!;
+        app.Settle();
+        var loaded = app.Sent.Count;
+
+        // Nothing held: the selection is confirmed by name alone.
+        Assert.True((bool)app.PageAsks(10, "select-profile", new() { ["id"] = other })["accepted"]!);
+        Assert.Equal(["“Family” selected."], ToastsShown(Run([InstallPageTimers(), .. app.Sent.Select(Deliver)])));
+
+        // Quick switches: each toast speaks for its own selection; only the one that emptied memory says so.
+        Hold(app, 2);
+        var held = app.Sent.Count;
+        Assert.True((bool)app.PageAsks(11, "select-profile", new() { ["id"] = third })["accepted"]!);
+        Assert.True((bool)app.PageAsks(12, "select-incoming-profile", new() { ["id"] = other })["accepted"]!);
+        PageStep[] quick = [InstallPageTimers(), .. app.Sent.Take(held).Select(Deliver)];
+        var afterFirst = held + app.Sent.Skip(held).TakeWhile(text => (string?)JsonNode.Parse(text)!["confirmation"] != "“Work calls – Mandarin” selected.").Count() + 1;
+        Assert.Equal(["“Work calls – Mandarin” selected · conversation memory cleared."],
+            ToastsShown(Run([.. quick, .. app.Sent.Skip(held).Take(afterFirst - held).Select(Deliver)])));
+        Assert.Equal(["“Family” selected for Incoming."], ToastsShown(Run([.. quick, .. app.Sent.Skip(held).Select(Deliver)])));
+
+        // Deleting the profile governing a direction names the deleted profile and the clearing it caused.
+        Hold(app, 1);
+        var beforeDelete = app.Sent.Count;
+        Assert.True((bool)app.PageAsks(13, "delete-profile", new() { ["id"] = third })["accepted"]!);
+        Assert.Equal(["“Work calls – Mandarin” deleted · conversation memory cleared."],
+            ToastsShown(Run([InstallPageTimers(), .. app.Sent.Take(loaded).Select(Deliver), .. app.Sent.Skip(beforeDelete).Select(Deliver)])));
     }
 
     [Theory]

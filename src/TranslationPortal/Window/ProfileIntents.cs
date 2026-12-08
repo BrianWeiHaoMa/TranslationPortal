@@ -32,18 +32,22 @@ internal static class ProfileIntents
         var result = editing
             ? settings.EditProfile(id!, name, userLanguage, callLanguage, context)
             : settings.CreateProfile(name, userLanguage, callLanguage, context);
-        return Confirm(result, directions, editing ? "Profile changes saved." : "Profile created.");
+        return Confirm(result, settings, directions, editing ? "Profile changes saved." : "Profile created.");
     }
 
+    /// <summary>Selects or deletes the profile the intent names, confirmed in words that name it as it was before.</summary>
     public static IntentAnswer ApplyToProfile(
-        Intent intent, Func<string, SettingsResult> change, DirectionsPart directions, string confirmation)
+        Intent intent, SettingsStore settings, Func<string, SettingsResult> change, DirectionsPart directions, Func<string, string> confirmation)
     {
         if (intent.Arguments.Count != 1 || string.IsNullOrEmpty(intent.Arguments.GetValueOrDefault("id")))
         {
             return IntentAnswer.No("Choose a profile from the list. The change was not saved.");
         }
 
-        return Confirm(change(intent.Arguments["id"]), directions, confirmation);
+        var id = intent.Arguments["id"];
+        var name = settings.Current.FindProfile(id)?.Name;
+        var result = change(id);
+        return Confirm(result, settings, directions, name is null ? SaveFeedback.ChangeSaved : confirmation(name));
     }
 
     public static IntentAnswer ClearIncoming(Intent intent, SettingsStore settings, DirectionsPart directions)
@@ -53,10 +57,13 @@ internal static class ProfileIntents
             return IntentAnswer.No("Returning to one shared profile takes no arguments. The change was not saved.");
         }
 
-        return Confirm(settings.SelectIncomingProfile(null), directions, "Incoming now uses the same profile as outgoing.");
+        var shared = settings.Current.SelectedProfile?.Name;
+        return Confirm(settings.SelectIncomingProfile(null), settings, directions, shared is null
+            ? "Incoming now uses the same profile as outgoing."
+            : $"Incoming now uses “{shared}”, as outgoing does.");
     }
 
-    private static IntentAnswer Confirm(SettingsResult result, DirectionsPart directions, string confirmation)
+    private static IntentAnswer Confirm(SettingsResult result, SettingsStore settings, DirectionsPart directions, string confirmation)
     {
         if (!result.IsSaved)
         {
@@ -65,6 +72,7 @@ internal static class ProfileIntents
 
         // A hold begun after confirmation must find the new governing profile even if Directions was busy during the write.
         directions.Drained().GetAwaiter().GetResult();
-        return new IntentAnswer(true, confirmation);
+        // Saves run one at a time, so the document now is the one this change wrote and Directions took.
+        return SelectionConfirmations.Profiles(confirmation, settings.Current);
     }
 }

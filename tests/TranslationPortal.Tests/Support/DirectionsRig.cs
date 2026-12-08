@@ -387,7 +387,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level) => MicrophoneLevels.Add(level);
 
-    public void ConversationEmptied(ConversationEmptying cause) => ConversationsEmptied.Add(cause);
+    public void ConversationEmptied(ConversationSelection selection) => ConversationsEmptied.Add(selection.Cause);
 
     /// <summary>Each emptying of a held recent conversation Directions announced, in order.</summary>
     public List<ConversationEmptying> ConversationsEmptied { get; } = [];

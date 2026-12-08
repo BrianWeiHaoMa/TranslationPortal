@@ -142,6 +142,8 @@ public static class WindowMessages
                 ["ready"] = engineReady,
                 ["unreadyReason"] = engineReady ? null : LackWords.Missing(OutgoingLacks.EngineNotReady, view).Says,
                 ["savedName"] = view.SavedEngine.Name(),
+                // While the saved engine is still being prepared, its selection's confirmation waits for the clearing it causes.
+                ["preparingSubject"] = view.SavedEngine != view.Engine ? SelectionConfirmations.Subject(view.SavedEngine) : null,
             },
             ["profiles"] = Profiles(view.Profiles),
             ["voices"] = VoiceMessages.Voices(view),
@@ -262,7 +264,7 @@ public static class WindowMessages
         return message.ToJsonString();
     }
 
-    internal static string SaveFeedback(IEnumerable<(string Reason, string Occurrence)> refusals, string? confirmation)
+    internal static string SaveFeedback(IEnumerable<(string Reason, string Occurrence)> refusals, string? confirmation, string? confirmationSubject = null)
     {
         var active = refusals.ToList();
         var words = active.Select(item => item.Reason).Distinct(StringComparer.Ordinal).ToList();
@@ -274,6 +276,8 @@ public static class WindowMessages
             ["text"] = string.Join("\n", words),
             // Apart from the refusals, so the page confirms a save while another setting's refusal stands.
             ["confirmation"] = confirmation,
+            // The selection a confirmation is about, when it can be joined to that selection's clearing of conversation memory.
+            ["confirmationSubject"] = confirmationSubject,
         }.ToJsonString();
     }
 

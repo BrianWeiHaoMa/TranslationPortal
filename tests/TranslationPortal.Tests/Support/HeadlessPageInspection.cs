@@ -73,7 +73,7 @@ public static class HeadlessPageInspection
 
     /// <summary>The words of each confirmation toast in the run's final page, in order; install the page timers first so none has ended.</summary>
     public static IReadOnlyList<string> ToastsShown(PageRun run) =>
-        [.. Regex.Matches(run.Dom, @"<p class=""toast""[^>]*>([^<]*)</p>").Select(match => WebUtility.HtmlDecode(match.Groups[1].Value))];
+        [.. Regex.Matches(run.Dom, @"<span class=""toast-words"">([^<]*)</span>").Select(match => WebUtility.HtmlDecode(match.Groups[1].Value))];
 
     /// <summary>
     /// Captures a PNG screenshot of the shipped page after running <paramref name="steps"/> in headless Microsoft Edge.

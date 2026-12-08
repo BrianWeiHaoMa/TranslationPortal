@@ -29,7 +29,7 @@ internal sealed class SaveFeedback
     }
 
     /// <summary>The standing refusals, with <paramref name="confirmation"/> only on the message that answers that save.</summary>
-    public string Message(CallAppView? callApp, string? confirmation = null)
+    public string Message(CallAppView? callApp, string? confirmation = null, string? confirmationSubject = null)
     {
         IEnumerable<(string Reason, string Occurrence)> active = refusals.Values;
         if (callApp?.RelocationSaveFailure is { } reason)
@@ -37,6 +37,6 @@ internal sealed class SaveFeedback
             active = active.Append((reason, $"relocation-{callApp.RelocationFailureOccurrence}"));
         }
 
-        return WindowMessages.SaveFeedback(active, confirmation);
+        return WindowMessages.SaveFeedback(active, confirmation, confirmationSubject);
     }
 }

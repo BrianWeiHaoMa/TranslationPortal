@@ -198,7 +198,7 @@ public sealed class WindowHost : IDirectionsListener
 
     public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
 
-    public void ConversationEmptied(ConversationEmptying cause) => ToPage(ConversationMessages.Emptied(cause));
+    public void ConversationEmptied(ConversationSelection selection) => ToPage(ConversationMessages.Emptied(selection));
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)
     {
@@ -351,7 +351,7 @@ public sealed class WindowHost : IDirectionsListener
         saveFeedback.Remember(name, answer);
         // A confirmation answers the page that made the save; a page loaded since then hears only the refusals.
         var confirmation = answer.Accepted && generation == pageGeneration ? answer.Reason ?? SaveFeedback.ChangeSaved : null;
-        SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation));
+        SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation, confirmation is null ? null : answer.Subject));
     }
 
     private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));

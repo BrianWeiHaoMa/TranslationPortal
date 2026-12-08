@@ -74,6 +74,10 @@
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
     onDismiss: syncSetbacks,
   });
+  const showBothDirections = makeBothDirectionsSetback(postIntent, {
+    focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
+    onDismiss: syncSetbacks,
+  });
   const showTestSetback = makeSetback('headphone-test-refusal', 'headphone test message', {
     focusReturn: () => startTest,
     onDismiss: syncSetbacks,
@@ -303,7 +307,9 @@
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
     const requestedMode = outgoing.setback?.mode;
     const passThrough = requestedMode === 'pass-through';
-    showOutgoingSetback(outgoing.setback, {
+    const bothTurnedOff = bothDirectionsTurnedOff(view);
+    showBothDirections(bothTurnedOff);
+    showOutgoingSetback(bothTurnedOff ? null : outgoing.setback, {
       currentLacks: passThrough ? outgoing.passThroughLacks : outgoing.translatingLacks,
       restoredTitle: passThrough ? 'Pass-through is ready' : 'Translating is ready',
       retryAction: requestedMode && mode !== requestedMode
@@ -320,6 +326,7 @@
     session.show(view);
     syncSetbacks();
 
+    window.tpSelectionConfirmations.preparing(view.engine.preparingSubject);
     engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
     engineName.textContent = view.engine.label;
     engineReadiness.hidden = view.engine.ready;
@@ -500,7 +507,7 @@
     } else if (message.type === 'settings-import') {
       general.showImport(message);
     } else if (message.type === 'conversation-emptied') {
-      window.tpToasts.show('conversation', message.text);
+      window.tpSelectionConfirmations.cleared(message.subject, message.text, message.clause);
     } else if (message.type === 'entry') {
       showEntry(message);
     } else if (message.type === 'microphone-level') {

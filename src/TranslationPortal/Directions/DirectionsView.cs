@@ -129,8 +129,15 @@ public interface IDirectionsListener
     /// A selection emptied a recent conversation that held something (G24): once, when it happened, and never as part of
     /// the view state, so neither a later view nor a reloaded page repeats it.
     /// </summary>
-    void ConversationEmptied(ConversationEmptying cause);
+    void ConversationEmptied(ConversationSelection selection);
 }
+
+/// <summary>
+/// The selection that emptied the recent conversation (G24): the engine that took effect, or the profiles then governing
+/// each direction (G16), so the window can tell it apart from another selection's.
+/// </summary>
+public readonly record struct ConversationSelection(
+    ConversationEmptying Cause, EngineName? Engine, string? OutgoingProfileId, string? IncomingProfileId);
 
 /// <summary>Which selection emptied the recent conversation (G24).</summary>
 public enum ConversationEmptying

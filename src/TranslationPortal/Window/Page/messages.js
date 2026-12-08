@@ -82,7 +82,7 @@ function makeFeedback(id, label, options) {
 function makeSaveFeedback() {
   const show = makeFeedback('save-feedback', 'save feedback');
   let previousRefusals = new Set();
-  return ({ accepted, text, refusalOccurrences, confirmation }) => {
+  return ({ accepted, text, refusalOccurrences, confirmation, confirmationSubject }) => {
     if (!Array.isArray(refusalOccurrences)) {
       show(text, { error: accepted === false });
     } else {
@@ -91,7 +91,9 @@ function makeSaveFeedback() {
       // Removing one cause while another stands, or a confirmation beside it, keeps the user's dismissal.
       show(text, { error: accepted === false, renew: hasNewRefusal });
     }
-    if (confirmation) {
+    if (confirmation && confirmationSubject) {
+      window.tpSelectionConfirmations.confirmed(confirmationSubject, confirmation);
+    } else if (confirmation) {
       window.tpToasts.show('save', confirmation);
     }
   };

@@ -85,6 +85,7 @@
     </div>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" hidden>
+      <section class="banner danger refusal" id="both-directions-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="both-directions-setback-title"></p><ul class="lacks" id="both-directions-setback-items"></ul></div></section>
       <section class="banner danger refusal" id="refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="refusal-title"></p><ul class="lacks" id="refusal-items"></ul></div></section>
       <section class="banner danger refusal" id="incoming-refusal" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="incoming-refusal-title"></p><ul class="lacks" id="incoming-refusal-items"></ul></div></section>
       <section class="banner danger refusal" id="listening-missing" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="listening-missing-title"></p><ul class="lacks" id="listening-missing-items"></ul></div></section>
@@ -489,8 +490,10 @@
 <script src="shell-overlays.js"></script>
 <script src="info-popovers.js"></script>
 <script src="toasts.js"></script>
+<script src="selection-confirmations.js"></script>
 <script src="messages.js"></script>
 <script src="setbacks.js"></script>
+<script src="both-directions-setback.js"></script>
 <script src="local-models-status.js"></script>
 <script src="setup-lines.js"></script>
 <script src="setup-engine-row.js"></script>

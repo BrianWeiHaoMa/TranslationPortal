@@ -156,7 +156,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     return direction + ': ' + profile.name + ', ' + sameLanguagePair(profile, from, to, ' to ', langLabel);
   }
 
-  // With a separate profile the chip keeps its width: the start of each name, marked by its direction's icon,
+  // With a separate profile the chip shows both names, each marked by its direction's icon, as far as its room allows,
   // and both full names in the tooltip and the accessible name.
   function renderProfileHeader(selected, incoming) {
     statusLabel.textContent = incoming ? 'Profiles' : 'Profile';

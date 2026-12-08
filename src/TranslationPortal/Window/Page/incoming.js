@@ -181,7 +181,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
         return;
       }
       renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchButtons);
-      showRefusal(incoming.setback, {
+      // Both directions turned off together share one banner (both-directions-setback.js).
+      showRefusal(bothDirectionsTurnedOff(view) ? null : incoming.setback, {
         currentLacks: incoming.lacks,
         restoredTitle: 'Incoming is ready',
         retryAction: !incoming.on && !incoming.pending
