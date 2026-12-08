@@ -1,0 +1,87 @@
+'use strict';
+
+// The question the host asks when the user closes the window while a direction is on (a close while both are off,
+// at Windows sign-out, or from Task Manager never reaches the page). It covers the whole window, above the header and
+// any panel dialog, until answered: Minimize instead (focused first), Quit, or Escape, which leaves the window as it was.
+function makeQuitQuestion(postIntent) {
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim quit-scrim';
+  scrim.id = 'quit-scrim';
+  scrim.hidden = true;
+  scrim.innerHTML = '<section class="dialog quit-question" id="quit-question" role="alertdialog" aria-modal="true"'
+    + ' aria-labelledby="quit-question-title" aria-describedby="quit-question-detail">'
+    + '<h2 id="quit-question-title">Quit TranslationPortal?</h2>'
+    + '<div class="dialog-body"><p id="quit-question-detail"></p></div>'
+    + '<div class="dialog-actions"><button type="button" class="btn" id="quit-minimize">Minimize instead</button>'
+    + '<button type="button" class="btn btn-danger-solid" id="quit-confirm">Quit</button></div></section>';
+  document.body.append(scrim);
+  const page = document.querySelector('.window');
+  const detail = scrim.querySelector('#quit-question-detail');
+  const minimize = scrim.querySelector('#quit-minimize');
+  const confirm = scrim.querySelector('#quit-confirm');
+  const answers = new Map();
+  let request = null;
+  let returnFocus = null;
+
+  function describe(outgoing, incomingOn) {
+    const on = [];
+    if (outgoing === 'translating') on.push('Outgoing is translating');
+    else if (outgoing === 'pass-through') on.push('Outgoing is in pass-through');
+    if (incomingOn) on.push('Incoming is on');
+    const what = on.length > 1 ? 'both' : 'it';
+    return on.join(' and ') + '. Quitting turns ' + what + ' off'
+      + (outgoing === 'off' ? '.' : ', and a call app set to the virtual microphone then hears nothing.');
+  }
+
+  function ask(message) {
+    window.tpOverlays.closeChipMenus();
+    if (scrim.hidden) returnFocus = document.activeElement;
+    request = message.request;
+    detail.textContent = describe(message.outgoing, message.incomingOn);
+    minimize.disabled = confirm.disabled = false;
+    page.inert = true;
+    scrim.hidden = false;
+    minimize.focus();
+  }
+
+  function dismiss() {
+    scrim.hidden = true;
+    page.inert = false;
+    returnFocus?.focus?.();
+    returnFocus = null;
+  }
+
+  function answer(kind) {
+    if (request === null) return;
+    const asked = request;
+    request = null;
+    if (kind === 'quit') {
+      // The window closes once the Off sounds have played: until then nothing behind the question takes a click.
+      minimize.disabled = confirm.disabled = true;
+    } else {
+      dismiss();
+    }
+    answers.set(postIntent('quit-answer', { request: String(asked), answer: kind }), kind);
+  }
+
+  minimize.addEventListener('click', () => answer('minimize'));
+  confirm.addEventListener('click', () => answer('quit'));
+  // Before the shell's own Escape handling, which would otherwise close a panel dialog beneath the question.
+  window.addEventListener('keydown', (event) => {
+    if (scrim.hidden || event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    answer('cancel');
+  }, true);
+
+  // The host's answer to the page's own answer says nothing the user needs to see; a refused Quit gives the page back.
+  function answered(message) {
+    const kind = answers.get(message.id);
+    if (kind === undefined) return false;
+    answers.delete(message.id);
+    if (kind === 'quit' && !message.accepted && request === null) dismiss();
+    return true;
+  }
+
+  return { ask, answered };
+}

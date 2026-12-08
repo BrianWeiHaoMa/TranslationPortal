@@ -68,6 +68,7 @@
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
   const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element);
+  const quitQuestion = makeQuitQuestion(postIntent);
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -343,7 +344,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -503,6 +504,8 @@
       showEntry(message);
     } else if (message.type === 'microphone-level') {
       microphoneMeters.read(message);
+    } else if (message.type === 'quit-question') {
+      quitQuestion.ask(message);
     }
     window.tpSessionCards.fit();
   });

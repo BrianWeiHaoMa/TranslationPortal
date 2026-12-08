@@ -19,6 +19,9 @@ internal sealed class HeadphonesMix(AudioFormat format)
 
     public bool HasClip(long clipId) => clips.Any(clip => clip.Id == clipId);
 
+    /// <summary>A sound handed to it has not yet played to its last sample.</summary>
+    public bool HasSounds => sounds.Count > 0;
+
     /// <summary>Takes the clip, converted, beside whatever plays (<see cref="ClipPlayback.Take"/>).</summary>
     public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart = null)
     {

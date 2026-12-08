@@ -1,0 +1,2 @@
+/* The quit question (quit-question.js) covers the whole window, above the header's menus, the rail and panel dialogs. */
+.quit-scrim { position: fixed; z-index: 40; }

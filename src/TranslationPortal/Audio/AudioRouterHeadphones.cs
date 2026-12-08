@@ -15,6 +15,7 @@ public sealed partial class AudioRouter
     private HeadphonesLink? headphones;
     private DeviceChoice? headphonesChosen;
     private PresenceReport? headphonesReported;
+    private readonly List<TaskCompletionSource> soundsWaiting = [];
 
     /// <summary>
     /// The headphones the user chose, from each settings document; null when none are. Audio opens them, answers with
@@ -124,6 +125,42 @@ public sealed partial class AudioRouter
     }
 
     /// <summary>
+    /// Completes once every sound the headphones took so far has played to its last sample, or can no longer play: at
+    /// once when none is playing or the headphones are missing, and when they go missing or Audio shuts down. A sound
+    /// reports nothing else (a clip's end is reported on its own), so this is how a quit lets the Off sound finish (G30).
+    /// </summary>
+    public Task SoundsPlayed()
+    {
+        lock (stateGate)
+        {
+            if (RunningHeadphones()?.Mix?.HasSounds != true)
+            {
+                return Task.CompletedTask;
+            }
+
+            var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            soundsWaiting.Add(waiting);
+            return waiting.Task;
+        }
+    }
+
+    /// <summary>Under stateGate, wherever the headphones' sounds can end or be lost: frees what waits once none can play.</summary>
+    private void ReleaseSoundsWaiting()
+    {
+        if (soundsWaiting.Count == 0 || RunningHeadphones()?.Mix?.HasSounds == true)
+        {
+            return;
+        }
+
+        foreach (var waiting in soundsWaiting)
+        {
+            waiting.TrySetResult();
+        }
+
+        soundsWaiting.Clear();
+    }
+
+    /// <summary>
     /// Under stateGate: the headphones while present, their stream started and not failed. Before its start succeeds
     /// they take nothing, so nothing handed while they were missing can play once they come back (G30).
     /// </summary>
@@ -163,6 +200,7 @@ public sealed partial class AudioRouter
                 old.Mix?.Lose(notices);
                 DetachMonitorCopies(notices);
                 outbox.PostAll(notices);
+                ReleaseSoundsWaiting();
             }
         }
 
@@ -225,6 +263,7 @@ public sealed partial class AudioRouter
         headphones!.Mix?.Lose(notices);
         DetachMonitorCopies(notices);
         outbox.PostAll(notices);
+        ReleaseSoundsWaiting();
         ReportHeadphones(false, answer: false);
     }
 
@@ -307,6 +346,7 @@ public sealed partial class AudioRouter
             link.Mix?.Played(frame, at, notices);
             MonitorPlayed(frame, at, notices);
             outbox.PostAll(notices);
+            ReleaseSoundsWaiting();
         }
 
         outbox.Drain();

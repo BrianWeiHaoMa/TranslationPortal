@@ -64,6 +64,7 @@ public sealed partial class AudioRouter
                 oldHeadphones?.Mix?.Lose(notices);
                 DetachMonitorCopies(notices);
                 outbox.PostAll(notices);
+                ReleaseSoundsWaiting();
             }
 
             // Outside the state lock, which the edge's callbacks take: disposing waits for one in progress.

@@ -12,6 +12,9 @@ namespace TranslationPortal.Window;
 /// </summary>
 public sealed class MainWindow : Form
 {
+    private const int WmSysCommand = 0x0112;
+    private const int ScClose = 0xF060;
+
     private WebView2 control;
     private readonly WindowHost host;
     private readonly string pageFolder;
@@ -28,6 +31,7 @@ public sealed class MainWindow : Form
     private bool startupApplied;
     private bool maximizeOnFirstShow;
     private bool pageFailed;
+    private bool closingByCommand;
 
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
@@ -46,7 +50,7 @@ public sealed class MainWindow : Form
         this.setTitleBarDarkMode = setTitleBarDarkMode ?? ((hwnd, dark) => WindowChrome.TrySetTitleBarDarkMode(hwnd, dark));
         AutoScaleMode = AutoScaleMode.Dpi;
         AutoScaleDimensions = new SizeF(WindowSizing.BaseDpi, WindowSizing.BaseDpi);
-        Text = "TranslationPortal";
+        Text = host.Quit.Title;
         appIcon = WindowChrome.LoadAppIcon();
         Icon = appIcon;
         ClientSize = WindowSizing.TargetStartupClientCssSize;
@@ -54,6 +58,8 @@ public sealed class MainWindow : Form
         control = CreateWebView(host.IsDarkTheme);
         Controls.Add(control);
         host.ThemeChanged += ApplyTheme;
+        host.Quit.TitleChanged += ShowTitle;
+        host.Quit.ShowIn(() => WindowState = FormWindowState.Minimized, Close);
         ApplyTheme(host.IsDarkTheme);
         Load += async (_, _) => await ShowPage();
     }
@@ -211,6 +217,40 @@ public sealed class MainWindow : Form
         }
     }
 
+    // Title-bar Close, Alt+F4 and the taskbar's Close window arrive as SC_CLOSE; since Windows 8.1 so does Task Manager's
+    // End task, which no window can tell apart (CloseReason docs). Once a close was held, WinForms goes on reporting
+    // UserClosing for any later close, a raw WM_CLOSE's included, so only a close inside this command is the user's.
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg != WmSysCommand || ((int)m.WParam & 0xFFF0) != ScClose)
+        {
+            base.WndProc(ref m);
+            return;
+        }
+
+        closingByCommand = true;
+        try
+        {
+            base.WndProc(ref m);
+        }
+        finally
+        {
+            closingByCommand = false;
+        }
+    }
+
+    // Only the user's own close asks first: Windows ending the session, a raw WM_CLOSE, or the app itself is never held up.
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        var reason = e.CloseReason == CloseReason.UserClosing && !closingByCommand ? CloseReason.None : e.CloseReason;
+        if (!e.Cancel && host.HoldClose(reason))
+        {
+            e.Cancel = true;
+        }
+
+        base.OnFormClosing(e);
+    }
+
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         if (!pageFailed && placementFile is not null)
@@ -221,6 +261,7 @@ public sealed class MainWindow : Form
             placementFile.Write(new WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
         }
         host.ThemeChanged -= ApplyTheme;
+        host.Quit.TitleChanged -= ShowTitle;
         host.DisconnectPage();
         base.OnFormClosed(e);
     }
@@ -230,6 +271,7 @@ public sealed class MainWindow : Form
         if (disposing)
         {
             host.ThemeChanged -= ApplyTheme;
+            host.Quit.TitleChanged -= ShowTitle;
             appIcon.Dispose();
         }
 
@@ -368,6 +410,14 @@ public sealed class MainWindow : Form
         Controls.Add(control);
         loadAgain?.Invoke();
     });
+
+    private void ShowTitle(string title)
+    {
+        if (!IsDisposed)
+        {
+            Text = title;
+        }
+    }
 
     private void ApplyTheme(bool dark)
     {

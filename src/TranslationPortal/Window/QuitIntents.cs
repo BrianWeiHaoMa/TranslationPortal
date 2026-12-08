@@ -1,0 +1,217 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Clock;
+using TranslationPortal.Directions;
+
+namespace TranslationPortal.Window;
+
+/// <summary>
+/// What closing the window means while a direction is on: the native title names the modes in effect, and a close by the
+/// user while Outgoing is not Off or Incoming is on asks the page once before quitting. <c>Minimize instead</c> and a
+/// cancel leave both directions as they are; <c>Quit</c> switches them Off through Directions (R1), lets the headphones
+/// play the Off sounds to their end (G30), within <see cref="SoundsLimit"/> on the one clock, and only then closes.
+/// Windows ending the session, Task Manager, and a close while no page can answer are never held. Runs on the window's
+/// thread, except where a member says otherwise.
+/// </summary>
+internal sealed class QuitIntents(Action<Action> toWindowThread)
+{
+    public const string QuestionType = "quit-question";
+    public const string AnswerName = "quit-answer";
+    public const string ProductTitle = "TranslationPortal";
+
+    /// <summary>The longest a confirmed quit waits for its Off sounds: a stream that stopped playing never holds it up.</summary>
+    internal static readonly TimeSpan SoundsLimit = TimeSpan.FromSeconds(2);
+
+    private readonly object gate = new();
+    private DirectionsPart? directions;
+    private Func<Task>? soundsPlayed;
+    private IClock? clock;
+
+    private DirectionsView? view;
+    private string title = ProductTitle;
+    private long requests;
+    private (long Request, long Generation)? asked;
+    private bool quitting;
+    private bool closeAllowed;
+    private Action? minimize;
+    private Action? close;
+
+    /// <summary>The title changed with the modes; raised with the new text.</summary>
+    public event Action<string>? TitleChanged;
+
+    public string Title => title;
+
+    public static bool Handles(string name) => name == AnswerName;
+
+    /// <summary>The native title for the modes in effect, the product's name last, as Alt+Tab and the taskbar show it.</summary>
+    public static string TitleFor(OutgoingMode mode, bool incomingOn)
+    {
+        var outgoing = mode switch
+        {
+            OutgoingMode.Translating => "Translating · ",
+            OutgoingMode.PassThrough => "Pass-through · ",
+            _ => "",
+        };
+        return outgoing + (incomingOn ? "Incoming on · " : "") + ProductTitle;
+    }
+
+    /// <summary>From the starting thread, once: what a confirmed quit switches Off, waits for, and times by.</summary>
+    public void Attach(DirectionsPart started, Func<Task> headphoneSoundsPlayed, IClock runClock)
+    {
+        lock (gate)
+        {
+            directions = started;
+            soundsPlayed = headphoneSoundsPlayed;
+            clock = runClock;
+        }
+    }
+
+    /// <summary>The window's own acts: minimizing it, and closing it once the question allows.</summary>
+    public void ShowIn(Action minimizeWindow, Action closeWindow)
+    {
+        minimize = minimizeWindow;
+        close = closeWindow;
+    }
+
+    public void ViewShown(DirectionsView shown)
+    {
+        view = shown;
+        var next = TitleFor(shown.Mode, shown.Incoming.On);
+        if (next != title)
+        {
+            title = next;
+            TitleChanged?.Invoke(next);
+        }
+    }
+
+    /// <summary>
+    /// The window is closing for <paramref name="reason"/>; true holds it open. <paramref name="listening"/> is the page
+    /// generation that has loaded and listens, or null when no page can answer.
+    /// </summary>
+    public bool HoldClose(CloseReason reason, long? listening, Action<string> toPage)
+    {
+        if (closeAllowed || reason != CloseReason.UserClosing)
+        {
+            return false;
+        }
+
+        if (quitting)
+        {
+            // A second press while the Off sounds play waits with them; the wait is bounded.
+            return true;
+        }
+
+        if (view is null || (view.Mode == OutgoingMode.Off && !view.Incoming.On) || listening is not { } generation)
+        {
+            return false;
+        }
+
+        if (asked is { } open && open.Generation == generation)
+        {
+            return true;
+        }
+
+        asked = (++requests, generation);
+        toPage(new JsonObject
+        {
+            ["type"] = QuestionType,
+            ["request"] = requests,
+            ["outgoing"] = OutgoingModeNames.Name(view.Mode),
+            ["incomingOn"] = view.Incoming.On,
+        }.ToJsonString());
+        return true;
+    }
+
+    /// <summary>The page asked can answer no more (it failed, went, or was loaded again): the close it held goes on.</summary>
+    public void PageGone()
+    {
+        if (asked is null)
+        {
+            return;
+        }
+
+        asked = null;
+        // Queued: the page's failure is reported from inside the control's own event.
+        toWindowThread(CloseNow);
+    }
+
+    /// <summary>The page's answer to question <c>request</c>: <c>minimize</c>, <c>quit</c>, or <c>cancel</c>.</summary>
+    public IntentAnswer Answer(Intent intent, long generation)
+    {
+        var arguments = intent.Arguments;
+        if (!arguments.TryGetValue("request", out var requestText) || !long.TryParse(requestText, out var request)
+            || !arguments.TryGetValue("answer", out var answer) || answer is not ("minimize" or "quit" or "cancel"))
+        {
+            return IntentAnswer.No("The answer must name the question and be minimize, quit, or cancel.");
+        }
+
+        if (asked != (request, generation))
+        {
+            return IntentAnswer.No("That question is no longer open.");
+        }
+
+        asked = null;
+        if (answer == "minimize")
+        {
+            minimize?.Invoke();
+        }
+        else if (answer == "quit")
+        {
+            quitting = true;
+            SwitchOffThenClose();
+        }
+
+        return IntentAnswer.Yes;
+    }
+
+    private void SwitchOffThenClose()
+    {
+        DirectionsPart? running;
+        Func<Task>? played;
+        IClock? runClock;
+        lock (gate)
+        {
+            (running, played, runClock) = (directions, soundsPlayed, clock);
+        }
+
+        if (running is null || played is null || runClock is null)
+        {
+            CloseNow();
+            return;
+        }
+
+        // The limit runs from the answer, so switches Directions never answers hold the close no longer than sounds would.
+        var limit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var wake = runClock.WakeAt(runClock.Now + SoundsLimit, () => limit.TrySetResult());
+        // Each switch plays its sound before it is answered, so the headphones hold both by the time the wait starts.
+        // Run where the answer completes (Directions' thread): with nothing left to play, the close is queued before
+        // Directions takes its next event.
+        var soundsEnded = Task.WhenAll(
+                running.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off)),
+                running.HandIntent(Intent.SwitchIncoming(false)))
+            .ContinueWith(_ => SoundsOf(played), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)
+            .Unwrap();
+        Task.WhenAny(soundsEnded, limit.Task).ContinueWith(_ =>
+        {
+            wake.Dispose();
+            toWindowThread(CloseNow);
+        }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    }
+
+    private static Task SoundsOf(Func<Task> played)
+    {
+        try
+        {
+            return played();
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            return Task.CompletedTask;
+        }
+    }
+
+    private void CloseNow()
+    {
+        closeAllowed = true;
+        close?.Invoke();
+    }
+}

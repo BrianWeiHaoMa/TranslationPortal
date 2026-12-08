@@ -124,6 +124,7 @@ public sealed class RunningParts
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             theme = new WindowTheme(settings, host.ColourMode);
             imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);
+            host.Quit.Attach(directions, audio!.SoundsPlayed, clock);
             host.Attach(directions, saving, keyChanges, modelChanges, hotkeyChanges, theme, imports);
             return new RunningParts(hotkeys, directions, audio!, saving, hotkeyChanges, keyChanges, modelChanges, theme, imports);
         }

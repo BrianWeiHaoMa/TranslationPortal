@@ -33,6 +33,7 @@ public sealed class WindowHost : IDirectionsListener
     private DirectionsView? viewSent;
     private bool awaitingLoad;
     private long pageGeneration;
+    private long? loadedGeneration;
     private readonly SaveFeedback saveFeedback = new();
     private IntentAnswer? keyFeedback;
 
@@ -50,9 +51,13 @@ public sealed class WindowHost : IDirectionsListener
         this.toWindowThread = toWindowThread;
         settingsFiles = new SettingsFileIntents(fileNaming, toWindowThread);
         ColourMode = colourMode;
+        Quit = new QuitIntents(toWindowThread);
     }
 
     internal IAppColourMode ColourMode { get; }
+
+    /// <summary>The native title and the question a close asks while a direction is on.</summary>
+    internal QuitIntents Quit { get; }
 
     /// <summary>On the window's thread: raised when the resolved dark/light theme changes or becomes known at attach (G32).</summary>
     internal event Action<bool>? ThemeChanged;
@@ -145,7 +150,9 @@ public sealed class WindowHost : IDirectionsListener
         {
             case PageLoaded:
                 awaitingLoad = false;
+                Quit.PageGone();
                 pageGeneration++;
+                loadedGeneration = pageGeneration;
                 PageHasLoaded();
                 break;
             case PageMicrophoneChooser chooser when !awaitingLoad && send is not null:
@@ -177,6 +184,7 @@ public sealed class WindowHost : IDirectionsListener
         {
             var previousCallApp = viewSent?.Incoming.CallApp;
             viewSent = view;
+            Quit.ViewShown(view);
             if (previousCallApp?.RelocationSaveFailure != view.Incoming.CallApp.RelocationSaveFailure
                 || (previousCallApp?.RelocationFailureOccurrence ?? 0) != view.Incoming.CallApp.RelocationFailureOccurrence)
             {
@@ -240,9 +248,14 @@ public sealed class WindowHost : IDirectionsListener
         }
     }
 
+    /// <summary>On the window's thread: the window is closing for <paramref name="reason"/>; true holds it open to ask first.</summary>
+    internal bool HoldClose(CloseReason reason) => Quit.HoldClose(
+        reason, !awaitingLoad && send is not null && loadedGeneration == pageGeneration ? pageGeneration : null, SendIfLoaded);
+
     private void PageUnavailable()
     {
         pageGeneration++;
+        Quit.PageGone();
         HotkeyIntents? hotkeys;
         SettingsImportIntents? import;
         lock (gate)
@@ -276,6 +289,12 @@ public sealed class WindowHost : IDirectionsListener
         if (attached is null)
         {
             SendAnswer(id, IntentAnswer.No("TranslationPortal is still starting."), generation);
+            return;
+        }
+
+        if (QuitIntents.Handles(intent.Name))
+        {
+            SendAnswer(id, Quit.Answer(intent, generation), generation);
             return;
         }
 
