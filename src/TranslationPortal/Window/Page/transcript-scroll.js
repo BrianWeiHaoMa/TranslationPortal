@@ -1,0 +1,239 @@
+'use strict';
+
+// Where the transcript list stands as entries arrive (G18). Following (at the bottom, or scrolled up by less than a
+// row), the page reveals each voiced text by scrolling to it and otherwise keeps the newest row in view. Once the reader
+// scrolls up past the bottom row, the list stays where they put it, across new entries, revisions and resizes, and keeps
+// the passage they were reading when it moves to or from the dock. A strip pinned under it then shows the entry whose
+// voiced text is being revealed for voicing, or the latest entry when none awaits its voicing, at the text's full height
+// up to the list's, with "↓ N new" counting the distinct entries that arrived or changed since. That button, or
+// scrolling back to the bottom, jumps there and ends the strip. The strip holds a copy of the entry's row with its ids
+// prefixed and the button in place of its Copy, so its texts wrap as the row's do and the list keeps the one Copy per
+// entry that transcript-copy.js owns. page.js calls reveal() after the document shows a revision and before it
+// acknowledges it, so the voiced text is on screen then.
+function makeTranscriptScroll(transcript, shown) {
+  const pinned = document.createElement('div');
+  pinned.className = 'transcript-pinned';
+  pinned.id = 'transcript-pinned';
+  pinned.hidden = true;
+  const pinnedRow = document.createElement('ol');
+  pinnedRow.className = 'transcript-pinned-row';
+  // Scrolled by pointer only: the whole entry is in the list, which the button reaches.
+  pinnedRow.tabIndex = -1;
+  const jump = document.createElement('button');
+  jump.type = 'button';
+  jump.className = 'btn btn-small transcript-jump';
+  jump.id = 'transcript-jump';
+  pinned.append(pinnedRow);
+  transcript.after(pinned);
+
+  let held = false;
+  // The row at the top of what the reader was reading, and the share of it above the list's top edge.
+  let anchor = null;
+  let pinnedNumber = null;
+  const unseen = new Set();
+  // Where the page last left the list, and the list's size then. A scroll event at that position is the page's own; one
+  // after the list changed size is the browser keeping its content in place (a resize, a reflow), not the reader.
+  let pageTop = null;
+  let pageSize = null;
+  // Set when the pane moved or hid since the last revision: the position read before that revision is not the reader's.
+  let paneMoved = false;
+
+  function size() {
+    return { width: transcript.clientWidth, height: transcript.clientHeight, content: transcript.scrollHeight };
+  }
+
+  function sameSize(one, other) {
+    return Boolean(one && other) && one.width === other.width && one.height === other.height && one.content === other.content;
+  }
+
+  function readAnchor() {
+    const top = transcript.getBoundingClientRect().top + transcript.clientTop;
+    const row = Array.from(transcript.children).find((each) => each.getBoundingClientRect().bottom > top);
+    return row ? { number: Number(row.dataset.number), share: (top - row.getBoundingClientRect().top) / row.offsetHeight } : null;
+  }
+
+  function settle() {
+    if (transcript.clientHeight === 0) {
+      return;
+    }
+    pageTop = transcript.scrollTop;
+    pageSize = size();
+    if (held) {
+      anchor = readAnchor();
+    }
+  }
+
+  // One row, capped at half the list so that a row taller than the list still lets a scroll within it count as a hold.
+  function rowHeight() {
+    const last = transcript.lastElementChild;
+    return Math.min(last ? last.offsetHeight : 0, transcript.clientHeight / 2);
+  }
+
+  function toBottom() {
+    transcript.scrollTop = transcript.scrollHeight;
+    settle();
+  }
+
+  // Brings a line into view in its scroller and any clipping ancestor: its start at the top when it is taller than the
+  // scroller, otherwise the least movement that shows it whole. Scroll positions snap to whole pixels, which can leave a
+  // fraction of the line outside; that is corrected.
+  function revealLine(line, scroller, block) {
+    line.scrollIntoView({ block, container: 'nearest' });
+    line.scrollIntoView({ block: 'nearest' });
+    const view = scroller.getBoundingClientRect();
+    const box = line.getBoundingClientRect();
+    const above = view.top + scroller.clientTop - box.top;
+    const below = box.bottom - (view.top + scroller.clientTop + scroller.clientHeight);
+    if (above > 0) {
+      scroller.scrollTop -= Math.ceil(above);
+    } else if (below > 0 && box.height <= scroller.clientHeight) {
+      scroller.scrollTop += Math.ceil(below);
+    }
+  }
+
+  function awaitsVoicing(number) {
+    const item = shown.get(number);
+    return Boolean(item && !item.entry.outcome && item.row.querySelector('.voiced-text'));
+  }
+
+  function showPinned(restart) {
+    const keptScroll = pinnedRow.scrollTop;
+    const jumpFocused = document.activeElement === jump;
+    const copy = shown.get(pinnedNumber).row.cloneNode(true);
+    copy.querySelector('.entry-copy')?.replaceWith(jump);
+    for (const each of [copy, ...copy.querySelectorAll('[id]')]) {
+      if (each !== jump) each.id = 'pinned-' + each.id;
+    }
+    // A copy of a row the list already offers to assistive technology; only the button is the strip's own.
+    for (const part of copy.querySelectorAll(':scope > :not(.entry-meta), .entry-status')) {
+      part.setAttribute('aria-hidden', 'true');
+    }
+    pinnedRow.replaceChildren(copy);
+    if (jumpFocused) jump.focus({ preventScroll: true });
+    jump.textContent = '↓ ' + unseen.size + ' new';
+    jump.setAttribute('aria-label', 'Jump to the latest entry, ' + unseen.size + ' new');
+    pinned.hidden = false;
+    const voiced = copy.querySelector('.voiced-text');
+    if (!restart) {
+      pinnedRow.scrollTop = keptScroll;
+    } else if (voiced) {
+      revealLine(voiced, pinnedRow, voiced.offsetHeight > pinnedRow.clientHeight ? 'start' : 'nearest');
+    } else {
+      pinnedRow.scrollTop = 0;
+    }
+    // Inside any clipping ancestor; the strip is not inside the list, so the list stays put.
+    pinned.scrollIntoView({ block: 'nearest' });
+  }
+
+  function endHold() {
+    held = false;
+    anchor = null;
+    unseen.clear();
+    pinnedNumber = null;
+    pinned.hidden = true;
+    pinnedRow.replaceChildren();
+  }
+
+  function jumpToLatest() {
+    endHold();
+    toBottom();
+  }
+
+  // The reader scrolled the list: back near its bottom ends a hold, anywhere else holds it.
+  function readerScrolled(gap) {
+    if (gap <= rowHeight()) {
+      if (held) {
+        jumpToLatest();
+      }
+    } else {
+      held = true;
+    }
+  }
+
+  // After the document shows a revision of `entry` in `row`, replacing `previous` ({ row, entry }) when it had one;
+  // `previousScroll` is the list's position before the document changed.
+  function reveal(row, entry, previous, previousScroll) {
+    // A scroll by the reader whose event the browser has not delivered yet still counts.
+    if (!paneMoved && pageTop !== null && previousScroll !== pageTop && transcript.clientHeight > 0) {
+      readerScrolled(pageSize.content - pageSize.height - previousScroll);
+    }
+    const translation = row.querySelector('.voiced-text');
+    const previousTranslation = previous?.row.querySelector('.voiced-text');
+    const justStartedVoicing = previous?.entry.delayMilliseconds === null && entry.delayMilliseconds !== null;
+    const reveals = Boolean(translation && (!previousTranslation || justStartedVoicing));
+    if (held) {
+      unseen.add(entry.number);
+      const before = pinnedNumber;
+      // The entry whose voiced text is being revealed, kept while it awaits its voicing; otherwise the latest.
+      if (reveals) {
+        pinnedNumber = entry.number;
+      } else if (pinnedNumber === null || !awaitsVoicing(pinnedNumber)) {
+        pinnedNumber = Math.max(...shown.keys());
+      }
+      showPinned(reveals || pinnedNumber !== before);
+    } else if (reveals) {
+      revealLine(translation, transcript, 'start');
+    } else if (translation && previousTranslation.textContent === translation.textContent && translation.offsetHeight > transcript.clientHeight) {
+      transcript.scrollTop = previousScroll;
+    } else if (row === transcript.lastElementChild) {
+      transcript.scrollTop = transcript.scrollHeight;
+    }
+    paneMoved = false;
+    settle();
+  }
+
+  // After the pane moved between Session and the dock, or the dock appeared, or another view opened.
+  function paneShown(revealPending) {
+    paneMoved = true;
+    const row = held && anchor && shown.get(anchor.number)?.row;
+    if (row) {
+      transcript.scrollTop += row.getBoundingClientRect().top - transcript.getBoundingClientRect().top - transcript.clientTop + anchor.share * row.offsetHeight;
+      settle();
+      return;
+    }
+    if (held) {
+      settle();
+      return;
+    }
+    const pendingTranslation = revealPending && transcript.querySelector('.entry:has(.outcome.pending) .voiced-text');
+    if (pendingTranslation) {
+      revealLine(pendingTranslation, transcript, 'start');
+      settle();
+    } else {
+      toBottom();
+    }
+  }
+
+  // After the dock hid with the pane in it: its position reads 0 until it shows again.
+  function paneHidden() {
+    paneMoved = true;
+    pageTop = null;
+    pageSize = null;
+  }
+
+  transcript.addEventListener('scroll', () => {
+    if (transcript.clientHeight === 0 || transcript.scrollTop === pageTop) {
+      return;
+    }
+    if (pageSize && !sameSize(size(), pageSize)) {
+      settle();
+      return;
+    }
+    readerScrolled(transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop);
+    settle();
+  });
+
+  jump.addEventListener('click', () => {
+    const hadFocus = document.activeElement === jump;
+    jumpToLatest();
+    // The button goes with the strip; a keyboard user lands on the latest entry's Copy, brought into view.
+    if (hadFocus) {
+      transcript.lastElementChild?.querySelector('.entry-copy')?.focus();
+      settle();
+    }
+  });
+  // A resize the reader has not scrolled after is the page's place to keep, so their next scroll reads as theirs.
+  new ResizeObserver(settle).observe(transcript);
+
+  return { reveal, paneShown, paneHidden };
+}

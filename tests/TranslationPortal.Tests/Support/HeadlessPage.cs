@@ -262,11 +262,15 @@ public static class HeadlessPage
           const webview = new EventTarget();
           webview.postMessage = (message) => {
             window.standInPosted.push(JSON.stringify(message));
-            const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-translated');
-            const recognized = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-recognized');
-            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: textVisible(line),
-              TranslationStartVisible: textVisible(line, 'first'), RecognitionVisible: textVisible(recognized),
-              RecognitionStartVisible: textVisible(recognized, 'first') });
+            // The entry's row in the list, or its copy, holding the same text, in the strip pinned under a scrolled-up list.
+            const visible = (part, fragment) => {
+              const line = message.type === 'acknowledged' && document.getElementById('entry-' + message.number + '-' + part);
+              const pinned = line && document.getElementById('pinned-' + line.id);
+              return textVisible(line, fragment) || Boolean(pinned && pinned.textContent === line.textContent && textVisible(pinned, fragment));
+            };
+            window.standInShown.push({ Text: document.body.innerText, TranslationVisible: visible('translated'),
+              TranslationStartVisible: visible('translated', 'first'), RecognitionVisible: visible('recognized'),
+              RecognitionStartVisible: visible('recognized', 'first') });
           };
           window.chrome = window.chrome || {};
           window.chrome.webview = webview;

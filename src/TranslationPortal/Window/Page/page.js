@@ -62,6 +62,7 @@
   const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
   const sessionStart = makeSessionStart(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
+  const transcriptScroll = makeTranscriptScroll(transcript, shown);
   const transcriptCopy = makeTranscriptCopy({
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
@@ -109,7 +110,8 @@
     side.hidden = !onSession;
     viewContent.classList.toggle('is-single', !onSession);
     const destination = onSession ? viewContent : liveDock;
-    if (transcriptPane.parentElement !== destination) {
+    const paneMoves = transcriptPane.parentElement !== destination;
+    if (paneMoves) {
       if (onSession) {
         viewContent.prepend(transcriptPane);
       } else {
@@ -134,6 +136,10 @@
     }
     placeSessionMeter();
     placeHeadphoneTestButton();
+    if (paneMoves || dockMoves) {
+      if (onSession || needsDock) transcriptScroll.paneShown(false);
+      else transcriptScroll.paneHidden();
+    }
     if (dockMoves) window.tpOverlays.followTrigger();
   }
 
@@ -205,12 +211,7 @@
       engines.revealKeyVerdict();
     }
     if (activeView === 'session-view' || !liveDock.hidden) {
-      const pendingTranslation = transcript.querySelector('.entry:has(.outcome.pending) .voiced-text');
-      if (pendingTranslation) {
-        revealTranslation(pendingTranslation);
-      } else {
-        transcript.scrollTop = transcript.scrollHeight;
-      }
+      transcriptScroll.paneShown(true);
     }
     if (window.tpOverlays) {
       window.tpOverlays.closeChipMenus();
@@ -372,16 +373,6 @@
       () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
   }
 
-  function revealTranslation(line) {
-    line.scrollIntoView({ block: 'start', container: 'nearest' });
-    line.scrollIntoView({ block: 'nearest' });
-    // The scroll position snaps to whole pixels, which can leave a fraction of the line's start above the transcript.
-    const above = transcript.getBoundingClientRect().top + transcript.clientTop - line.getBoundingClientRect().top;
-    if (above > 0) {
-      transcript.scrollTop -= Math.ceil(above);
-    }
-  }
-
   // Shows the entry unless a later revision of it is already shown, then acknowledges the revision the page shows: the
   // acknowledgment follows the document showing it, so nothing is voiced that the page does not show (G18).
   function showEntry(entry) {
@@ -398,7 +389,8 @@
         // A keyboard user on this entry's Copy keeps it through the revision.
         current.row.replaceWith(row);
         if (refocus) {
-          entryCopy.focus();
+          // Without scrolling: the list's position is transcript-scroll.js's to decide.
+          entryCopy.focus({ preventScroll: true });
         }
       } else {
         const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);
@@ -414,16 +406,8 @@
         window.tpOverlays.closeChipMenus();
       }
       syncLiveDock();
-      // The text to be voiced can precede newer captures. Reveal it inside the transcript and any clipping ancestors.
-      const translation = row.querySelector('.voiced-text');
-      const justStartedVoicing = current?.entry.delayMilliseconds === null && entry.delayMilliseconds !== null;
-      if (translation && (!current?.row.querySelector('.voiced-text') || justStartedVoicing)) {
-        revealTranslation(translation);
-      } else if (translation && current && current.row.querySelector('.voiced-text').textContent === translation.textContent && translation.offsetHeight > transcript.clientHeight) {
-        transcript.scrollTop = previousScroll;
-      } else if (row === transcript.lastElementChild) {
-        transcript.scrollTop = transcript.scrollHeight;
-      }
+      // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
+      transcriptScroll.reveal(row, entry, current, previousScroll);
     }
     webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
   }

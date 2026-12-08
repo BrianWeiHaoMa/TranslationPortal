@@ -1,0 +1,280 @@
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
+using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
+using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
+
+namespace TranslationPortal.Tests.Window;
+
+/// <summary>
+/// The reader's place in the transcript (G18): scrolled up past the bottom row, on Session or in the dock, arriving
+/// entries and revisions leave the list where the reader put it, and a strip pinned under it shows the entry whose
+/// voiced text is being revealed, whole up to the list's height and before it is acknowledged, with "↓ N new" counting
+/// distinct entries. That button, or a scroll back to the bottom, jumps there and ends the strip. Through the page's
+/// files in headless Edge, the composed app supplying the view.
+/// </summary>
+public sealed class TranscriptScrollHoldPageTests
+{
+    private static TranscriptEntry Earlier(int number) => new(number, 4, Direction.Outgoing, $"{number}番目の発話です", $"This is utterance number {number}",
+        UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(900), RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English);
+
+    private static TranscriptEntry Arriving(int number, int revision, string? recognized = null, string? translated = null,
+        TimeSpan? delay = null, UtteranceOutcome? outcome = null) => new(number, revision, Direction.Outgoing, recognized, translated, outcome, null, delay,
+        RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English);
+
+    private const string Translation = "Two enemies on the right, watch out";
+
+    private static readonly string LongRecognized = string.Concat(Enumerable.Repeat(
+        "右に敵が二人いる、気をつけて。回復するから少し待って、そのあと一緒に高台を取りに行こう。弾が足りないなら分けるよ。", 12));
+
+    [Theory]
+    [InlineData(false, 1280, 800)]
+    [InlineData(false, 800, 580)]
+    [InlineData(true, 1280, 800)]
+    [InlineData(true, 800, 580)]
+    public void Scrolled_up_the_list_holds_and_the_strip_shows_an_earlier_entrys_voiced_text_before_it_is_acknowledged(bool dock, int width, int height)
+    {
+        var page = RunAtCssViewport(width, height, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
+            // A capture beginning keeps the dock open; following, the list shows its newest row.
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            Inspect(new { following = true }),
+            Inspect(new { scrollTo = "top" }),
+            Inspect(new { held = true, noStrip = true }),
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる"))),
+            Inspect(new { held = true, strip = 17, count = 1 }),
+            Deliver(WindowMessages.Entry(Arriving(18, 1))),
+            Inspect(new { held = true, strip = 18, count = 2 }),
+            // The earlier entry's voiced text arrives behind the newer capture.
+            Deliver(WindowMessages.Entry(Arriving(17, 3, "右に敵が二人いる", Translation))),
+            Inspect(new { held = true, strip = 17, count = 2, sameWidth = true }),
+            Deliver(WindowMessages.Entry(Arriving(18, 2, "左の建物に入った"))),
+            Inspect(new { held = true, strip = 17, count = 2 }),
+            Deliver(WindowMessages.Entry(Arriving(17, 4, "右に敵が二人いる", Translation, TimeSpan.FromMilliseconds(700)))),
+            // Voiced, it no longer awaits its voicing: the latest entry takes the strip.
+            Deliver(WindowMessages.Entry(Arriving(17, 5, "右に敵が二人いる", Translation, TimeSpan.FromMilliseconds(700), UtteranceOutcome.Voiced))),
+            Inspect(new { held = true, strip = 18, count = 2 }),
+            Deliver(WindowMessages.Entry(Arriving(18, 3, "左の建物に入った", "She went into the building on the left"))),
+            Inspect(new { held = true, strip = 18, count = 2 }),
+            NoHorizontalOverflow(),
+            Click("transcript-jump"),
+            Inspect(new { following = true, noStrip = true }),
+            Deliver(WindowMessages.Entry(Arriving(19, 1))),
+            Inspect(new { following = true, noStrip = true }),
+        ], InspectHold);
+
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(17, 3)], "The earlier entry's voiced text was acknowledged unseen.");
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(17, 4)], "Voicing started on an unseen text.");
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(18, 3)], "The newer entry's voiced text was acknowledged unseen.");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_scroll_back_to_the_bottom_ends_the_strip_and_the_place_survives_moving_to_the_dock_and_back(bool startInDock)
+    {
+        RunAtCssViewport(1280, 800, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            .. startInDock ? [Click("nav-engines")] : Array.Empty<PageStep>(),
+            Inspect(new { scrollTo = 400 }),
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる"))),
+            Inspect(new { held = true, strip = 17, count = 1 }),
+            Click(startInDock ? "dock-open-session" : "nav-engines"),
+            Inspect(new { place = true, strip = 17, count = 1 }),
+            Deliver(WindowMessages.Entry(Arriving(18, 1))),
+            Inspect(new { held = true, strip = 18, count = 2 }),
+            Click(startInDock ? "nav-engines" : "nav-session"),
+            Inspect(new { place = true, strip = 18, count = 2 }),
+            Inspect(new { scrollTo = "bottom" }),
+            Inspect(new { following = true, noStrip = true }),
+            Deliver(WindowMessages.Entry(Arriving(18, 2, "左の建物に入った", "She went into the building on the left"))),
+            Inspect(new { following = true, noStrip = true }),
+        ], InspectHold);
+    }
+
+    [Fact]
+    public void The_pages_own_reveal_of_an_earlier_text_never_starts_a_hold()
+    {
+        RunAtCssViewport(1280, 800, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "長い発話"))),
+            .. Enumerable.Range(18, 8).Select(number => Deliver(WindowMessages.Entry(Arriving(number, 2, $"{number}番目")))),
+            Deliver(WindowMessages.Entry(Arriving(17, 3, "長い発話", string.Join("\n", Enumerable.Range(1, 9).Select(n => $"Line {n}: keep the corridor clear."))))),
+            // The scroll event the page's reveal causes reaches the page after its update.
+            Inspect(new { pageScrollEvent = true }),
+            Deliver(WindowMessages.Entry(Arriving(26, 1))),
+            Inspect(new { following = true, noStrip = true }),
+        ], InspectHold);
+    }
+
+    [Theory]
+    [InlineData(false, 1280, 800)]
+    [InlineData(true, 800, 580)]
+    public void The_strip_shows_a_voiced_text_whole_up_to_the_lists_height_and_scrolls_within_itself_beyond(bool dock, int width, int height)
+    {
+        var lines = string.Join("\n", Enumerable.Range(1, 3).Select(n => $"Line {n}: keep the corridor clear."));
+        var huge = string.Join(" ", Enumerable.Range(1, 45).Select(n => $"Segment {n}: gather at the north entrance and keep the line clear."));
+        var page = RunAtCssViewport(width, height, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            .. dock ? [Click("nav-audio-devices")] : Array.Empty<PageStep>(),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            Inspect(new { scrollTo = "top" }),
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "短い発話", lines))),
+            Inspect(new { held = true, strip = 17, count = 1, whole = true }),
+            // A long recognized line above a fitting translation: the translation is what must show.
+            Deliver(WindowMessages.Entry(Arriving(18, 2, LongRecognized, lines))),
+            Inspect(new { held = true, strip = 18, count = 2, voicedWhole = true }),
+            Deliver(WindowMessages.Entry(Arriving(19, 1))),
+            Deliver(WindowMessages.Entry(Arriving(19, 2, "とても長い発話のテスト", huge))),
+            Inspect(new { held = true, strip = 19, count = 3, oversized = true }),
+            NoHorizontalOverflow(),
+        ], InspectHold);
+
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(17, 2)], "A fitting multi-line text was clipped in the strip.");
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(18, 2)], "A fitting text under a long recognized line was hidden in the strip.");
+        Assert.True(page.TranslationStartVisibleWhenPosted[page.AcknowledgmentIndex(19, 2)], "An oversized text's start was hidden when acknowledged.");
+    }
+
+    [Fact]
+    public void The_place_survives_the_dock_hiding_and_showing_again()
+    {
+        RunAtCssViewport(800, 580, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            Click("nav-profiles"),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            Inspect(new { scrollTo = 60 }),
+            // The last pending entry reaches its outcome with nothing live: the dock hides.
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる", Translation, TimeSpan.FromMilliseconds(700), UtteranceOutcome.Voiced))),
+            Inspect(new { dockHidden = true }),
+            Deliver(WindowMessages.Entry(Arriving(18, 1))),
+            Inspect(new { place = true, strip = 18, count = 2 }),
+        ], InspectHold);
+    }
+
+    [Fact]
+    public void A_resize_moving_the_list_and_a_focused_copy_keep_the_hold_and_a_scroll_not_yet_announced_counts()
+    {
+        RunAtCssViewport(1280, 800, [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+            // The reader's scroll, its event not yet delivered when the next revision arrives.
+            Inspect(new { scrollTo = 120, quiet = true }),
+            Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる"))),
+            Inspect(new { held = true, strip = 17, count = 1 }),
+            // The browser moves the list when it changes size; that is not the reader returning to the bottom.
+            Inspect(new { resizeToBottom = true }),
+            Deliver(WindowMessages.Entry(Arriving(18, 1))),
+            Inspect(new { held = true, strip = 18, count = 2 }),
+            Inspect(new { restoreSize = true }),
+            FocusId("entry-16-copy"),
+            Inspect(new { scrollTo = 0 }),
+            // A revision of the focused row's entry keeps its Copy focused without moving the list.
+            Deliver(WindowMessages.Entry(Earlier(16) with { Revision = 5 })),
+            Inspect(new { held = true, strip = 18, count = 3, focused = "entry-16-copy" }),
+        ], InspectHold);
+    }
+
+    private static PageStep[] ReadySession()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Settle();
+        return [.. app.Sent.Select(Deliver)];
+    }
+
+    private const string InspectHold = """
+        function inspectPage(step) {
+          const list = document.getElementById('transcript');
+          const strip = document.getElementById('transcript-pinned');
+          const fail = (words) => { throw new Error(words + ' (' + JSON.stringify(step) + ')'); };
+          const gap = () => list.scrollHeight - list.clientHeight - list.scrollTop;
+          // The first row at the list's top edge, and the share of it above that edge.
+          function firstRow() {
+            const top = list.getBoundingClientRect().top + list.clientTop;
+            const row = [...list.children].find(each => each.getBoundingClientRect().bottom > top);
+            return { id: row.id, share: (top - row.getBoundingClientRect().top) / row.offsetHeight };
+          }
+          if (step.scrollTo) {
+            // The reader's own scroll: the position, then the event the browser sends after it.
+            list.scrollTop = step.scrollTo === 'top' ? 0 : step.scrollTo === 'bottom' ? list.scrollHeight : step.scrollTo;
+            if (!step.quiet) list.dispatchEvent(new Event('scroll'));
+            window.readerTop = list.scrollTop;
+            window.readerRow = firstRow();
+            return;
+          }
+          if (step.resizeToBottom) {
+            // As a smaller window would: the list shrinks and the browser moves it, then says so.
+            list.style.flex = '0 0 ' + Math.round(list.clientHeight * 0.6) + 'px';
+            list.scrollTop = list.scrollHeight;
+            list.dispatchEvent(new Event('scroll'));
+            window.readerTop = list.scrollTop;
+            return;
+          }
+          if (step.restoreSize) {
+            list.style.flex = '';
+            list.dispatchEvent(new Event('scroll'));
+            window.readerTop = list.scrollTop;
+            return;
+          }
+          if (step.dockHidden) {
+            if (!document.getElementById('live-transcript-dock').hidden) fail('The dock is shown');
+            return;
+          }
+          if (step.place) {
+            const row = firstRow();
+            if (row.id !== window.readerRow.id || Math.abs(row.share - window.readerRow.share) > 0.05) fail('The reader was at ' + JSON.stringify(window.readerRow) + ', now ' + JSON.stringify(row));
+            window.readerTop = list.scrollTop;
+          }
+          if (step.focused && document.activeElement?.id !== step.focused) fail('Focus is on #' + document.activeElement?.id);
+          if (step.pageScrollEvent) {
+            if (gap() < 40) fail('The reveal left the list at its bottom');
+            list.dispatchEvent(new Event('scroll'));
+            return;
+          }
+          if (list.clientHeight === 0 && !step.oversized && !step.voicedWhole) fail('The list is not shown');
+          if (step.held && list.scrollTop !== window.readerTop) fail('The list moved from ' + window.readerTop + ' to ' + list.scrollTop);
+          if (step.following && gap() > 1) fail('The list is ' + gap() + ' px above its bottom');
+          if (step.noStrip && !strip.hidden) fail('The strip is shown');
+          if (step.strip) {
+            if (strip.hidden) fail('No strip');
+            const rows = strip.querySelectorAll('.entry');
+            if (rows.length !== 1 || rows[0].id !== 'pinned-entry-' + step.strip) fail('The strip shows ' + [...rows].map(row => row.id));
+            const jump = document.getElementById('transcript-jump');
+            if (jump.textContent !== '↓ ' + step.count + ' new') fail('The button says ' + jump.textContent);
+            if (strip.querySelector('.entry-copy')) fail('The strip has a Copy');
+            for (const each of strip.querySelectorAll('[id]')) {
+              if (document.querySelectorAll('#' + CSS.escape(each.id)).length !== 1) fail('Two elements are #' + each.id);
+            }
+            if (!document.getElementById('entry-' + step.strip + '-copy')) fail('The list row lost its Copy');
+            const pane = list.parentElement.getBoundingClientRect();
+            const box = strip.getBoundingClientRect();
+            if (box.bottom > pane.bottom + 0.5 || box.top < list.getBoundingClientRect().top - 0.5) fail('The strip leaves the pane');
+            const hit = document.elementFromPoint(jump.getBoundingClientRect().left + 4, jump.getBoundingClientRect().top + 4);
+            if (!jump.contains(hit)) fail('The button is covered');
+            const voiced = document.getElementById('pinned-entry-' + step.strip + '-translated');
+            const row = strip.querySelector('.transcript-pinned-row');
+            if (step.whole && (!window.standInTextVisible(voiced) || row.scrollHeight > row.clientHeight)) fail('The row is not whole');
+            if (step.voicedWhole && !window.standInTextVisible(voiced)) fail('The voiced text is not whole');
+            // Wrapped as wide as in the list, a text that fits the list fits the strip.
+            const listed = document.getElementById('entry-' + step.strip + '-translated');
+            if (step.sameWidth && Math.abs(voiced.getBoundingClientRect().width - listed.getBoundingClientRect().width) > 0.5) fail('The strip narrows the text');
+            if (step.oversized) {
+              if (row.scrollHeight <= row.clientHeight) fail('The oversized text does not scroll within the strip');
+              if (!window.standInTextVisible(voiced, 'first')) fail('The start of the oversized text is hidden');
+              row.scrollTop = row.scrollHeight;
+              if (!window.standInTextVisible(voiced, 'last')) fail('The end of the oversized text cannot be reached');
+            }
+          }
+        }
+        """;
+}
