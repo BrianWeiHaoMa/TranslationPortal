@@ -45,10 +45,13 @@ public sealed class VoicesPageTests
                 var use = $"use-voice-{code}-{voice}";
                 Assert.Contains($">{voice}<", section, StringComparison.Ordinal);
                 Assert.True(page.Has($"sample-voice-{code}-{voice}"));
-                Assert.Equal(number == inUse, page.IsDisabled(use));
-                Assert.Equal(number == inUse ? "In use" : "Use", page.FieldValues[use]);
-                var pressed = number == inUse ? "true" : "false";
-                Assert.Matches($"""<input[^>]*id="{use}"[^>]*aria-pressed="{pressed}"[^>]*>""", section);
+                // The chosen voice shows the words In use, not a button; every other one a plain Use button.
+                Assert.Equal(number == inUse, page.IsHidden(use));
+                Assert.Equal(number != inUse, page.IsHidden($"in-use-voice-{code}-{voice}"));
+                Assert.Equal("Use", page.TextOf(use));
+                Assert.Equal("In use", page.TextOf($"in-use-voice-{code}-{voice}"));
+                Assert.Matches($"""<button[^>]*class="btn btn-small voice-use"[^>]*id="{use}"[^>]*>""", section);
+                Assert.Matches($"""<span[^>]*class="is-selected-badge voice-in-use"[^>]*id="in-use-voice-{code}-{voice}"[^>]*>""", section);
             }
             Assert.Matches($""">{code}-voice-1</span><span[^>]*>Default</span>""", section);
             Assert.DoesNotMatch($""">{code}-voice-2</span><span[^>]*>Default</span>""", section);
@@ -70,16 +73,16 @@ public sealed class VoicesPageTests
         var loaded = app.Sent.Count;
 
         var asking = Run([.. app.Sent.Select(Deliver), Click(OpenVoices), Click(UseEnglishSecond)]);
-        Assert.False(asking.IsDisabled(UseEnglishSecond));
+        Assert.False(asking.IsHidden(UseEnglishSecond));
         app.PageSays(VoiceIntent(asking, "choose-voice", engineName));
 
         var saved = Run([
             .. app.Sent.Take(loaded).Select(Deliver), Click(OpenVoices), Click(UseEnglishSecond),
             .. app.Sent.Skip(loaded).Select(Deliver),
         ]);
-        Assert.True(saved.IsDisabled(UseEnglishSecond));
-        Assert.Equal("In use", saved.FieldValues[UseEnglishSecond]);
-        Assert.False(saved.IsDisabled("use-voice-en-en-voice-1"));
+        Assert.True(saved.IsHidden(UseEnglishSecond));
+        Assert.False(saved.IsHidden("in-use-voice-en-en-voice-2"));
+        Assert.False(saved.IsHidden("use-voice-en-en-voice-1"));
     }
 
     [Fact]
@@ -160,7 +163,7 @@ public sealed class VoicesPageTests
         using var app = new AppRig();
         app.Local.SetReady(true);
         app.PageLoaded();
-        PageStep[] request = [.. app.Sent.Select(Deliver), Click(OpenVoices), Click("sample-voice-zh-zh-voice-2")];
+        PageStep[] request = [.. app.Sent.Select(Deliver), Click(OpenVoices), Click("voice-language-zh"), Click("sample-voice-zh-zh-voice-2")];
         var intent = Assert.Single(Run(request).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");
         var before = app.Sent.Count;
         app.PageSays(intent);

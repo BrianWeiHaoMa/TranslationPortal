@@ -168,6 +168,9 @@
 .btn-small { height: 26px; padding: 0 10px; font-size: var(--type-sm); }
 .btn-icon { width: 32px; padding: 0; }
 .btn:disabled { background: transparent; border-style: dashed; border-color: var(--edge); color: var(--text-3); box-shadow: none; cursor: default; }
+/* A chosen item's mark in its action slot: words with a check, never a button, no border, no fill. */
+.is-selected-badge:not(.btn) { display: inline-flex; align-items: center; gap: 6px; height: 26px; color: var(--teal); font: 600 var(--type-sm)/1 var(--font); white-space: nowrap; }
+.is-selected-badge:not(.btn)::before { content: ""; flex: none; width: 14px; height: 14px; background: var(--teal); -webkit-mask: var(--ic-check) center / contain no-repeat; mask: var(--ic-check) center / contain no-repeat; }
 .link { color: var(--teal); font-weight: 600; display: inline-flex; align-items: center; gap: 5px; }
 .link .icon { --icon-size: var(--icon-sm); }
 

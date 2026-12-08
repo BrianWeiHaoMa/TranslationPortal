@@ -234,8 +234,8 @@ public sealed class DirectionAndVoiceSettingsPageTests
         Assert.Equal("These are Gemini's voices; each engine has its own. Samples play in your headphones only.",
             page.TextOf("voices-used-now-engine"));
         Assert.Equal("Used now, with Apex – Japanese", page.TextOf("voices-used-now-title"));
-        Assert.Equal("English · en-voice-1", page.TextOf("voices-used-outgoing"));
-        Assert.Equal("Japanese · ja-voice-1", page.TextOf("voices-used-incoming"));
+        Assert.Equal("English · en-voice-1", VoicesPage.WordsOf(page, "voices-used-outgoing"));
+        Assert.Equal("Japanese · ja-voice-1", VoicesPage.WordsOf(page, "voices-used-incoming"));
         Assert.True(page.Has("use-voice-en-en-voice-30"));
         Assert.True(page.Has("use-voice-ja-ja-voice-30"));
         Assert.True(page.Has("use-voice-zh-zh-voice-30"));
@@ -274,7 +274,7 @@ public sealed class DirectionAndVoiceSettingsPageTests
         Assert.Equal(("playing", "Playing a sample of en-voice-2 in English in your headphones"),
             VoicesPage.SampleState(afterSample, "sample-voice-en-en-voice-2"));
 
-        // 2. Choose voice: in-place DOM update moves focus cleanly from the now-disabled Use button to its row's Sample button (never body).
+        // 2. Choose voice: in-place DOM update moves focus cleanly from Use, which gives way to the words In use, to its row's Sample button (never body).
         var beforeChoose = app.Sent.Select(Deliver).ToArray();
         var askChoose = Run([.. beforeChoose, Click("nav-voices"), FocusId("use-voice-en-en-voice-2"), Click("use-voice-en-en-voice-2")]);
         var chooseIntent = Assert.Single(ParsedIntents(askChoose));
@@ -290,17 +290,18 @@ public sealed class DirectionAndVoiceSettingsPageTests
             chosenView,
         ]);
         Assert.Equal("sample-voice-en-en-voice-2", afterChoose.FocusedId);
-        Assert.True(afterChoose.IsDisabled("use-voice-en-en-voice-2"));
-        Assert.Equal("English · en-voice-2", afterChoose.TextOf("voices-used-outgoing"));
-        Assert.Equal("Japanese · ja-voice-1", afterChoose.TextOf("voices-used-incoming"));
+        Assert.True(afterChoose.IsHidden("use-voice-en-en-voice-2"));
+        Assert.False(afterChoose.IsHidden("in-use-voice-en-en-voice-2"));
+        Assert.Equal("English · en-voice-2", VoicesPage.WordsOf(afterChoose, "voices-used-outgoing"));
+        Assert.Equal("Japanese · ja-voice-1", VoicesPage.WordsOf(afterChoose, "voices-used-incoming"));
 
         // 3. Separate incoming profile: Used now resolves outgoing callLanguage and incoming userLanguage from each governing profile.
         Assert.True(app.Settings.SelectIncomingProfile(incomingProfile.ProfileId!).IsSaved);
         app.Settle();
         var separate = Run([.. app.Sent.Select(Deliver), Click("nav-voices")]);
         Assert.Equal("Used now", separate.TextOf("voices-used-now-title"));
-        Assert.Equal("English · en-voice-2 (Apex – Japanese)", separate.TextOf("voices-used-outgoing"));
-        Assert.Equal("Mandarin Chinese · zh-voice-1 (Mandarin Call)", separate.TextOf("voices-used-incoming"));
+        Assert.Equal("English · en-voice-2 (Apex – Japanese)", VoicesPage.WordsOf(separate, "voices-used-outgoing"));
+        Assert.Equal("Mandarin Chinese · zh-voice-1 (Mandarin Call)", VoicesPage.WordsOf(separate, "voices-used-incoming"));
     }
 
     [Fact]

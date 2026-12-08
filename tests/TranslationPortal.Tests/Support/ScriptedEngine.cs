@@ -120,9 +120,14 @@ public class ScriptedEngine(EngineName name) : IEngine
         ReadinessChanged?.Invoke();
     }
 
-    public IReadOnlyList<string> Voices(Language language) => [.. Enumerable.Range(1, VoiceCounts.GetValueOrDefault(language, VoiceCount)).Select(n => VoiceName(language, n))];
+    /// <summary>Voices offered by name for a language, in place of the synthetic ones; the first is the default.</summary>
+    public IReadOnlyDictionary<Language, IReadOnlyList<string>> NamedVoices { get; init; } = new Dictionary<Language, IReadOnlyList<string>>();
 
-    public string DefaultVoice(Language language) => VoiceName(language, 1);
+    public IReadOnlyList<string> Voices(Language language) => NamedVoices.TryGetValue(language, out var named)
+        ? named
+        : [.. Enumerable.Range(1, VoiceCounts.GetValueOrDefault(language, VoiceCount)).Select(n => VoiceName(language, n))];
+
+    public string DefaultVoice(Language language) => NamedVoices.TryGetValue(language, out var named) ? named[0] : VoiceName(language, 1);
 
     public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
         Open<string>(new RecognizeGiven(samples, language), abandon);

@@ -18,7 +18,7 @@ namespace TranslationPortal.Directions;
 /// </summary>
 internal sealed class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
-    IClock clock, Action playFailureSound, Action<bool> testFinished) : IClipOwner
+    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
@@ -197,7 +197,7 @@ internal sealed class OutgoingUtterances(
         voicing = null;
         if (current.Utterance.IsTest)
         {
-            testFinished(!current.Stopping && end == ClipEnd.LostWithEndpoint);
+            testFinished(!current.Stopping && end == ClipEnd.LostWithEndpoint, completed, current.Utterance.Stamp);
         }
 
         VoiceNext();
@@ -321,7 +321,7 @@ internal sealed class OutgoingUtterances(
         inOrder.Remove(utterance);
         if (utterance.IsTest)
         {
-            testFinished(false);
+            testFinished(false, null, utterance.Stamp);
         }
 
         VoiceNext();

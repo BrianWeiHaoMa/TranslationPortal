@@ -40,10 +40,11 @@ public sealed class AppRig : IDisposable
     /// built beside the checks, and a key owner whose sending fails unless <paramref name="openProductionKeys"/> is given.
     /// </param>
     /// <param name="scriptedCloud">With <paramref name="openLocalModels"/>, the scripted <see cref="Gemini"/> is the cloud engine beside the real local one.</param>
+    /// <param name="local">The local engine's stand-in, for one offering voices by the catalogue's names.</param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
         ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
-        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false)
+        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
@@ -51,7 +52,7 @@ public sealed class AppRig : IDisposable
         Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
         Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
         Settings = SettingsStore.Open(folder.Path);
-        Local = new ScriptedEngine(EngineName.Local);
+        Local = local ?? new ScriptedEngine(EngineName.Local);
         Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
         Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming);
         Steps = new ScriptedSteps(Local, Gemini, Settle);

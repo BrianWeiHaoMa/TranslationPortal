@@ -188,7 +188,11 @@ public sealed class VoiceChoiceTests
 
         var japanese = Voices(app)["languages"]!.AsArray().Single(entry => (string?)entry!["language"] == "ja")!;
         Assert.Equal(
-            JsonNode.Parse("""{"language":"ja","label":"Japanese","voices":["ja-voice-1","ja-voice-2"],"inUse":"ja-voice-2","default":"ja-voice-1"}""")!.ToJsonString(),
+            JsonNode.Parse("""
+                {"language":"ja","label":"Japanese","voices":["ja-voice-1","ja-voice-2"],
+                 "names":{"ja-voice-1":{"name":"ja-voice-1","detail":null},"ja-voice-2":{"name":"ja-voice-2","detail":null}},
+                 "inUse":"ja-voice-2","default":"ja-voice-1","testText":null}
+                """)!.ToJsonString(),
             japanese.ToJsonString());
         Assert.Equal("Local engine", (string?)Voices(app)["engineLabel"]);
     }

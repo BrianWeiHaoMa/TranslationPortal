@@ -1,8 +1,10 @@
 'use strict';
 
-// The Voices view: stock voice cards per language inside the pane's one scroller, in-place state updates preserving
+// The Voices view: one language's card at a time under a switcher that puts the governing profiles' languages first with
+// their roles, each voice by its readable name (the wire keeps the engine's own), in-place state updates preserving
 // keyboard focus across choose-voice/sample-voice updates, the sample in progress on its own row, a sample that could not
-// play in its language's card, and the Used now summary (G7, G13, G16, G29, P3, P4, N2).
+// play by its row or, while its language is not shown, above the card, what samples say, and the Used now summary
+// (G7, G13, G16, G17, G29, P3, P4, N2).
 const VOICE_SAMPLE_FACES = [['', 'i-play', 'Sample'], ['preparing', 'i-clock', 'Preparing…'], ['playing', 'i-headphones', 'Playing']];
 
 function makeVoicesView(postIntent, makeEl) {
@@ -11,6 +13,21 @@ function makeVoicesView(postIntent, makeEl) {
   const usedOutgoing = document.getElementById('voices-used-outgoing');
   const usedIncoming = document.getElementById('voices-used-incoming');
   const usedEngine = document.getElementById('voices-used-now-engine');
+  const switcher = makeEl('div', 'voice-language-switch');
+  switcher.setAttribute('role', 'group');
+  switcher.setAttribute('aria-label', 'Voice language');
+  // Messages whose language's card is not shown stand here, between the switcher and the card.
+  const aside = makeEl('div', 'voice-switch-messages');
+  const cards = makeEl('div', 'voice-language-cards');
+  languages.replaceChildren(switcher, aside, cards);
+  // Map of language code -> its switcher button.
+  const choicesByLanguage = new Map();
+  let shownOrder = '';
+  // The language whose card shows; until the user picks one, the first in the switcher's order.
+  let shownLanguage = null;
+  let picked = false;
+  // The setback occurrence whose language was last opened for it.
+  let openedForSetback = null;
 
   let shownStructure = '';
   let shownEngine = null;
@@ -20,7 +37,7 @@ function makeVoicesView(postIntent, makeEl) {
   let sampledEntry = null;
   // Map of language code -> Map of voice name -> { row, use, sample, label } for in-place updates.
   const rowsByLanguage = new Map();
-  // Map of language code -> { section, head } of its card.
+  // Map of language code -> { section, head, hint } of its card.
   const cardsByLanguage = new Map();
   // Intents asked here: a choice's refusal reaches the page's save feedback, a sample's is shown in its language's card.
   const asked = new Set();
@@ -64,6 +81,10 @@ function makeVoicesView(postIntent, makeEl) {
     return target ? cardsByLanguage.get(target.language) ?? cardsByLanguage.values().next().value ?? null : null;
   }
 
+  function isShown(card) {
+    return Boolean(card) && !card.section.hidden;
+  }
+
   function sameVoice(one, other) {
     return Boolean(one && other) && one.engine === other.engine && one.language === other.language && one.voice === other.voice;
   }
@@ -88,20 +109,33 @@ function makeVoicesView(postIntent, makeEl) {
 
   function returnControl(target) {
     const row = rowOf(target);
+    const card = cardOf(target);
+    if (!isShown(card)) {
+      return choicesByLanguage.get(target?.language) ?? choicesByLanguage.get(shownLanguage) ?? null;
+    }
     if (row) {
       return row.sample;
     }
-    const card = cardOf(target);
-    return card ? [...card.section.querySelectorAll('button, input')].find((control) => !control.disabled && !control.closest('.voice-sample-message')) : null;
+    return [...card.section.querySelectorAll('button')].find((control) => !control.disabled && !control.hidden && !control.closest('.voice-sample-message')) ?? null;
   }
 
-  // By the voice's row when it is listed, otherwise at the head of its language's card; never above the cards.
+  // By the voice's row when it is listed, otherwise at the head of its language's card; above the card while that
+  // language's card is not the one shown, so it is never out of sight.
   function placeMessage(kind) {
     const panel = panels[kind];
     const target = panel.hidden ? null : targets[kind];
-    const row = rowOf(target);
-    const card = row ? null : cardOf(target);
+    const owner = cardOf(target);
+    const elsewhere = Boolean(owner) && !isShown(owner);
+    const row = elsewhere ? null : rowOf(target);
+    const card = row || elsewhere ? null : owner;
     const slot = slots[kind];
+    if (elsewhere) {
+      if (panel.parentElement !== aside) {
+        aside.append(panel);
+      }
+      slot.remove();
+      return;
+    }
     if (row) {
       if (slot.previousElementSibling !== row.row) {
         row.row.after(slot);
@@ -124,8 +158,8 @@ function makeVoicesView(postIntent, makeEl) {
   function setSampleState(entry, state) {
     entry.sample.dataset.state = state;
     entry.sample.setAttribute('aria-label', state === 'playing'
-      ? 'Playing a sample of ' + entry.voice + ' in ' + entry.label + ' in your headphones'
-      : state === 'preparing' ? 'Preparing a sample of ' + entry.voice + ' in ' + entry.label : 'Sample ' + entry.voice + ' in ' + entry.label);
+      ? 'Playing a sample of ' + entry.name + ' in ' + entry.label + ' in your headphones'
+      : state === 'preparing' ? 'Preparing a sample of ' + entry.name + ' in ' + entry.label : 'Sample ' + entry.name + ' in ' + entry.label);
   }
 
   function showSampleState(sample) {
@@ -139,33 +173,46 @@ function makeVoicesView(postIntent, makeEl) {
     sampledEntry = entry;
   }
 
-  function applyRowState(entry, voice, inUse) {
+  function applyRowState(entry, inUse) {
     const wasFocused = document.activeElement === entry.use;
     entry.row.classList.toggle('is-selected', inUse);
-    entry.use.value = inUse ? 'In use' : 'Use';
-    entry.use.setAttribute('aria-pressed', String(inUse));
-    entry.use.setAttribute('aria-label', inUse ? voice + ' in use for ' + entry.label : 'Use ' + voice + ' for ' + entry.label);
-    entry.use.disabled = inUse;
-    // A disabled button cannot retain focus in Chromium; move focus to this voice's Sample button instead of dropping to body.
+    entry.use.hidden = inUse;
+    entry.inUse.hidden = !inUse;
+    // The chosen voice's Use gives way to words, which take no focus: focus moves to this voice's Sample, not the body.
     if (wasFocused && inUse) {
       entry.sample.focus({ preventScroll: true });
     }
   }
 
+  function shownName(language, voice) {
+    return language.names?.[voice] ?? { name: voice, detail: null };
+  }
+
   function buildVoiceRow(engine, language, voice, voiceMap) {
     const suffix = language.language + '-' + encodeURIComponent(voice);
+    const { name, detail } = shownName(language, voice);
     const row = makeEl('li', 'voice-row');
     const description = makeEl('div', 'voice-description');
-    description.append(makeEl('span', '', voice));
+    const nameLine = makeEl('div', 'voice-name-line');
+    nameLine.append(makeEl('span', 'voice-name', name));
     if (voice === language.default) {
-      description.append(makeEl('span', 'tag is-local', 'Default'));
+      nameLine.append(makeEl('span', 'tag is-local', 'Default'));
+    }
+    description.append(nameLine);
+    if (detail) {
+      description.append(makeEl('span', 'voice-detail', detail));
     }
 
     const args = { engine, language: language.language, voice };
-    const use = makeEl('input', 'btn btn-small voice-use');
+    const use = makeEl('button', 'btn btn-small voice-use', 'Use');
     use.type = 'button';
     use.id = 'use-voice-' + suffix;
+    use.setAttribute('aria-label', 'Use ' + name + ' for ' + language.label);
     use.addEventListener('click', () => ask('choose-voice', args));
+    const inUse = makeEl('span', 'is-selected-badge voice-in-use', 'In use');
+    inUse.id = 'in-use-voice-' + suffix;
+    const choice = makeEl('span', 'voice-choice');
+    choice.append(use, inUse);
 
     const sample = makeEl('button', 'btn btn-small btn-ghost voice-sample');
     sample.type = 'button';
@@ -183,13 +230,13 @@ function makeVoicesView(postIntent, makeEl) {
     sample.append(faces);
     sample.addEventListener('click', () => ask('sample-voice', args));
 
-    const entry = { row, use, sample, voice, label: language.label };
+    const entry = { row, use, inUse, sample, voice, name, label: language.label };
     setSampleState(entry, '');
     voiceMap.set(voice, entry);
-    applyRowState(entry, voice, voice === language.inUse);
+    applyRowState(entry, voice === language.inUse);
 
     const controls = makeEl('div', 'voice-controls');
-    controls.append(use, sample);
+    controls.append(choice, sample);
     row.append(description, controls);
     return row;
   }
@@ -206,35 +253,126 @@ function makeVoicesView(postIntent, makeEl) {
     const end = makeEl('span', 'end');
     end.append(makeEl('span', 'muted voice-count', language.voices.length + (language.voices.length === 1 ? ' voice' : ' voices')));
     head.append(icon, heading, end);
-    cardsByLanguage.set(language.language, { section, head });
+    const hint = makeEl('p', 'hint voice-sample-hint');
+    hint.id = section.id + '-sample-hint';
+    cardsByLanguage.set(language.language, { section, head, hint });
 
     const voiceMap = new Map();
     rowsByLanguage.set(language.language, voiceMap);
     const list = makeEl('ul', 'voice-list');
     list.append(...language.voices.map((voice) => buildVoiceRow(engine, language, voice, voiceMap)));
-    section.append(head, list);
+    section.append(head, hint, list);
     return section;
   }
 
-  function describeDirectionVoice(profile, languageCode, catalogue, engineLabel, includeProfileName) {
-    if (!profile) {
-      return 'No profile selected';
+  // What every sample in the language says: the latest test voiced whole in it that this engine may say, or a stock sentence.
+  function sayHint(card, language) {
+    card.hint.textContent = language.testText
+      ? 'Samples say your last test in ' + language.label + ': \u201c' + language.testText + '\u201d'
+      : 'Samples say a short stock sentence until a test in headphones is voiced in ' + language.label + '.';
+  }
+
+  function renderSwitcher(catalogue, profiles) {
+    const order = voiceLanguageOrder(catalogue, profiles);
+    const key = JSON.stringify(order.map(({ language, role }) => [language.language, language.label, role]));
+    if (key !== shownOrder) {
+      shownOrder = key;
+      const focused = [...choicesByLanguage.entries()].find(([, button]) => button === document.activeElement)?.[0];
+      choicesByLanguage.clear();
+      switcher.replaceChildren(...order.map(({ language, role }) => {
+        const button = makeEl('button', 'voice-language-choice');
+        button.type = 'button';
+        button.id = 'voice-language-' + language.language;
+        button.dataset.language = language.language;
+        button.append(makeEl('span', 'voice-language-name', language.label));
+        if (role) {
+          button.append(makeEl('span', 'voice-language-role', '· ' + role));
+        }
+        button.addEventListener('click', () => pickLanguage(language.language));
+        choicesByLanguage.set(language.language, button);
+        return button;
+      }));
+      choicesByLanguage.get(focused)?.focus({ preventScroll: true });
     }
-    const entry = catalogue.find((lang) => lang.language === languageCode);
-    const base = entry ? entry.label + ' · ' + entry.inUse : languageCode + ' · not offered by ' + engineLabel;
-    return includeProfileName ? base + ' (' + profile.name + ')' : base;
+    if (!picked || !choicesByLanguage.has(shownLanguage)) {
+      shownLanguage = order[0]?.language.language ?? null;
+    }
+  }
+
+  function showLanguage() {
+    for (const [code, button] of choicesByLanguage) {
+      button.setAttribute('aria-pressed', String(code === shownLanguage));
+    }
+    for (const [code, card] of cardsByLanguage) {
+      card.section.hidden = code !== shownLanguage;
+    }
+  }
+
+  function pickLanguage(code) {
+    if (!choicesByLanguage.has(code)) {
+      return;
+    }
+    picked = true;
+    shownLanguage = code;
+    showLanguage();
+    placeMessage('setback');
+    placeMessage('refusal');
+  }
+
+  // A message newly arrived about a voice of another language, while the view is out of sight, opens that language, so
+  // it is read by its voice; in sight, it stands above the card instead, moving nothing the user is looking at.
+  function openForMessage(target) {
+    if (target && target.engine === shownEngine && target.language !== shownLanguage && cardsByLanguage.has(target.language)
+      && languages.closest('[hidden]')) {
+      pickLanguage(target.language);
+    }
+  }
+
+  // Each Used now line's button, kept across views so nothing moves or loses focus when only its words change.
+  const usedLinks = new Map();
+
+  // One direction's line: the language and the voice it is voiced in, a button opening that language; or why none.
+  function describeDirectionVoice(line, profile, languageCode, voices, separate, voiced) {
+    let words;
+    let opens = null;
+    const entry = voices.languages.find((language) => language.language === languageCode);
+    if (!profile) {
+      words = 'No profile selected';
+    } else if (!voiced) {
+      words = 'Not voiced · shown in the transcript';
+    } else if (entry) {
+      words = entry.label + ' · ' + shownName(entry, entry.inUse).name;
+      opens = entry.language;
+    } else {
+      words = languageCode + ' · not offered by ' + voices.engineLabel;
+    }
+    if (profile && separate) {
+      words += ' (' + profile.name + ')';
+    }
+    if (!usedLinks.has(line)) {
+      const button = makeEl('button', 'voices-used-link');
+      button.type = 'button';
+      button.addEventListener('click', () => pickLanguage(button.dataset.language));
+      usedLinks.set(line, button);
+    }
+    const button = usedLinks.get(line);
+    if (opens) {
+      button.dataset.language = opens;
+      button.textContent = words;
+      if (line.firstChild !== button || line.childNodes.length !== 1) {
+        line.replaceChildren(button);
+      }
+    } else if (line.textContent !== words || line.firstChild === button) {
+      line.replaceChildren(words);
+    }
   }
 
   function renderUsedNow(voices, profiles) {
-    const items = profiles?.items ?? [];
-    const outProfile = items.find((p) => p.id === profiles?.selectedId) ?? null;
-    const inProfile = (profiles?.incomingId ? items.find((p) => p.id === profiles.incomingId) : null) ?? outProfile;
-    const separate = Boolean(profiles?.incomingId && inProfile && outProfile && inProfile.id !== outProfile.id);
-
-    usedNowTitle.textContent = !outProfile || separate ? 'Used now' : 'Used now, with ' + outProfile.name;
-    // Outgoing voices in callLanguage; Incoming voices in userLanguage (G16).
-    usedOutgoing.textContent = describeDirectionVoice(outProfile, outProfile?.callLanguage, voices.languages, voices.engineLabel, separate);
-    usedIncoming.textContent = describeDirectionVoice(inProfile, inProfile?.userLanguage, voices.languages, voices.engineLabel, separate);
+    const { outgoing, incoming, separate } = voiceProfilesGoverning(profiles);
+    usedNowTitle.textContent = !outgoing || separate ? 'Used now' : 'Used now, with ' + outgoing.name;
+    // Outgoing voices in callLanguage; Incoming voices in userLanguage (G16), except under a same-language profile (G13).
+    describeDirectionVoice(usedOutgoing, outgoing, outgoing?.callLanguage, voices, separate, true);
+    describeDirectionVoice(usedIncoming, incoming, incoming?.userLanguage, voices, separate, !isSameLanguageProfile(incoming));
     usedEngine.textContent = 'These are ' + voices.engineLabel + "'s voices; each engine has its own. Samples play in your headphones only.";
   }
 
@@ -252,9 +390,10 @@ function makeVoicesView(postIntent, makeEl) {
       holder.append(panels.setback, panels.refusal);
       slots.setback.remove();
       slots.refusal.remove();
+      aside.replaceChildren();
       rowsByLanguage.clear();
       cardsByLanguage.clear();
-      languages.replaceChildren(...catalogue.map((language) => buildLanguageCard(engine, language)));
+      cards.replaceChildren(...catalogue.map((language) => buildLanguageCard(engine, language)));
     } else {
       // Update inUse states in place without replacing DOM nodes so keyboard focus survives choose-voice and sample-voice updates.
       for (const language of catalogue) {
@@ -263,10 +402,15 @@ function makeVoicesView(postIntent, makeEl) {
           continue;
         }
         for (const [voice, entry] of voiceMap) {
-          applyRowState(entry, voice, voice === language.inUse);
+          applyRowState(entry, voice === language.inUse);
         }
       }
     }
+    for (const language of catalogue) {
+      sayHint(cardsByLanguage.get(language.language), language);
+    }
+    renderSwitcher(catalogue, view.profiles);
+    showLanguage();
 
     renderUsedNow(voices, view.profiles);
 
@@ -278,6 +422,10 @@ function makeVoicesView(postIntent, makeEl) {
     // retry that clears it still returns focus to its voice.
     if (problem) {
       targets.setback = { engine, language: problem.language, voice: problem.voice };
+      if (openedForSetback !== problem.occurrence) {
+        openedForSetback = problem.occurrence;
+        openForMessage(targets.setback);
+      }
     }
     const sampleControl = problem ? rowOf(targets.setback)?.sample : null;
     showSetback(problem, {
@@ -301,6 +449,7 @@ function makeVoicesView(postIntent, makeEl) {
         const words = answer.coveredBySetback === true ? '' : answer.reason;
         if (words) {
           targets.refusal = latestSampleArgs;
+          openForMessage(targets.refusal);
         }
         showRefusal(words, {
           error: !answer.accepted,

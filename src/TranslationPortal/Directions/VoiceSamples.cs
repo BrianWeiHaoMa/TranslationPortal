@@ -6,15 +6,21 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
-/// <summary>One language's voices under the engine the window shows: the one in use, and the engine's default (G7, Composition Engines).</summary>
-internal sealed record LanguageVoices(Language Language, ImmutableArray<string> Voices, string InUse, string Default)
+/// <summary>
+/// One language's voices under the engine the window shows: the one in use, the engine's default (G7, Composition
+/// Engines), and the latest test voiced whole in that language under that engine, which its samples say, if any.
+/// </summary>
+internal sealed record LanguageVoices(Language Language, ImmutableArray<string> Voices, string InUse, string Default, string? TestText = null)
 {
     public bool Equals(LanguageVoices? other) =>
         other is not null && Language == other.Language && InUse == other.InUse && Default == other.Default
-        && Voices.SequenceEqual(other.Voices);
+        && TestText == other.TestText && Voices.SequenceEqual(other.Voices);
 
-    public override int GetHashCode() => HashCode.Combine(Language, InUse, Default, Voices.Length);
+    public override int GetHashCode() => HashCode.Combine(Language, InUse, Default, TestText, Voices.Length);
 }
+
+/// <summary>A test (G29) voiced whole: the engine stamped on it, the language it was voiced in, and the very text voiced.</summary>
+internal sealed record VoicedTest(EngineName Engine, Language Language, string Text);
 
 /// <summary>
 /// A sample of a voice of <see cref="Engine"/> being synthesized (<see cref="Playing"/> false) or played on the headphones.
@@ -49,7 +55,8 @@ internal sealed record VoicesView(EngineName Engine, ImmutableArray<LanguageVoic
 
 /// <summary>
 /// Voice samples (G29: "Wherever the user chooses a voice, they can hear a sample of it in the headphones"). A sample is
-/// a <c>synthesize</c> of a fixed sentence in the voice's language, played on the headphones only, never on the virtual
+/// a <c>synthesize</c>, in the voice's language, of the latest test voiced whole in that language under the same engine
+/// in this run, or of a fixed sentence before there is one, played on the headphones only, never on the virtual
 /// microphone and never with a monitor copy (the G6 entry). It is not an utterance: it has no transcript entry, no
 /// recent-conversation turn and no lag limit. Its synthesis runs off Directions' thread (R1), and the engine it asks
 /// is kept from release until that step ends, as an utterance stamped with it keeps it (the stamp entry). A new sample
@@ -62,6 +69,11 @@ public sealed partial class DirectionsPart
     private VoiceSample? sample;
     private VoiceSampleSetback? sampleSetback;
 
+    // In memory for this run only (N3, R4): per language, the latest test voiced whole under each engine, with the order
+    // it was voiced in. Keyed by the engine stamped on the test, never the one selected later (see SampleText).
+    private readonly Dictionary<(EngineName Engine, Language Language), (string Text, long Order)> voicedTests = [];
+    private long voicedTestsCount;
+
     /// <summary>What a sample of a voice says in that voice's language: every word plain to its engine's voice (Composition Engines, T5).</summary>
     public static string SampleSentence(Language language) => language switch
     {
@@ -70,6 +82,20 @@ public sealed partial class DirectionsPart
         Language.MandarinChinese => "你好，我会用这个声音说话。",
         _ => throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value."),
     };
+
+    /// <summary>
+    /// What a sample of <paramref name="engine"/>'s voice in <paramref name="language"/> says now: the latest test voiced
+    /// whole in that language that the engine may be given, or the fixed sentence. The local engine, which sends nothing
+    /// off the PC, may be given any; a cloud engine only a test it voiced itself, since the text of an utterance begun
+    /// under the local engine never leaves the PC (G2).
+    /// </summary>
+    private string SampleText(EngineName engine, Language language) => TestTextFor(engine, language) ?? SampleSentence(language);
+
+    private string? TestTextFor(EngineName engine, Language language) =>
+        voicedTests.Where(test => test.Key.Language == language && (engine.IsLocal() || test.Key.Engine == engine))
+            .OrderByDescending(test => test.Value.Order).Select(test => test.Value.Text).FirstOrDefault();
+
+    private void RememberVoicedTest(VoicedTest voiced) => voicedTests[(voiced.Engine, voiced.Language)] = (voiced.Text, ++voicedTestsCount);
 
     private IEnumerable<EngineName> SampledEngines() => samplesInSynthesis.Select(asked => asked.Engine.Name);
 
@@ -81,7 +107,8 @@ public sealed partial class DirectionsPart
         {
             var offered = engine.Languages;
             languages = [.. Enum.GetValues<Language>().Where(offered.Contains).Select(language => new LanguageVoices(
-                language, [.. engine.Voices(language)], UtteranceStamp.VoiceInUse(document!, engine, language), engine.DefaultVoice(language)))];
+                language, [.. engine.Voices(language)], UtteranceStamp.VoiceInUse(document!, engine, language), engine.DefaultVoice(language),
+                TestTextFor(effectiveEngine, language)))];
         }
 
         // A setback belongs to the engine whose voice was sampled. Only its own voice list can show it.
@@ -140,7 +167,7 @@ public sealed partial class DirectionsPart
         {
             // A superseded sample's step is left to end, never abandoned: the local engine ends its host when an
             // abandoned step does not answer at once, and the next utterance would then wait for the models to load.
-            synthesis = engine.Synthesize(SampleSentence(language), language, voice, samplesShutdown.Token);
+            synthesis = engine.Synthesize(SampleText(engineName, language), language, voice, samplesShutdown.Token);
         }
         catch (Exception thrown) when (thrown is not OutOfMemoryException)
         {

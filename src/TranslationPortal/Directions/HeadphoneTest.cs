@@ -138,8 +138,16 @@ public sealed partial class DirectionsPart
         router!.PlayOnHeadphones(clip);
     }
 
-    private void HeadphoneTestFinished(bool lostHeadphones)
+    /// <summary>A test utterance's end: <paramref name="completed"/> is its entry once its clip ended, null when it failed.</summary>
+    private void HeadphoneTestFinished(bool lostHeadphones, TranscriptEntry? completed, UtteranceStamp stamp)
     {
+        // The text voiced whole is the one the entry shows (the G18 entry): translated, or recognized under G17.
+        var voicedText = stamp.Profile.IsSameLanguage ? completed?.RecognizedText : completed?.TranslatedText;
+        if (completed is { Outcome: UtteranceOutcome.Voiced } && !string.IsNullOrWhiteSpace(voicedText))
+        {
+            RememberVoicedTest(new VoicedTest(stamp.Engine.Name, stamp.Profile.CallLanguage, voicedText));
+        }
+
         if (lostHeadphones)
         {
             headphoneTestSetback = new HeadphoneTestSetback(Refused: false, OutgoingLacks.Headphones)

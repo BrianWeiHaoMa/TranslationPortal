@@ -1,6 +1,6 @@
 /* A narrow summary column leaves the lists room for two columns of voices. */
 .voices-columns {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 18rem);
   align-items: start;
 }
 /* Used now comes first in reading order, beside the lists when there is room and above them otherwise. */
@@ -12,53 +12,124 @@
   gap: 14px;
   min-width: 0;
 }
+.voice-language-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.voice-language-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: 600 var(--type-md)/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.voice-language-choice:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+.voice-language-choice[aria-pressed="true"] {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+}
+.voice-language-role {
+  color: var(--text-2);
+  font-weight: 500;
+}
+.voice-switch-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.voice-switch-messages:empty {
+  display: none;
+}
 .voice-language {
   min-width: 0;
 }
 .voice-language .card-head {
-  margin-bottom: 10px;
+  margin-bottom: 6px;
+}
+.voice-sample-hint {
+  margin: 0 0 10px;
+  overflow-wrap: break-word;
 }
 /* No list scrolls by itself: thirty voices per language flow into columns inside the pane's one scroller. Dense
    placement keeps a row's neighbour beside it when a message slot opens under that row. */
 .voice-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
   grid-auto-flow: row dense;
   gap: 4px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
+/* One line of name (and Default) over one line of detail beside one line of controls: nothing wraps, so every tile in a
+   card has one height, the chosen one included. */
 .voice-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   justify-content: space-between;
-  gap: 8px 10px;
-  padding: 7px 10px;
+  gap: 8px;
+  padding: 7px 8px;
   border-radius: var(--radius);
   border: 1px solid transparent;
   background: var(--surface-2);
 }
 .voice-row.is-selected {
-  border-color: var(--teal-line);
-  background: var(--teal-soft);
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--teal);
 }
 .voice-description {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
   min-width: 0;
+}
+.voice-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+}
+.voice-name,
+.voice-detail {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.voice-detail {
+  max-width: 100%;
+  color: var(--text-2);
+  font-size: var(--type-sm);
+  white-space: nowrap;
 }
 .voice-controls {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   gap: 6px;
   flex: none;
+}
+/* The slot keeps one width whether it holds Use or In use, so choosing moves nothing beside it. */
+.voice-choice {
+  display: inline-flex;
+  min-width: 3.75rem;
+}
+.voice-name-line > .tag {
+  flex: none;
+}
+.voice-controls .voice-sample {
+  padding: 0 4px;
 }
 .voice-sample-faces {
   display: grid;
@@ -86,13 +157,6 @@
 .voice-language > .voice-sample-message {
   margin-bottom: 10px;
 }
-.voice-controls .voice-use[aria-pressed="true"] {
-  border-style: solid;
-  border-color: var(--teal);
-  background: var(--teal-soft);
-  color: var(--teal);
-  opacity: 1;
-}
 .voices-summary-card {
   grid-column: 2;
   grid-row: 1;
@@ -103,13 +167,32 @@
 .voices-used-dl {
   margin: 0;
 }
+/* A line too long for one row puts its voice below its label, breaking only between words. */
+.voices-used-dl .kv {
+  flex-wrap: wrap;
+}
 .voices-used-dl .kv dt {
   flex: none;
 }
 .voices-used-dl .kv dd {
   min-width: 0;
-  overflow-wrap: anywhere;
+  margin-left: auto;
+  overflow-wrap: break-word;
 }
+.voices-used-link {
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: right;
+  cursor: pointer;
+  text-decoration: underline dotted var(--text-3);
+  text-underline-offset: 3px;
+}
+.voices-used-link:hover { color: var(--teal); }
+.voices-used-link:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 @container view-content (max-width: 720px) {
   .voices-columns {
     grid-template-columns: minmax(0, 1fr);

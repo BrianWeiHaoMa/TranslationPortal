@@ -51,6 +51,9 @@ internal static class VoicesPage
         return (Attribute(tag.Value, "data-state"), Attribute(tag.Value, "aria-label"));
     }
 
+    /// <summary>The words a page shows in the element with <paramref name="id"/>, its markup left out (Used now's lines hold a button).</summary>
+    public static string WordsOf(PageRun page, string id) => WebUtility.HtmlDecode(Regex.Replace(page.TextOf(id), "<[^>]+>", ""));
+
     /// <summary>The ids of the Sample controls showing a sample in progress.</summary>
     public static List<string> SampledControls(PageRun page) =>
         [.. Regex.Matches(page.Dom, "<button[^>]*>").Select(tag => tag.Value)

@@ -70,6 +70,26 @@ internal static class LocalVoices
         All.Where(voice => voice.Language == language).Select(voice => voice.Name).ToList();
 
     /// <summary>
+    /// How the window shows a voice of the catalogue: the publisher's name after its prefix, capitalized (<c>af_heart</c>
+    /// is <c>Heart</c>), over the voice's gender, after its accent for English, where the prefix's first letter names
+    /// it (<c>a</c> American, <c>b</c> British); null for a name the catalogue does not list. The publisher's name stays
+    /// the voice's name everywhere else: at the Engines boundary, in the saved settings, and in export files.
+    /// </summary>
+    internal static (string Name, string Detail)? Describe(string voice)
+    {
+        if (All.FirstOrDefault(listed => listed.Name == voice) is not { } listed || voice.IndexOf('_', StringComparison.Ordinal) != 2)
+        {
+            return null;
+        }
+
+        var name = char.ToUpperInvariant(voice[3]) + voice[4..];
+        var gender = voice[1] == 'm' ? "male" : "female";
+        return listed.Language == Language.English
+            ? (name, (voice[0] == 'b' ? "British" : "American") + " · " + gender)
+            : (name, gender);
+    }
+
+    /// <summary>
     /// The voice used for <paramref name="language"/> until the user chooses one: the publisher's best-graded English voice
     /// (`VOICES.md`), and the first listed Japanese and Mandarin ones.
     /// </summary>

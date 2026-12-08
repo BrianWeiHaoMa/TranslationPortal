@@ -9,8 +9,9 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// The Voices view with every voice an engine offers (P3: 28 English, 5 Japanese and 8 Mandarin voices; P4: 30 for each)
-/// in the pane's one scroller, at the smallest and the usual window, with and without the transcript dock: every voice
-/// can be chosen and sampled (G7, G29), and Used now is reachable without passing every voice.
+/// in the pane's one scroller, one language's card at a time, at the smallest and the usual window, with and without the
+/// transcript dock: every voice can be chosen and sampled once its language is open (G7, G29), every tile in a card has
+/// one height, and Used now is reachable without passing every voice.
 /// </summary>
 public sealed class VoicesFitPageTests
 {
@@ -86,74 +87,87 @@ public sealed class VoicesFitPageTests
           const scroller = pane.querySelector(':scope > .page');
           const dock = document.getElementById('live-transcript-dock');
           if (isRenderedVisible(dock) !== docked) issues.push('the dock is ' + (docked ? 'absent' : 'present'));
+          const shownControl = (control) => !control.closest('[hidden]');
 
-          const scrolling = [pane, ...pane.querySelectorAll('*')].filter((element) =>
-            ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + tolerance);
-          if (scrolling.length !== 1 || scrolling[0] !== scroller) {
-            issues.push('scrolling elements: ' + scrolling.map((element) => element.id || element.className).join(', '));
-          }
-          const page = scroller.getBoundingClientRect();
-          if (docked) {
-            const panel = pane.getBoundingClientRect();
-            const strip = dock.getBoundingClientRect();
-            if (!(panel.right <= strip.left + tolerance || panel.bottom <= strip.top + tolerance)) issues.push('the panel and the dock overlap');
-          }
+          ['en', 'ja', 'zh'].forEach((code, index) => {
+            document.getElementById('voice-language-' + code).click();
+            const shownCards = [...pane.querySelectorAll('.voice-language')].filter((card) => !card.hidden);
+            if (shownCards.length !== 1 || shownCards[0].id !== 'voices-' + code) {
+              issues.push(code + ': shown cards ' + shownCards.map((card) => card.id).join(', '));
+              return;
+            }
+            scroller.scrollTop = 0;
+            const scrolling = [pane, ...pane.querySelectorAll('*')].filter((element) =>
+              ['auto', 'scroll'].includes(getComputedStyle(element).overflowY) && element.scrollHeight > element.clientHeight + tolerance);
+            if (scrolling.length > 1 || (scrolling.length === 1 && scrolling[0] !== scroller)) {
+              issues.push(code + ': scrolling elements: ' + scrolling.map((element) => element.id || element.className).join(', '));
+            }
+            const page = scroller.getBoundingClientRect();
+            if (docked) {
+              const panel = pane.getBoundingClientRect();
+              const strip = dock.getBoundingClientRect();
+              if (!(panel.right <= strip.left + tolerance || panel.bottom <= strip.top + tolerance)) issues.push('the panel and the dock overlap');
+            }
 
-          const lists = [...pane.querySelectorAll('.voice-list')];
-          const shown = lists.map((list) => list.querySelectorAll('.voice-row').length);
-          if (JSON.stringify(shown) !== JSON.stringify(counts)) issues.push('rows ' + JSON.stringify(shown));
-          for (const list of lists) {
-            const card = list.closest('.card').getBoundingClientRect();
+            const card = shownCards[0];
+            const list = card.querySelector('.voice-list');
             const rows = [...list.querySelectorAll('.voice-row')];
+            if (rows.length !== counts[index]) issues.push(code + ': rows ' + rows.length);
+            const cardBox = card.getBoundingClientRect();
             const boxes = rows.map((row) => row.getBoundingClientRect());
-            boxes.forEach((box, index) => {
-              if (box.left < card.left - tolerance || box.right > card.right + tolerance) issues.push(rows[index].textContent + ' leaves its card');
-              for (const control of rows[index].querySelectorAll('.voice-description, .voice-use, .voice-sample')) {
+            const heights = [...new Set(boxes.map((box) => Math.round(box.height)))];
+            if (Math.max(...heights) - Math.min(...heights) > tolerance) issues.push(code + ': tile heights ' + heights.join(', '));
+            boxes.forEach((box, row) => {
+              if (box.left < cardBox.left - tolerance || box.right > cardBox.right + tolerance) issues.push(rows[row].textContent + ' leaves its card');
+              for (const control of [...rows[row].querySelectorAll('.voice-name, .voice-detail, .voice-use, .voice-in-use, .voice-sample')].filter(shownControl)) {
                 const inner = control.getBoundingClientRect();
                 if (inner.left < box.left - tolerance || inner.right > box.right + tolerance || inner.top < box.top - tolerance
                   || inner.bottom > box.bottom + tolerance || control.scrollWidth > control.clientWidth + tolerance) {
-                  issues.push(rows[index].textContent + ': ' + control.className + ' is clipped');
+                  issues.push(rows[row].textContent + ': ' + control.className + ' is clipped');
                 }
               }
-              for (let other = index + 1; other < boxes.length; other++) {
+              for (let other = row + 1; other < boxes.length; other++) {
                 const next = boxes[other];
                 if (Math.min(box.right, next.right) - Math.max(box.left, next.left) > tolerance
                   && Math.min(box.bottom, next.bottom) - Math.max(box.top, next.top) > tolerance) {
-                  issues.push(rows[index].textContent + ' overlaps ' + rows[other].textContent);
+                  issues.push(rows[row].textContent + ' overlaps ' + rows[other].textContent);
                 }
               }
             });
-          }
 
-          // Used now begins no lower than the first language card in the one scroller, beside it or above it.
-          const usedNow = document.getElementById('voices-used-now').getBoundingClientRect();
-          const firstCard = pane.querySelector('.voice-language').getBoundingClientRect();
-          if (usedNow.top > firstCard.top + tolerance) issues.push('Used now starts below the first language card');
+            // Used now begins no lower than the language card in the one scroller, beside it or above it.
+            const usedNow = document.getElementById('voices-used-now').getBoundingClientRect();
+            if (usedNow.top > cardBox.top + tolerance) issues.push('Used now starts below the language card');
 
-          const saved = scroller.scrollTop;
-          for (const control of pane.querySelectorAll('.voice-use, .voice-sample')) {
-            const before = control.getBoundingClientRect();
-            scroller.scrollTop += (before.top + before.bottom) / 2 - (page.top + scroller.clientHeight / 2);
-            const box = control.getBoundingClientRect();
-            const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
-            if (!control.contains(hit)) issues.push(control.id + ' cannot be reached');
-            if (box.top < page.top - tolerance || box.bottom > page.top + scroller.clientHeight + tolerance) issues.push(control.id + ' is cut by the pane');
-          }
-          scroller.scrollTop = saved;
+            for (const control of [...card.querySelectorAll('.voice-use, .voice-sample')].filter(shownControl)) {
+              const before = control.getBoundingClientRect();
+              scroller.scrollTop += (before.top + before.bottom) / 2 - (page.top + scroller.clientHeight / 2);
+              const box = control.getBoundingClientRect();
+              const hit = document.elementFromPoint((box.left + box.right) / 2, (box.top + box.bottom) / 2);
+              if (!control.contains(hit)) issues.push(control.id + ' cannot be reached');
+              if (box.top < page.top - tolerance || box.bottom > page.top + scroller.clientHeight + tolerance) issues.push(control.id + ' is cut by the pane');
+            }
+            scroller.scrollTop = 0;
 
-          // Every voice but the one in use can be chosen by pointer and keyboard.
-          for (const use of pane.querySelectorAll('.voice-use')) {
-            const inUse = use.getAttribute('aria-pressed') === 'true';
-            use.focus();
-            if (!inUse && (use.disabled || document.activeElement !== use)) issues.push(use.id + ' cannot be chosen');
-          }
+            // Every voice but the one in use can be chosen by pointer and keyboard; the one in use shows the words instead.
+            for (const row of rows) {
+              const use = row.querySelector('.voice-use');
+              const inUse = row.querySelector('.voice-in-use');
+              if (row.classList.contains('is-selected')) {
+                if (!use.hidden || inUse.hidden) issues.push(use.id + ' in use is not shown as the words In use');
+                continue;
+              }
+              use.focus();
+              if (use.hidden || use.disabled || document.activeElement !== use) issues.push(use.id + ' cannot be chosen');
+            }
 
-          // Every listed voice has its own enabled, focusable Sample; pressing each one asks only for its sample.
-          for (const sample of pane.querySelectorAll('.voice-sample')) {
-            sample.focus();
-            if (sample.disabled || document.activeElement !== sample) issues.push(sample.id + ' cannot take focus');
-            sample.click();
-          }
+            // Every listed voice has its own enabled, focusable Sample; pressing each one asks only for its sample.
+            for (const sample of card.querySelectorAll('.voice-sample')) {
+              sample.focus();
+              if (sample.disabled || document.activeElement !== sample) issues.push(sample.id + ' cannot take focus');
+              sample.click();
+            }
+          });
           if (issues.length) throw new Error(issues.join('\n'));
         }
         """;

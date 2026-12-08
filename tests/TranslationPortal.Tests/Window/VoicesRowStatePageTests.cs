@@ -213,10 +213,11 @@ public sealed class VoicesRowStatePageTests
             .. app.Sent.Take(loaded).Select(Deliver), Click(OpenVoices),
             Inspect(new { check = "remember", sampled = "" }),
             .. app.Sent.Skip(loaded).Select(Deliver),
-            Inspect(new { check = "placed", panel = "voice-sample-setback", card = "voices-zh", row = "zh-voice-2", focus = "sample-voice-zh-zh-voice-2" }),
+            // Mandarin's card is not the one open: the message stands above the open card, and closing it focuses Mandarin's choice.
+            Inspect(new { check = "placed", panel = "voice-sample-setback", card = "aside", row = "", focus = "voice-language-zh" }),
         ], PlacementInspection);
 
-        // A reloaded page was sent the message and nobody clicked a Sample on it.
+        // A reloaded page was sent the message and nobody clicked a Sample on it: opening Voices shows Mandarin's card.
         app.PageLoaded();
         app.Settle();
         RunAtCssViewport(1280, 800, [
@@ -360,17 +361,17 @@ public sealed class VoicesRowStatePageTests
           }
           const issues = [];
           const message = document.getElementById(panel);
-          const section = document.getElementById(card);
+          const section = card === 'aside' ? document.querySelector('.voice-switch-messages') : document.getElementById(card);
           if (!isRenderedVisible(message) || !section.contains(message)) issues.push(panel + ' is not shown in ' + card);
           if (!message.classList.contains('danger') && !message.classList.contains('is-error')) issues.push(panel + ' is not red');
           if (row) {
             const slot = message.parentElement;
             const voiceRow = slot.previousElementSibling;
             if (!voiceRow?.matches('.voice-row') || !voiceRow.textContent.startsWith(row)) issues.push(panel + ' is not by the row of ' + row);
-          } else if (message.parentElement !== section || !message.previousElementSibling?.matches('.card-head')) {
+          } else if (card !== 'aside' && (message.parentElement !== section || !message.previousElementSibling?.matches('.card-head'))) {
             issues.push(panel + ' is not at the head of ' + card);
           }
-          if (aboveTheCards()) issues.push('something is shown above the language cards');
+          if (card !== 'aside' && aboveTheCards()) issues.push('something is shown above the language cards');
           if (remembered) {
             // What lay above the message keeps its place; only what holds it may grow.
             const top = message.getBoundingClientRect().top;
