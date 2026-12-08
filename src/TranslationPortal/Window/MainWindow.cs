@@ -246,6 +246,11 @@ public sealed class MainWindow : Form
         if (!e.Cancel && host.HoldClose(reason))
         {
             e.Cancel = true;
+            // A close from the taskbar reaches a minimized window, and the question it asks or shows again is inside it.
+            if (WindowState == FormWindowState.Minimized)
+            {
+                BringForward();
+            }
         }
 
         base.OnFormClosing(e);

@@ -124,6 +124,56 @@ public sealed class MainWindowCloseTests
     }
 
     [Fact]
+    public void A_close_from_the_taskbar_while_minimized_restores_the_window_to_show_the_question()
+    {
+        using var folder = new ScratchFolder();
+        RunOnSta(() =>
+        {
+            using var call = PassThroughCall.Open(folder);
+            call.Window.Show();
+            SendMessage(call.Window.Handle, WmSysCommand, ScClose, 0);
+            call.Answer("minimize");
+            Assert.Equal(FormWindowState.Minimized, call.Window.WindowState);
+
+            SendMessage(call.Window.Handle, WmSysCommand, ScClose, 0);
+
+            Assert.Equal(FormWindowState.Normal, call.Window.WindowState);
+            Assert.False(call.Window.IsDisposed);
+            Assert.Equal(2, call.Questions);
+
+            // Minimized again with the question still open: the next close shows that question, never a second one.
+            call.Window.WindowState = FormWindowState.Minimized;
+            SendMessage(call.Window.Handle, WmSysCommand, ScClose, 0);
+
+            Assert.Equal(FormWindowState.Normal, call.Window.WindowState);
+            Assert.False(call.Window.IsDisposed);
+            Assert.Equal(2, call.Questions);
+        });
+    }
+
+    [Fact]
+    public void A_close_while_minimized_and_both_directions_off_closes_without_restoring()
+    {
+        using var folder = new ScratchFolder();
+        RunOnSta(() =>
+        {
+            using var call = PassThroughCall.Open(folder);
+            call.Window.Show();
+            Assert.True(call.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off)).GetAwaiter().GetResult().Accepted);
+            call.PumpUntil(() => call.Window.Text == "TranslationPortal", "The title did not return to the product name at Off.");
+            call.Window.WindowState = FormWindowState.Minimized;
+            var restored = false;
+            call.Window.Resize += (_, _) => restored |= call.Window.WindowState != FormWindowState.Minimized;
+
+            SendMessage(call.Window.Handle, WmSysCommand, ScClose, 0);
+
+            Assert.True(call.Window.IsDisposed);
+            Assert.False(restored);
+            Assert.Equal(0, call.Questions);
+        });
+    }
+
+    [Fact]
     public void The_shown_windows_title_follows_each_later_mode_change()
     {
         using var folder = new ScratchFolder();
