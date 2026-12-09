@@ -14,7 +14,7 @@ namespace TranslationPortal.Tests.Window;
 /// <summary>
 /// An explicit Quit, confirmed on the page or chosen in the tray, through the app's composition on stand-ins: once begun,
 /// nothing the user starts takes effect, preparations are dropped, a headphone test and listening stop and stay stopped,
-/// and only the directions that were on go off with their sounds before the window closes (A-01, G6, G12, G25, G29, G30).
+/// and only the directions that were on go off with their sounds before the window closes (G6, G12, G25, G29, G30).
 /// </summary>
 public sealed class QuitShutdownTests
 {
