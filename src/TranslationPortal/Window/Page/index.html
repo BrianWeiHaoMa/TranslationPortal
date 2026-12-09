@@ -436,7 +436,7 @@
           <div class="speak" id="session-outgoing-speak">
             <i class="icon i-power" id="session-outgoing-speak-icon" aria-hidden="true"></i>
             <div class="speak-text">
-              <div class="speak-heading"><span id="session-outgoing-speak-title">Off</span><div class="end" id="session-speak-meter"></div></div>
+              <div class="speak-heading"><span id="session-outgoing-speak-title">Off</span><span class="speak-pair" id="session-outgoing-pair" hidden></span><div class="end" id="session-speak-meter"></div></div>
               <span class="sub" id="capture-style-status" role="status">The call hears nothing</span><span class="sub" id="session-outgoing-push-to-talk" hidden></span>
             </div>
           </div>
@@ -452,8 +452,8 @@
           <div class="speak" id="session-incoming-speak">
             <i class="icon i-headphones" id="session-incoming-speak-icon" aria-hidden="true"></i>
             <div class="speak-text">
-              <button type="button" class="says" id="incoming-summary-call-app" disabled></button>
-              <div class="sub" id="incoming-summary-status"><span id="incoming-summary-activity">Off</span><span>Call app sound is unchanged.</span></div>
+              <div class="speak-heading"><span id="incoming-summary-activity">Off</span><span class="speak-pair" id="session-incoming-pair" hidden></span></div>
+              <div class="sub" id="incoming-summary-status"><button type="button" class="says" id="incoming-summary-call-app" aria-haspopup="menu" aria-expanded="false" aria-controls="incoming-call-app-menu"><span id="incoming-summary-call-app-name">No call app chosen</span><i class="icon i-chevron" aria-hidden="true"></i></button><span id="incoming-summary-sound" hidden> · sound unchanged</span></div>
             </div>
           </div>
           <div class="ctl"><label class="name" for="session-incoming-voice-volume">Translated voice</label><span class="end"><input type="range" class="mini-range incoming" id="session-incoming-voice-volume" min="1" max="100" step="any" value="100" disabled><span class="value" id="session-incoming-voice-volume-value">100%</span></span></div>
@@ -529,6 +529,7 @@
 <script src="transcript-scroll.js"></script>
 <script src="transcript-dock-height.js"></script>
 <script src="mode-words.js"></script>
+<script src="session-cards.js"></script>
 <script src="session.js"></script>
 <script src="session-start.js"></script>
 <script src="session-card-form.js"></script>

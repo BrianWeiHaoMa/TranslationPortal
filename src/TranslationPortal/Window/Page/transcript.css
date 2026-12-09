@@ -162,7 +162,6 @@
    unfilled with its border kept transparent, so it never changes size; live, capturing, pass-through, Incoming on and a
    fault fill it. */
 .speak { display: flex; align-items: flex-start; gap: 10px; block-size: 72px; margin-bottom: 8px; padding: 8px 12px; border-radius: var(--radius); background: transparent; border: 1px solid transparent; font-size: var(--type-base); font-weight: 600; line-height: 1.3; }
-.side-card.in .speak { block-size: 92px; }
 .speak-text { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .speak-heading { display: flex; align-items: flex-start; gap: 8px; }
 .speak .sub { display: block; margin-top: 2px; font-size: var(--type-sm); font-weight: 500; color: var(--text-2); }
@@ -173,19 +172,35 @@
 .speak-heading.is-line > #session-outgoing-speak-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Nothing is captured while a part is missing, so the title takes the meter's room. */
 .speak.is-missing #session-speak-meter { display: none; }
+/* Outgoing's fault title keeps one line beside the spare line, so it takes the language pair's room too. */
+.speak.is-missing #session-outgoing-pair { display: none; }
 #session-outgoing-push-to-talk.is-own-voice { color: var(--amber); }
 .speak .icon { --icon-size: var(--icon-lg); color: var(--text-2); }
 .speak-heading .end { margin-left: auto; display: inline-flex; align-items: center; flex: none; }
+/* Incoming's state is its box's title, two lines at most; under it one line: the call app, a menu whose name yields
+   first, and its unchanged sound. Three lines at most, as Outgoing's, so the box never spills onto the slider below. */
+#incoming-summary-activity { flex: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#incoming-summary-activity.is-missing { color: var(--red); }
+#incoming-summary-status { display: flex; align-items: center; min-width: 0; margin-top: auto; white-space: nowrap; }
+/* The line under the title keeps its place whether the title takes one line or two. */
+.side-card.in .speak-text { display: flex; flex-direction: column; align-self: stretch; }
+#incoming-summary-sound { flex: none; }
 #incoming-summary-call-app {
-  display: block; width: 100%; padding: 0; border: 0; background: transparent;
-  color: inherit; font: inherit; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: inline-flex; flex: 0 1 auto; align-items: center; gap: 2px; min-width: 0; padding: 0; border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
+#incoming-summary-call-app-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: underline dotted; text-underline-offset: 2px; }
+#incoming-summary-call-app .icon { --icon-size: var(--icon-sm); flex: none; color: inherit; }
 #incoming-summary-call-app.is-missing { color: var(--red); }
-#incoming-summary-call-app[aria-expanded] { text-decoration: underline dotted; cursor: pointer; }
 #incoming-summary-call-app:focus-visible { outline: 2px solid var(--teal); }
-#incoming-summary-call-app[aria-expanded="true"] { white-space: normal; overflow-wrap: anywhere; }
-.side:not(.is-measuring) .side-card.in .speak:has([aria-expanded="true"]) { block-size: auto; }
-#incoming-summary-status > span { display: block; }
+/* The menu says each program's name whole, however long; the box keeps it to one line. */
+#incoming-call-app-menu .menu-item-name { white-space: normal; overflow-wrap: anywhere; }
+/* The governing profile's languages, beside each box's title, readable when the header's Profile chip is cut. */
+.speak-pair { flex: none; margin-left: auto; font-size: var(--type-xs); font-weight: 600; letter-spacing: .02em; color: var(--text-2); white-space: nowrap; line-height: inherit; }
+.speak-pair + .end { margin-left: 0; }
+/* A title that would take a third line beside the pair (a long push-to-talk key) takes the pair's room instead. */
+.speak-pair.is-yielding { display: none; }
+.speak.is-capturing .speak-pair { color: var(--teal-ink); }
 .speak.is-live { border-color: var(--teal-line); background: var(--teal-soft); }
 .speak.is-live .icon { color: var(--teal); }
 .speak.is-capturing { background: var(--teal-fill); border-color: var(--teal-fill); color: var(--teal-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
@@ -221,6 +236,23 @@
 .keys-line { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--type-sm); color: var(--text-2); }
 .keys-line > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; }
 .keys-line .kbd { max-width: 100%; padding: 0 5px; font-size: var(--type-xs); line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
+/* An optional key nobody assigned yet: a muted chip that sets it (G11). */
+.keys-line .key-unset {
+  padding: 0 6px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: transparent;
+  color: var(--text-3); font: inherit; font-size: var(--type-xs); line-height: 16px; cursor: pointer;
+}
+.keys-line .key-unset:hover { color: var(--text-2); border-color: var(--edge); }
+.keys-line .key-unset:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* Wherever the cards lack room for the full form, each card's reminders keep one row: each chip yields its words, whole
+   in its title, before the row would wrap. Translate on/off always has a key, which the empty transcript names, so the
+   optional keys take the row. */
+.side.is-compact .keys-line { flex-wrap: nowrap; gap: 6px; }
+.side.is-compact .keys-line > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side.is-compact .keys-line > span { flex-wrap: nowrap; }
+.side.is-compact .keys-line :is(.kbd, .key-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side.is-compact .keys-line .key-pass-through { display: none; }
+/* What a chip that sets a key says stays whole; an assigned key's long words yield first. */
+.side.is-compact .keys-line > .key-unset { flex: none; }
 .side-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--type-sm); color: var(--text-3); min-width: 0; }
 .side-foot .icon { --icon-size: var(--icon-sm); flex: none; }
 .side-foot .says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -233,8 +265,8 @@
 .side-card .note { margin-top: 8px; padding: 6px 10px; font-size: var(--type-sm); }
 
 /* Compact form, which session-card-form.js chooses where the column lacks room for the full form. Every text and
-   control keeps its full size: the cards tighten their spacing and leave out the hotkey reminders (Settings shows
-   them), Incoming's headphones sit beside its heading, and a missing microphone is the Outgoing status box's title
+   control keeps its full size: the cards tighten their spacing and keep each card's key reminders to one row,
+   Incoming's headphones sit beside its heading, and a missing microphone is the Outgoing status box's title
    (G21). Below 800 x 580 the shrinking rules apply. */
 @media (width >= 800px) and (height >= 580px) {
   .side.is-compact { gap: 6px; }
@@ -242,15 +274,13 @@
   .side.is-compact .side-card > * { grid-column: 1 / -1; }
   .side.is-compact .side-card h2 { margin-bottom: 4px; }
   .side.is-compact .speak { grid-row: 2; margin-bottom: 4px; padding: 6px 8px; gap: 8px; }
-  /* Without its icon a status line has the box's width, so Incoming's three lines need no fourth line's room. */
   .side.is-compact .speak > .icon { display: none; }
-  .side.is-compact .side-card.in .speak { block-size: 72px; }
   .side.is-compact .ctl { gap: 6px; }
+  .side.is-compact .keys-line { margin-top: 0; padding-top: 4px; }
   .side.is-compact .ctl .name { flex: none; white-space: nowrap; }
   .side.is-compact .ctl .end { flex: 1 1 auto; justify-content: flex-end; gap: 6px; min-width: 0; }
   /* A slider's travel alone yields to a narrow column; its thumb, track and read-out keep their full size. */
   .side.is-compact .mini-range { flex: 0 1 84px; min-width: 0; }
-  .side.is-compact .keys-line { display: none; }
   .side.is-compact .side-foot { margin: 0; }
   .side.is-compact .side-foot .says { display: flex; }
   .side.is-compact .device-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -368,6 +398,8 @@
 
 @media (max-height: 500px) {
   .side { gap: 2px; }
+  /* Below the smallest admitted window the controls keep the room; Settings → Hotkeys & sounds lists every key. */
+  .keys-line { display: none; }
   .side-card:is(.out, .in) { padding-block: 2px; }
   .speak, .side-card.in .speak { block-size: 44px; font-size: var(--type-xs); line-height: 12px; }
   .speak .sub { font-size: var(--type-xs); }

@@ -57,7 +57,7 @@
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
   const voices = makeVoicesView(postIntent, element);
-  const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels);
+  const session = makeSessionView(postConfirmedSetting, pendingSettingValue, element, engines.downloadModels, postIntent, profiles.languageCode, profiles.languageLabel);
   const sessionStart = makeSessionStart(postIntent);
   const testSwitch = makeHeadphoneTestSwitch(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
@@ -351,7 +351,7 @@
     if (general.exportAnswered(answer) || general.importAnswered(answer) || general.aboutAnswered(answer)) {
       return;
     }
-    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || general.answer(answer)) {
+    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || session.answer(answer) || general.answer(answer)) {
       if (!answer.accepted && !saveFeedback.hidden) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }

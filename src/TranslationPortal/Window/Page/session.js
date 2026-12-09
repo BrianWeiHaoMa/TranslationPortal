@@ -13,7 +13,8 @@ function sessionPercentWords(percent) {
   return percent > 0 && shown === 0 ? '<0.1%' : shown + '%';
 }
 
-function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, downloadModels) {
+function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, downloadModels, postIntent, languageCode, languageLabel) {
+  const cards = makeSessionCards(postIntent, languageCode, languageLabel);
   const emptyHint = document.getElementById('transcript-empty-hint');
   const emptyTitle = document.getElementById('transcript-empty-title');
   const readiness = document.getElementById('session-readiness');
@@ -58,34 +59,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   const ownVoiceValue = document.getElementById('session-original-volume-value');
   const monitorSlider = document.getElementById('session-monitor-volume');
   const monitorValue = document.getElementById('session-monitor-volume-value');
-  const outKeys = document.getElementById('session-outgoing-keys');
   const micFoot = document.getElementById('session-microphone-foot');
   const micName = document.getElementById('microphone-name');
 
   // Incoming card
-  const inSpeak = document.getElementById('session-incoming-speak');
-  const inSpeakIcon = document.getElementById('session-incoming-speak-icon');
-  const summaryCallApp = document.getElementById('incoming-summary-call-app');
-  // Only a truncated name needs a disclosure. The side cards keep their one scrollbar.
-  function syncCallAppDisclosure() {
-    if (summaryCallApp.getAttribute('aria-expanded') === 'true') return;
-    const truncated = summaryCallApp.scrollWidth > summaryCallApp.clientWidth;
-    if (!truncated && document.activeElement === summaryCallApp) return;
-    summaryCallApp.disabled = !truncated;
-    if (truncated) summaryCallApp.setAttribute('aria-expanded', 'false');
-    else summaryCallApp.removeAttribute('aria-expanded');
-  }
-  summaryCallApp.addEventListener('click', () => {
-    const expanded = summaryCallApp.getAttribute('aria-expanded') === 'true';
-    summaryCallApp.setAttribute('aria-expanded', String(!expanded));
-    if (expanded) syncCallAppDisclosure();
-  });
-  summaryCallApp.addEventListener('blur', syncCallAppDisclosure);
-  new ResizeObserver(syncCallAppDisclosure).observe(summaryCallApp);
-  const incomingActivity = document.getElementById('incoming-summary-activity');
   const incomingVoiceSlider = document.getElementById('session-incoming-voice-volume');
   const incomingVoiceValue = document.getElementById('session-incoming-voice-volume-value');
-  const inKeys = document.getElementById('session-incoming-keys');
   const headphonesFoot = document.getElementById('session-headphones-foot');
   const headphonesName = document.getElementById('session-headphones-name');
 
@@ -188,15 +167,6 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     foot.classList.toggle('is-missing', missing);
   }
 
-  function buildKeyChip(words, label) {
-    const wrap = document.createElement('span');
-    const kbd = document.createElement('span');
-    kbd.className = 'kbd';
-    kbd.textContent = words;
-    wrap.append(kbd, label);
-    return wrap;
-  }
-
   function renderReadiness(view) {
     const lines = setupLines(view);
     readiness.hidden = view.headphoneTest.active || view.outgoing.mode === 'translating'
@@ -222,29 +192,6 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     emptyHint.textContent = translating
       ? speech
       : 'Press ' + passKey + ' in any program to start translating. ' + speech;
-  }
-
-  function renderHotkeys() {
-    outKeys.replaceChildren();
-    const outRows = [
-      ['pass-through', 'Translate on/off'],
-      ['off', 'off'],
-      ['cancel', 'cancel'],
-    ];
-    for (const [key, label] of outRows) {
-      const words = hotkeyWords.get(key);
-      if (words) {
-        outKeys.append(buildKeyChip(words, label));
-      }
-    }
-    outKeys.hidden = outKeys.childElementCount === 0;
-
-    inKeys.replaceChildren();
-    const inWords = hotkeyWords.get('incoming');
-    if (inWords) {
-      inKeys.append(buildKeyChip(inWords, 'Incoming on / off'));
-    }
-    inKeys.hidden = inKeys.childElementCount === 0;
   }
 
   function renderOutgoingSpeak(view) {
@@ -337,6 +284,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     outPushToTalk.textContent = spareLine;
     outPushToTalk.title = spareLine;
     outPushToTalk.classList.toggle('is-own-voice', spareLine !== '' && !keyShown);
+    cards.fitOutgoingPair();
   }
 
   function callEntryWords(entry) {
@@ -345,61 +293,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   }
 
   function renderIncomingCard(view) {
-    const incoming = view.incoming;
-    if (!incoming) {
+    if (!view.incoming) {
       return;
     }
-    const callApp = incoming.callApp;
-    let appLabel;
-    let missing = false;
-    if (callApp.name === null) {
-      appLabel = 'No call app is chosen.';
-    } else if (callApp.state === 'not-running') {
-      appLabel = callApp.name + ' · not running';
-      missing = true;
-    } else if (callApp.state === 'started-translation-portal') {
-      appLabel = callApp.name + ' · started TranslationPortal';
-      missing = true;
-    } else {
-      appLabel = callApp.name;
-    }
-    if (summaryCallApp.textContent !== appLabel) {
-      summaryCallApp.removeAttribute('aria-expanded');
-      summaryCallApp.textContent = appLabel;
-      summaryCallApp.title = appLabel;
-      syncCallAppDisclosure();
-    }
-    summaryCallApp.className = 'says' + (missing ? ' is-missing' : '');
-
-    if (incoming.on) {
-      incomingActivity.textContent = incoming.sameLanguage ? 'Call shown · not voiced' : 'Translating in headphones';
-    } else if (incoming.pending) {
-      incomingActivity.textContent = incoming.sameLanguage ? 'Starting…' : 'Starting translation…';
-    } else if (incoming.listeningActive) {
-      incomingActivity.textContent = 'Listening · conversation memory';
-    } else if (incoming.listeningPending) {
-      incomingActivity.textContent = 'Starting listening…';
-    } else if (incoming.settings.listening) {
-      incomingActivity.textContent = incoming.listeningBlocked
-        ? 'Off · listening needs attention'
-        : 'Off · listening after first switch';
-    } else {
-      incomingActivity.textContent = 'Off';
-    }
-
-    inSpeak.className = 'speak';
-    if (incoming.on || incoming.listeningActive) {
-      inSpeak.classList.add('is-in');
-      inSpeakIcon.className = 'icon ' + (incoming.on && !incoming.sameLanguage ? 'i-headphones' : 'i-ear');
-    } else if (missing) {
-      inSpeak.classList.add('is-missing');
-      inSpeakIcon.className = 'icon i-alert';
-    } else {
-      inSpeakIcon.className = 'icon i-headphones';
-    }
-
-    showIncomingVoiceVolume(incoming.settings.voiceVolume);
-
+    showIncomingVoiceVolume(view.incoming.settings.voiceVolume);
     const hp = view.headphones;
     const hpMissing = hp.name !== null && !hp.present;
     renderDevice(headphonesFoot, headphonesName, hp.name, hpMissing, ['No headphones', ' chosen']);
@@ -471,6 +368,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
       renderDevice(micFoot, micName, microphone, microphoneMissing, 'No microphone is chosen.');
 
+      cards.show(view);
       renderIncomingCard(view);
 
       if (view.recentConversation) {
@@ -487,6 +385,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         renderOutgoingSpeak(lastView);
       }
     },
+    answer: cards.answer,
     pushToTalkWords() {
       return hotkeyWords.get('push-to-talk') || null;
     },
@@ -505,7 +404,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
           }
         }
       }
-      renderHotkeys();
+      cards.showHotkeys(message);
       if (lastView) {
         renderOutgoingSpeak(lastView);
         renderEmptyHint(lastView);

@@ -155,7 +155,7 @@ public sealed class IncomingPageTests
         var initial = Run([.. app.Sent.Select(Deliver)]);
         Assert.Equal(["off"], initial.IncomingModesPressed());
         Assert.True(initial.IsShown("incoming-on"));
-        Assert.Contains("Discord", initial.TextOf("incoming-summary-call-app"), StringComparison.Ordinal);
+        Assert.Equal("Discord", initial.TextOf("incoming-summary-call-app-name"));
         Assert.Contains("unchanged", initial.TextOf("incoming-summary-status"), StringComparison.OrdinalIgnoreCase);
 
         // Turn Incoming on from a non-Session view (Profiles).
@@ -222,7 +222,9 @@ public sealed class IncomingPageTests
             var absentPage = Run([.. app.Sent.Select(Deliver), Click(NavAudio)]);
             Assert.Contains("Discord", absentPage.TextOf(CallAppSelect), StringComparison.Ordinal);
             Assert.Contains("Not running", absentPage.TextOf("call-app-status"), StringComparison.Ordinal);
-            Assert.Contains("Discord · not running", absentPage.TextOf("incoming-summary-call-app"), StringComparison.Ordinal);
+            // Incoming's status box leads with what Incoming lacks, its call app named under it.
+            Assert.Equal("Call app not running", absentPage.TextOf("incoming-summary-activity"));
+            Assert.Equal("Discord", absentPage.TextOf("incoming-summary-call-app-name"));
             Assert.Contains("not running", absentPage.TextOf("incoming-now"), StringComparison.OrdinalIgnoreCase);
         }
 

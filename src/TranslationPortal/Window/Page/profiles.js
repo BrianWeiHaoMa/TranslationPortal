@@ -380,6 +380,7 @@ function makeProfilesView(postIntent, layoutChanged) {
   }
 
   return {
+    languageCode: langCode,
     languageLabel: langLabel,
     leave: () => editor.close(false),
     entered: revealSelected,

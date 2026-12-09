@@ -71,15 +71,17 @@ public sealed class SessionCompactFormPageTests
             """);
     }
 
+    // The ordinary state's unassigned keys show as chips that set them, as tall as the fullest state's reminders, so the
+    // ordinary state takes the full form from 1280 x 800.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void A_refusal_above_the_view_at_1280_x_720_leaves_every_card_in_reach_and_its_dismissal_restores_the_form(bool fullest)
+    [InlineData(true, 720)]
+    [InlineData(false, 800)]
+    public void A_refusal_above_the_view_at_1280_wide_leaves_every_card_in_reach_and_its_dismissal_restores_the_form(bool fullest, int height)
     {
         var refusal = SessionFitStates.Refusal();
         using var rig = new AppRig();
         var state = fullest ? SessionFitStates.Fullest(rig) : SessionFitStates.Ordinary(rig);
-        var page = RunAtCssViewport(1280, 720, [.. state.Shown(), Inspect("before"),
+        var page = RunAtCssViewport(1280, height, [.. state.Shown(), Inspect("before"),
             state.Show(view => view["outgoing"]!["setback"] = refusal.DeepClone()), Inspect("refused"), Inspect("dismiss"), Inspect("after")],
             SessionFitStates.Inspection + Reach + """
             let before;
@@ -177,11 +179,11 @@ public sealed class SessionCompactFormPageTests
     }
 
     [Fact]
-    public void Returning_to_Session_during_a_capture_keeps_the_form_at_1280_x_720()
+    public void Returning_to_Session_during_a_capture_keeps_the_form_at_1280_x_800()
     {
         using var rig = new AppRig();
         var state = SessionFitStates.Ordinary(rig);
-        var page = RunAtCssViewport(1280, 720, [.. state.Shown(), Inspect("idle"),
+        var page = RunAtCssViewport(1280, 800, [.. state.Shown(), Inspect("idle"),
             state.Show(view =>
             {
                 view["microphoneMeter"]!["revision"] = 900;
@@ -262,8 +264,8 @@ public sealed class SessionCompactFormPageTests
                 if (getComputedStyle(title).color !== getComputedStyle(probe).color) throw new Error(step + ': the missing device is not red');
               } else {
                 const activity = document.getElementById('incoming-summary-activity');
-                // Read as a block: a glyph run is taller than its 1.3 line, so the line's own corners miss it.
-                if (!activity.textContent.startsWith('Listening') || !window.standInTextVisible(activity.parentElement)) {
+                // Read as a block, the box's text: a glyph run is taller than its 1.3 line, so the line's own corners miss it.
+                if (!activity.textContent.startsWith('Listening') || !window.standInTextVisible(activity.closest('.speak-text'))) {
                   throw new Error(step + ': the Incoming status says "' + activity.textContent + '"');
                 }
               }

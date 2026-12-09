@@ -82,8 +82,9 @@ public sealed class SessionPageTests
         Assert.Contains(headphones.Endpoint.Name, empty.TextOf("session-headphones-name"), StringComparison.Ordinal);
         Assert.Equal("0 of 8", empty.TextOf("recent-conversation-count"));
         Assert.True(empty.IsHidden("conversation-feedback"));
-        Assert.Contains("Discord", empty.TextOf("incoming-summary-call-app"), StringComparison.Ordinal);
-        Assert.Contains("Call app sound is unchanged.", empty.TextOf("incoming-summary-status"), StringComparison.Ordinal);
+        Assert.Equal("Discord", empty.TextOf("incoming-summary-call-app-name"));
+        Assert.Contains("· sound unchanged", empty.TextOf("incoming-summary-sound"), StringComparison.Ordinal);
+        Assert.False(empty.IsHidden("incoming-summary-sound"));
         Assert.False(empty.IsDisabled("session-incoming-voice-volume"));
         Assert.DoesNotContain("incoming-original-volume", empty.Dom, StringComparison.OrdinalIgnoreCase);
 

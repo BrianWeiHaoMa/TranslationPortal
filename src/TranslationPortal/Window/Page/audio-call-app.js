@@ -4,15 +4,18 @@
 // steps that point the chosen call app at it by hand (N1), with a Pass-through check. The rail's foot says the same
 // virtual-microphone state.
 
-function callAppOptions(choices) {
+// Each running program by its name, and by its place as well where two share a name; Session's call-app menu says the same.
+function callAppLabels(choices) {
   const counts = new Map();
   for (const choice of choices) {
     counts.set(choice.name, (counts.get(choice.name) || 0) + 1);
   }
-  return choices.map(({ path, name }) => {
-    const label = counts.get(name) > 1 ? name + ' (' + path + ')' : name;
-    return new Option(label, path);
-  });
+  return choices.map(({ path, name }) => (counts.get(name) > 1 ? name + ' (' + path + ')' : name));
+}
+
+function callAppOptions(choices) {
+  const labels = callAppLabels(choices);
+  return choices.map(({ path }, index) => new Option(labels[index], path));
 }
 
 function renderCallAppStatus(callApp, callAppStatus) {

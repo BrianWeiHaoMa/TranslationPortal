@@ -68,7 +68,7 @@ public sealed class ListeningPageTests
         Assert.False(onSession.IsHidden("listening-indicator"));
         Assert.Equal("Listening", onSession.TextOf("listening-indicator"));
         Assert.True(onSession.IsHidden("listening-missing"));
-        Assert.Contains("Listening", onSession.TextOf("incoming-summary-status"), StringComparison.Ordinal);
+        Assert.Contains("Listening", onSession.TextOf("incoming-summary-activity"), StringComparison.Ordinal);
 
         var onProfiles = Run([.. app.Sent.Select(Deliver), Click("nav-profiles")]);
         Assert.False(onProfiles.IsHidden("listening-indicator"));

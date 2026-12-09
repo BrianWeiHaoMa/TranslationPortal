@@ -106,8 +106,8 @@ public sealed class SessionSideCardsPageTests
         rig.Settle();
         steps.AddRange([Deliver(rig.View.ToJsonString()), Click("nav-session")]);
         var page = RunAtCssViewport(width, height, [.. steps], StatusInspection);
-        Assert.Equal("Meet", page.TextOf("incoming-summary-call-app"));
-        Assert.True(page.IsDisabled("incoming-summary-call-app"));
+        Assert.Equal("Meet", page.TextOf("incoming-summary-call-app-name"));
+        Assert.False(page.IsDisabled("incoming-summary-call-app"));
     }
 
     [Fact]
@@ -493,24 +493,28 @@ public sealed class SessionSideCardsPageTests
             captureMeterPosition ??= position;
             if (position !== captureMeterPosition) throw new Error(`${state}: the meter moved inside the status box`);
           }
-          for (const id of ['session-outgoing-speak-title', 'capture-style-status', 'incoming-summary-call-app', 'incoming-summary-status']) {
+          for (const id of ['session-outgoing-speak-title', 'capture-style-status', 'incoming-summary-call-app', 'incoming-summary-sound']) {
             const words = document.getElementById(id);
             words.scrollIntoView({ block: 'nearest' });
             if (id === 'incoming-summary-call-app') {
-              if (words.scrollHeight > words.clientHeight + 1 && getComputedStyle(words).overflowY === 'auto') {
-                throw new Error(`${state}: the call app name scrolls inside the Session cards`);
+              // The name is a menu cut to its line in the box; the menu, which lists the chosen app, says it whole.
+              const name = document.getElementById('incoming-summary-call-app-name');
+              const box = words.getBoundingClientRect();
+              const bounds = words.closest('.speak').getBoundingClientRect();
+              if (box.height === 0 || box.top < bounds.top || box.bottom > bounds.bottom || box.left < bounds.left || box.right > bounds.right + 0.5) {
+                throw new Error(`${state}: the call app menu leaves its status box`);
               }
-              const truncated = words.scrollWidth > words.clientWidth + 1;
-              if (truncated) {
-                if (words.disabled || words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot expand the call app name');
+              if (name.scrollWidth > name.clientWidth + 1) {
                 words.click();
-              }
-              words.scrollIntoView({ block: 'center' });
-              if (!window.standInTextVisible(words)) throw new Error(`${state}: the complete call app name cannot be read`);
-              if (truncated) {
+                const menu = document.getElementById('incoming-call-app-menu');
+                const item = [...menu.querySelectorAll('.menu-item-name')].find(each => each.textContent === name.textContent);
+                if (menu.hidden || !item || !window.standInTextVisible(item)) throw new Error(`${state}: the complete call app name cannot be read`);
                 words.click();
-                if (words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot collapse the call app name');
+                if (!menu.hidden || words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot close the call app menu');
               }
+            } else if (id === 'incoming-summary-sound' && words.hidden
+                && document.getElementById('incoming-summary-call-app-name').textContent === 'No call app chosen') {
+              // With no call app chosen there is no call app sound to speak of.
             } else if (!window.standInTextVisible(words)) {
               const range = document.createRange();
               range.selectNodeContents(words);

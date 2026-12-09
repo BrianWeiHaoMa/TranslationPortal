@@ -52,15 +52,7 @@ function makeSessionStart(postIntent) {
     }
   });
 
-  // The Hotkeys row's own Assign runs the capture, so Stop, leaving the view and a duplicate's refusal behave as there.
-  assignIncoming.addEventListener('click', () => {
-    openMessageView('hotkeys-view');
-    const assign = document.getElementById('assign-incoming-hotkey');
-    document.querySelector('[data-hotkey-row="incoming"]').scrollIntoView({ block: 'nearest' });
-    if (!assign.disabled) {
-      assign.click();
-    }
-  });
+  assignIncoming.addEventListener('click', () => assignHotkeyFromSession('incoming'));
 
   return {
     show(next) {

@@ -1,0 +1,284 @@
+'use strict';
+
+// Session's direction cards beyond their sliders: the in-call key reminders, each optional key unassigned until the user
+// assigns it and shown as a chip that sets it (G11); Incoming's status box, led by Incoming's state with a fault only for
+// what Incoming or Listening itself lacks (G13, G21, G25); each box's governing language pair (G16, G17); and Incoming's
+// call-app menu of running programs (G13, P2).
+
+// The Hotkeys row's own Assign runs the capture, so Stop, leaving the view and a duplicate's refusal behave as there.
+function assignHotkeyFromSession(hotkey) {
+  openMessageView('hotkeys-view');
+  const assign = document.getElementById('assign-' + hotkey + '-hotkey');
+  document.querySelector(`[data-hotkey-row="${hotkey}"]`).scrollIntoView({ block: 'nearest' });
+  if (!assign.disabled) {
+    assign.click();
+  }
+}
+
+// The pair a direction translates under its governing profile, or a same-language profile's one language and what it
+// does there: Outgoing re-voices, Incoming only shows (G13, G16, G17). Null with no profile.
+function sessionLanguagePair(view, direction, code, label) {
+  const profiles = view.profiles;
+  const id = direction === 'incoming' ? profiles.incomingId ?? profiles.selectedId : profiles.selectedId;
+  const profile = profiles.items.find(item => item.id === id);
+  if (!profile) {
+    return null;
+  }
+  const [from, to] = direction === 'incoming'
+    ? [profile.callLanguage, profile.userLanguage] : [profile.userLanguage, profile.callLanguage];
+  if (isSameLanguageProfile(profile)) {
+    const mark = direction === 'incoming' ? sameLanguageIncomingMark : sameLanguageMark;
+    return { shown: code(from) + ' · ' + mark, words: label(from) + ' · ' + mark };
+  }
+  return { shown: code(from) + ' → ' + code(to), words: label(from) + ' to ' + label(to) };
+}
+
+// Incoming's box title for what it lacks, or null: a chosen call app that is absent or cannot be captured, or the
+// headphones. Listening needs no headphones and is judged by its own lacks (G25).
+function incomingFaultWords(view) {
+  const incoming = view.incoming;
+  if (incoming.settings.listening && !incoming.on) {
+    const lack = incoming.listeningBlocked ? incoming.listeningLacks[0] : null;
+    const words = lack ? incomingLackWords(view, lack) : null;
+    return words ? 'Listening: ' + words.charAt(0).toLowerCase() + words.slice(1) : null;
+  }
+  if (!incoming.callApp.path) {
+    return null;
+  }
+  const lack = ['call-app-started-translation-portal', 'call-app-not-running', 'call-app-capture-failed', 'headphones']
+    .find(each => incoming.lacks.includes(each));
+  return lack ? incomingLackWords(view, lack) : null;
+}
+
+// The state leads: the call app's name, however long, is the line under the title.
+function incomingLackWords(view, lack) {
+  switch (lack) {
+    case 'call-app-not-chosen':
+      return 'No call app chosen';
+    case 'call-app-not-running':
+      return 'Call app not running';
+    case 'call-app-started-translation-portal':
+      return 'Call app started TranslationPortal';
+    case 'call-app-capture-failed':
+      return 'Call app not captured';
+    case 'engine-language':
+      return 'Call language not offered';
+    default:
+      return setupLackWords(view, lack, false);
+  }
+}
+
+function makeSessionCards(postIntent, languageCode, languageLabel) {
+  const outKeys = document.getElementById('session-outgoing-keys');
+  const inKeys = document.getElementById('session-incoming-keys');
+  const outPair = document.getElementById('session-outgoing-pair');
+  const outTitle = document.getElementById('session-outgoing-speak-title');
+  const inPair = document.getElementById('session-incoming-pair');
+  const inSpeak = document.getElementById('session-incoming-speak');
+  const inSpeakIcon = document.getElementById('session-incoming-speak-icon');
+  const activity = document.getElementById('incoming-summary-activity');
+  const callAppButton = document.getElementById('incoming-summary-call-app');
+  const callAppName = document.getElementById('incoming-summary-call-app-name');
+  const sound = document.getElementById('incoming-summary-sound');
+  let view = null;
+  let choosing = null;
+
+  function keyChip(hotkey, words, label, unsetLabel) {
+    if (words) {
+      const chip = document.createElement('span');
+      const kbd = document.createElement('span');
+      kbd.className = 'kbd';
+      kbd.textContent = words;
+      const name = document.createElement('span');
+      name.className = 'key-label';
+      name.textContent = label;
+      chip.append(kbd, name);
+      chip.title = words + ' · ' + label;
+      return chip;
+    }
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'key-unset';
+    chip.dataset.assignHotkey = hotkey;
+    chip.textContent = unsetLabel + ' · set a key';
+    chip.title = unsetLabel + ' has no key. Set one in Hotkeys & sounds.';
+    chip.addEventListener('click', () => assignHotkeyFromSession(hotkey));
+    return chip;
+  }
+
+  // Until the first `hotkeys` message nothing shows: an optional key may well be assigned.
+  function showHotkeys(message) {
+    const rows = Array.isArray(message?.rows) ? message.rows : [];
+    const words = hotkey => rows.find(row => row.hotkey === hotkey)?.words ?? null;
+    const outChips = [];
+    if (words('pass-through')) {
+      const chip = keyChip('pass-through', words('pass-through'), 'Translate on/off');
+      chip.classList.add('key-pass-through');
+      outChips.push(chip);
+    }
+    outChips.push(keyChip('off', words('off'), 'off', 'Off'), keyChip('cancel', words('cancel'), 'cancel', 'Cancel'));
+    outKeys.replaceChildren(...outChips);
+    outKeys.hidden = false;
+    inKeys.replaceChildren(keyChip('incoming', words('incoming'), 'Incoming on / off', 'On/off'));
+    inKeys.hidden = false;
+  }
+
+  function showPair(element, pair) {
+    element.hidden = pair === null;
+    element.textContent = pair?.shown ?? '';
+    element.title = pair?.words ?? '';
+  }
+
+  // Outgoing's box has three lines: a title that would take a third beside the pair takes the pair's room instead.
+  function fitOutgoingPair() {
+    outPair.classList.remove('is-yielding');
+    if (!outPair.hidden && outTitle.getBoundingClientRect().height > 2.5 * parseFloat(getComputedStyle(outTitle).lineHeight)) {
+      outPair.classList.add('is-yielding');
+    }
+  }
+
+  function incomingState(incoming) {
+    if (incoming.on) {
+      return incoming.sameLanguage ? 'Call shown · not voiced' : 'Translating in headphones';
+    }
+    if (incoming.pending) {
+      return incoming.sameLanguage ? 'Starting…' : 'Starting translation…';
+    }
+    if (incoming.listeningActive) {
+      return 'Listening · conversation memory';
+    }
+    if (incoming.listeningPending) {
+      return 'Starting listening…';
+    }
+    return incoming.settings.listening ? 'Off · listening after first switch' : 'Off';
+  }
+
+  function showIncoming() {
+    const incoming = view.incoming;
+    const callApp = incoming.callApp;
+    const live = incoming.on || incoming.listeningActive;
+    const fault = live ? null : incomingFaultWords(view);
+    activity.textContent = fault ?? incomingState(incoming);
+    activity.title = fault ? fault + ' · ' + incomingState(incoming) : activity.textContent;
+    activity.classList.toggle('is-missing', fault !== null);
+    inSpeak.className = 'speak' + (live ? ' is-in' : fault ? ' is-missing' : '');
+    inSpeakIcon.className = 'icon ' + (fault ? 'i-alert' : live && (!incoming.on || incoming.sameLanguage) ? 'i-ear' : 'i-headphones');
+
+    const name = callApp.name ?? 'No call app chosen';
+    const absent = callApp.name !== null && ['not-running', 'started-translation-portal'].includes(callApp.state);
+    callAppName.textContent = name;
+    callAppButton.title = name + ' · choose the call app';
+    callAppButton.setAttribute('aria-label', 'Call app: ' + name + (absent ? ', ' + incomingLackWords(view, 'call-app-' + callApp.state) : ''));
+    callAppButton.classList.toggle('is-missing', absent);
+    sound.hidden = callApp.name === null;
+  }
+
+  // The running programs as Audio lists them (P2): the chosen one checked, or named with why it cannot serve when it
+  // is not among them. The host checks the path again when it answers.
+  function renderMenu() {
+    const callApp = view?.incoming?.callApp;
+    if (!callApp) {
+      return;
+    }
+    const box = document.createElement('div');
+    box.className = 'menu';
+    const heading = document.createElement('div');
+    heading.className = 'menu-label';
+    heading.textContent = 'Running programs';
+    box.append(heading);
+    const chosen = path => callApp.path !== null && path.toLowerCase() === callApp.path.toLowerCase();
+    // A chosen program that cannot serve is named once, below, with why.
+    const options = callApp.options.filter(option => callApp.state === 'present' || !chosen(option.path));
+    const labels = callAppLabels(options);
+    options.forEach((option, index) => {
+      const selected = chosen(option.path) && callApp.state === 'present';
+      box.append(menuItem('call-app-menu-' + index, selected ? 'i-check' : 'i-app', labels[index], selected,
+        selected || choosing !== null, () => choose(option.path), option.path));
+    });
+    if (callApp.name !== null && callApp.state !== 'present') {
+      const item = menuItem('call-app-menu-chosen', 'i-alert', callApp.name, true, true, null, callApp.path);
+      const cause = document.createElement('span');
+      cause.className = 'menu-cause';
+      cause.textContent = callApp.state === 'not-running' ? 'Not running' : 'Started TranslationPortal';
+      item.append(cause);
+      box.append(item);
+    }
+    if (options.length === 0) {
+      const note = document.createElement('p');
+      note.className = 'menu-note';
+      note.textContent = 'No running program to choose.';
+      box.append(note);
+    }
+    const rule = document.createElement('div');
+    rule.className = 'menu-rule';
+    box.append(rule, menuItem('call-app-menu-settings', 'i-settings', 'Call app settings…', false, false, () => {
+      menuControl.close(false);
+      openMessageView('audio-devices-view', 'call-app-title');
+    }));
+    menu.replaceChildren(box);
+  }
+
+  function menuItem(id, icon, text, selected, disabled, onClick, focusKey) {
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.id = id;
+    item.className = 'menu-item' + (selected ? ' is-selected' : '');
+    item.setAttribute('role', 'menuitem');
+    item.disabled = disabled;
+    if (focusKey) {
+      item.dataset.focusKey = focusKey;
+    }
+    const glyph = document.createElement('i');
+    glyph.className = 'icon ' + icon;
+    glyph.setAttribute('aria-hidden', 'true');
+    const name = document.createElement('span');
+    name.className = 'menu-item-name';
+    name.textContent = text;
+    item.append(glyph, name);
+    item.title = text;
+    if (onClick) {
+      item.addEventListener('click', onClick);
+    }
+    return item;
+  }
+
+  function choose(path) {
+    menuControl.close(true);
+    choosing = postIntent('choose-call-app', { path });
+  }
+
+  const menu = document.createElement('div');
+  menu.className = 'chip-menu';
+  menu.id = 'incoming-call-app-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Call app menu');
+  menu.hidden = true;
+  document.body.append(menu);
+  const menuControl = window.tpOverlays.bindChipMenu(callAppButton, menu, renderMenu);
+
+  new ResizeObserver(fitOutgoingPair).observe(document.getElementById('session-outgoing-speak'));
+
+  return {
+    showHotkeys,
+    fitOutgoingPair,
+    show(next) {
+      view = next;
+      showPair(outPair, sessionLanguagePair(view, 'outgoing', languageCode, languageLabel));
+      fitOutgoingPair();
+      showPair(inPair, sessionLanguagePair(view, 'incoming', languageCode, languageLabel));
+      if (view.incoming) {
+        showIncoming();
+        menuControl.refresh();
+      }
+    },
+    // A choice's answer is a save: its refusal shows once, as Not saved, through the save's own feedback.
+    answer(answer) {
+      if (choosing === null || answer.id !== choosing) {
+        return false;
+      }
+      choosing = null;
+      menuControl.refresh();
+      return true;
+    },
+  };
+}
