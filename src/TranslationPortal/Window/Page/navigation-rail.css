@@ -43,7 +43,10 @@
 .rail .rail-foot[data-state="Installed"]:hover { background: var(--surface-2); color: var(--text-2); }
 .rail-foot[data-state="Installed"] strong { display: inline; color: var(--text-2); font-weight: 500; }
 @media (width >= 1080px) {
-  .rail .rail-foot[data-state="Installed"] { gap: 8px; padding-inline: 6px; font-size: var(--type-xs); white-space: nowrap; }
+  /* The words alone take nearly the whole button (the rail keeps a scrollbar gutter), so the icon gives way to them;
+     the state word still names the state, and the icon returns below 1080 px, where it is the whole foot. */
+  .rail .rail-foot[data-state="Installed"] { padding-inline: 7px 6px; font-size: var(--type-xs); white-space: nowrap; }
+  .rail-foot[data-state="Installed"] .rail-microphone-icon { display: none; }
 }
 .rail-foot[data-state="Installed"] strong::before { content: "· "; }
 .rail-microphone-icon { position: relative; display: flex; }

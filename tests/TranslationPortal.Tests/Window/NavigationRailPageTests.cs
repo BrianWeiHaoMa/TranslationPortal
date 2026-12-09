@@ -2,6 +2,7 @@ using System.Text.Json;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -71,6 +72,8 @@ public sealed class NavigationRailPageTests
     [Theory]
     [InlineData(800, 580, ThemeChoice.Light)]
     [InlineData(800, 580, ThemeChoice.Dark)]
+    [InlineData(1080, 720, ThemeChoice.Light)]
+    [InlineData(1080, 720, ThemeChoice.Dark)]
     [InlineData(1280, 800, ThemeChoice.Light)]
     [InlineData(1280, 800, ThemeChoice.Dark)]
     public void The_virtual_microphone_foot_is_a_quiet_line_once_installed_and_a_tile_while_it_needs_action(int width, int height, ThemeChoice theme)
@@ -79,17 +82,26 @@ public sealed class NavigationRailPageTests
         PageStep[] Read() => [
             ReadStyle(".rail-foot", "border-top-color"), ReadStyle(".rail-foot", "background-color"),
             ReadStyle(".rail-microphone-icon", "display"), ReadStyle(".rail-foot > span:last-child", "position"),
+            ReadStyle(".rail-foot > span:last-child", "height"), ReadStyle(".rail-foot > span:last-child", "line-height"),
         ];
         using (var installed = new AppRig())
         {
             Assert.True(installed.Settings.ChooseTheme(theme).IsSaved);
             installed.PageLoaded();
-            var page = RunAtCssViewport(width, height, [.. installed.Sent.Select(Deliver), .. Read(), Click("virtual-microphone-rail")]);
+            // From 1080 px the whole installed line, state word included, sits inside the button.
+            PageStep[] fit = width < 1080 ? [] : [FitsWithoutClipping("#virtual-microphone-rail")];
+            var page = RunAtCssViewport(width, height, [.. installed.Sent.Select(Deliver), .. Read(), .. fit, Click("virtual-microphone-rail")]);
             Assert.Equal(Transparent, page.Styles[".rail-foot border-top-color"]);
             Assert.Equal(Transparent, page.Styles[".rail-foot background-color"]);
-            Assert.Equal("flex", page.Styles[".rail-microphone-icon display"]);
-            // Below 1080 px the words leave the rail for a label beside the icon; above it they stay in the line.
+            // Below 1080 px the words leave the rail for a label beside the icon; above it they are the whole line.
+            Assert.Equal(width < 1080 ? "flex" : "none", page.Styles[".rail-microphone-icon display"]);
             Assert.Equal(width < 1080 ? "fixed" : "static", page.Styles[".rail-foot > span:last-child position"]);
+            if (width >= 1080)
+            {
+                static double Pixels(string css) => double.Parse(css.Replace("px", ""), System.Globalization.CultureInfo.InvariantCulture);
+                Assert.True(Pixels(page.Styles[".rail-foot > span:last-child height"]) < 1.5 * Pixels(page.Styles[".rail-foot > span:last-child line-height"]),
+                    "The installed foot's words wrap: " + page.Styles[".rail-foot > span:last-child height"]);
+            }
             Assert.Equal("Installed", page.TextOf("rail-microphone-state"));
             Assert.Matches("<button[^>]*id=\"virtual-microphone-rail\"[^>]*aria-controls=\"audio-devices-view\"", page.Dom);
             Assert.False(page.IsHidden("audio-devices-view"));
@@ -288,7 +300,8 @@ public sealed class NavigationRailPageTests
             button.blur();
           });
           check(rail().querySelectorAll('.rail-foot').length === 1 && validButton(tile()), 'Expected one enabled rail-foot button');
-          runInspectionStep('icon-rendered', '.rail-foot .icon');
+          // From 1080 px the installed foot is one quiet line of words, which leaves no room for its icon.
+          if (compact || tile().dataset.state !== 'Installed') runInspectionStep('icon-rendered', '.rail-foot .icon');
           if (compact) {
             document.getElementById('engine-chip').focus();
             const session = buttons[0];
@@ -317,18 +330,22 @@ public sealed class NavigationRailPageTests
           check(rail().scrollHeight <= rail().clientHeight, title + ' makes the rail scroll');
           const status = { absent: 'Missing', ready: 'Installed', unavailable: 'Not working', removed: 'Missing' }[state];
           const expected = 'Virtual microphone ' + status;
-          const indicator = getComputedStyle(foot.querySelector('.rail-microphone-icon'), '::after');
-          check(indicator.content !== 'none' && parseFloat(indicator.width) > 0 && parseFloat(indicator.height) > 0,
-            title + ' lacks its status indicator');
-          if (status !== 'Installed') {
-            check(!indicator.borderRadius.includes('%') && parseFloat(indicator.borderRadius) < parseFloat(indicator.width) / 2,
-              title + ' must keep its square or diamond silhouette');
+          // From 1080 px the installed foot is one line of words and shows no icon; its words name the state.
+          if (innerWidth < 1080 || status !== 'Installed') {
+            const icon = foot.querySelector('.rail-microphone-icon');
+            const indicator = getComputedStyle(icon, '::after');
+            check(icon.getBoundingClientRect().width > 0 && indicator.content !== 'none' && parseFloat(indicator.width) > 0 && parseFloat(indicator.height) > 0,
+              title + ' lacks its status indicator');
+            if (status !== 'Installed') {
+              check(!indicator.borderRadius.includes('%') && parseFloat(indicator.borderRadius) < parseFloat(indicator.width) / 2,
+                title + ' must keep its square or diamond silhouette');
+            }
+            const appearance = [indicator.backgroundColor, indicator.borderRadius, indicator.transform].join('|');
+            for (const [previous, style] of indicators) {
+              check((status === previous) === (appearance === style), title + ' indicator disagrees with ' + previous);
+            }
+            indicators.set(status, appearance);
           }
-          const appearance = [indicator.backgroundColor, indicator.borderRadius, indicator.transform].join('|');
-          for (const [previous, style] of indicators) {
-            check((status === previous) === (appearance === style), title + ' indicator disagrees with ' + previous);
-          }
-          indicators.set(status, appearance);
           check(name(foot) === expected, title + ' accessible name: ' + name(foot));
           check(hoverWords(foot) === expected, title + ' hover label differs from current device state');
           focusButton(foot, title);
