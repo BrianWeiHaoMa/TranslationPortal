@@ -137,7 +137,8 @@ public sealed class EnginesReadinessPageTests
         var total = 5_583_457_484L;
         var loaded = WindowMessages.LocalModels(new LocalModelsState(true, true, total, null, null), removing: false, total, runningOn);
 
-        var page = Run([.. app.Sent.Select(Deliver), Deliver(loaded), Click(OpenEngines)]);
+        // The view's lede can push the hint below the first screen; it is read after a scroll.
+        var page = Run([.. app.Sent.Select(Deliver), Deliver(loaded), Click(OpenEngines), .. runningOn is null ? Array.Empty<PageStep>() : [Reveal("local-running-on-field")]]);
 
         Assert.Equal(runningOn is not null, page.IsShown("local-running-on-field"));
         Assert.Equal(words, page.TextOf("local-running-on"));

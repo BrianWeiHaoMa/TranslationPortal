@@ -153,6 +153,8 @@
       else transcriptScroll.paneHidden();
     }
     if (dockMoves) window.tpOverlays.followTrigger();
+    // A view change, a dialog, or the first entry can hide Session's setup list: a refusal then names its lacks again.
+    refitSetbacks();
   }
 
   // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).
@@ -252,6 +254,7 @@
   }
 
   function syncSetbacks() {
+    refitSetbacks();
     const hidden = !setbacks.querySelector(':scope > :not([hidden])');
     if (hidden && document.activeElement === setbacks) {
       focusMessageReturn();
@@ -278,6 +281,7 @@
     showTestSetback(test.setback, {
       currentLacks: test.lacks,
       restoredTitle: mode === 'off' ? 'Headphone test requirements are ready' : 'Switch Outgoing to Off to run another headphone test',
+      setupLine: setupLineOfLack,
       retryAction: mode === 'off' && !test.active
         ? { label: 'Start another test', run: startHeadphoneTest }
         : null,
@@ -313,6 +317,7 @@
     showOutgoingSetback(bothTurnedOff ? null : outgoing.setback, {
       currentLacks: passThrough ? outgoing.passThroughLacks : outgoing.translatingLacks,
       restoredTitle: passThrough ? 'Pass-through is ready' : 'Translating is ready',
+      setupLine: setupLineOfLack,
       retryAction: requestedMode && mode !== requestedMode
         ? { label: passThrough ? 'Switch to Pass-through' : 'Switch to Translating',
             run: () => postIntent('outgoing-mode', { mode: requestedMode }) }

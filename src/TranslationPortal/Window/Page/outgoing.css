@@ -28,6 +28,17 @@
 .outgoing-card .hint {
   overflow-wrap: anywhere;
 }
+.open-mic-timing .subheading {
+  margin: 0 0 10px;
+  font-size: var(--type-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.open-mic-timing .subheading .muted { font-weight: 400; }
+.open-mic-timing:not(.is-dimmed) #open-mic-timing-note { display: none; }
+/* Dimmed by colour, not opacity, so the editable fields keep their text and edge contrast. */
+.open-mic-timing.is-dimmed .field-label,
+.open-mic-timing.is-dimmed .stepper-num { color: var(--text-3); font-weight: 400; }
 @container view-content (max-width: 720px) {
   .outgoing-columns {
     grid-template-columns: minmax(0, 1fr);

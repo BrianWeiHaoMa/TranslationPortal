@@ -25,7 +25,7 @@ public sealed class MessageBannerPageTests
         app.MakeEverythingPresent();
         app.Local.SetReady(false);
         app.Settle();
-        var steps = Start(app);
+        var steps = StartAwayFromSession(app);
 
         Send(app, steps, ClickMode("translating"), "outgoing-mode", 0);
         Assert.Equal("off", app.Mode);
@@ -66,7 +66,8 @@ public sealed class MessageBannerPageTests
     public void Each_missing_item_opens_the_view_where_it_can_be_fixed(bool incoming, string item, string nav, string label)
     {
         using var app = new AppRig();
-        var steps = Start(app);
+        // Incoming's call app has no setup line, so its banner stays whole on Session; Outgoing's lacks all have one.
+        var steps = incoming ? Start(app) : StartAwayFromSession(app);
         var notice = incoming ? IncomingNotice : OutgoingNotice;
         Send(app, steps, incoming ? Click("incoming-on") : ClickMode("translating"),
             incoming ? "incoming-mode" : "outgoing-mode", 0);
@@ -82,7 +83,7 @@ public sealed class MessageBannerPageTests
         app.MakeEverythingPresent();
         app.Local.SetReady(false);
         app.Settle();
-        var steps = Start(app);
+        var steps = StartAwayFromSession(app);
 
         Send(app, steps, ClickMode("translating"), "outgoing-mode", 0);
         steps.Add(Shown(OutgoingNotice, "local engine"));
@@ -166,7 +167,7 @@ public sealed class MessageBannerPageTests
         var steps = Start(app);
 
         Send(app, steps, Click("start-headphone-test"), "start-headphone-test", 0);
-        steps.Add(Shown("headphone-test-status", "Hold F8"));
+        steps.AddRange([Shown("headphone-test-status", "Hold F8"), Click(AwayFromSession)]);
         headphones.Remove();
         app.Settle();
         Assert.False((bool)app.View["headphoneTest"]!["active"]!);
@@ -174,13 +175,13 @@ public sealed class MessageBannerPageTests
 
         headphones.Return();
         app.Settle();
-        steps.Add(Show(app));
+        steps.AddRange([Show(app), Click("nav-session")]);
         Send(app, steps, Click("start-headphone-test"), "start-headphone-test", 1);
-        steps.AddRange([Shown("headphone-test-status", "Hold F8"), Hidden(TestNotice)]);
+        steps.AddRange([Shown("headphone-test-status", "Hold F8"), Hidden(TestNotice), Click(AwayFromSession)]);
 
         headphones.Remove();
         app.Settle();
-        var repeated = RunPage([.. steps, Show(app), Hidden("headphone-test-status"), Shown(TestNotice, "headphones"),
+        var repeated = RunPage([.. steps, Show(app), Click("nav-session"), Hidden("headphone-test-status"), Click(AwayFromSession), Shown(TestNotice, "headphones"),
             Remedy(TestNotice, "headphones"), Inspect(new { nav = "nav-audio-devices", label = "Audio" })]);
         Assert.Equal(2, Intents(repeated).Count());
         Assert.Equal("off", app.Mode);
@@ -232,7 +233,7 @@ public sealed class MessageBannerPageTests
         app.PageLoaded();
         app.Tap(KeyboardKey.F9);
 
-        var page = RunAtCssViewport(width, height, [.. app.Sent.Select(Deliver),
+        var page = RunAtCssViewport(width, height, [.. app.Sent.Select(Deliver), Click(AwayFromSession),
             Inspect(new { button = "#refusal .message-close" }),
             Inspect(new { button = "#refusal [data-lack=virtual-microphone] button" }),
             HeadlessPageInspection.NoHorizontalOverflow()], """
@@ -385,6 +386,11 @@ public sealed class MessageBannerPageTests
         app.PageLoaded();
         return [.. app.Sent.Select(Deliver)];
     }
+
+    // On Session a refusal whose lacks the setup list names gives way to it (SetupRefusalPageTests); elsewhere it lists them.
+    private const string AwayFromSession = "nav-profiles";
+
+    private static List<PageStep> StartAwayFromSession(AppRig app) => [.. Start(app), Click(AwayFromSession)];
 
     // HeadlessPage replays a prefix. Preserve the page's intent IDs and deliver the actual replies at the same point.
     private static void Send(AppRig app, List<PageStep> steps, PageStep click, string name, int previousIntents,

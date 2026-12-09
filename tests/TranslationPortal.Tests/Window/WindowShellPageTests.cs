@@ -103,7 +103,8 @@ public sealed partial class WindowShellPageTests
         PageStep[] initial = [.. rig.Sent.Select(Deliver)];
         Assert.False((bool)rig.PageAsks("translating", 1)["accepted"]!);
         rig.Settle();
-        RunInFrame(800, height, [.. initial, new("inspect", "null"), Deliver(rig.View.ToJsonString()),
+        // Away from Session, where a refusal lists its lacks rather than giving way to the setup list.
+        RunInFrame(800, height, [.. initial, Click("nav-profiles"), new("inspect", "null"), Deliver(rig.View.ToJsonString()),
             new("inspect", overflows ? "true" : "false")], """
             function inspectPage(expected) {
               const region = document.getElementById('setbacks');

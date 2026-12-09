@@ -27,6 +27,24 @@ function setupLines(view) {
   ];
 }
 
+// The setup line that names a lack while it is missing, for a refusal that gives way to Session's list; none for a lack the
+// list never names (a call app, a capture failure). The engine line names the outgoing profile's language mismatch only.
+function setupLineOfLack(lack) {
+  switch (lack) {
+    case 'microphone':
+    case 'headphones':
+      return 'devices';
+    case 'engine-not-ready':
+    case 'engine-language':
+      return 'engine';
+    case 'profile':
+    case 'virtual-microphone':
+      return lack;
+    default:
+      return null;
+  }
+}
+
 // One lack in the words Session's setup list says it, for a line or a status box's title (G21). A title leaves the
 // device's name to the line under it.
 function setupLackWords(view, lack, named = true) {

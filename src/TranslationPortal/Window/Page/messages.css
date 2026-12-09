@@ -44,3 +44,6 @@
   font-size: var(--type-xs);
   color: var(--red);
 }
+.gives-way { margin: 2px 0 0; color: var(--text-2); }
+.message-words > .i-alert { --icon-size: var(--icon-md); margin-inline-end: 6px; vertical-align: -3px; color: var(--red); }
+.message-title { font-weight: 600; }

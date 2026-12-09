@@ -163,21 +163,22 @@ window.tpOverlays = (() => {
   window.addEventListener('blur', () => activePopover?.close(false));
   // The layout moved under an open popover (its pane scrolled, the window resized, the transcript dock came or went):
   // the popover follows its trigger while the window and every clipping box still show the trigger, and otherwise
-  // closes, so it never floats over what replaced the trigger.
-  function followTrigger() {
+  // closes, so it never floats over what replaced the trigger. A jump of the layout (not the user's scroll) needs the
+  // whole trigger shown, so the popover never hangs past the window's edge beside a trigger the jump cut off.
+  function followTrigger(whole = true) {
     if (!activePopover) return;
     const trigger = activePopover.trigger.getBoundingClientRect();
-    let shown = trigger.width > 0 && trigger.bottom > 0 && trigger.top < innerHeight;
+    let shown = trigger.width > 0 && (whole ? trigger.top >= 0 && trigger.bottom <= innerHeight : trigger.bottom > 0 && trigger.top < innerHeight);
     for (let box = activePopover.trigger.parentElement; shown && box; box = box.parentElement) {
       if (getComputedStyle(box).overflowY === 'visible') continue;
       const clip = box.getBoundingClientRect();
-      shown = trigger.bottom > clip.top && trigger.top < clip.bottom;
+      shown = whole ? trigger.top >= clip.top - 1 && trigger.bottom <= clip.bottom + 1 : trigger.bottom > clip.top && trigger.top < clip.bottom;
     }
     if (shown) activePopover.position();
     else activePopover.close(false);
   }
   document.addEventListener('scroll', event => {
-    if (activePopover && event.target instanceof Element && event.target.contains(activePopover.trigger)) followTrigger();
+    if (activePopover && event.target instanceof Element && event.target.contains(activePopover.trigger)) followTrigger(false);
   }, true);
   window.addEventListener('resize', () => {
     followTrigger();

@@ -270,7 +270,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeakIcon.className = 'icon i-mic';
       outSpeakTitle.textContent = 'Capturing';
       const capturePrompt = settings?.effectiveCaptureStyle === 'open-mic'
-        ? 'Listening for a pause'
+        ? 'Waiting for a pause'
         : pttKey ? 'Release ' + pttKey + ' to end' : 'Release push-to-talk to end';
       outSpeakSub.textContent = switching
         ? captureStyleName(settings.effectiveCaptureStyle) + ' finishing · '

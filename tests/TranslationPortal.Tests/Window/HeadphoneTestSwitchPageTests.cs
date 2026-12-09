@@ -95,7 +95,7 @@ public sealed class HeadphoneTestSwitchPageTests
 
         var hint = page.TextOf("mode-sounds-hint");
         Assert.Contains("the cancel sound", hint, StringComparison.Ordinal);
-        Assert.Contains("push-to-talk key outside Translating with no headphone test on", hint, StringComparison.Ordinal);
+        Assert.Contains("push-to-talk press outside Translating with no headphone test on", hint, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Dismiss conversation memory feedback\"", page.Dom, StringComparison.Ordinal);
         Assert.DoesNotContain("recent conversation feedback", page.Dom, StringComparison.Ordinal);
     }

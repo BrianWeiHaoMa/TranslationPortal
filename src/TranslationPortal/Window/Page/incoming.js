@@ -128,6 +128,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
       showRefusal(bothDirectionsTurnedOff(view) ? null : incoming.setback, {
         currentLacks: incoming.lacks,
         restoredTitle: 'Incoming is ready',
+        // Session's engine line speaks for the outgoing profile; Incoming's own profile's languages have no line there.
+        setupLine: (lack) => (lack === 'engine-language' && view.profiles?.incomingId ? null : setupLineOfLack(lack)),
         retryAction: !incoming.on && !incoming.pending
           ? { label: 'Turn Incoming on', run: () => postIntent('incoming-mode', { mode: 'on' }) }
           : null,

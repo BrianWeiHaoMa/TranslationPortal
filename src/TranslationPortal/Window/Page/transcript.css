@@ -43,6 +43,9 @@
 #session-readiness span { font-size: var(--type-sm); }
 #session-readiness .is-ready span { color: var(--teal); }
 #session-readiness button { flex: none; }
+/* A refusal that gave way to the list marks the rows it named, briefly. */
+#session-readiness li.is-named { animation: setup-named 1.6s ease-out; }
+@keyframes setup-named { from { background: var(--red-soft); } to { background: transparent; } }
 /* A monitor-clamped Session can be narrower than its side cards alone. */
 @media (width < 700px) {
   .view-content:has(> .transcript-pane) {

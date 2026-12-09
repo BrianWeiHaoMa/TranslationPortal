@@ -79,6 +79,44 @@ function setbackItem(item, missing) {
   return row;
 }
 
+// Each banner that can give way to Session's setup list re-fits when the list, the view, or the transcript changes.
+const setbackRefits = [];
+function refitSetbacks() {
+  for (const refit of setbackRefits) refit();
+}
+
+// The unready rows of Session's setup list naming every lack, or null unless Session's own pane shows the list (not the
+// dock other views and dialogs use) and each lack has its row there.
+function setupRowsNaming(lacks, setupLine) {
+  const readiness = document.getElementById('session-readiness');
+  if (!readiness?.getClientRects().length || readiness.closest('#live-transcript-dock')) return null;
+  const rows = [];
+  for (const lack of lacks) {
+    const line = lack ? setupLine(lack) : null;
+    const row = line ? document.getElementById('setup-' + line)?.closest('li') : null;
+    if (!row || row.classList.contains('is-ready')) return null;
+    rows.push(row);
+  }
+  return rows.length ? rows : null;
+}
+
+// Marks the rows a refusal named, briefly, and brings the first into sight: the banner points below to it.
+function flagSetupRows(rows) {
+  clearSetupFlags();
+  rows[0].scrollIntoView({ block: 'nearest', container: 'nearest' });
+  for (const row of rows) {
+    row.classList.remove('is-named');
+    void row.offsetWidth;
+    row.classList.add('is-named');
+    row.addEventListener('animationend', () => row.classList.remove('is-named'), { once: true });
+  }
+}
+
+// A mark the list's hiding cut short never replays on a row it no longer names.
+function clearSetupFlags() {
+  for (const row of document.querySelectorAll('#session-readiness li.is-named')) row.classList.remove('is-named');
+}
+
 function makeSetback(id, label, options) {
   const panel = document.getElementById(id);
   const title = panel.querySelector('.refusal-title');
@@ -87,15 +125,41 @@ function makeSetback(id, label, options) {
   retry.classList.add('message-retry');
   retry.hidden = true;
   list.after(retry);
+  // Said once on Session: the setup list right below names each lack with its fix (G21).
+  const givesWay = document.createElement('p');
+  givesWay.className = 'gives-way';
+  givesWay.textContent = 'Finish the setup below';
+  givesWay.hidden = true;
+  list.after(givesWay);
   const message = makeMessage(panel, label, options);
   let prior = null;
   let rendered;
   let runRetry;
+  let fitted = null;
+  let namingRows = null;
   retry.addEventListener('click', () => runRetry?.());
 
-  return function show(setback, { currentLacks, restoredTitle, retryAction } = {}) {
+  function fitToSetup() {
+    const rows = fitted ? setupRowsNaming(fitted.lacks, fitted.setupLine) : null;
+    const gaveWay = Boolean(namingRows);
+    namingRows = rows;
+    if (Boolean(rows) !== gaveWay) {
+      if (!rows) clearSetupFlags();
+      list.hidden = Boolean(rows);
+      givesWay.hidden = !rows;
+      if (rows && list.contains(document.activeElement)) panel.querySelector('.message-close').focus({ preventScroll: true });
+    }
+    return rows && !gaveWay;
+  }
+  setbackRefits.push(() => {
+    if (fitToSetup() && !panel.hidden) flagSetupRows(namingRows);
+  });
+
+  return function show(setback, { currentLacks, restoredTitle, retryAction, setupLine } = {}) {
     if (!setback) {
       message.show(false);
+      fitted = null;
+      fitToSetup();
       if (rendered !== undefined) {
         list.replaceChildren();
         title.textContent = '';
@@ -153,8 +217,12 @@ function makeSetback(id, label, options) {
           ?? (canRetry ? retry : panel.querySelector('.message-close'));
       }
     }
+    fitted = alarm && setupLine ? { lacks, setupLine } : null;
+    fitToSetup();
+    if (namingRows && list.contains(newFocus)) newFocus = panel.querySelector('.message-close');
     const visible = message.show(true, renew);
     if (visible) {
+      if (renew && namingRows) flagSetupRows(namingRows);
       newFocus?.focus({ preventScroll: true });
       const region = panel.parentElement;
       if (renew && alarm && region.id === 'setbacks') {

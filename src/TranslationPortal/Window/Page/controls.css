@@ -13,6 +13,8 @@
 .page > * { flex-shrink: 0; width: min(100%, 1120px); align-self: flex-start; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { font-size: var(--type-xl); font-weight: 600; letter-spacing: -.01em; margin: 0; }
+.page-title { flex: 1 1 16rem; min-width: 0; }
+.page-lede { margin: 2px 0 0; color: var(--text-2); font-size: var(--type-sm); overflow-wrap: anywhere; }
 .page-head .actions { margin-left: auto; display: flex; gap: 10px; }
 .columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
 .columns-wide { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: start; }

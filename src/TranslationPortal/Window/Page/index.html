@@ -136,19 +136,23 @@
                 <button type="button" class="choice" id="outgoing-capture-open-mic" role="radio" data-capture-style="open-mic" aria-checked="false" disabled><span class="radio" aria-hidden="true"></span><div><div class="choice-title">Open mic</div><p class="choice-text">An utterance starts when you speak and ends at a pause.</p></div></button>
               </div>
               <div class="divider"></div>
+              <div class="open-mic-timing" id="open-mic-timing" role="group" aria-labelledby="open-mic-timing-title">
+              <p class="subheading" id="open-mic-timing-title">Open mic timing<span class="muted" id="open-mic-timing-note"> · used when Open mic is chosen</span></p>
               <div class="field">
-                <div class="field-label"><label for="open-mic-pause">Open mic pause length</label><button type="button" class="info-button" id="open-mic-pause-info" aria-label="About the open mic pause length" aria-expanded="false" aria-controls="open-mic-pause-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="open-mic-pause-hint" hidden>A pause this long ends the utterance. Shorter: the translation starts sooner, but a sentence may be split.</span></div>
+                <label class="field-label" for="open-mic-pause">Open mic pause length</label>
                 <div class="row"><div class="stepper-input" role="group" aria-label="Open mic pause length"><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="-1" aria-label="Decrease pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-pause" step="0.001" aria-describedby="open-mic-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="1" aria-label="Increase pause length" disabled>+</button></div></div>
+                <p class="hint" id="open-mic-pause-hint">Sentences cut off? Make it longer. Translations slow to start? Make it shorter.</p>
               </div>
               <div class="field">
                 <label class="field-label" for="open-mic-maximum">Open mic maximum utterance length</label>
                 <div class="row"><div class="stepper-input" role="group" aria-label="Open mic maximum utterance length"><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="-1" aria-label="Decrease maximum utterance length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-maximum" step="0.001" aria-describedby="open-mic-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="1" aria-label="Increase maximum utterance length" disabled>+</button></div></div>
                 <p class="hint" id="open-mic-maximum-hint">At this length the utterance ends and is translated, and capture goes on as a new one. Shorter: long speech is voiced in smaller, sooner pieces.</p>
               </div>
+              </div>
             </section>
             <div class="stack">
               <section class="card outgoing-card" aria-labelledby="outgoing-sound-title">
-                <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="outgoing-sound-title">What the call hears while translating</h2></div>
+                <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="outgoing-sound-title">Your voice while translating</h2></div>
                 <div class="field">
                   <label class="field-label" id="outgoing-voice-volume-label" for="outgoing-voice-volume">Translated voice</label>
                   <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
@@ -162,9 +166,7 @@
                   <div class="field-label"><label for="outgoing-lag-limit">Lag limit</label><button type="button" class="info-button" id="outgoing-lag-info" aria-label="About the outgoing lag limit" aria-expanded="false" aria-controls="outgoing-lag-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="outgoing-lag-hint" hidden>With a limit, a translation that would start later than this after its utterance ends is skipped and marked Not voiced. It does not make translating faster.</span></div>
                   <div class="row"><div class="stepper-input" role="group" aria-label="Outgoing lag limit"><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="-1" aria-label="Decrease outgoing lag limit" disabled>−</button><select class="stepper-select" id="outgoing-lag-limit" aria-describedby="outgoing-lag-hint" disabled><option value="none">None</option></select><button type="button" class="btn-step" data-lag-target="outgoing-lag-limit" data-step-dir="1" aria-label="Increase outgoing lag limit" disabled>+</button></div></div>
                 </div>
-              </section>
-              <section class="card outgoing-card" aria-labelledby="outgoing-monitor-title">
-                <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2 id="outgoing-monitor-title">What you hear of it</h2></div>
+                <div class="divider"></div>
                 <div class="field">
                   <label class="field-label" id="monitor-volume-label" for="monitor-volume">Hear the translation</label>
                   <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-labelledby="monitor-volume-label" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
@@ -191,8 +193,9 @@
               <section class="card incoming-card" aria-labelledby="incoming-capture-title">
                 <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="incoming-capture-title">Incoming timing</h2></div>
                 <div class="field">
-                  <div class="field-label"><label for="incoming-pause">Pause length</label><button type="button" class="info-button" id="incoming-pause-info" aria-label="About the incoming pause length" aria-expanded="false" aria-controls="incoming-pause-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="incoming-pause-hint" hidden>A pause this long ends the utterance. Shorter: translation starts sooner, but a sentence may be split.</span></div>
+                  <label class="field-label" for="incoming-pause">Pause length</label>
                   <div class="row"><div class="stepper-input" role="group" aria-label="Incoming pause length"><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="-1" aria-label="Decrease incoming pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-pause" step="0.001" aria-describedby="incoming-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="1" aria-label="Increase incoming pause length" disabled>+</button></div></div>
+                  <p class="hint" id="incoming-pause-hint">Sentences cut off? Make it longer. Translations slow to start? Make it shorter.</p>
                 </div>
                 <div class="field">
                   <label class="field-label" for="incoming-maximum">Maximum utterance length</label>
@@ -206,7 +209,7 @@
               </section>
               <section class="card incoming-card" aria-labelledby="listening-title">
                 <div class="card-head"><i class="icon i-ear" aria-hidden="true"></i><h2 id="listening-title">Listening</h2></div>
-                <div class="toggle-row listening-toggle-row"><div class="text"><div class="title"><label for="listening">Listen while Incoming is off</label><button type="button" class="info-button" id="listening-info" aria-label="About listening" aria-expanded="false" aria-controls="listening-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="listening-hint" hidden>While Incoming is off, TranslationPortal recognizes the call app's speech for conversation memory and marks it Heard without voicing it. In each run, listening starts after your first direction switch.</span></div></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></div>
+                <div class="toggle-row listening-toggle-row"><div class="text"><div class="title"><label for="listening">Listen while Incoming is off</label><button type="button" class="info-button" id="listening-info" aria-label="About listening" aria-expanded="false" aria-controls="listening-hint"><i class="icon i-info" aria-hidden="true"></i></button><span class="info-popover" id="listening-hint" hidden>Recognizes the call app's speech for conversation memory, marked Heard and never voiced. In each run, listening starts after your first direction switch.</span></div></div><span class="switch-wrap"><input type="checkbox" class="switch-input" id="listening" aria-describedby="listening-hint" disabled><span class="switch-track" aria-hidden="true"></span></span></div>
                 <p class="hint is-error" id="listening-blocked-cause" role="status" hidden></p>
               </section>
             </div>
@@ -264,7 +267,7 @@
       </section>
       <section class="engines-view" id="engines-view" data-panel="engines-view" tabindex="-1" aria-labelledby="engines-title" hidden>
         <div class="page">
-          <div class="page-head"><h1 id="engines-title">Engines</h1></div>
+          <div class="page-head"><div class="page-title"><h1 id="engines-title">Engines</h1><p class="page-lede" id="engines-lede">What recognizes, translates and voices speech: Local on this PC, or Gemini through your own key.</p></div></div>
           <div class="columns engine-columns">
             <section class="card engine-card" id="local-engine-card" aria-labelledby="local-title">
               <div class="card-head"><i class="icon i-engine" aria-hidden="true"></i><h2 id="local-title">Local engine</h2><span class="tag tag-local">Local</span><span class="end"><span class="state warn" id="local-engine-readiness">Not ready</span></span></div>
@@ -337,11 +340,11 @@
       </section>
       <section class="profiles-view" id="profiles-view" data-panel="profiles-view" tabindex="-1" aria-labelledby="profiles-title" hidden>
         <div class="page" id="profiles-page">
-          <div class="page-head"><h1 id="profiles-title">Profiles</h1><div class="actions"><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
+          <div class="page-head"><div class="page-title"><h1 id="profiles-title">Profiles</h1><p class="page-lede" id="profiles-lede">Your language, the call’s language, and what the call is about.</p></div><div class="actions"><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
           <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
           <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p><div class="actions"><button type="button" class="btn btn-primary" id="create-first-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>Create your first profile</button></div></section>
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
-          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and clears conversation memory.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
+          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">Hear the call in another language or context than you speak in. Selecting a profile applies from the next utterance and clears conversation memory.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="nav-hotkeys" hidden>
@@ -362,7 +365,7 @@
             <section class="card hotkeys-card" aria-labelledby="mode-sounds-title">
               <div class="card-head"><i class="icon i-sound" aria-hidden="true"></i><h2 id="mode-sounds-title">Sounds</h2></div>
               <div class="toggle-row">
-                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Covers the five mode sounds, for Translating, Pass-through, Off, Incoming on and Incoming off, and the cancel sound. The warning and failure sounds play even with these off, and so does the Off or Pass-through sound when you press your push-to-talk key outside Translating with no headphone test on. Every sound plays in your headphones only.</p></div>
+                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Five mode sounds (Translating, Pass-through, Off, Incoming on, Incoming off) and the cancel sound. The warning and failure sounds play even with these off, as does the Off or Pass-through sound at a push-to-talk press outside Translating with no headphone test on. Headphones only.</p></div>
                 <input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" tabindex="-1" aria-hidden="true" hidden disabled>
                 <button type="button" class="switch-track" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
               </div>

@@ -61,7 +61,24 @@ function makeFeedback(id, label, options) {
   const content = document.createElement('span');
   content.id = id + '-text';
   content.className = 'message-words';
-  panel.append(content);
+  // A failure wears a refusal's look: its alert icon and a bold title, run in with the host's reason so it takes no more lines.
+  const failure = [];
+  if (options?.errorTitle) {
+    const icon = document.createElement('i');
+    icon.className = 'icon i-alert';
+    icon.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('strong');
+    title.className = 'message-title';
+    title.textContent = options.errorTitle + ' ';
+    const words = document.createElement('span');
+    words.className = 'message-words';
+    content.className = '';
+    words.append(icon, title, content);
+    failure.push(icon, title);
+    panel.append(words);
+  } else {
+    panel.append(content);
+  }
   const message = makeMessage(panel, label, options);
   let previous;
 
@@ -72,6 +89,7 @@ function makeFeedback(id, label, options) {
       content.textContent = words;
     }
     panel.classList.toggle('is-error', error);
+    for (const part of failure) part.hidden = !error;
     message.show(Boolean(words), renew ?? (identity !== previous));
     previous = identity;
   };
@@ -80,7 +98,7 @@ function makeFeedback(id, label, options) {
 // Standing refusals stay in #save-feedback, red, until dismissed or resolved; a save's confirmation, which the host sends
 // only to the page that made it, is a toast and leaves nothing in the view.
 function makeSaveFeedback() {
-  const show = makeFeedback('save-feedback', 'save feedback');
+  const show = makeFeedback('save-feedback', 'save feedback', { errorTitle: 'Not saved' });
   let previousRefusals = new Set();
   return ({ accepted, text, refusalOccurrences, confirmation, confirmationSubject }) => {
     if (!Array.isArray(refusalOccurrences)) {

@@ -16,9 +16,7 @@ public sealed class InfoPopoverPageTests
     // Tab, info button, popover, the control it explains (if any), and the point its words must keep.
     public static TheoryData<string, string, string, string?, string> Explanations => new()
     {
-        { "nav-outgoing", "open-mic-pause-info", "open-mic-pause-hint", "open-mic-pause", "shorter.*sooner.*sentence may be split" },
         { "nav-outgoing", "outgoing-lag-info", "outgoing-lag-hint", "outgoing-lag-limit", "skipped.*not voiced.*does not make translating faster" },
-        { "nav-incoming", "incoming-pause-info", "incoming-pause-hint", "incoming-pause", "shorter.*sooner.*sentence may be split" },
         { "nav-incoming", "incoming-lag-info", "incoming-lag-hint", "incoming-lag-limit", "skipped.*not voiced.*does not make translating faster" },
         { "nav-incoming", "listening-info", "listening-hint", "listening", "recognizes.*listening starts after your first direction switch" },
         { "nav-hotkeys", "hotkeys-administrator-info", "hotkeys-administrator-note", null, "runs as administrator.*TranslationPortal.*administrator too" },
@@ -26,7 +24,7 @@ public sealed class InfoPopoverPageTests
 
     private static readonly (string Tab, string Button)[] Buttons =
     [
-        ("nav-outgoing", "open-mic-pause-info"), ("nav-outgoing", "outgoing-lag-info"), ("nav-incoming", "incoming-pause-info"),
+        ("nav-outgoing", "outgoing-lag-info"),
         ("nav-incoming", "incoming-lag-info"), ("nav-incoming", "listening-info"), ("nav-hotkeys", "hotkeys-administrator-info"),
     ];
 

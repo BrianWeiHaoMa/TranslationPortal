@@ -4,6 +4,7 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
   const captureButtons = Array.from(document.querySelectorAll('#outgoing-capture-style [data-capture-style]'));
   const pttKeyWrap = document.getElementById('outgoing-ptt-key-wrap');
   const ownVoicePttWrap = document.getElementById('outgoing-own-voice-ptt-wrap');
+  const openMicTiming = document.getElementById('open-mic-timing');
   let settings = null;
   const getSettings = () => settings;
 
@@ -29,6 +30,8 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
       button.setAttribute('aria-checked', String(selected));
       button.tabIndex = selected ? 0 : -1;
     }
+    // Dimmed, never disabled: open mic's lengths can be set while push-to-talk is chosen (G9, G10).
+    openMicTiming.classList.toggle('is-dimmed', value !== 'open-mic');
   }
 
   function requestCaptureStyle(requested) {
