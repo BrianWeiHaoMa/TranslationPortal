@@ -4,6 +4,8 @@ function makeProfilesView(postIntent, layoutChanged) {
   const profilesView = document.getElementById('profiles-view');
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
+  const createFirst = document.getElementById('create-first-profile');
+  const separateCard = document.getElementById('separate-profile-card');
   const showCatalogueNote = makeFeedback('profile-catalogue-note', 'profile languages notice');
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
@@ -16,6 +18,8 @@ function makeProfilesView(postIntent, layoutChanged) {
   let outgoingMode = 'off';
   let separateModeRequested = false;
   let pendingRowFocus = null;
+  // Each row's ⋯ button and its menu, kept by profile across the list's rebuilds so an open menu and focus stay.
+  const rowMenus = new Map();
 
   function isImportLocked() {
     return Boolean(window.tpShell && window.tpShell.isImportInFlight());
@@ -81,17 +85,15 @@ function makeProfilesView(postIntent, layoutChanged) {
     return icon;
   }
 
-  function action(id, label, iconClass, extraClass, profile, invoke, disabled, iconOnly = false) {
+  function action(id, label, iconClass, profile, invoke, disabled) {
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'btn' + (extraClass ? ' ' + extraClass : '');
+    button.className = 'btn';
     button.id = id;
     if (iconClass) {
       button.append(iconEl(iconClass));
     }
-    if (!iconOnly) {
-      button.append(document.createTextNode(label));
-    }
+    button.append(document.createTextNode(label));
     button.setAttribute('aria-label', label + ' · ' + profile.name);
     button.disabled = disabled;
     button.addEventListener('click', invoke);
@@ -115,6 +117,97 @@ function makeProfilesView(postIntent, layoutChanged) {
     langLabel,
   });
 
+  // What a profile governs, in words: a same-language profile voices outgoing again and only shows incoming (G13, G17).
+  function governsBadge(isOutgoing, incoming, sameLanguage) {
+    const badge = document.createElement('span');
+    if (isOutgoing && incoming) {
+      badge.className = 'governs out';
+      badge.append(iconEl('i-out'), document.createTextNode('Outgoing'));
+    } else if (isOutgoing) {
+      badge.className = 'governs both';
+      badge.textContent = sameLanguage ? 'Outgoing re-voiced · Incoming shown only' : 'Both directions';
+    } else {
+      badge.className = 'governs in';
+      badge.append(iconEl('i-in'), document.createTextNode(sameLanguage ? 'Incoming · shown only' : 'Incoming'));
+    }
+    return badge;
+  }
+
+  function rowMenu(profile, index, choices, busy) {
+    let entry = rowMenus.get(profile.id);
+    if (!entry) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn btn-ghost btn-icon profile-more';
+      button.textContent = '⋯';
+      button.title = 'More actions';
+      button.setAttribute('aria-haspopup', 'menu');
+      button.setAttribute('aria-expanded', 'false');
+      const menu = document.createElement('div');
+      menu.className = 'chip-menu profile-row-menu';
+      menu.setAttribute('role', 'menu');
+      menu.hidden = true;
+      // In the body, outside the scrolling page that would clip it.
+      document.body.append(menu);
+      entry = { button, menu, choices: [] };
+      entry.control = window.tpOverlays.bindChipMenu(button, menu, () => renderRowMenu(entry));
+      rowMenus.set(profile.id, entry);
+    }
+    entry.button.id = 'profile-more-' + index;
+    entry.menu.id = entry.button.id + '-menu';
+    entry.menu.setAttribute('aria-label', 'More actions · ' + profile.name);
+    entry.button.setAttribute('aria-controls', entry.menu.id);
+    entry.button.setAttribute('aria-label', 'More actions · ' + profile.name);
+    entry.button.disabled = busy;
+    entry.choices = choices;
+    entry.name = profile.name;
+    // Drawn closed too, so each action keeps its own control and name; an open menu is redrawn by its refresh.
+    if (entry.menu.hidden) {
+      renderRowMenu(entry);
+    }
+    return entry.button;
+  }
+
+  function renderRowMenu(entry) {
+    const items = document.createElement('div');
+    items.className = 'menu';
+    for (const choice of entry.choices) {
+      const item = document.createElement('button');
+      item.type = 'button';
+      item.className = 'menu-item' + (choice.danger ? ' is-danger' : '');
+      item.id = choice.id;
+      item.dataset.focusKey = choice.key;
+      item.setAttribute('role', 'menuitem');
+      item.setAttribute('aria-label', choice.label + ' · ' + entry.name);
+      item.disabled = choice.disabled;
+      if (choice.icon) {
+        item.append(iconEl(choice.icon));
+      }
+      const label = document.createElement('span');
+      label.className = 'menu-item-name';
+      label.textContent = choice.label;
+      item.append(label);
+      item.addEventListener('click', () => choice.invoke(entry));
+      items.append(item);
+    }
+    entry.menu.replaceChildren(items);
+  }
+
+  // After a rebuild: menus of profiles that are gone go with them; an open one follows its button or closes when busy.
+  function syncRowMenus(busy) {
+    for (const [id, entry] of rowMenus) {
+      if (!state.items.some((profile) => profile.id === id)) {
+        entry.control.close(false);
+        entry.menu.remove();
+        rowMenus.delete(id);
+      } else if (busy || profilesView.hidden) {
+        entry.control.close(entry.menu.contains(document.activeElement));
+      } else {
+        entry.control.refresh();
+      }
+    }
+  }
+
   function buildProfileRow(profile, index, selected, incoming, separateActive, busy, hasCatalogue) {
     const isOutgoing = profile === selected;
     const isIncoming = profile === incoming;
@@ -129,21 +222,8 @@ function makeProfilesView(postIntent, layoutChanged) {
     title.id = 'profile-title-' + index;
     title.textContent = profile.name;
     titleRow.append(title);
-    if (isOutgoing) {
-      const badge = document.createElement('span');
-      badge.className = 'governs ' + (incoming ? 'out' : 'both');
-      if (incoming) {
-        badge.append(iconEl('i-out'), document.createTextNode('Outgoing'));
-      } else {
-        badge.textContent = 'Both directions';
-      }
-      titleRow.append(badge);
-    }
-    if (isIncoming) {
-      const badge = document.createElement('span');
-      badge.className = 'governs in';
-      badge.append(iconEl('i-in'), document.createTextNode('Incoming'));
-      titleRow.append(badge);
+    if (isOutgoing || isIncoming) {
+      titleRow.append(governsBadge(isOutgoing, incoming, isSameLanguageProfile(profile)));
     }
     const sub = document.createElement('div');
     sub.className = 'sub';
@@ -161,26 +241,38 @@ function makeProfilesView(postIntent, layoutChanged) {
       main.append(preview);
     }
 
+    // Choosing is the plain button and chosen is words in its slot (one way across Engines, Profiles and Voices); only
+    // these buttons select, never a click on the row, which mid-call would empty the conversation memory (G24).
     const actions = document.createElement('div');
     actions.className = 'end';
-    if (!isOutgoing) {
+    if (isOutgoing) {
+      const chosen = document.createElement('span');
+      chosen.className = 'is-selected-badge';
+      chosen.textContent = 'Selected';
+      actions.append(chosen);
+    } else {
       const outgoingId = 'select-profile-' + index;
-      actions.append(action(outgoingId, separateActive ? 'Use for Outgoing' : 'Select', '', '', profile, () => {
+      actions.append(action(outgoingId, separateActive ? 'Use for Outgoing' : 'Select', '', profile, () => {
         pendingRowFocus = { profileId: profile.id, buttonId: outgoingId };
         ask('select-profile', { id: profile.id });
       }, busy));
     }
+    const choices = [
+      { key: 'duplicate', id: 'duplicate-profile-' + index, label: 'Duplicate', icon: 'i-duplicate', disabled: busy || !hasCatalogue,
+        invoke: (entry) => openFromMenu(editor.openDuplicate, profile, entry) },
+    ];
     if (separateActive && !isIncoming && !isOutgoing) {
-      const incomingId = 'select-incoming-profile-' + index;
-      actions.append(action(incomingId, 'Use for Incoming', '', '', profile, () => {
-        pendingRowFocus = { profileId: profile.id, buttonId: incomingId };
+      choices.push({ key: 'incoming', id: 'select-incoming-profile-' + index, label: 'Use for Incoming', icon: 'i-in', disabled: busy, invoke: (entry) => {
+        entry.control.close(false);
+        pendingRowFocus = { profileId: profile.id, buttonId: entry.button.id };
         ask('select-incoming-profile', { id: profile.id });
-      }, busy));
+      } });
     }
+    choices.push({ key: 'delete', id: 'delete-profile-' + index, label: 'Delete…', icon: 'i-trash', danger: true, disabled: busy,
+      invoke: (entry) => openFromMenu(editor.openDelete, profile, entry) });
     actions.append(
-      action('edit-profile-' + index, 'Edit', 'i-edit', '', profile, (event) => openFrom(editor.openEdit, profile, event), busy || !hasCatalogue),
-      action('duplicate-profile-' + index, 'Duplicate', 'i-duplicate', '', profile, (event) => openFrom(editor.openDuplicate, profile, event), busy || !hasCatalogue),
-      action('delete-profile-' + index, 'Delete', 'i-trash', 'btn-ghost btn-icon', profile, (event) => openFrom(editor.openDelete, profile, event), busy, true),
+      action('edit-profile-' + index, 'Edit', 'i-edit', profile, (event) => openFrom(editor.openEdit, profile, event), busy || !hasCatalogue),
+      rowMenu(profile, index, choices, busy),
     );
     row.append(iconEl('i-profile row-icon'), main, actions);
     return row;
@@ -192,7 +284,9 @@ function makeProfilesView(postIntent, layoutChanged) {
     }
     const busy = pending !== null || editor.isOpen() || isImportLocked();
     const hasCatalogue = state.languages.length > 0;
-    add.disabled = busy || !hasCatalogue;
+    add.disabled = createFirst.disabled = busy || !hasCatalogue;
+    // With no profile yet, the empty card's button is the view's one main act.
+    add.classList.toggle('btn-primary', state.items.length > 0);
     empty.hidden = state.items.length > 0;
     list.hidden = state.items.length === 0;
     showCatalogueNote(hasCatalogue ? '' : 'Choose an available engine in Engines to choose profile languages.');
@@ -200,6 +294,7 @@ function makeProfilesView(postIntent, layoutChanged) {
     const incoming = state.items.find((profile) => profile.id === state.incomingId);
     const separateActive = isSeparateActive(incoming);
     separateToggle.disabled = busy || !canUseSeparate(state.items, incoming);
+    separateCard.hidden = !canUseSeparate(state.items, incoming);
     separateToggle.setAttribute('aria-checked', String(separateActive));
     chip.renderHeader(selected, incoming);
 
@@ -213,8 +308,10 @@ function makeProfilesView(postIntent, layoutChanged) {
       rows.append(buildProfileRow(profile, index, selected, incoming, separateActive, busy, hasCatalogue));
     }
     list.replaceChildren(rows);
+    syncRowMenus(busy);
 
-    const focusAway = activeEl && activeEl !== document.body && !list.contains(activeEl);
+    // Judged before the rebuild: a focused row control is replaced by its new copy, which takes the focus back.
+    const focusAway = activeEl && activeEl !== document.body && !liveFocus;
     if (!busy && pendingRowFocus && focusAway) {
       pendingRowFocus = null;
     }
@@ -238,6 +335,30 @@ function makeProfilesView(postIntent, layoutChanged) {
     open(profile, event.currentTarget);
   }
 
+  // The dialog gives focus back to the row's ⋯ button, which survives the list's rebuilds.
+  function openFromMenu(open, profile, entry) {
+    entry.control.close(false);
+    pendingRowFocus = null;
+    open(profile, entry.button);
+  }
+
+  // Opening Profiles brings the selected row into view, however long the list. The page scrolls, not the list, which
+  // clips its rounded corners and so would be the nearest scroll container.
+  function revealSelected() {
+    const row = state && Array.from(list.children).find((item) => item.dataset.profileId === state.selectedId);
+    const page = list.closest('.page');
+    if (!row || !page) {
+      return;
+    }
+    const rowBox = row.getBoundingClientRect();
+    const pageBox = page.getBoundingClientRect();
+    if (rowBox.bottom > pageBox.bottom) {
+      page.scrollTop += Math.min(rowBox.bottom - pageBox.bottom, rowBox.top - pageBox.top);
+    } else if (rowBox.top < pageBox.top) {
+      page.scrollTop -= pageBox.top - rowBox.top;
+    }
+  }
+
   function ask(operation, arguments_) {
     pending = postIntent(operation, arguments_);
     // Only the dialog's own save ends it; a selection made from the chip's menu leaves an open dialog and its draft.
@@ -251,14 +372,17 @@ function makeProfilesView(postIntent, layoutChanged) {
     pendingRowFocus = { profileId: null, buttonId: separateToggle.id };
     toggleSeparateMode();
   });
-  add.addEventListener('click', () => {
-    pendingRowFocus = null;
-    editor.openNew(add);
-  });
+  for (const button of [add, createFirst]) {
+    button.addEventListener('click', () => {
+      pendingRowFocus = null;
+      editor.openNew(button);
+    });
+  }
 
   return {
     languageLabel: langLabel,
     leave: () => editor.close(false),
+    entered: revealSelected,
     dialogOpen: () => editor.isOpen(),
     show(view) {
       const prevIncomingId = state?.incomingId ?? null;

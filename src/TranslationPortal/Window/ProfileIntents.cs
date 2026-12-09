@@ -10,7 +10,9 @@ internal static class ProfileIntents
     {
         var args = intent.Arguments;
         var id = args.GetValueOrDefault("id");
-        if (args.Count != (editing ? 5 : 4) || (editing && string.IsNullOrEmpty(id))
+        // A duplicate names its source, after which it is placed.
+        var afterId = editing ? null : args.GetValueOrDefault("afterId");
+        if (args.Count != (editing ? 5 : afterId is null ? 4 : 5) || (editing && string.IsNullOrEmpty(id)) || afterId == ""
             || !args.TryGetValue("name", out var name) || !args.TryGetValue("context", out var context)
             || !LanguageNames.TryParse(args.GetValueOrDefault("userLanguage"), out var userLanguage)
             || !LanguageNames.TryParse(args.GetValueOrDefault("callLanguage"), out var callLanguage))
@@ -31,7 +33,7 @@ internal static class ProfileIntents
 
         var result = editing
             ? settings.EditProfile(id!, name, userLanguage, callLanguage, context)
-            : settings.CreateProfile(name, userLanguage, callLanguage, context);
+            : settings.CreateProfile(name, userLanguage, callLanguage, context, afterId);
         return Confirm(result, settings, directions, editing ? "Profile changes saved." : "Profile created.");
     }
 

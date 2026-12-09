@@ -276,13 +276,16 @@ public sealed class ProfilesPageTests
             NoHorizontalOverflow(),
             ScrollableContainerBounded("#profiles-page", height),
             Reveal("select-profile-11"),
-            Reveal("select-incoming-profile-11"),
             Reveal("edit-profile-11"),
-            Reveal("duplicate-profile-11"),
-            Reveal("delete-profile-11"),
+            Reveal("profile-more-11"),
             Reveal("separate-incoming-toggle"),
             Reveal("edit-profile-0"),
-            Reveal("delete-profile-0"),
+            Reveal("profile-more-0"),
+            Reveal("profile-more-11"),
+            Click("profile-more-11"),
+            Reveal("select-incoming-profile-11"),
+            Reveal("duplicate-profile-11"),
+            Reveal("delete-profile-11"),
             ReadStyle("#profile-list .list-row:nth-child(12) .main", "width"),
         ]);
 
@@ -437,13 +440,15 @@ public sealed class ProfilesPageTests
             Deliver(p2SelectedView),
             Click(OpenProfiles),
             Click("separate-incoming-toggle"),
+            PressKey("profile-more-0", "Enter"),
+            PressKey("duplicate-profile-0", "ArrowDown"),
             PressKey("select-incoming-profile-0", "Enter"),
             Deliver(p1IncomingView),
             Deliver("""{"type":"answer","id":1,"accepted":true}"""));
         Assert.False(selectIncoming.Has("select-incoming-profile-0"));
         Assert.False(selectIncoming.Has("select-profile-1"));
         Assert.True(selectIncoming.Has("select-profile-0"));
-        Assert.Equal("select-profile-0", selectIncoming.FocusedId);
+        Assert.Equal("profile-more-0", selectIncoming.FocusedId);
     }
 
     private static double ParsePixels(string cssValue)

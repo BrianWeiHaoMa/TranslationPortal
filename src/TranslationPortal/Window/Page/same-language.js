@@ -7,8 +7,9 @@
 // The short mark a same-language profile carries in place of a language pair.
 const sameLanguageMark = 'voice only';
 
-// What the profile editor says once both languages are the same.
-const sameLanguageEditorWords = 'This profile only re-voices: nothing is translated.';
+// What the profile editor says once both languages are the same, in the context hint's place and on its one line:
+// nothing is translated, so the context is not used, and incoming is only shown, never voiced (G13).
+const sameLanguageEditorWords = 'It only re-voices: Incoming is shown, not voiced.';
 
 function isSameLanguageProfile(profile) {
   return Boolean(profile && profile.userLanguage) && profile.userLanguage === profile.callLanguage;

@@ -183,7 +183,8 @@
 
   function openView(requested, focusPanel = false) {
     const view = requested === 'settings' ? lastSettingsView : requested;
-    if (activeView !== view) {
+    const arriving = activeView !== view;
+    if (arriving) {
       if (activeView === 'general-view') general.leave();
       // A profile dialog opens over any view and ends with it.
       profiles.leave();
@@ -221,6 +222,7 @@
     if (view === 'engines-view') {
       engines.revealKeyVerdict();
     }
+    if (arriving && view === 'profiles-view') profiles.entered();
     if (activeView === 'session-view' || !liveDock.hidden) {
       transcriptScroll.paneShown(true);
     }

@@ -176,15 +176,16 @@ public sealed class ShellOverlaysPageTests
     }
 
     [Theory]
-    [InlineData("edit-profile-0", "profile-editor")]
-    [InlineData("delete-profile-0", "profile-delete")]
-    public void Escape_from_the_rail_dismisses_the_profile_dialog(string opener, string dialog)
+    [InlineData("edit-profile-0", "profile-editor", "edit-profile-0")]
+    [InlineData("delete-profile-0", "profile-delete", "profile-more-0")]
+    public void Escape_from_the_rail_dismisses_the_profile_dialog(string opener, string dialog, string returnTo)
     {
         var run = RunAtCssViewport(800, 580, [
-            .. PageState(), Click("nav-profiles"), Click(opener),
+            .. PageState(), Click("nav-profiles"), .. (opener == returnTo ? Array.Empty<PageStep>() : [Click(returnTo)]), Click(opener),
             Inspect(new { Action = "dialog-open", Dialog = dialog }),
             Inspect(new { Action = "escape-from", Focus = "nav-session" }),
-            Inspect(new { Action = "profile-dismissed", Dialog = dialog, Focus = opener }),
+            // Delete… sits in the row's ⋯ menu, whose button takes focus back.
+            Inspect(new { Action = "profile-dismissed", Dialog = dialog, Focus = returnTo }),
         ], Inspection);
         Assert.Empty(Intents(run));
     }

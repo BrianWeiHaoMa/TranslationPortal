@@ -280,7 +280,8 @@ public sealed class ProfilesEnginesAudioPageTests
             PressKey("cancel-profile-deletion", "Escape"),
         ]);
         Assert.True(deleteEscaped.IsHidden("profile-delete"));
-        Assert.Equal("delete-profile-0", deleteEscaped.FocusedId);
+        // Delete… is in the row's ⋯ menu; the dialog gives focus back to that menu's button.
+        Assert.Equal("profile-more-0", deleteEscaped.FocusedId);
 
         // Modify the profile's content under the same ID (as an import can replace it) and deliver the updated view.
         var targetId = rig.Settings.Current.Profiles[0].Id;
@@ -342,10 +343,10 @@ public sealed class ProfilesEnginesAudioPageTests
             Click("nav-profiles"),
             Deliver(entry),
             NoHorizontalOverflow(),
-            Reveal("delete-profile-0"),
+            Reveal("profile-more-0"),
             Reveal("edit-profile-0"),
         ]);
-        Assert.True(dockProfiles.IsShown("delete-profile-0"));
+        Assert.True(dockProfiles.IsShown("profile-more-0"));
 
         // Finding 3: opening Edit from header menu while Delete is open closes Delete and keeps one active dialog.
         var singleDialog = RunAtSize(1280, 800, [

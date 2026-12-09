@@ -25,65 +25,72 @@ Start
    files and folders in it together.
 2. Start TranslationPortal.exe from that folder. If Windows says it protected your PC from an unrecognized app,
    choose More info, then Run anyway.
-3. The window opens on Session with both the outgoing and incoming directions off. Choose the virtual microphone tile at the foot
-   of the navigation rail to open Audio. Audio shows the call input name or where to get VB-CABLE if it is missing.
+3. The window opens on Session with both the outgoing and incoming directions off. Choose the virtual microphone line
+   at the foot of the navigation rail to open Audio, which shows the call input name or where to get VB-CABLE if it
+   is missing.
 
-Starting TranslationPortal.exe again while it runs brings its window forward instead of starting a second copy.
+To start it next time without opening the folder, right-click TranslationPortal.exe and choose Pin to Start, or
+Show more options, then Pin to taskbar. Starting TranslationPortal.exe again while it runs brings its window forward
+instead of starting a second copy.
 
 
-Set up
-------
+To make your first call
+-----------------------
 
-With outgoing Off and an empty transcript, Session shows Set up your session if anything still needs attention.
-The Virtual microphone and Microphone & headphones rows open Audio. The Engine row opens Engines for a missing key
-or models, or Profiles for unsupported languages. The Profile row opens Profiles. When all four are ready, the
-list closes and Session shows the speaking instructions.
+Until everything is ready, Session's empty transcript shows Set up your session with four rows, Engine, Microphone &
+headphones, Profile and Virtual microphone, each opening the view that fixes it. Steps 1 to 4 follow those rows; the
+list closes once all four are ready.
 
-- In Audio, choose your microphone and headphones. Watch the level move as you speak, then choose Play test sound.
-- In Engines, choose Download models on the Local engine card. The card shows the download size and reference
-  hardware. The models run on this PC. To use Gemini, enter a Google AI Studio API key and choose Check and save key.
-  Saving the key selects Gemini if the selected Local engine is unready. If Local is ready, choose Select on the
-  Gemini card to switch. The header shows the selected engine and whether it is Local or Cloud. It also shows
-  Not ready if the selected engine is unready. Gemini sends your speech and speech it captures from the call app
-  when Incoming or Listening is on to Google.
-- In Profiles, choose New profile. Enter a Profile name, set your language and the call's language, add any context,
-  and choose Save profile. The first profile you create is selected automatically. To switch to another profile,
-  choose Select, or Use for Outgoing if you have selected a separate incoming profile.
-- In Settings, use Outgoing to choose push-to-talk or open mic, and set voice volumes or a lag limit if wanted.
-- In Settings, use Incoming to choose your running call app so TranslationPortal can capture its speech while leaving
-  its own sound unchanged. Set the incoming voice volume, speech-detection timing, and lag limit, and optionally
-  turn on Listening.
-- In Settings, use Hotkeys & sounds to change the default F8 push-to-talk and F9 pass-through keys or assign Off,
-  Cancel, and Incoming hotkeys: select Assign or Change and press the key or combination while the row shows Stop.
+1. Engine. In Engines, choose Download models on the Local engine card, which shows the download size and reference
+   hardware; the models then run on this PC. To use Gemini instead, enter a Google AI Studio API key and choose
+   Check and save key. Saving the key selects Gemini if the selected Local engine is unready; otherwise choose
+   Select on the Gemini card. Gemini sends your speech, and the call app's speech while Incoming or Listening is on,
+   to Google.
+2. Microphone & headphones. In Audio, under On this PC, choose your microphone and headphones. Watch the level move
+   as you speak, then choose Play test sound.
+3. Profile. In Profiles, choose Create your first profile. Enter a Profile name, set your language and the call's
+   language, add any context, and choose Save profile. Your first profile is selected automatically.
+4. Virtual microphone and your call app. In Audio, under Your call app, choose your running call app. Then, in that
+   call app's voice or audio settings:
+   - choose the virtual microphone Audio names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
+     as the microphone (input device);
+   - set it to transmit on voice activity, not its own push-to-talk, because a translation is voiced after you stop
+     speaking;
+   - keep your headphones as its speaker (output device).
+   The card's last step switches to Pass-through so you can check that the call hears you; afterwards choose Off
+   under Outgoing in the header.
+5. Test in headphones. With outgoing Off, choose Test in headphones on Session's empty transcript, or turn on the
+   Test in headphones switch at the top of the transcript. Hold F8, say a sentence and release it: you hear its
+   translation in your headphones only, and the call hears nothing. The test stays on until you turn it off, leave
+   Off, or your microphone, headphones, engine or profile stops being ready, and works without VB-CABLE.
+6. Start translating. Press F9, the Translate on/off key, in any program, or choose Translating under Outgoing in
+   the header. Hold F8 while speaking and release it to translate. Press F9 again for pass-through, where the call
+   hears your own voice.
+
+Each time TranslationPortal starts, both the outgoing and incoming directions are off. When you close
+TranslationPortal, a call app still set to CABLE Output hears nothing: set it back to your own microphone.
+
+
+Optional
+--------
+
+- Hear the call translated: turn Incoming on from the header, or with the Incoming hotkey, to hear your call app's
+  speech translated in your headphones beside its unchanged sound. In Settings, Incoming sets its voice volume,
+  speech-detection timing and lag limit. With Listening turned on there while Incoming is off, TranslationPortal
+  recognizes the call app's speech after your first direction switch in a run, marks it Heard in the transcript
+  without voicing it, and keeps it in Conversation memory so your replies keep context.
+- Conversation memory: Session shows how many recent utterances translations draw on; Clear empties it.
+- Your mic in the call and Hear the translation, on Session or in Settings under Outgoing, let the call hear your own
+  voice beside the translation and let you hear the translation as the call does.
+- In Settings, Outgoing chooses push-to-talk or open mic, voice volumes and a lag limit.
+- In Settings, Hotkeys & sounds changes the default F8 push-to-talk and F9 Translate on/off keys or assigns Off,
+  Cancel and Incoming hotkeys: select Assign or Change and press the key or combination while the row shows Stop.
   A key another hotkey already has is refused, with the reason under that row. Hotkeys work while another program,
   such as a game, has the keyboard, unless that program runs as administrator.
-- In Settings, use Voices to listen to the voices and choose one for each language.
-
-With outgoing Off, choose Test without a call on Session when the transcript is empty, or Test in headphones above
-an existing transcript. The test needs your microphone, headphones, a ready engine, and a selected profile whose
-languages the engine offers. You can run it without VB-CABLE. Speak one utterance as prompted to hear its translation
-only in your headphones.
-
-
-Point your call app at TranslationPortal
-----------------------------------------
-
-In your call app's voice or audio settings:
-
-- choose the virtual microphone Audio names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
-  as the microphone (input device);
-- set it to transmit on voice activity, not its own push-to-talk, because a translation is voiced after you stop
-  speaking;
-- keep your headphones as its speaker (output device).
-
-Each time TranslationPortal starts, both the outgoing and incoming directions are off. Press F9, or choose Translating
-on Session, to start outgoing translation, then hold F8 while speaking and release it to translate (in push-to-talk);
-press F9 again for pass-through, where the call hears your own voice. Turn
-Incoming on from the header or with the Incoming hotkey to hear the chosen call app's speech translated in your
-headphones beside its unchanged sound. With Listening turned on in Incoming while Incoming is off, TranslationPortal
-recognizes the chosen call app's speech after your first direction switch in a run, marks it Heard in the transcript
-without voicing it, and includes it in the recent conversation so your replies keep context. When you close
-TranslationPortal, a call app still set to CABLE Output hears nothing: set it back to your own microphone.
+- In Settings, Voices lets you listen to the voices and choose one for each language.
+- In Profiles, Select switches profiles, Edit changes one, and each row's More actions button duplicates or deletes
+  it. With Use a separate profile for Incoming turned on, Select reads Use for Outgoing and More actions also offers
+  Use for Incoming.
 
 
 Third-party notices

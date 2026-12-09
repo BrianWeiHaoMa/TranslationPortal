@@ -34,8 +34,10 @@ public sealed class EnginesReadinessPageTests
         Assert.True(neither.IsHidden("select-gemini"));
         Assert.True(neither.IsShown("save-gemini-key"));
         Assert.True(neither.IsShown("download-local-models"));
-        // The saved choice keeps its badge though it cannot serve yet.
-        Assert.Equal("Selected", neither.TextOf("select-local"));
+        // The saved choice keeps its Selected words, not a button, though it cannot serve yet.
+        Assert.True(neither.IsHidden("select-local"));
+        Assert.False(neither.IsHidden("select-local-badge"));
+        Assert.Equal("Selected", neither.TextOf("select-local-badge"));
 
         // A key saved while Local is not ready selects Gemini; Local's card then offers only its download.
         app.PageSays(AppRig.EnterGeminiKey(900, Candidate));

@@ -56,25 +56,47 @@ public sealed partial class PublishedArchiveTests
         var start = Section("Start");
         Assert.Contains("TranslationPortal.exe", start, StringComparison.Ordinal);
         Assert.Contains("navigation rail to open Audio", start, StringComparison.Ordinal);
-        Assert.Contains("the virtual microphone Audio names, \"CABLE Output (VB-Audio Virtual Cable)\" as VB-CABLE installs it,", Section("Point your call app at TranslationPortal"), StringComparison.Ordinal);
+        Assert.Contains("the virtual microphone Audio names, \"CABLE Output (VB-Audio Virtual Cable)\" as VB-CABLE installs it,", Section("To make your first call"), StringComparison.Ordinal);
+        Assert.Contains("Pin to Start", start, StringComparison.Ordinal);
+        Assert.Contains("Pin to taskbar", start, StringComparison.Ordinal);
         Assert.Contains(ThirdPartyNoticesIndex.FileName, Section("Third-party notices"), StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Setup_uses_the_shipped_navigation_and_distinguishes_the_two_spoken_test_controls()
+    public void The_first_call_takes_the_apps_setup_steps_in_order_apart_from_what_is_optional_naming_each_control_one_way()
     {
-        var setup = Regex.Replace(Section("Set up"), @"\s+", " ");
-        Assert.DoesNotContain("Audio Devices", UserText, StringComparison.OrdinalIgnoreCase);
+        var firstCall = Regex.Replace(Section("To make your first call"), @"\s+", " ");
+        var optional = Regex.Replace(Section("Optional"), @"\s+", " ");
+        Assert.True(UserText.IndexOf("\nTo make your first call\n", StringComparison.Ordinal) < UserText.IndexOf("\nOptional\n", StringComparison.Ordinal));
+
+        // The order of Session's setup list, then the test and the first translation.
+        var steps = new[] { "1. Engine.", "2. Microphone & headphones.", "3. Profile.", "4. Virtual microphone and your call app.", "5. Test in headphones.", "6. Start translating." }
+            .Select(step => firstCall.IndexOf(step, StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, steps);
+        Assert.Equal(steps.Order(), steps);
+
+        Assert.Contains("In Audio, under Your call app, choose your running call app", firstCall, StringComparison.Ordinal);
+        Assert.Contains("Your first profile is selected automatically", firstCall, StringComparison.Ordinal);
+        Assert.Contains("Saving the key selects Gemini if the selected Local engine is unready", firstCall, StringComparison.Ordinal);
+        Assert.Contains("works without VB-CABLE", firstCall, StringComparison.Ordinal);
+        // Both test controls, each by its one name and place.
+        Assert.Contains("choose Test in headphones on Session's empty transcript", firstCall, StringComparison.Ordinal);
+        Assert.Contains("Test in headphones switch at the top of the transcript", firstCall, StringComparison.Ordinal);
+        Assert.Contains("four rows, Engine, Microphone & headphones, Profile and Virtual microphone", firstCall, StringComparison.Ordinal);
         foreach (var tab in new[] { "Outgoing", "Incoming", "Hotkeys & sounds", "Voices" })
         {
-            Assert.Contains($"In Settings, use {tab}", setup, StringComparison.Ordinal);
+            Assert.Contains($"In Settings, {tab}", optional, StringComparison.Ordinal);
         }
 
-        Assert.Contains("first profile you create is selected automatically", setup, StringComparison.Ordinal);
-        Assert.Contains("Saving the key selects Gemini if the selected Local engine is unready", setup, StringComparison.Ordinal);
-        Assert.Contains("Test without a call on Session when the transcript is empty", setup, StringComparison.Ordinal);
-        Assert.Contains("Test in headphones above an existing transcript", setup, StringComparison.Ordinal);
-        Assert.Contains("without VB-CABLE", setup, StringComparison.Ordinal);
+        foreach (var name in new[] { "Translate on/off", "Conversation memory", "Your mic in the call", "Hear the translation" })
+        {
+            Assert.Contains(name, UserText, StringComparison.Ordinal);
+        }
+
+        foreach (var old in new[] { "Test without a call", "Audio Devices", "use Incoming to choose your running call app" })
+        {
+            Assert.DoesNotContain(old, UserText, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

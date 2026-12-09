@@ -108,12 +108,12 @@ public sealed partial class SettingsStore
         return new Subscription(this, handler);
     }
 
-    public SettingsResult CreateProfile(string name, Language userLanguage, Language callLanguage, string context)
+    public SettingsResult CreateProfile(string name, Language userLanguage, Language callLanguage, string context, string? afterId = null)
     {
         var id = Guid.NewGuid().ToString("N");
         var result = Change(document => document with
         {
-            Profiles = document.Profiles.Add(new Profile(id, name.Trim(), userLanguage, callLanguage, context)),
+            Profiles = PlaceNewProfile(document, new Profile(id, name.Trim(), userLanguage, callLanguage, context), afterId),
             SelectedProfileId = document.Profiles.IsEmpty ? id : document.SelectedProfileId,
         });
         return result.IsSaved ? result with { ProfileId = id } : result;

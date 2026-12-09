@@ -66,15 +66,17 @@ public sealed class ExecutableTests
         File.WriteAllText(placement, savedPlacement);
         File.WriteAllBytes(interruptedKey, [1, 2, 3]);
 
-        var run = RunExecutable(localAppData.Path);
+        // Held to its own process from before Main, so WebView2 cannot start: a desktop-less start no longer refuses
+        // the control on every machine.
+        var run = RunExecutable(localAppData.Path, noControl: true);
         var wroteSettings = File.Exists(Path.Combine(appData, "settings.json"));
         var leftInterruptedKey = File.Exists(interruptedKey);
         var placementAfterFailure = File.ReadAllText(placement);
 
-        // WebView2's own processes end on their own once the executable has gone, releasing its data folder.
+        // Nothing the executable opened holds its data folder once it has gone.
         Assert.True(
             SpinWait.SpinUntil(() => TryDelete(localAppData), TimeSpan.FromSeconds(15)),
-            "WebView2's processes still held the data folder 15 seconds after the executable exited.");
+            "The data folder was still held 15 seconds after the executable exited.");
 
         Assert.Equal(Program.CouldNotStart, run.ExitCode);
         Assert.Contains("could not show its window", run.Words, StringComparison.Ordinal);
@@ -111,7 +113,7 @@ public sealed class ExecutableTests
         }
     }
 
-    private static (int ExitCode, string Words) RunExecutable(string localAppData)
+    private static (int ExitCode, string Words) RunExecutable(string localAppData, bool noControl = false)
     {
         var start = new ProcessStartInfo(Executable)
         {
@@ -120,6 +122,12 @@ public sealed class ExecutableTests
             RedirectStandardOutput = true,
         };
         start.Environment["LOCALAPPDATA"] = localAppData;
+        if (noControl)
+        {
+            start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(ExecutableTests).Assembly.Location;
+            start.Environment["TRANSLATIONPORTAL_NO_CONTROL_CHECK"] = "1";
+        }
+
         using var process = Process.Start(start)!;
         var words = process.StandardError.ReadToEndAsync();
         _ = process.StandardOutput.ReadToEndAsync();

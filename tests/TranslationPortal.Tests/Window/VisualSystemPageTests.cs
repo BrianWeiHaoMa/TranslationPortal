@@ -43,6 +43,8 @@ public sealed class VisualSystemPageTests
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
+        // Profiles' one card, the separate-Incoming switch, shows from two profiles.
+        Assert.True(app.Settings.CreateProfile("Second profile", Language.MandarinChinese, Language.English, "").IsSaved);
         app.PageLoaded();
         app.Settle();
         RunAtCssViewport(width, height, [.. app.Sent.Select(Deliver),

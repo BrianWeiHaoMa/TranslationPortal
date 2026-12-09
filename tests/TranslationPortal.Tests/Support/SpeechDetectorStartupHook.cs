@@ -8,6 +8,11 @@ internal static partial class StartupHook
 {
     internal static void Initialize()
     {
+        if (HoldToThisProcess())
+        {
+            return;
+        }
+
         RunEngineHostCheck();
         RunCheck();
         Environment.Exit(0);

@@ -5,6 +5,17 @@ function makeEnginesView(postIntent) {
     local: document.getElementById('select-local'),
     gemini: document.getElementById('select-gemini'),
   };
+  // The chosen engine shows words in its choice's slot, not a button (one way across Engines, Profiles and Voices).
+  const chosenBadges = Object.fromEntries(Object.entries(choices).map(([name, button]) => {
+    const badge = document.createElement('span');
+    badge.className = 'is-selected-badge';
+    badge.id = button.id + '-badge';
+    badge.textContent = 'Selected';
+    badge.tabIndex = -1;
+    badge.hidden = true;
+    button.after(badge);
+    return [name, badge];
+  }));
   const cards = {
     local: document.getElementById('local-engine-card'),
     gemini: document.getElementById('gemini-engine-card'),
@@ -53,6 +64,8 @@ function makeEnginesView(postIntent) {
   let effective = null;
   let saved = null;
   let choosing = null;
+  // The engine whose Select had focus when chosen: its Selected words take the focus once it is in effect.
+  let focusOnChosen = null;
   let changingKey = null;
   let changingKeyName = null;
   let key = null;
@@ -119,6 +132,7 @@ function makeEnginesView(postIntent) {
   }
 
   function chooseEngine(name) {
+    focusOnChosen = document.activeElement === choices[name] ? name : null;
     choosing = postIntent('choose-engine', { engine: name });
     showChoices();
   }
@@ -128,16 +142,25 @@ function makeEnginesView(postIntent) {
       const selected = name === effective;
       const label = name === 'local' ? 'Local engine' : 'Gemini';
       const pending = name === saved && !selected;
-      const action = pending ? 'Preparing…' : selected ? (name === saved ? 'Selected' : 'Keep selected') : 'Select';
+      const isSelectedBadge = selected && name === saved;
+      const action = pending ? 'Preparing…' : selected ? 'Keep selected' : 'Select';
       // An engine that is not ready cannot be newly chosen (G21): its card offers only what readies it. The saved
       // choice and the engine in effect keep their badge or Keep selected.
-      button.hidden = !isReady(name) && !selected && !pending;
+      button.hidden = isSelectedBadge || (!isReady(name) && !selected && !pending);
       button.textContent = action;
       button.setAttribute('aria-label', label + ' · ' + action);
       button.disabled = effective === null || name === saved || choosing !== null;
-      const isSelectedBadge = selected && name === saved;
-      // Only a card that can serve leads with its choice; an unready card's lead is what readies it.
-      button.className = 'btn' + (isSelectedBadge ? ' is-selected-badge' : !button.disabled && isReady(name) ? ' btn-primary' : '');
+      const badge = chosenBadges[name];
+      badge.hidden = !isSelectedBadge;
+      badge.setAttribute('aria-label', label + ' · Selected');
+      // Choosing turns the button into words; focus goes to them rather than dropping to the page, unless the user
+      // has moved it elsewhere meanwhile.
+      if (isSelectedBadge && focusOnChosen === name) {
+        focusOnChosen = null;
+        if (document.activeElement === button || document.activeElement === document.body) {
+          badge.focus();
+        }
+      }
       cards[name].classList.toggle('is-selected', selected);
     }
     menuControl.refresh();
@@ -418,6 +441,9 @@ function makeEnginesView(postIntent) {
       }
       if (choosing === answer.id) {
         choosing = null;
+        if (!answer.accepted) {
+          focusOnChosen = null;
+        }
         showChoices();
         return true;
       }

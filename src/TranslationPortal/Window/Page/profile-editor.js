@@ -4,7 +4,7 @@
 // from Profiles' rows (G16). Their scrim covers only the view's content: the header, the rail and the live transcript,
 // docked beside or below while one is open (page.js), stay uncovered and usable (G18). Each opens from a triggering
 // control and gives focus back to it when it ends, by Save, Cancel or Escape, even when the host's updated view arrives
-// before the save's answer. A duplicate opens from its source profile; nothing saved records the source.
+// before the save's answer. A duplicate opens from its source profile and is saved right after it in the list.
 function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLocked, changed, fallbackFocus }) {
   const editorScrim = document.getElementById('profile-editor-scrim');
   const editor = document.getElementById('profile-editor');
@@ -27,6 +27,7 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   const viewContent = editorScrim.parentElement;
 
   let editing = null;
+  let duplicating = null;
   let deleting = null;
   let catalogueKey = null;
 
@@ -77,6 +78,14 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     cancelEdit.disabled = isPending();
     confirmDeletion.disabled = saving;
     cancelDeletion.disabled = isPending();
+    // Said again on every update: a selection made from the header while the dialog is open changes the warning.
+    if (deleting) {
+      describeDeletion();
+    }
+  }
+
+  function describeDeletion() {
+    deletionName.textContent = 'This removes “' + deleting.name + '”, including its languages and context.' + inUseWarning(deleting);
   }
 
   // Mid-call the context is what the user came to change: its caret goes after the text already there.
@@ -93,10 +102,11 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     }
   }
 
-  function openForm(profile, fields, title, lede, trigger) {
+  function openForm(profile, fields, title, lede, trigger, source = null) {
     if (!deletion.hidden) {
       close(false);
     }
+    duplicating = source;
     name.value = fields.name;
     context.value = fields.context;
     editing = profile ? { profile, shownName: name.value, shownContext: context.value } : null;
@@ -125,7 +135,7 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   }
 
   function openDuplicate(source, trigger) {
-    openForm(null, { ...source, name: source.name + ' (copy)', context: source.context ?? '' }, 'New profile', 'Duplicated from ' + source.name + '.', trigger);
+    openForm(null, { ...source, name: source.name + ' (copy)', context: source.context ?? '' }, 'New profile', 'Duplicated from ' + source.name + '.', trigger, source);
   }
 
   function openDelete(profile, trigger) {
@@ -133,21 +143,46 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
       close(false);
     }
     deleting = profile;
-    deletionName.textContent = 'This removes “' + profile.name + '”, including its languages and context.';
+    // Before the focus moves into the dialog, which then reads this description.
+    describeDeletion();
     deleteDialog.open(cancelDeletion, trigger?.id);
     changed();
     update();
   }
 
+  // What deleting a profile in use leaves each direction it governs (G16).
+  function inUseWarning(profile) {
+    const state = getState();
+    const incomingId = state.incomingId;
+    if (profile.id === state.selectedId && !incomingId) {
+      return ' It is selected for both directions: neither can translate until you select another profile.';
+    }
+    if (profile.id === state.selectedId) {
+      return ' It is selected for Outgoing: Outgoing cannot translate until you select another profile.';
+    }
+    if (profile.id === incomingId) {
+      const outgoing = state.items.find((item) => item.id === state.selectedId);
+      return outgoing
+        ? ' It is selected for Incoming: Incoming goes back to “' + outgoing.name + '”, the Outgoing profile.'
+        : ' It is selected for Incoming: Incoming cannot translate until you select another profile.';
+    }
+    return '';
+  }
+
   function close(restoreFocus) {
     const hadEditor = !editor.hidden;
     const hadDelete = !deletion.hidden;
-    editing = deleting = null;
+    // A deleted profile's row is gone, and its control's id now names the next row's: focus goes to the fallback.
+    const deleted = hadDelete && deleting && !getState()?.items.some((item) => item.id === deleting.id);
+    editing = duplicating = deleting = null;
     if (hadEditor) {
       editorDialog.close(restoreFocus, fallbackFocus(), changed);
     }
     if (hadDelete) {
-      deleteDialog.close(restoreFocus, fallbackFocus(), changed);
+      deleteDialog.close(restoreFocus && !deleted, fallbackFocus(), changed);
+      if (restoreFocus && deleted) {
+        fallbackFocus()?.focus();
+      }
     }
   }
 
@@ -177,6 +212,8 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     };
     if (editing) {
       fields.id = editing.profile.id;
+    } else if (duplicating) {
+      fields.afterId = duplicating.id;
     }
     ask(editing ? 'edit-profile' : 'create-profile', fields);
   });

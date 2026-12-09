@@ -41,6 +41,11 @@
   border-color: transparent;
   border-style: solid;
 }
+/* Select (or Selected) and Edit stay in the row beside one ⋯ button, so the actions keep one line. */
+.profile-list .list-row .end .profile-more { font-size: var(--type-lg); line-height: 1; }
+.profiles-empty-card .actions { margin-top: 6px; }
+.profile-row-menu .menu-item.is-danger,
+.profile-row-menu .menu-item.is-danger .icon { color: var(--red); }
 .profile-editor .dialog-body { gap: 14px; }
 .profile-editor .field + .field {
   margin-top: 0;

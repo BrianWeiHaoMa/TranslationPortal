@@ -16,21 +16,7 @@
   margin-top: 16px;
   flex-wrap: wrap;
 }
-.engine-card .btn.is-selected-badge:disabled {
-  border-color: transparent;
-  border-style: solid;
-  padding-left: 0;
-  color: var(--text);
-}
-.engine-card .btn.is-selected-badge:disabled::before {
-  content: "";
-  display: inline-block;
-  width: 14px;
-  height: 14px;
-  background: var(--teal);
-  -webkit-mask: var(--ic-check) center / contain no-repeat;
-  mask: var(--ic-check) center / contain no-repeat;
-}
+.engine-card .is-selected-badge { height: 32px; }
 /* Four rows that tell the engines apart, label beside words; the words wrap, never the label. */
 .engine-compare {
   display: grid;
