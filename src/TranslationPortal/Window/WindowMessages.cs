@@ -217,9 +217,10 @@ public static class WindowMessages
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
     /// outcome once it has one, a failure's cause and sentence, the delay in milliseconds once voicing starts with where
-    /// it went, and the language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>).
+    /// it went, the language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>), and whether it is <paramref name="replayed"/>
+    /// to a recovered page rather than newly made or revised, so the page announces only what happens now.
     /// </summary>
-    public static string Entry(TranscriptEntry entry)
+    public static string Entry(TranscriptEntry entry, bool replayed = false)
     {
         ArgumentNullException.ThrowIfNull(entry);
         var message = new JsonObject
@@ -233,17 +234,14 @@ public static class WindowMessages
             ["translated"] = entry.TranslatedText,
             ["outcome"] = entry.Outcome is { } outcome ? OutcomeNames.First(name => name.Value == outcome).Name : null,
             ["failure"] = entry.Failure is { } failure
-                ? new JsonObject
-                {
-                    ["cause"] = CauseNames.First(name => name.Value == failure.Cause).Name,
-                    ["sentence"] = failure.Sentence,
-                }
+                ? new JsonObject { ["cause"] = CauseNames.First(name => name.Value == failure.Cause).Name, ["sentence"] = failure.Sentence }
                 : null,
             ["delayMilliseconds"] = entry.Delay is { } delay ? TranscriptStepMessages.Milliseconds(delay) : null,
             ["recognizedLanguage"] = entry.RecognizedLanguage?.Name(),
             ["translatedLanguage"] = entry.TranslatedLanguage?.Name(),
             ["engine"] = entry.Engine?.Name(),
             ["steps"] = TranscriptStepMessages.Steps(entry.Steps),
+            ["replayed"] = replayed,
         };
         return message.ToJsonString();
     }

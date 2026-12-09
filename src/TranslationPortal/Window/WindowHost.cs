@@ -199,7 +199,7 @@ public sealed class WindowHost : IDirectionsListener
         });
     }
 
-    public void EntryChanged(TranscriptEntry entry) => ToPage(WindowMessages.Entry(entry));
+    public void EntryChanged(TranscriptEntry entry, bool replayed) => ToPage(WindowMessages.Entry(entry, replayed));
 
     public void ConversationEmptied(ConversationSelection selection) => ToPage(ConversationMessages.Emptied(selection));
 

@@ -23,6 +23,7 @@
 <link rel="stylesheet" href="hotkeys.css">
 <link rel="stylesheet" href="voices.css">
 <link rel="stylesheet" href="quit-question.css">
+<link rel="stylesheet" href="shell-reach.css">
 </head>
 <body>
 <div class="window">
@@ -41,9 +42,9 @@
     <div class="status-group">
       <span class="status-label">Outgoing <span class="now" id="outgoing-now"></span></span>
       <div class="segmented mode" role="group" aria-label="Outgoing mode">
-        <button type="button" class="seg seg-off" data-mode="off" aria-pressed="false" disabled><i class="icon i-power" aria-hidden="true"></i>Off</button>
-        <button type="button" class="seg seg-pass" data-mode="pass-through" aria-pressed="false" disabled><i class="icon i-pass" aria-hidden="true"></i>Pass-through</button>
-        <button type="button" class="seg seg-translate" data-mode="translating" aria-pressed="false" disabled><i class="icon i-translate" aria-hidden="true"></i>Translating</button>
+        <button type="button" class="seg seg-off" id="outgoing-off" data-mode="off" aria-pressed="false" disabled><i class="icon i-power" aria-hidden="true"></i>Off</button>
+        <button type="button" class="seg seg-pass" id="outgoing-pass-through" data-mode="pass-through" aria-pressed="false" disabled><i class="icon i-pass" aria-hidden="true"></i>Pass-through</button>
+        <button type="button" class="seg seg-translate" id="outgoing-translating" data-mode="translating" aria-pressed="false" disabled><i class="icon i-translate" aria-hidden="true"></i>Translating</button>
       </div>
     </div>
     <div class="status-group">
@@ -491,7 +492,10 @@
     </div>
   </main>
   <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <div class="mode-band" id="mode-band" aria-hidden="true" hidden></div>
 </div>
+<!-- Outside the window's markup, which a quit question makes inert, so an outcome is still read meanwhile. -->
+<div class="transcript-announcer" id="transcript-announcer" aria-live="polite" aria-relevant="additions"></div>
 <script src="shell-overlays.js"></script>
 <script src="info-popovers.js"></script>
 <script src="toasts.js"></script>
@@ -538,6 +542,7 @@
 <script src="headphone-test-switch.js"></script>
 <script src="navigation-rail.js"></script>
 <script src="quit-question.js"></script>
+<script src="shell-reach.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

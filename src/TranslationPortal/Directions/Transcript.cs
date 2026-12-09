@@ -64,7 +64,7 @@ internal sealed class Transcript(IDirectionsListener listener)
         var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest,
             RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine);
         entries.Add(entry);
-        listener.EntryChanged(entry);
+        listener.EntryChanged(entry, replayed: false);
         return entry;
     }
 
@@ -74,7 +74,7 @@ internal sealed class Transcript(IDirectionsListener listener)
         var latest = entries[number - 1];
         var revised = change(latest) with { Number = number, Revision = latest.Revision + 1 };
         entries[number - 1] = revised;
-        listener.EntryChanged(revised);
+        listener.EntryChanged(revised, replayed: false);
         return revised;
     }
 
@@ -83,7 +83,7 @@ internal sealed class Transcript(IDirectionsListener listener)
     {
         foreach (var entry in entries)
         {
-            listener.EntryChanged(entry);
+            listener.EntryChanged(entry, replayed: true);
         }
     }
 

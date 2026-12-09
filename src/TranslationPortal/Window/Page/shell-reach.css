@@ -1,0 +1,67 @@
+/* Reach and glanceability across the shell: the header's direction switches as large targets that stay whole on
+   monitor-clamped clients, the transcript's hidden outcome line, and the outgoing mode's band along the top edge. */
+
+/* From the smallest admitted window up, every direction segment is at least 44 x 32 px and the header keeps its
+   height: the segmented frame keeps 1 px inside its border, and the switches stay clear of the confirmation toasts'
+   band over the header's lower edge (toasts.css) and of the mode band over its top edge. */
+@media (width >= 800px) {
+  .status { padding-block: 5px; }
+  .status .segmented { padding: 1px; }
+  .status .seg { height: 32px; min-width: 44px; justify-content: center; }
+}
+@media (800px <= width <= 960px) {
+  .status { padding-block: 5px 6px; row-gap: 2px; }
+}
+/* From 1080 px up the Incoming column holds the larger switch with Listening paused whole beside it. Up to 1124 px the
+   wide rail leaves too little room for that and a 208 px Profile chip, so the Engine chip's icon gives way there. */
+@media (width >= 1080px) {
+  .status { grid-template-columns: var(--outgoing-width) minmax(200px, 1fr) var(--engine-width) minmax(0, 400px); }
+}
+@media (1080px <= width < 1124px) {
+  .status { --engine-width: 171px; grid-template-columns: var(--outgoing-width) minmax(196px, 1fr) var(--engine-width) minmax(0, 400px); }
+  .status .incoming-controls { gap: 3px; }
+  .status #engine-icon { display: none; }
+}
+
+/* On a monitor-clamped client Listening and Listening paused wrap under Incoming's switch, their words too, rather than
+   leave the window; below 440 px the Outgoing column is as wide as its switch, so Incoming never runs under
+   Translating. Below 300 px the switches stack, and the Engine and Profile chips, whose views the rail still opens,
+   give their row back so the header is no taller than before and a live strip keeps its room under a dialog (G18). */
+@media (width < 600px) {
+  .status .incoming-controls { flex-wrap: wrap; row-gap: 4px; }
+  .status #listening-blocked-summary { max-width: 100%; height: auto; white-space: normal; text-align: start; line-height: 1.15; }
+}
+@media (width < 440px) {
+  .status { grid-template-columns: max-content minmax(0, 1fr); }
+}
+@media (width < 300px) {
+  .status > .status-group:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .status > .has-menu { display: none; }
+}
+
+/* Read by screen readers only: finished outcomes are announced here, never through the transcript's own rows. Pinned to
+   the corner, since below the full-height window it would make the page scroll. */
+.transcript-announcer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The outgoing mode at the edge of vision: drawn over the top edge, taking no space and no pointer, under menus,
+   popovers and the quit question's scrim, and under Listening's badge, which a thickened band would otherwise cover. */
+.mode-band {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 23;
+  height: 5px;
+  pointer-events: none;
+}
+.mode-band[data-mode="translating"] { background: var(--teal-fill); }
+.mode-band[data-mode="translating"].is-capturing { height: 9px; }
+.mode-band[data-mode="pass-through"] { background: var(--amber-fill); }
+.status :is(.listening, #listening-blocked-summary) { position: relative; z-index: 24; }

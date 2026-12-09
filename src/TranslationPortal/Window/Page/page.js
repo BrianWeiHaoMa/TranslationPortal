@@ -469,6 +469,7 @@
       quitQuestion.ask(message);
     }
     window.tpSessionCards.fit();
+    window.tpShellReach.received(message);
   });
 
   for (const button of modeButtons) {

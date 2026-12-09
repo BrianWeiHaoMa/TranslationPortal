@@ -58,6 +58,20 @@ function transcriptDelayWords(entry) {
   return transcriptDelaySeconds(entry) + ' delay';
 }
 
+// One finished outcome as a screen reader says it: direction, a test's mark and the outcome, then what was voiced, cut
+// short or heard, in its own language, or a failure's cause sentence (G17, G18, G19, G29).
+function transcriptOutcomeAnnouncement(entry) {
+  const opening = transcriptDirectionWords(entry) + (entry.isTest ? ' test ' : ' ') + transcriptOutcomeWords[entry.outcome].toLowerCase();
+  if (entry.outcome === 'failed') {
+    return { opening, text: entry.failure?.sentence ?? null, language: null };
+  }
+  if (entry.outcome === 'not-voiced') {
+    return { opening, text: null, language: null };
+  }
+  const part = entry.outcome === 'heard' ? 'recognized' : transcriptVoicedPart(entry);
+  return { opening, text: entry[part], language: entry[part + 'Language'] || null };
+}
+
 function transcriptEntryText(entry) {
   const lines = [transcriptDirectionWords(entry) + (entry.isTest ? ' · ' + transcriptTestWords : '')];
   if (entry.recognized !== null) {

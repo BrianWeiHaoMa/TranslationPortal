@@ -119,8 +119,11 @@ public interface IDirectionsListener
     /// <summary>The view state changed; this is all of it.</summary>
     void ViewChanged(DirectionsView view);
 
-    /// <summary>A transcript entry was made or revised; this is all of it, its latest revision.</summary>
-    void EntryChanged(TranscriptEntry entry);
+    /// <summary>
+    /// A transcript entry was made or revised, or, <paramref name="replayed"/>, sent again unchanged for a window that
+    /// lost what it showed; this is all of it, its latest revision.
+    /// </summary>
+    void EntryChanged(TranscriptEntry entry, bool replayed);
 
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);

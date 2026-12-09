@@ -142,12 +142,12 @@ public sealed class TranscriptScrollHoldPageTests
         Assert.True(page.TranslationStartVisibleWhenPosted[page.AcknowledgmentIndex(19, 2)], "An oversized text's start was hidden when acknowledged.");
     }
 
-    // Heights near the strip's: in the dock (a strip of about 150 px under a 22 px status line), 9 lines fit the strip but
-    // not below its status line, and 8 fit below it though not below the strip's 30 px scroll padding; on Session the
-    // status sits beside the texts, so 27 lines that fit the strip of about 650 px fit whole.
+    // Heights near the strip's: in the dock (a strip of about 150 px under a 22 px status line, its voiced lines 14 px),
+    // 8 lines fit the strip but not below its status line, and 7 fit below it though not below the strip's 30 px scroll
+    // padding; on Session the status sits beside the texts, so 27 lines that fit the strip of about 650 px fit whole.
     [Theory]
-    [InlineData(true, 800, 580, 9, "underStatus")]
-    [InlineData(true, 800, 580, 8, "belowStatus")]
+    [InlineData(true, 800, 580, 8, "underStatus")]
+    [InlineData(true, 800, 580, 7, "belowStatus")]
     [InlineData(false, 1280, 800, 27, "belowStatus")]
     public void A_voiced_text_near_the_strips_height_starts_below_its_status_line_and_shows_whole_when_it_fits_there(bool dock, int width, int height,
         int lineCount, string band)

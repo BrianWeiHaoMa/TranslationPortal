@@ -394,7 +394,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public List<MicrophoneMeterLevel> MicrophoneLevels { get; } = [];
 
-    public void EntryChanged(TranscriptEntry entry)
+    public void EntryChanged(TranscriptEntry entry, bool replayed)
     {
         lock (entries)
         {
