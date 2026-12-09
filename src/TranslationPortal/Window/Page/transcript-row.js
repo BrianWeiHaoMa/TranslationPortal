@@ -4,8 +4,9 @@
 // direction, its texts each marked with the language they are in, its outcome or stage with its delay, and its Copy
 // icon (G18). Narrow, the outcome, delay and Copy share one line; wide, transcript.css puts the outcome and delay under
 // the direction and Copy in a column of its own. Its words come from transcript-text.js, its Copy from
-// transcript-copy.js (rowCopy keeps one button per entry across revisions); page.js puts the row in the document.
-function buildTranscriptRow(entry, rowCopy, copy, makeEl) {
+// transcript-copy.js and its delay from transcript-delay.js (each keeps one button per entry across revisions, taken
+// from the entry's previous row); page.js puts the row in the document.
+function buildTranscriptRow(entry, controls, previous, makeEl) {
   function makeIcon(name) {
     const el = makeEl('i', 'icon ' + name);
     el.setAttribute('aria-hidden', 'true');
@@ -78,17 +79,9 @@ function buildTranscriptRow(entry, rowCopy, copy, makeEl) {
   outcome.append(outcomeText);
   status.append(outcome);
   if (entry.delayMilliseconds !== null) {
-    const delay = makeEl('span', 'delay');
-    const delayText = makeEl('span', 'delay-words', transcriptDelayWords(entry));
-    delayText.id = id + '-delay';
-    // The wide row's first column holds "Cut short" beside "123.4 s" but not beside "123.4 s delay": there the short
-    // form is shown and the words are read, so no outcome widens the column or moves the texts.
-    const delayShort = makeEl('span', 'delay-short', transcriptDelaySeconds(entry));
-    delayShort.setAttribute('aria-hidden', 'true');
-    delay.append(makeIcon('i-clock'), delayText, delayShort);
-    status.append(delay);
+    status.append(controls.rowDelay(entry, previous?.querySelector('.delay')));
   }
-  meta.append(status, rowCopy(entry, copy));
+  meta.append(status, controls.rowCopy(entry, previous?.querySelector('.entry-copy')));
   row.append(meta);
   return row;
 }

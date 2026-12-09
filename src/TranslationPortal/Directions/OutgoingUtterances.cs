@@ -171,8 +171,8 @@ internal sealed class OutgoingUtterances(
         }
 
         current.Started = true;
-        var ended = current.Utterance.Ended!.Value;
-        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - ended });
+        var delay = at - current.Utterance.Ended!.Value;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = delay, Steps = current.Utterance.Timings.For(delay) });
     }
 
     /// <summary>
@@ -247,7 +247,7 @@ internal sealed class OutgoingUtterances(
         }
 
         var samples = utterance.TakeSamples();
-        Run(utterance, engine => engine.Recognize(samples, utterance.Stamp.Profile.UserLanguage, utterance.Abandon.Token), Recognized);
+        Run(utterance, UtteranceStep.Recognize, engine => engine.Recognize(samples, utterance.Stamp.Profile.UserLanguage, utterance.Abandon.Token), Recognized);
     }
 
     private void Recognized(OutgoingUtterance utterance, string text)
@@ -272,6 +272,7 @@ internal sealed class OutgoingUtterances(
         var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
         Run(
             utterance,
+            UtteranceStep.Translate,
             engine => engine.Translate(text, profile.UserLanguage, profile.CallLanguage, profile.Context, turns, utterance.Abandon.Token),
             Translated);
     }
@@ -291,6 +292,7 @@ internal sealed class OutgoingUtterances(
     private void Synthesize(OutgoingUtterance utterance, string text) =>
         Run(
             utterance,
+            UtteranceStep.Synthesize,
             engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
             Synthesized);
 
@@ -357,8 +359,9 @@ internal sealed class OutgoingUtterances(
     }
 
     /// <summary>Asks the stamped engine for one step and hands its end back to Directions' thread.</summary>
-    private void Run<T>(OutgoingUtterance utterance, Func<IEngine, Task<StepResult<T>>> step, Action<OutgoingUtterance, T> then)
+    private void Run<T>(OutgoingUtterance utterance, UtteranceStep kind, Func<IEngine, Task<StepResult<T>>> step, Action<OutgoingUtterance, T> then)
     {
+        utterance.Timings.Begin(kind, clock.Now);
         Task<StepResult<T>> asked;
         try
         {
@@ -386,6 +389,7 @@ internal sealed class OutgoingUtterances(
 
         // A step that throws instead of ending in a failure is the engine's error (Composition Engines: one of four causes).
         var result = ended.IsCompletedSuccessfully ? ended.Result : null;
+        utterance.Timings.End(clock.Now, result?.ServedOn);
         if (result is null)
         {
             Fail(utterance, StepFailure.EngineStopped);

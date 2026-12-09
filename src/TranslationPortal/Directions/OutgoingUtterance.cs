@@ -91,6 +91,8 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public SynthesizedClip? Clip { get; set; }
 
+    public UtteranceTimings Timings { get; } = new();
+
     /// <summary>The revision of its entry that first carried the translated text, once published (the G18 entry).</summary>
     public int? TextRevision { get; set; }
 

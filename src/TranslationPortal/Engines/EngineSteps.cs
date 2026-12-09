@@ -28,6 +28,9 @@ public sealed record StepResult<T>
 
     public StepFailure? Failure { get; }
 
+    /// <summary>Where the local engine's models served the step; null for a step no graphics card could serve, and for a cloud engine.</summary>
+    public LocalModelsHardware? ServedOn { get; init; }
+
     public static StepResult<T> Done(T value) =>
         new(value ?? throw new ArgumentNullException(nameof(value)), null);
 

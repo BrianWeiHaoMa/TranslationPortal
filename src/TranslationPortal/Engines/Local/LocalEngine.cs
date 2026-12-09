@@ -76,20 +76,28 @@ public sealed class LocalEngine : IEngine
 
     // Off the caller's thread: the samples are encoded and written to the host there.
     public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
-        IsReady ? Task.Run(() => host.Recognize(samples, language, abandon)) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
+        IsReady ? Task.Run(() => Placed(host.Recognize(samples, language, abandon))) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
     // Off the caller's thread, as recognition is: the request is written to the host there.
     public Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
         IsReady
-            ? Task.Run(() => host.Translate(text, from, to, context, conversation, abandon))
+            ? Task.Run(() => Placed(host.Translate(text, from, to, context, conversation, abandon)))
             : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
-    // Off the caller's thread, as the other steps are.
+    // Off the caller's thread, as the other steps are. The voice model runs on the processor in every build, so
+    // synthesis says no placement.
     public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
         IsReady
             ? Task.Run(() => host.Synthesize(text, language, voice, abandon))
             : Task.FromResult(StepResult<SynthesizedClip>.Failed(NotDownloaded));
+
+    // Recognition and translation run where the load that served them placed the models, read as the step ends.
+    private async Task<StepResult<string>> Placed(Task<StepResult<string>> step)
+    {
+        var result = await step.ConfigureAwait(false);
+        return result.Failure is null ? result with { ServedOn = host.Builds.RunningOn } : result;
+    }
 
     /// <summary>
     /// The one removal of the models (State Models): ends every engine host first, because Windows refuses to delete a

@@ -67,6 +67,7 @@
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
+  const rowControls = { rowCopy: transcriptCopy.rowCopy, rowDelay: makeTranscriptDelay(element).rowDelay };
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -395,15 +396,14 @@
     }
     if (!current || current.revision < entry.revision) {
       const previousScroll = transcript.scrollTop;
-      const entryCopy = current?.row.querySelector('.entry-copy');
-      const refocus = entryCopy === document.activeElement;
-      const row = buildTranscriptRow(entry, transcriptCopy.rowCopy, entryCopy, element);
+      // A keyboard user on this entry's Copy or delay keeps it through the revision: the new row takes both buttons.
+      const focused = current?.row.contains(document.activeElement) ? document.activeElement : null;
+      const row = buildTranscriptRow(entry, rowControls, current?.row, element);
       if (current) {
-        // A keyboard user on this entry's Copy keeps it through the revision.
         current.row.replaceWith(row);
-        if (refocus) {
+        if (focused && row.contains(focused)) {
           // Without scrolling: the list's position is transcript-scroll.js's to decide.
-          entryCopy.focus({ preventScroll: true });
+          focused.focus({ preventScroll: true });
         }
       } else {
         const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);

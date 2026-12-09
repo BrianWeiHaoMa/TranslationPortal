@@ -12,10 +12,12 @@ public sealed class ScriptedSteps(ScriptedEngine local, ScriptedEngine gemini, A
     public static SynthesizedClip ShortClip { get; } = new(Signals.Constant(0.25f, TimeSpan.FromMilliseconds(200), 24_000), 24_000);
 
     /// <summary>Ends the one open <c>recognize</c> step with <paramref name="text"/>; returns what it was given.</summary>
-    public RecognizeGiven EndRecognize(string text) => (RecognizeGiven)End<RecognizeGiven, string>(text);
+    public RecognizeGiven EndRecognize(string text, LocalModelsHardware? servedOn = null) =>
+        (RecognizeGiven)End<RecognizeGiven, string>(text, servedOn);
 
     /// <summary>Ends the one open <c>translate</c> step with <paramref name="text"/>; returns what it was given.</summary>
-    public TranslateGiven EndTranslate(string text) => (TranslateGiven)End<TranslateGiven, string>(text);
+    public TranslateGiven EndTranslate(string text, LocalModelsHardware? servedOn = null) =>
+        (TranslateGiven)End<TranslateGiven, string>(text, servedOn);
 
     /// <summary>Ends the one open <c>synthesize</c> step with <paramref name="clip"/>, by default <see cref="ShortClip"/>; returns what it was given.</summary>
     public SynthesizeGiven EndSynthesize(SynthesizedClip? clip = null) =>
@@ -40,10 +42,10 @@ public sealed class ScriptedSteps(ScriptedEngine local, ScriptedEngine gemini, A
     public List<TGiven> Given<TGiven>() =>
         local.Steps.Concat(gemini.Steps).Select(step => step.Given).OfType<TGiven>().ToList();
 
-    private object End<TGiven, T>(T value)
+    private object End<TGiven, T>(T value, LocalModelsHardware? servedOn = null)
     {
         var step = (ScriptedStep<T>)OpenStep<TGiven>();
-        step.Succeed(value);
+        step.Succeed(value, servedOn);
         settle();
         return step.Given;
     }

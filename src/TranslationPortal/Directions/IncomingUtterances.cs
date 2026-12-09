@@ -41,6 +41,8 @@ internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStam
 
     public SynthesizedClip? Clip { get; set; }
 
+    public UtteranceTimings Timings { get; } = new();
+
     public int? TextRevision { get; set; }
 
     public bool Acknowledged { get; set; }
@@ -168,8 +170,8 @@ internal sealed class IncomingUtterances(
         }
 
         current.Started = true;
-        var ended = current.Utterance.Ended!.Value;
-        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = at - ended });
+        var delay = at - current.Utterance.Ended!.Value;
+        transcript.Revise(current.Utterance.Number, entry => entry with { Delay = delay, Steps = current.Utterance.Timings.For(delay) });
     }
 
     public void ClipEnded(long clipId, ClipEnd end)
@@ -229,7 +231,7 @@ internal sealed class IncomingUtterances(
         }
 
         var samples = utterance.TakeSamples();
-        Run(utterance, engine => engine.Recognize(samples, utterance.Stamp.Profile.CallLanguage, utterance.Abandon.Token), Recognized);
+        Run(utterance, UtteranceStep.Recognize, engine => engine.Recognize(samples, utterance.Stamp.Profile.CallLanguage, utterance.Abandon.Token), Recognized);
     }
 
     private void Recognized(IncomingUtterance utterance, string text)
@@ -256,6 +258,7 @@ internal sealed class IncomingUtterances(
         var profile = utterance.Stamp.Profile;
         Run(
             utterance,
+            UtteranceStep.Translate,
             engine => engine.Translate(text, profile.CallLanguage, profile.UserLanguage, profile.Context, turns, utterance.Abandon.Token),
             Translated);
     }
@@ -272,6 +275,7 @@ internal sealed class IncomingUtterances(
 
         Run(
             utterance,
+            UtteranceStep.Synthesize,
             engine => engine.Synthesize(text, utterance.Stamp.Profile.UserLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
             Synthesized);
     }
@@ -320,8 +324,9 @@ internal sealed class IncomingUtterances(
         voice.PlayOnHeadphones(playback);
     }
 
-    private void Run<T>(IncomingUtterance utterance, Func<IEngine, Task<StepResult<T>>> step, Action<IncomingUtterance, T> then)
+    private void Run<T>(IncomingUtterance utterance, UtteranceStep kind, Func<IEngine, Task<StepResult<T>>> step, Action<IncomingUtterance, T> then)
     {
+        utterance.Timings.Begin(kind, clock.Now);
         Task<StepResult<T>> asked;
         try
         {
@@ -347,6 +352,7 @@ internal sealed class IncomingUtterances(
         }
 
         var result = ended.IsCompletedSuccessfully ? ended.Result : null;
+        utterance.Timings.End(clock.Now, result?.ServedOn);
         if (result is null)
         {
             Fail(utterance, StepFailure.EngineStopped);

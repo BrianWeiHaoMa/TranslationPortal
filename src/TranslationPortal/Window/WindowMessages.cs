@@ -216,8 +216,8 @@ public static class WindowMessages
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
-    /// outcome once it has one, a failure's cause and sentence, the delay in milliseconds once voicing starts, and the
-    /// language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>).
+    /// outcome once it has one, a failure's cause and sentence, the delay in milliseconds once voicing starts with where
+    /// it went, and the language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>).
     /// </summary>
     public static string Entry(TranscriptEntry entry)
     {
@@ -239,10 +239,11 @@ public static class WindowMessages
                     ["sentence"] = failure.Sentence,
                 }
                 : null,
-            ["delayMilliseconds"] = entry.Delay is { } delay ? (long)Math.Round(delay.TotalMilliseconds) : null,
+            ["delayMilliseconds"] = entry.Delay is { } delay ? TranscriptStepMessages.Milliseconds(delay) : null,
             ["recognizedLanguage"] = entry.RecognizedLanguage?.Name(),
             ["translatedLanguage"] = entry.TranslatedLanguage?.Name(),
             ["engine"] = entry.Engine?.Name(),
+            ["steps"] = TranscriptStepMessages.Steps(entry.Steps),
         };
         return message.ToJsonString();
     }
@@ -319,13 +320,7 @@ public static class WindowMessages
             ["arrivedBytes"] = state.ArrivedBytes,
             ["keptBytes"] = keptBytes,
             ["removing"] = removing,
-            ["runningOn"] = runningOn switch
-            {
-                LocalModelsHardware.GraphicsCard => "graphics-card",
-                LocalModelsHardware.ProcessorAfterCardFailed => "processor-card-failed",
-                LocalModelsHardware.ProcessorWithoutCard => "processor-no-card",
-                _ => null,
-            },
+            ["runningOn"] = TranscriptStepMessages.HardwareName(runningOn),
             ["failure"] = state.Failure is null ? null : new JsonObject
             {
                 ["text"] = state.Failure,

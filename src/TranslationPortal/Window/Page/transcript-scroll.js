@@ -127,6 +127,12 @@ function makeTranscriptScroll(transcript, shown) {
     for (const part of copy.querySelectorAll(':scope > :not(.entry-meta), .entry-status')) {
       part.setAttribute('aria-hidden', 'true');
     }
+    // The copied delay button is the list's control, not the strip's: it takes no focus or click here.
+    for (const delay of copy.querySelectorAll('button.delay')) {
+      delay.inert = true;
+      delay.removeAttribute('aria-controls');
+      delay.removeAttribute('aria-describedby');
+    }
     pinnedRow.replaceChildren(copy);
     if (jumpFocused) jump.focus({ preventScroll: true });
     jump.textContent = '↓ ' + unseen.size + ' new';

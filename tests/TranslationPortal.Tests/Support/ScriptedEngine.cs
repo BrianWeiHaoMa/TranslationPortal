@@ -193,7 +193,9 @@ public sealed class ScriptedStep<T> : ScriptedStep
 
     public override bool IsOpen => !completion.Task.IsCompleted;
 
-    public void Succeed(T value) => completion.SetResult(StepResult<T>.Done(value));
+    /// <summary>Ends the step with <paramref name="value"/>, served on <paramref name="servedOn"/> as the local engine says.</summary>
+    public void Succeed(T value, LocalModelsHardware? servedOn = null) =>
+        completion.SetResult(StepResult<T>.Done(value) with { ServedOn = servedOn });
 
     public override void Fail(FailureCause cause, string sentence) =>
         completion.SetResult(StepResult<T>.Failed(new StepFailure(cause, sentence)));

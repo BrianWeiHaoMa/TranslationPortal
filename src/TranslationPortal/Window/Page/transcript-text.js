@@ -46,8 +46,12 @@ function transcriptCauseName(failure) {
   return failure.cause.charAt(0).toUpperCase() + failure.cause.slice(1);
 }
 
+function transcriptSeconds(milliseconds) {
+  return (milliseconds / 1000).toFixed(1) + ' s';
+}
+
 function transcriptDelaySeconds(entry) {
-  return (entry.delayMilliseconds / 1000).toFixed(1) + ' s';
+  return transcriptSeconds(entry.delayMilliseconds);
 }
 
 function transcriptDelayWords(entry) {
