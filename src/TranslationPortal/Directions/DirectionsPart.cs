@@ -93,7 +93,7 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>A hotkey pressed or released at <paramref name="at"/>, from any thread.</summary>
-    public void HandKey(HotkeyAction hotkey, KeyMotion motion, Instant at) => thread.Post(() => OnKey(hotkey, motion, at));
+    public void HandKey(HotkeyAction hotkey, KeyMotion motion, Instant at) => thread.Post(() => OnKeyUnlessQuitting(hotkey, motion, at));
 
     /// <summary>An intent from the page, from any thread; answered once Directions has handled it.</summary>
     public Task<IntentAnswer> HandIntent(Intent intent)
@@ -101,7 +101,7 @@ public sealed partial class DirectionsPart : IDisposable
         ArgumentNullException.ThrowIfNull(intent);
         // Let WindowHost.WhenAnswered's ExecuteSynchronously continuation post directly to the window thread instead of queueing on the ThreadPool.
         var answer = new TaskCompletionSource<IntentAnswer>();
-        if (!thread.Post(() => answer.SetResult(OnIntent(intent))))
+        if (!thread.Post(() => answer.SetResult(shuttingDown ? IntentAnswer.No(Quitting) : OnIntent(intent))))
         {
             answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));
         }

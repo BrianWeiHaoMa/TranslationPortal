@@ -63,5 +63,8 @@ public sealed partial class WindowHost
         attached?.HandWindowVisible(visible);
     }
 
+    /// <summary>On the window's thread: the tray menu's Quit, taking any open quit question off the loaded page.</summary>
+    internal void QuitFromTray() => Quit.QuitFromTray(SendIfLoaded);
+
     private void ShowInTray(DirectionsView view) => TrayViewShown?.Invoke(view);
 }

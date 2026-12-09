@@ -86,6 +86,17 @@ public sealed class QuitQuestionPageTests
     }
 
     [Fact]
+    public void A_quit_from_the_tray_takes_the_open_question_off_the_page()
+    {
+        var (state, question, dismissal) = AskedThenQuitFromTray();
+
+        var run = RunAtCssViewport(800, 580, [.. state.Select(Deliver), Deliver(question), Deliver(dismissal)]);
+
+        Assert.False(run.IsShown("quit-question"));
+        Assert.Empty(Answers(run));
+    }
+
+    [Fact]
     public void The_question_names_both_directions_when_both_are_on()
     {
         var (state, question) = AskedWhileTranslating(incomingOn: true);
@@ -121,6 +132,24 @@ public sealed class QuitQuestionPageTests
         app.WindowThread.Run(() => Assert.True(app.Host.HoldClose(CloseReason.UserClosing)));
         app.Settle();
         return ([.. app.Sent.Take(before)], Assert.Single(app.Sent.Skip(before)));
+    }
+
+    /// <summary>As <see cref="AskedWhileTranslating"/>, then the message the tray's Quit sends the page while it asks.</summary>
+    private static (List<string> State, string Question, string Dismissal) AskedThenQuitFromTray()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating")["accepted"]!);
+        var before = app.Sent.Count;
+        app.WindowThread.Run(() => Assert.True(app.Host.HoldClose(CloseReason.UserClosing)));
+        app.Settle();
+        var question = Assert.Single(app.Sent.Skip(before));
+        app.WindowThread.Run(app.Host.QuitFromTray);
+        app.Settle();
+        var dismissal = app.Sent.Skip(before + 1)
+            .Single(text => (string?)JsonNode.Parse(text)!["type"] == QuitIntents.QuestionType);
+        return ([.. app.Sent.Take(before)], question, dismissal);
     }
 
     private static List<(string Request, string Answer)> Answers(PageRun run) => run.Posted

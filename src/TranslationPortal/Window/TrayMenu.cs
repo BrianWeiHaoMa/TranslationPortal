@@ -100,7 +100,7 @@ internal sealed class TrayMenu : IDisposable
                 host.AskFromTray(item.Intent, answer => requests.Answered(request, answer, host.LatestView));
                 break;
             case TrayMenuAct.Quit:
-                host.Quit.QuitFromTray();
+                host.QuitFromTray();
                 break;
         }
     }

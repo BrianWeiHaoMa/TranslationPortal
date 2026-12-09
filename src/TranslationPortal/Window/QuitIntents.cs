@@ -7,8 +7,9 @@ namespace TranslationPortal.Window;
 /// <summary>
 /// What closing the window means while a direction is on: the native title names the modes in effect, and a close by the
 /// user while Outgoing is not Off or Incoming is on asks the page once before quitting. <c>Minimize instead</c> and a
-/// cancel leave both directions as they are; <c>Quit</c> switches them Off through Directions (R1), lets the headphones
-/// play the Off sounds to their end (G30), within <see cref="SoundsLimit"/> on the one clock, and only then closes.
+/// cancel leave both directions as they are; <c>Quit</c>, the page's or the tray's, hands Directions its one quit (R1),
+/// which switches off each direction that was on with its sound, lets the headphones play those sounds to their end
+/// (G30), within <see cref="SoundsLimit"/> on the one clock, and only then closes.
 /// Windows ending the session, Task Manager, and a close while no page can answer are never held. Runs on the window's
 /// thread, except where a member says otherwise.
 /// </summary>
@@ -16,6 +17,9 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
 {
     public const string QuestionType = "quit-question";
     public const string AnswerName = "quit-answer";
+
+    /// <summary>Set on a <see cref="QuestionType"/> message that takes the open question off the page.</summary>
+    public const string DismissedField = "dismissed";
     public const string ProductTitle = "TranslationPortal";
 
     /// <summary>The longest a confirmed quit waits for its Off sounds: a stream that stopped playing never holds it up.</summary>
@@ -164,24 +168,29 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
     }
 
     /// <summary>
-    /// The tray menu's Quit, a choice already made: no question; any question open is no longer answered, and the directions
-    /// go Off with their sounds and then the window closes, as after a confirmed quit.
+    /// The tray menu's Quit, a choice already made: no question; any question open is taken off the page through
+    /// <paramref name="toPage"/> and no longer answered, and the quit goes on as after a confirmed one.
     /// </summary>
-    public void QuitFromTray()
+    public void QuitFromTray(Action<string> toPage)
     {
         if (quitting || closeAllowed)
         {
             return;
         }
 
-        asked = null;
-        quitting = true;
-        if (view is null || (view.Mode == OutgoingMode.Off && !view.Incoming.On))
+        if (asked is { } open)
         {
-            CloseNow();
-            return;
+            asked = null;
+            toPage(new JsonObject
+            {
+                ["type"] = QuestionType,
+                ["request"] = open.Request,
+                [DismissedField] = true,
+            }.ToJsonString());
         }
 
+        quitting = true;
+        // Through Directions even with both directions shown off: a test, listening, or a preparation may still run.
         SwitchOffThenClose();
     }
 
@@ -201,15 +210,13 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
             return;
         }
 
-        // The limit runs from the answer, so switches Directions never answers hold the close no longer than sounds would.
+        // The limit runs from the answer, so a quit Directions never completes holds the close no longer than sounds would.
         var limit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var wake = runClock.WakeAt(runClock.Now + SoundsLimit, () => limit.TrySetResult());
-        // Each switch plays its sound before it is answered, so the headphones hold both by the time the wait starts.
-        // Run where the answer completes (Directions' thread): with nothing left to play, the close is queued before
+        // The quit hands Audio its Off sounds before it completes, so the headphones hold them by the time the wait
+        // starts. Run where it completes (Directions' thread): with nothing left to play, the close is queued before
         // Directions takes its next event.
-        var soundsEnded = Task.WhenAll(
-                running.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off)),
-                running.HandIntent(Intent.SwitchIncoming(false)))
+        var soundsEnded = running.ShutDown()
             .ContinueWith(_ => SoundsOf(played), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default)
             .Unwrap();
         Task.WhenAny(soundsEnded, limit.Task).ContinueWith(_ =>

@@ -121,7 +121,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "translating", incomingOn: false);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         app.PageFails();
@@ -139,7 +139,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "pass-through", incomingOn: false);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         app.PageLoaded();
@@ -154,7 +154,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "translating", incomingOn: false);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.False((bool)Answer(app, 20, request: 2, "quit")["accepted"]!);
@@ -173,7 +173,7 @@ public sealed class QuitQuestionTests
         app.Hold();
         var entries = app.EntriesSent.Select(entry => entry.ToJsonString()).ToList();
         Assert.NotEmpty(entries);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.True((bool)Answer(app, 20, request: 1, "minimize")["accepted"]!);
@@ -193,7 +193,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "pass-through", incomingOn: true);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.True((bool)Answer(app, 20, request: 1, "cancel")["accepted"]!);
@@ -216,7 +216,7 @@ public sealed class QuitQuestionTests
         using var app = new AppRig();
         var headphones = StartCall(app, outgoing, incomingOn)!;
         app.Advance(TimeSpan.FromSeconds(1));
-        var window = WindowActs.ShowIn(app, () => headphones.PlayedFrames);
+        var window = QuitWindowActs.ShowIn(app, () => headphones.PlayedFrames);
         Assert.True(Closes(app, CloseReason.UserClosing));
         var cueStart = headphones.FramesHanded;
 
@@ -242,7 +242,7 @@ public sealed class QuitQuestionTests
         using var app = new AppRig();
         var headphones = StartCall(app, "translating", incomingOn: true)!;
         app.Advance(TimeSpan.FromSeconds(1));
-        var window = WindowActs.ShowIn(app, () => headphones.PlayedFrames);
+        var window = QuitWindowActs.ShowIn(app, () => headphones.PlayedFrames);
         Assert.True(Closes(app, CloseReason.UserClosing));
         var cueStart = headphones.FramesHanded;
 
@@ -278,7 +278,7 @@ public sealed class QuitQuestionTests
         app.Advance(TimeSpan.FromSeconds(1));
         Assert.True(app.Settings.SetModeSoundsSilenced(true).IsSaved);
         app.Settle();
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.True((bool)Answer(app, 20, request: 1, "quit")["accepted"]!);
@@ -294,7 +294,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "pass-through", incomingOn: false, headphones: false);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.True((bool)Answer(app, 20, request: 1, "quit")["accepted"]!);
@@ -309,7 +309,7 @@ public sealed class QuitQuestionTests
     {
         using var app = new AppRig();
         StartCall(app, "translating", incomingOn: false);
-        var window = WindowActs.ShowIn(app);
+        var window = QuitWindowActs.ShowIn(app);
         Assert.True(Closes(app, CloseReason.UserClosing));
 
         Assert.True((bool)Answer(app, 20, request: 1, "quit")["accepted"]!);
@@ -386,31 +386,4 @@ public sealed class QuitQuestionTests
 
     private static JsonObject Answer(AppRig app, long id, long request, string answer) => app.PageAsks(
         id, QuitIntents.AnswerName, new JsonObject { ["request"] = request.ToString(), ["answer"] = answer });
-
-    /// <summary>The window's own acts, as the question asks for them on the window's thread.</summary>
-    private sealed class WindowActs
-    {
-        private readonly ManualResetEventSlim closed = new();
-
-        public int Minimized { get; private set; }
-
-        public int Closed { get; private set; }
-
-        public long PlayedAtClose { get; private set; } = -1;
-
-        public static WindowActs ShowIn(AppRig app, Func<long>? playedFrames = null)
-        {
-            var acts = new WindowActs();
-            app.WindowThread.Run(() => app.Host.Quit.ShowIn(() => acts.Minimized++, () =>
-            {
-                acts.Closed++;
-                acts.PlayedAtClose = playedFrames?.Invoke() ?? -1;
-                acts.closed.Set();
-            }));
-            return acts;
-        }
-
-        /// <summary>A close queued from Audio's report reaches the window's thread by way of the thread pool.</summary>
-        public void WaitForClose() => Assert.True(closed.Wait(EventWait.Limit), "The window was not closed.");
-    }
 }

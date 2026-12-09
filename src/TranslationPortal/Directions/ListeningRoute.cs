@@ -24,6 +24,7 @@ public sealed partial class DirectionsPart
 
     private bool CanPrepareListening(IncomingFacts facts) =>
         document is { Listening: true }
+        && !shuttingDown
         && listeningUnlocked
         && !incomingOn
         && !listeningCaptureFailed

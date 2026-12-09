@@ -3,6 +3,7 @@
 // The question the host asks when the user closes the window while a direction is on (a close while both are off,
 // at Windows sign-out, or from Task Manager never reaches the page). It covers the whole window, above the header and
 // any panel dialog, until answered: Minimize instead (focused first), Quit, or Escape, which leaves the window as it was.
+// The host takes it away (a message marked dismissed) when the tray's Quit makes the choice instead.
 function makeQuitQuestion(postIntent) {
   const scrim = document.createElement('div');
   scrim.className = 'scrim quit-scrim';
@@ -34,6 +35,13 @@ function makeQuitQuestion(postIntent) {
   }
 
   function ask(message) {
+    if (message.dismissed) {
+      if (request === message.request) {
+        request = null;
+        dismiss();
+      }
+      return;
+    }
     window.tpOverlays.closeChipMenus();
     if (scrim.hidden) returnFocus = document.activeElement;
     request = message.request;
