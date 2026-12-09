@@ -65,6 +65,9 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
 
     public IReadOnlyList<RunningProcess>? RunningProcesses() => disposed ? null : processes.Capture();
 
+    public IReadOnlyList<CaptureSession>? CaptureSessions(string endpointId) =>
+        disposed ? null : WindowsCaptureSessions.Read(enumerator, endpointId);
+
     public IEdgeStream OpenProcessLoopback(ProcessIdentity process, ICaptureTarget target)
     {
         ObjectDisposedException.ThrowIf(disposed, this);

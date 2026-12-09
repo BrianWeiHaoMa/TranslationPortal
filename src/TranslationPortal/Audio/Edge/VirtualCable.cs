@@ -15,4 +15,8 @@ public static class VirtualCable
         !string.Equals(deviceInterfaceName, DeviceName, StringComparison.Ordinal) ? VirtualCableSide.None
         : flow == EndpointFlow.Render ? VirtualCableSide.Playback
         : VirtualCableSide.Recording;
+
+    /// <summary>VB-CABLE's recording endpoint among <paramref name="active"/>, the one call apps list as the virtual microphone, or null.</summary>
+    public static AudioEndpoint? RecordingEndpoint(IReadOnlyList<AudioEndpoint> active) =>
+        active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Capture && endpoint.CableSide == VirtualCableSide.Recording);
 }

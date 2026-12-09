@@ -54,6 +54,7 @@ public sealed partial class AudioRouter
                 }
 
                 shutDown = true;
+                EndRecordingProgramsLocked();
                 (oldCable, cable) = (cable, null);
                 (oldMicrophone, microphone) = (microphone, null);
                 (oldHeadphones, headphones) = (headphones, null);
@@ -77,6 +78,7 @@ public sealed partial class AudioRouter
         // Returns only once every report, the clip's end included, has reached the listener, even through another
         // thread's drain in progress.
         outbox.CloseAndFlush();
+        AwaitRecordingRead();
         madeEdge?.Dispose();
     }
 

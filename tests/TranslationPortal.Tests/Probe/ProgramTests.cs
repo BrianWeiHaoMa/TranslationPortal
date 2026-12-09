@@ -45,6 +45,18 @@ public sealed class ProgramTests
     }
 
     [Fact]
+    public void Sessions_watches_the_virtual_microphone_or_says_it_found_none()
+    {
+        var run = RunProbe("sessions", "--seconds", "1");
+
+        Assert.Equal(ProbeExit.Done, run.ExitCode);
+        Assert.True(
+            run.Output.Contains("Found no VB-CABLE recording endpoint", StringComparison.Ordinal) || run.Output.Contains("Watching \"", StringComparison.Ordinal),
+            run.Output);
+        Assert.Empty(run.Errors);
+    }
+
+    [Fact]
     public void Calibration_needs_time_to_measure_a_drop_and_return()
     {
         var run = RunProbe("calibrate", NoSuchProgram, "--seconds", "7");

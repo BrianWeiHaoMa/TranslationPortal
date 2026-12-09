@@ -118,6 +118,26 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         }
     }
 
+    /// <summary>
+    /// The sessions the endpoint holds, as Windows lists them; null, as when Windows will not list them, until a check
+    /// gives the endpoint some, and for an endpoint that went.
+    /// </summary>
+    public IReadOnlyList<CaptureSession>? CaptureSessions(string endpointId)
+    {
+        StandInEndpoint? endpoint;
+        lock (Gate)
+        {
+            endpoint = endpoints.FirstOrDefault(each => each.Endpoint.Id == endpointId && each.IsActive);
+        }
+
+        var sessions = endpoint?.Sessions?.ToList();
+        WhileReadingSessions?.Invoke();
+        return sessions;
+    }
+
+    /// <summary>Runs inside each read of an endpoint's sessions, after they were taken, before they are returned.</summary>
+    public Action? WhileReadingSessions { get; set; }
+
     public IEdgeStream OpenCapture(string endpointId, ICaptureTarget target) =>
         Open(endpointId, EndpointFlow.Capture, endpoint => new StandInStream(this, endpoint, target, null));
 
@@ -324,6 +344,9 @@ public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoin
 
     /// <summary>While true, Windows refuses to open a stream on it.</summary>
     public bool RefusesToOpen { get; set; }
+
+    /// <summary>The audio sessions Windows lists on it, or null while it will not list them.</summary>
+    public List<CaptureSession>? Sessions { get; set; }
 
     /// <summary>
     /// While set, the sound reaching the microphone at each instant, on every channel, in place of what

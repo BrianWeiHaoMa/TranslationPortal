@@ -50,6 +50,12 @@ public sealed record RunningProcess(
     bool AncestryKnown = true);
 
 /// <summary>
+/// One audio session Windows keeps on a recording endpoint: the process it belongs to, whether it is recording now
+/// (active), whether it is Windows' system-sounds session, and the name the session gives itself, if any.
+/// </summary>
+public sealed record CaptureSession(int ProcessId, bool Active, bool SystemSounds, string? DisplayName);
+
+/// <summary>
 /// The Windows edge of Audio: the only code that opens a Windows audio object (R2), WASAPI in shared mode. Everything
 /// above it is Audio's and runs on stand-ins in the checks (R8). The edge may call back on its own threads; it never
 /// calls a target or source before <see cref="IEdgeStream.Start"/> or after the stream is disposed. Every instant it
@@ -88,6 +94,13 @@ public interface IAudioEdge
 
     /// <summary>Snapshot of running processes, or null when Windows cannot supply one.</summary>
     IReadOnlyList<RunningProcess>? RunningProcesses();
+
+    /// <summary>
+    /// The audio sessions Windows keeps on the active recording endpoint with this identifier, or null when it cannot list
+    /// them (the endpoint went, or it lists no sessions). Asks Windows' audio system only, never a program's settings
+    /// (N1), and changes nothing (R2).
+    /// </summary>
+    IReadOnlyList<CaptureSession>? CaptureSessions(string endpointId);
 
     /// <summary>Opens a capture stream on the endpoint with this identifier, not yet started; throws <see cref="AudioEdgeException"/>.</summary>
     IEdgeStream OpenCapture(string endpointId, ICaptureTarget target);

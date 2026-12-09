@@ -564,7 +564,7 @@ public sealed partial class DirectionsPart : IDisposable
             HeadphoneTestState(facts),
             microphoneView,
             DeviceView(AudioDevice.Headphones, document.Headphones, headphones.RunningEndpointId),
-            new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName),
+            new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName, cableListing.RecordingPrograms),
             UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null))
         {
             Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages),

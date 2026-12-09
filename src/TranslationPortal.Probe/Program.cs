@@ -19,6 +19,7 @@ public static class Program
         ("loopback", LoopbackMode.Usage, LoopbackMode.Run),
         ("calibrate", LoopbackMode.CalibrationUsage, LoopbackMode.RunCalibration),
         ("ducking", DuckingMode.Usage, DuckingMode.Run),
+        ("sessions", SessionsMode.Usage, SessionsMode.Run),
     ];
 
     public static int Main(string[] args)

@@ -44,6 +44,10 @@
 .call-app-status:empty {
   display: none;
 }
+/* Translating while no program records from the virtual microphone: the call hears nothing. */
+.call-app-status.is-unused {
+  color: var(--amber);
+}
 .device-card .is-missing {
   color: var(--red);
 }

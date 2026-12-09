@@ -36,7 +36,7 @@
     <button type="button" class="nav-item" id="nav-settings" data-view="settings" aria-controls="outgoing-view"><i class="icon i-settings" aria-hidden="true"></i><span>Settings</span></button>
     <button type="button" class="rail-foot" id="virtual-microphone-rail" aria-controls="audio-devices-view">
       <span class="rail-microphone-icon" aria-hidden="true"><i class="icon i-virtual-mic"></i></span>
-      <span>Virtual microphone <strong id="rail-microphone-state">Checking…</strong></span>
+      <span>Virtual microphone <strong id="rail-microphone-state">Checking…</strong><small class="rail-microphone-use" id="rail-microphone-use" hidden></small></span>
     </button>
   </nav>
   <header class="status">
@@ -255,6 +255,7 @@
                 </div>
                 <div class="divider"></div>
                 <div class="card-head call-app-subhead"><i class="icon i-virtual-mic" aria-hidden="true"></i><h3 id="virtual-microphone-heading" tabindex="-1">Virtual microphone</h3><span class="end"><span class="state" id="audio-virtual-mic-state"></span></span></div>
+                <p class="call-app-status" id="audio-virtual-mic-use"></p>
                 <div class="field" id="audio-virtual-mic-missing-box" hidden><p class="dim is-missing" id="audio-virtual-mic-missing-says"></p><p class="dim" id="audio-virtual-mic-remedy"></p></div>
                 <ol class="steps-list" id="audio-virtual-mic-present-box">
                   <li><div><span id="call-app-step-choose"></span><span class="row action-row"><button type="button" class="btn btn-small" id="copy-virtual-mic-name"><i class="icon i-copy" aria-hidden="true"></i>Copy name</button><span class="action-feedback" id="copy-virtual-mic-feedback" role="status"></span></span><span class="example" id="call-app-step-choose-where"></span></div></li>

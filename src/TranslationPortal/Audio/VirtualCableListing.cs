@@ -10,12 +10,32 @@ namespace TranslationPortal.Audio;
 /// </summary>
 public sealed record VirtualCableListing(bool Listed, string? MicrophoneName)
 {
+    /// <summary>
+    /// The programs recording from the recording endpoint now, by name, each once and in order, empty when Windows lists
+    /// none; null while that is unknown: before the first read, after a read Windows refused, and without the endpoint.
+    /// </summary>
+    public IReadOnlyList<string>? RecordingPrograms { get; init; }
+
+    /// <summary>The recording endpoint's identifier, which the recording programs are read from; not part of the listing's value.</summary>
+    internal string? RecordingEndpointId { get; init; }
+
     /// <summary>What <paramref name="active"/>, the endpoints Windows lists as active, holds of VB-CABLE.</summary>
     internal static VirtualCableListing Of(IReadOnlyList<AudioEndpoint> active)
     {
-        var recording = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Capture && endpoint.CableSide == VirtualCableSide.Recording);
-        return new VirtualCableListing(active.Any(endpoint => endpoint.CableSide != VirtualCableSide.None), recording?.Name);
+        var recording = VirtualCable.RecordingEndpoint(active);
+        return new VirtualCableListing(active.Any(endpoint => endpoint.CableSide != VirtualCableSide.None), recording?.Name)
+        {
+            RecordingEndpointId = recording?.Id,
+        };
     }
+
+    public bool Equals(VirtualCableListing? other) =>
+        other is not null
+        && Listed == other.Listed
+        && MicrophoneName == other.MicrophoneName
+        && (RecordingPrograms is null ? other.RecordingPrograms is null : other.RecordingPrograms is not null && RecordingPrograms.SequenceEqual(other.RecordingPrograms));
+
+    public override int GetHashCode() => HashCode.Combine(Listed, MicrophoneName, RecordingPrograms?.Count);
 }
 
 /// <summary>Audio's report of VB-CABLE's listing, beside its presence.</summary>
@@ -26,9 +46,13 @@ public sealed partial class AudioRouter
     /// <summary>Reports VB-CABLE's listing at the start and whenever it changes. Under stateGate, so it keeps its place among the reports.</summary>
     private void ReportListing(VirtualCableListing listing)
     {
-        if (listing != listingReported)
+        listing = WithRecordingProgramsLocked(listing);
+        var changed = listing != listingReported;
+
+        // Kept even when equal, so it always names the endpoint now read from.
+        listingReported = listing;
+        if (changed)
         {
-            listingReported = listing;
             outbox.Post(listener => listener.VirtualCableListed(listing));
         }
     }

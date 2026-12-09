@@ -4,6 +4,20 @@
 // steps that point the chosen call app at it by hand (N1), with a Pass-through check. The rail's foot says the same
 // virtual-microphone state.
 
+// Who records from the virtual microphone, as Windows' sessions on it say: "In use by …" whenever a program does, in
+// any mode, and "Not in use by any program" only while translating, when a call app not listening means the call hears
+// nothing; nothing while that is unknown or the virtual microphone is not working.
+function virtualMicrophoneUse(vm, mode) {
+  const programs = vm && vm.present ? vm.recordingPrograms : null;
+  if (!Array.isArray(programs)) {
+    return { text: '', unused: false };
+  }
+  if (programs.length > 0) {
+    return { text: 'In use by ' + programs.join(', '), unused: false };
+  }
+  return mode === 'translating' ? { text: 'Not in use by any program', unused: true } : { text: '', unused: false };
+}
+
 // Each running program by its name, and by its place as well where two share a name; Session's call-app menu says the same.
 function callAppLabels(choices) {
   const counts = new Map();
@@ -62,6 +76,8 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const callAppStatus = document.getElementById('call-app-status');
   const railMicrophone = document.getElementById('virtual-microphone-rail');
   const railState = document.getElementById('rail-microphone-state');
+  const railUse = document.getElementById('rail-microphone-use');
+  const vmUse = document.getElementById('audio-virtual-mic-use');
   const vmState = document.getElementById('audio-virtual-mic-state');
   const steps = document.getElementById('audio-virtual-mic-present-box');
   const vmMissingBox = document.getElementById('audio-virtual-mic-missing-box');
@@ -149,6 +165,17 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     }
   }
 
+  function showVirtualMicrophoneUse(vm, mode) {
+    const use = virtualMicrophoneUse(vm, mode);
+    for (const line of [railUse, vmUse]) {
+      line.textContent = use.text;
+      line.classList.toggle('is-unused', use.unused);
+    }
+    // The rail's line can be cut short; its whole text stays readable on hover and in the button's name.
+    railUse.hidden = !use.text;
+    railMicrophone.title = use.text;
+  }
+
   callAppSelect.addEventListener('change', () => {
     const requested = callAppSelect.value;
     callAppSelect.value = selectedCallAppPath;
@@ -176,6 +203,7 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   return {
     show(view) {
       showVirtualMicrophone(view.virtualMicrophone);
+      showVirtualMicrophoneUse(view.virtualMicrophone, view.outgoing?.mode);
       const callApp = view.incoming?.callApp ?? null;
       if (callApp) {
         showCallApp(callApp);

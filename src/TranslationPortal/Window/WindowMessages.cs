@@ -134,6 +134,7 @@ public static class WindowMessages
                     ["present"] = view.VirtualMicrophone.Present,
                     ["cableListed"] = view.VirtualMicrophone.CableListed,
                     ["name"] = view.VirtualMicrophone.Name,
+                    ["recordingPrograms"] = view.VirtualMicrophone.RecordingPrograms is { } programs ? new JsonArray([.. programs.Select(name => JsonValue.Create(name))]) : null,
                 }),
             ["engine"] = new JsonObject
             {

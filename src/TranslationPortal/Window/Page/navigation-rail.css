@@ -49,6 +49,11 @@
   .rail-foot[data-state="Installed"] .rail-microphone-icon { display: none; }
 }
 .rail-foot[data-state="Installed"] strong::before { content: "· "; }
+/* Who records from the virtual microphone: one line, cut short rather than widening or wrapping the foot. */
+.rail-foot > span:last-child { min-width: 0; }
+.rail-microphone-use { display: block; overflow: hidden; color: var(--text-3); text-overflow: ellipsis; white-space: nowrap; }
+.rail-microphone-use.is-unused { color: var(--amber); }
+.rail-microphone-use[hidden] { display: none; }
 .rail-microphone-icon { position: relative; display: flex; }
 .rail-microphone-icon::after {
   content: "";
@@ -89,4 +94,6 @@
     pointer-events: none;
   }
   .rail button[data-label-open] > span:last-child { opacity: 1; }
+  /* The label beside the icon stays inside the window, however many programs it names. */
+  .rail-microphone-use { max-width: calc(100vw - var(--rail-width) - 32px); }
 }

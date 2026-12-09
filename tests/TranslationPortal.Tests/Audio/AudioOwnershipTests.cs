@@ -42,6 +42,22 @@ public sealed class AudioOwnershipTests
     }
 
     /// <summary>
+    /// Who records from the virtual microphone is asked of Windows' audio sessions on its recording endpoint alone: never
+    /// of a call app's files, registry, or pipes (N1), and no session's volume or mute is touched (R2).
+    /// </summary>
+    [Fact]
+    public void Who_records_from_the_virtual_microphone_is_read_from_windows_audio_sessions_alone()
+    {
+        var reader = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Audio", "Edge", "WindowsCaptureSessions.cs"));
+
+        Assert.Contains("device.AudioSessionManager", reader, StringComparison.Ordinal);
+        foreach (var word in new[] { "Registry", "File.", "FileStream", "Pipe", "Process.", "SimpleAudioVolume", "Volume", "Mute", "SetDuckingPreference" })
+        {
+            Assert.DoesNotContain(word, reader, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// Every public operation of Audio, listed so that any new one fails here until it is placed: the virtual
     /// microphone's two inputs are the microphone's gain (set and confirmed) and <c>Play</c>; the headphone operations
     /// never reach it, as <c>HeadphonesTests</c> observe at the edge.

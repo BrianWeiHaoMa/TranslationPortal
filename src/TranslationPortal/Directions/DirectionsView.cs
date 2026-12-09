@@ -61,9 +61,10 @@ public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingL
 
 /// <summary>
 /// The virtual microphone as the window shows it (G20, P1): whether it is present; whether Windows lists VB-CABLE at
-/// all; and the name Windows gives VB-CABLE's recording endpoint, as call apps list it, while Windows lists it.
+/// all; the name Windows gives VB-CABLE's recording endpoint, as call apps list it, while Windows lists it; and the
+/// programs recording from it now, by name, empty when none does, null while that is unknown.
 /// </summary>
-public sealed record VirtualMicrophoneView(bool Present, bool CableListed, string? Name);
+public sealed record VirtualMicrophoneView(bool Present, bool CableListed, string? Name, IReadOnlyList<string>? RecordingPrograms = null);
 
 /// <summary>
 /// Directions' whole view state as the window is sent it: the outgoing mode; what pass-through and translating each lack
