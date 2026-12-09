@@ -469,7 +469,7 @@
       quitQuestion.ask(message);
     }
     window.tpSessionCards.fit();
-    window.tpShellReach.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn]) part.received(message);
   });
 
   for (const button of modeButtons) {

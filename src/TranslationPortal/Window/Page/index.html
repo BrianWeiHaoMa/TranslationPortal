@@ -24,11 +24,12 @@
 <link rel="stylesheet" href="voices.css">
 <link rel="stylesheet" href="quit-question.css">
 <link rel="stylesheet" href="shell-reach.css">
+<link rel="stylesheet" href="setup-return.css">
 </head>
 <body>
 <div class="window">
   <nav class="rail" aria-label="Views">
-    <button type="button" class="nav-item is-current" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page"><i class="icon i-session" aria-hidden="true"></i><span>Session</span></button>
+    <button type="button" class="nav-item is-current" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page" aria-label="Session" aria-describedby="nav-session-left"><i class="icon i-session" aria-hidden="true"></i><b class="nav-left" id="nav-session-left" hidden><span id="nav-session-left-count"></span><small> left</small></b><span>Session</span></button>
     <button type="button" class="nav-item" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view"><i class="icon i-profile" aria-hidden="true"></i><span>Profiles</span></button>
     <button type="button" class="nav-item" id="nav-engines" data-view="engines-view" aria-controls="engines-view"><i class="icon i-engine" aria-hidden="true"></i><span>Engines</span></button>
     <button type="button" class="nav-item" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view"><i class="icon i-audio" aria-hidden="true"></i><span>Audio</span></button>
@@ -96,6 +97,7 @@
     </div>
     <p class="banner note" id="note" role="status" hidden></p>
     <p class="banner note" id="save-feedback" role="status" hidden></p>
+    <div class="setup-return" id="setup-return" role="status" hidden><i class="icon i-check" aria-hidden="true"></i><span id="setup-return-done"></span><span class="setup-return-actions"><button type="button" class="btn btn-small" id="setup-return-next" data-line=""></button><button type="button" class="btn btn-small" id="setup-return-session">Back to Session</button></span></div>
     </div>
     <div class="view-workspace">
     <div class="view-main" id="view-main">
@@ -543,6 +545,7 @@
 <script src="navigation-rail.js"></script>
 <script src="quit-question.js"></script>
 <script src="shell-reach.js"></script>
+<script src="setup-return.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

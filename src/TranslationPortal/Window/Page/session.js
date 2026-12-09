@@ -29,17 +29,24 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     button.setAttribute('aria-describedby', state.id);
     words.append(makeEl('strong', null, label), state);
     const engineRow = id === 'engine' ? makeEngineSetupRow(words, state, button) : null;
-    button.addEventListener('click', () => (engineRow?.downloads() ? downloadModels() : openMessageView(button.dataset.destination)));
+    let address = null;
+    button.addEventListener('click', () => {
+      if (engineRow?.downloads()) downloadModels();
+      // The host's address goes to the user's own browser as a new window; the page itself never leaves (S5).
+      else if (address) window.open(address, '_blank', 'noopener');
+      else openMessageView(button.dataset.destination);
+    });
     row.append(words, button);
     readiness.append(row);
-    return (ready, detail, lack, shown) => {
-      const [view, name] = fixingView(lack);
-      state.textContent = detail;
-      row.classList.toggle('is-ready', ready);
-      button.textContent = name;
-      button.dataset.destination = view;
-      button.setAttribute('aria-label', 'Open ' + name + ' · ' + label);
-      engineRow?.update(lack, shown, localModels);
+    return (line, shown) => {
+      const [view, name] = fixingView(line.lack);
+      address = line.address ?? null;
+      state.textContent = line.detail;
+      row.classList.toggle('is-ready', line.ready);
+      button.textContent = address ? 'Get VB-CABLE' : name;
+      button.dataset.destination = address ? '' : view;
+      button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label : 'Open ' + name + ' · ' + label);
+      engineRow?.update(line.lack, shown, localModels);
     };
   }
   // One row per setup line (setup-lines.js), made the first time the list shows, in the lines' order.
@@ -169,15 +176,14 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
 
   function renderReadiness(view) {
     const lines = setupLines(view);
-    readiness.hidden = view.headphoneTest.active || view.outgoing.mode === 'translating'
-      || lines.every(line => line.ready);
+    readiness.hidden = !setupListShown(view, lines);
     emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
     if (readiness.hidden) {
       return;
     }
     for (const line of lines) {
       readinessRows[line.id] ??= readinessRow(line.id, line.label);
-      readinessRows[line.id](line.ready, line.detail, line.lack, view);
+      readinessRows[line.id](line, view);
     }
   }
 

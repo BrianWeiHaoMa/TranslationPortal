@@ -15,8 +15,8 @@ internal static class WindowChrome
 
     internal const string IconResourceName = "TranslationPortal.Window.TranslationPortal.ico";
 
-    /// <summary>Matches <c>page.css</c> dark <c>--bg</c> (<c>#0f1318</c>).</summary>
-    public static readonly Color DarkBackground = Color.FromArgb(0x0F, 0x13, 0x18);
+    /// <summary>Matches <c>page.css</c> dark <c>--bg</c> (<c>#0c0f13</c>).</summary>
+    public static readonly Color DarkBackground = Color.FromArgb(0x0C, 0x0F, 0x13);
 
     /// <summary>Matches <c>page.css</c> light <c>--bg</c> (<c>#f3f5f8</c>).</summary>
     public static readonly Color LightBackground = Color.FromArgb(0xF3, 0xF5, 0xF8);

@@ -1,10 +1,25 @@
 /* Shared page layout and form controls (cards, tabs, fields, menus, buttons, banners, dialogs). */
 
+/* Spacing scale and card padding, shared by every view so cards stack and sit alike; colours stay in page.css's theme sets. */
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --pad-card: var(--space-4) var(--space-5);
+  --pad-card-compact: var(--space-3) var(--space-4);
+  --pad-side: var(--space-3);
+  /* One gap between cards, whether a page, a column or a grid holds them. */
+  --gap-cards: var(--space-4);
+}
+
 /* Page layout */
 .page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: var(--gap-cards);
   min-height: 0;
   padding: 8px 4px 16px;
 }
@@ -16,9 +31,9 @@
 .page-title { flex: 1 1 16rem; min-width: 0; }
 .page-lede { margin: 2px 0 0; color: var(--text-2); font-size: var(--type-sm); overflow-wrap: anywhere; }
 .page-head .actions { margin-left: auto; display: flex; gap: 10px; }
-.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.columns-wide { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; align-items: start; }
-.stack { display: flex; flex-direction: column; gap: 14px; }
+.columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--gap-cards); align-items: start; }
+.columns-wide { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--gap-cards); align-items: start; }
+.stack { display: flex; flex-direction: column; gap: var(--gap-cards); }
 .row { display: flex; align-items: center; gap: 10px; }
 .row.spread { justify-content: space-between; }
 .grow { flex: 1; }
@@ -52,10 +67,10 @@
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 18px 20px;
+  padding: var(--pad-card);
 }
 @container view-content (max-width: 720px) {
-  .card { padding: 14px 16px; }
+  .card { padding: var(--pad-card-compact); }
 }
 .card.is-selected { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
 .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 14px; }

@@ -23,8 +23,19 @@ function setupLines(view) {
     { id: 'profile', label: 'Profile', ready: Boolean(profile),
       detail: profile ? 'Ready · ' + profile.name : profilePrompt, lack: 'profile' },
     { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
-      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone' },
+      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone', address: virtualCableDownload(cable) },
   ];
+}
+
+// VB-CABLE's own page, from the host's words, while no VB-CABLE device is listed at all; null once one is listed, even
+// turned off, because then the fix is in Windows' sound settings, which Audio explains (G20, P1).
+function virtualCableDownload(cable) {
+  return !cable.present && !cable.cableListed ? webAddressOf(cable) : null;
+}
+
+// Session shows its setup list while a line is unready, except while translating or testing, when the transcript leads.
+function setupListShown(view, lines = setupLines(view)) {
+  return !view.headphoneTest.active && view.outgoing.mode !== 'translating' && lines.some(line => !line.ready);
 }
 
 // The setup line that names a lack while it is missing, for a refusal that gives way to Session's list; none for a lack the

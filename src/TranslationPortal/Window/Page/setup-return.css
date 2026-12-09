@@ -1,0 +1,51 @@
+/* The way back through first-run setup: a calm strip above a view opened from Session's setup list, once its line is
+   ready, and the rail's count of setup lines still unready. */
+
+.setup-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  width: min(100%, 1120px);
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--type-md);
+}
+.setup-return[hidden] { display: none; }
+.setup-return > .icon { --icon-size: var(--icon-md); color: var(--green); }
+#setup-return-done { flex: 1 1 10rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.setup-return-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+
+/* Session's rail item: "N left" after the label, or the number alone on the icon rail. */
+.nav-left {
+  order: 1;
+  margin-left: auto;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: var(--type-xs);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+.nav-left[hidden] { display: none; }
+.nav-left small { font-size: inherit; }
+
+@media (width < 1080px) {
+  #nav-session { position: relative; }
+  .nav-left {
+    position: absolute;
+    top: 1px;
+    right: 1px;
+    min-width: 16px;
+    margin: 0;
+    padding: 0 4px;
+    text-align: center;
+  }
+  .nav-left small { display: none; }
+}

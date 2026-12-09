@@ -7,12 +7,12 @@
   --scroll-thumb: rgba(170, 180, 192, .52);
   --scroll-thumb-hover: rgba(170, 180, 192, .72);
   --scroll-thumb-active: rgba(170, 180, 192, .92);
-  --bg: #0f1318;
-  --rail: #0b0e12;
-  --surface: #161b22;
-  --surface-2: #1c232c;
+  --bg: #0c0f13;
+  --rail: #080a0d;
+  --surface: #19202a;
+  --surface-2: #1f2731;
   --surface-3: #252e3a;
-  --border: #252d38;
+  --border: #2e3846;
   --border-strong: #354253;
   /* Operable control edge: >= 3:1 on --surface-3 (#252e3a -> 3.29:1) and every darker surface. */
   --edge: #6d7d92;
@@ -55,9 +55,9 @@
   --thumb: #ffffff;
   --fill-edge: rgba(0, 0, 0, 0);
   --scrim: rgba(5, 7, 10, .62);
-  --swatch-dark-bg: #0f1318;
-  --swatch-dark-rail: #0b0e12;
-  --swatch-dark-surface: #1c232c;
+  --swatch-dark-bg: #0c0f13;
+  --swatch-dark-rail: #080a0d;
+  --swatch-dark-surface: #1f2731;
   --swatch-dark-accent: #34d1bf;
   --swatch-light-bg: #f3f5f8;
   --swatch-light-rail: #e2e7ee;
@@ -175,9 +175,9 @@
   --thumb: #ffffff;
   --fill-edge: rgba(0, 0, 0, .22);
   --scrim: rgba(23, 32, 43, .35);
-  --swatch-dark-bg: #0f1318;
-  --swatch-dark-rail: #0b0e12;
-  --swatch-dark-surface: #1c232c;
+  --swatch-dark-bg: #0c0f13;
+  --swatch-dark-rail: #080a0d;
+  --swatch-dark-surface: #1f2731;
   --swatch-dark-accent: #34d1bf;
   --swatch-light-bg: #f3f5f8;
   --swatch-light-rail: #e2e7ee;

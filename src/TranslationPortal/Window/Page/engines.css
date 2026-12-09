@@ -147,7 +147,6 @@
 @container view-content (max-width: 720px) {
   .engine-columns {
     grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
   }
   .engine-card .card-head {
     margin-bottom: 4px;

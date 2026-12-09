@@ -1,9 +1,14 @@
 'use strict';
 
+// The web address the host supplied with its words, when it is one the page may offer; null otherwise.
+function webAddressOf(words) {
+  return typeof words.address === 'string' && /^https?:/i.test(words.address) ? words.address : null;
+}
+
 // Keep the host's wording as text, with its supplied web address as the only link.
 function fillRemedy(target, words) {
   const remedy = words.remedy ?? '';
-  const address = typeof words.address === 'string' && /^https?:/i.test(words.address) ? words.address : '';
+  const address = webAddressOf(words) ?? '';
   const at = address ? remedy.indexOf(address) : -1;
   if (at < 0) {
     target.textContent = remedy;

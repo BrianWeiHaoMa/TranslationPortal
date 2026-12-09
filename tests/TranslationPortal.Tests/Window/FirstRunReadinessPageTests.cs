@@ -59,7 +59,8 @@ public sealed class FirstRunReadinessPageTests
 
         var page = RunInFrame(width, height, [
             .. app.Sent.Select(Deliver),
-            Row("setup-virtual-microphone", "Virtual microphone", "Install VB-CABLE from https://vb-audio.com/Cable/", "audio-devices-view"),
+            // With no VB-CABLE device listed, the row offers VB-CABLE's page itself (FirstRunSetupFlowPageTests).
+            Row("setup-virtual-microphone", "Virtual microphone", "Install VB-CABLE from https://vb-audio.com/Cable/", null),
             Row("setup-devices", "Microphone & headphones", "Microphone not chosen · Headphones not chosen", "audio-devices-view"),
             Row("setup-engine", "Engine", "its models are not downloaded", "engines-view"),
             Row("setup-profile", "Profile", "Create a profile", "profiles-view"),
@@ -183,7 +184,7 @@ public sealed class FirstRunReadinessPageTests
         Assert.True(ready.IsShown("start-headphone-test"));
     }
 
-    private static PageStep Row(string id, string label, string detail, string destination) =>
+    private static PageStep Row(string id, string label, string detail, string? destination) =>
         Inspect(new { id, label, detail, destination });
 
     private const string InspectRow = """
@@ -200,6 +201,10 @@ public sealed class FirstRunReadinessPageTests
             const boxes = [button, list, document.getElementById('transcript-empty'), document.getElementById('session-view')];
             throw Error('Unreachable ' + label + ', hit ' + hit?.id + ': ' +
               boxes.map(el => el.id + ' ' + JSON.stringify(el.getBoundingClientRect().toJSON())).join('; '));
+          }
+          if (destination === null) {
+            if (button.textContent !== 'Get VB-CABLE') throw Error('Expected Get VB-CABLE, not ' + button.textContent);
+            return;
           }
           button.click();
           if (!document.getElementById(destination).getClientRects().length) throw Error('Expected ' + destination);

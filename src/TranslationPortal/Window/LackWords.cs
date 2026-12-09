@@ -69,7 +69,8 @@ public static class LackWords
 
     /// <summary>
     /// The virtual microphone: its name as a call app lists it; or, with no VB-CABLE endpoint listed, that none was found,
-    /// where to get it, and, as Windows lists no disabled endpoint, to turn it on if installed; or, listed but not
+    /// where to get it, that installing it needs an administrator and may want a restart, as Windows lists no disabled
+    /// endpoint, to turn it on if installed, and that nothing more is asked once both devices are on; or, listed but not
     /// present, that it is not working.
     /// </summary>
     public static Words VirtualMicrophone(VirtualMicrophoneView microphone)
@@ -86,7 +87,8 @@ public static class LackWords
         {
             return new Words(
                 "No VB-CABLE was found, so there is no virtual microphone.",
-                $"Install VB-CABLE from {VirtualCableAddress}. If it is installed, turn its devices on in Windows' sound settings.",
+                $"Install VB-CABLE from {VirtualCableAddress}; installing it needs administrator rights, and Windows may ask you to restart. "
+                + "If it is installed, turn its devices on in Windows' sound settings. This turns ready by itself once both VB-CABLE devices are on.",
                 VirtualCableAddress);
         }
 
