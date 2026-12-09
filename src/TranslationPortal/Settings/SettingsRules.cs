@@ -144,10 +144,10 @@ public static class SettingsRules
         return null;
     }
 
-    /// <summary>A chosen device needs Windows' identifier and name, each whole text.</summary>
+    /// <summary>A chosen device needs Windows' identifier and name, each whole text, unless it is Windows' default, which stores neither.</summary>
     private static string? CheckDevice(DeviceChoice? device, string unnamed)
     {
-        if (device is null)
+        if (device is null || device == DeviceChoice.WindowsDefault)
         {
             return null;
         }

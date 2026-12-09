@@ -166,12 +166,6 @@ public sealed partial class SettingsStore
             ? document with { Hotkeys = document.Hotkeys.Remove(action) }
             : Refuse($"Push-to-talk and {Hotkey.TranslateOnOffLabel} always have a hotkey; give it another key instead."));
 
-    public SettingsResult ChooseMicrophone(DeviceChoice microphone) =>
-        Change(document => document with { Microphone = microphone });
-
-    public SettingsResult ChooseHeadphones(DeviceChoice headphones) =>
-        Change(document => document with { Headphones = headphones });
-
     /// <summary>Stores a voice by name; whether the engine offers it is checked where the voice is used.</summary>
     public SettingsResult ChooseVoice(EngineName engine, Language language, string voice) =>
         Change(document => document with { Voices = document.Voices.SetItem(new VoiceSlot(engine, language), voice) });

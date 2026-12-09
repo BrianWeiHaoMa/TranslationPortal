@@ -19,12 +19,26 @@ function setupLines(view) {
       detail: fixLanguages ? 'Profile language not supported' : engineState,
       lack: fixLanguages ? 'engine-language' : 'engine-not-ready' },
     { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
-      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone' },
+      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone',
+      windowsDefaults: windowsDefaultsOffered(view) },
     { id: 'profile', label: 'Profile', ready: Boolean(profile),
       detail: profile ? 'Ready · ' + profile.name : profilePrompt, lack: 'profile' },
     { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
       detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone', address: virtualCableDownload(cable) },
   ];
+}
+
+// Neither device is chosen and Windows names a usable default of each, so one action can choose both; the host checks again
+// when it saves, and never chooses them by itself.
+function windowsDefaultsOffered(view) {
+  return view.microphone.name === null && view.headphones.name === null
+    && Boolean(view.microphone.windowsDefault?.usable) && Boolean(view.headphones.windowsDefault?.usable);
+}
+
+// A device as Session and the setup lines name it: Windows' default with the device it opens now, else the saved name.
+function deviceShownName(device) {
+  const followed = device.windowsDefault;
+  return followed?.chosen && followed.now ? device.name + ' (now: ' + followed.now + ')' : device.name;
 }
 
 // VB-CABLE's own page, from the host's words, while no VB-CABLE device is listed at all; null once one is listed, even
@@ -65,6 +79,10 @@ function setupLackWords(view, lack, named = true) {
       const device = view[lack];
       const label = lack === 'microphone' ? 'Microphone' : 'Headphones';
       if (!device.name) return label + ' not chosen';
+      // Windows' default says which of its three causes leaves it missing, in the host's words.
+      if (device.windowsDefault?.chosen && device.windowsDefault.says) {
+        return named ? label + ': ' + device.windowsDefault.says : label + ' missing';
+      }
       return named ? label + ': ' + device.name + ' is not connected' : label + ' not connected';
     }
     case 'virtual-microphone':

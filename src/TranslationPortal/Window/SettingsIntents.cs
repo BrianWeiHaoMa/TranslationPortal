@@ -25,6 +25,7 @@ internal sealed class SettingsIntents : IDisposable
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
             ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+            ["use-windows-default-devices"] = _ => UseWindowsDefaults(audio, settings),
             ["choose-call-app"] = intent => ChooseCallApp(intent, audio, settings, directions),
             ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
@@ -118,6 +119,13 @@ internal sealed class SettingsIntents : IDisposable
     private static IntentAnswer ChooseDevice(
         Intent intent, AudioRouter audio, AudioDevice device, string label, Func<DeviceChoice, SettingsResult> save)
     {
+        if (intent.Arguments.TryGetValue("windowsDefault", out var followsDefault) && followsDefault == "true")
+        {
+            // Stored with no name or identifier, and missing while Windows names no eligible default (G31's case too).
+            var chosen = save(DeviceChoice.WindowsDefault);
+            return chosen.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(chosen.Reason!);
+        }
+
         if (!intent.Arguments.TryGetValue("endpointId", out var id) || string.IsNullOrWhiteSpace(id))
         {
             return IntentAnswer.No($"Choose a {label} from the device list. The change was not saved.");
@@ -130,6 +138,12 @@ internal sealed class SettingsIntents : IDisposable
         }
 
         var result = save(choice);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private static IntentAnswer UseWindowsDefaults(AudioRouter audio, SettingsStore settings)
+    {
+        var result = settings.UseWindowsDefaults(audio.WindowsDefaultsListed);
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
     }
 

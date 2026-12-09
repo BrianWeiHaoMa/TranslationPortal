@@ -250,7 +250,7 @@ public sealed partial class AudioRouter
         }
 
         var active = edge.ActiveEndpoints();
-        var devices = AudioDeviceOptions.From(active);
+        var devices = AudioDeviceOptions.From(active, edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
         var playback = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Render && endpoint.CableSide == VirtualCableSide.Playback);
         var listing = VirtualCableListing.Of(active);
 

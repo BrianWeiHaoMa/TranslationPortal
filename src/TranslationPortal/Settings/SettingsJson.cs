@@ -27,6 +27,8 @@ internal static class SettingsJson
         (HotkeyModifiers.Win, "win"),
     ];
 
+    private const string WindowsDefaultSuffix = "WindowsDefault";
+
     public static byte[] Write(SettingsDocument document)
     {
         using var buffer = new MemoryStream();
@@ -60,10 +62,8 @@ internal static class SettingsJson
 
             json.WriteEndObject();
 
-            json.WritePropertyName("microphone");
-            WriteDevice(json, document.Microphone);
-            json.WritePropertyName("headphones");
-            WriteDevice(json, document.Headphones);
+            WriteDevice(json, "microphone", document.Microphone);
+            WriteDevice(json, "headphones", document.Headphones);
             json.WritePropertyName("callApp");
             WriteCallApp(json, document.CallApp);
 
@@ -140,8 +140,8 @@ internal static class SettingsJson
                 SelectedProfileId = Optional(root, "selectedProfile") is { } selected ? NullableString(selected) : defaults.SelectedProfileId,
                 IncomingProfileId = Optional(root, "incomingProfile") is { } incomingProfile ? NullableString(incomingProfile) : defaults.IncomingProfileId,
                 Hotkeys = Optional(root, "hotkeys") is { } hotkeys ? ReadHotkeys(hotkeys, defaults) : defaults.Hotkeys,
-                Microphone = Optional(root, "microphone") is { } microphone ? ReadDevice(microphone) : defaults.Microphone,
-                Headphones = Optional(root, "headphones") is { } headphones ? ReadDevice(headphones) : defaults.Headphones,
+                Microphone = ReadDevice(root, "microphone", defaults.Microphone),
+                Headphones = ReadDevice(root, "headphones", defaults.Headphones),
                 CallApp = Optional(root, "callApp") is { } callApp ? ReadCallApp(callApp) : defaults.CallApp,
                 Engine = Optional(root, "engine") is { } engine ? ParseEngine(engine) : defaults.Engine,
                 Voices = Optional(root, "voices") is { } voices ? ReadVoices(voices) : defaults.Voices,
@@ -283,22 +283,46 @@ internal static class SettingsJson
         return Hotkey.FromVirtualKey(Expect(Required(element, "virtualKey"), JsonValueKind.Number).GetInt32(), modifiers);
     }
 
-    private static void WriteDevice(Utf8JsonWriter json, DeviceChoice? device)
+    // Windows' default is stored as a flag beside a null device, with no identifier or name (the G23, G31 entry); an
+    // earlier build's file has no flag and reads as it always did.
+    private static void WriteDevice(Utf8JsonWriter json, string name, DeviceChoice? device)
     {
-        if (device is null)
+        json.WritePropertyName(name);
+        if (device is null || device.FollowsWindowsDefault)
         {
             json.WriteNullValue();
-            return;
+        }
+        else
+        {
+            json.WriteStartObject();
+            json.WriteString("id", device.Id);
+            json.WriteString("name", device.Name);
+            json.WriteEndObject();
         }
 
-        json.WriteStartObject();
-        json.WriteString("id", device.Id);
-        json.WriteString("name", device.Name);
-        json.WriteEndObject();
+        if (device is { FollowsWindowsDefault: true })
+        {
+            json.WriteBoolean(name + WindowsDefaultSuffix, true);
+        }
     }
 
-    private static DeviceChoice? ReadDevice(JsonElement element)
+    private static DeviceChoice? ReadDevice(JsonElement root, string name, DeviceChoice? absent)
     {
+        var device = Optional(root, name);
+        var followsDefault = Optional(root, name + WindowsDefaultSuffix)?.GetBoolean() ?? false;
+        if (followsDefault)
+        {
+            // One slot cannot hold a device and Windows' default at once.
+            return device is null || device.Value.ValueKind == JsonValueKind.Null
+                ? DeviceChoice.WindowsDefault
+                : throw new FormatException($"{name} names a device and Windows' default.");
+        }
+
+        if (device is not { } element)
+        {
+            return absent;
+        }
+
         if (element.ValueKind == JsonValueKind.Null)
         {
             return null;

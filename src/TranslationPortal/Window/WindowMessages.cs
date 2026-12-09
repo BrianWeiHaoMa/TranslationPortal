@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using TranslationPortal.Audio;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
@@ -116,7 +117,7 @@ public static class WindowMessages
                     }
                     : null,
             },
-            ["microphone"] = Device(view.Microphone),
+            ["microphone"] = DeviceMessages.Device(AudioDevice.Microphone, view.Microphone),
             ["microphoneMeter"] = new JsonObject
             {
                 ["revision"] = view.MicrophoneMeter.Revision,
@@ -124,7 +125,7 @@ public static class WindowMessages
                 ["capturing"] = view.MicrophoneMeter.Capturing,
                 ["chooserVisit"] = view.MicrophoneMeter.ChooserVisit,
             },
-            ["headphones"] = Device(view.Headphones),
+            ["headphones"] = DeviceMessages.Device(AudioDevice.Headphones, view.Headphones),
             ["virtualMicrophone"] = Said(
                 LackWords.VirtualMicrophone(view.VirtualMicrophone),
                 null,
@@ -175,18 +176,6 @@ public static class WindowMessages
         ["minMaximumMilliseconds"] = SettingsRules.MinOpenMicMaximumMilliseconds,
         ["maxMaximumMilliseconds"] = SettingsRules.MaxOpenMicMaximumMilliseconds,
         ["minVoiceVolume"] = SettingsRules.MinOutgoingVoiceVolume,
-    };
-
-    private static JsonObject Device(AudioDeviceView device) => new()
-    {
-        ["name"] = device.Name,
-        ["endpointId"] = device.EndpointId,
-        ["present"] = device.Present,
-        ["options"] = new JsonArray([.. device.Options.Select(option => (JsonNode)new JsonObject
-        {
-            ["id"] = option.Id,
-            ["name"] = option.Name,
-        })]),
     };
 
     private static JsonObject Profiles(ProfilesView profiles) => new()

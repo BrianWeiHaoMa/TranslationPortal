@@ -18,6 +18,21 @@ public sealed partial class AudioRouter
         }
     }
 
+    /// <summary>Whether Windows' defaults, as listed now, give both an eligible microphone and eligible headphones.</summary>
+    internal bool WindowsDefaultsListed()
+    {
+        lock (deviceGate)
+        {
+            if (IsShutDown())
+            {
+                return false;
+            }
+
+            var listed = AudioDeviceOptions.From(edge.ActiveEndpoints(), edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
+            return listed.WindowsDefault(AudioDevice.Microphone).Endpoint is not null && listed.WindowsDefault(AudioDevice.Headphones).Endpoint is not null;
+        }
+    }
+
     /// <summary>Resolves a new call-app choice by path against what Windows lists as selectable now, while Audio still owns its edge.</summary>
     internal CallAppChoice? FindListedCallApp(string path)
     {

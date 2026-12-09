@@ -1,3 +1,4 @@
+using TranslationPortal.Audio;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 
@@ -97,8 +98,40 @@ public static class LackWords
             "Check that both of VB-CABLE's devices, playback and recording, are turned on in Windows' sound settings.");
     }
 
+    /// <summary>
+    /// Why a choice of Windows' default device counts as missing, in the window's words with its remedy: Windows names no
+    /// default, names one of VB-CABLE's endpoints, or names one whose stream does not run; null while it is present or
+    /// the choice is not Windows' default.
+    /// </summary>
+    public static Words? WindowsDefault(AudioDevice device, AudioDeviceView view)
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        if (!view.FollowsWindowsDefault || view.Present)
+        {
+            return null;
+        }
+
+        var (kind, choose) = device == AudioDevice.Microphone
+            ? ("microphone", "or choose a microphone in Audio.")
+            : ("playback device", "or choose headphones in Audio.");
+        return view.WindowsDefault switch
+        {
+            { Endpoint: { } endpoint } => new Words(
+                $"Windows' default {kind}, {endpoint.Name}, is not working.",
+                $"Check it in Windows' sound settings, make another one the default, {choose}"),
+            { IsVirtualCable: true } => new Words(
+                $"Windows' default {kind} is VB-CABLE, which TranslationPortal never uses as your own device.",
+                $"Make your own {kind} the default in Windows' sound settings, {choose}"),
+            _ => new Words(
+                $"Windows has no default {kind}.",
+                $"Connect or turn on a {kind} and make it the default in Windows' sound settings, {choose}"),
+        };
+    }
+
     internal static Words Missing(OutgoingLacks lack, DirectionsView view, EngineName? engine = null) => lack switch
     {
+        OutgoingLacks.Microphone when WindowsDefault(AudioDevice.Microphone, view.Microphone) is { } words => words,
+        OutgoingLacks.Headphones when WindowsDefault(AudioDevice.Headphones, view.Headphones) is { } words => words,
         OutgoingLacks.Microphone when view.Microphone.Name is { } name => new Words(
             $"Your microphone, {name}, is not connected or is turned off.",
             "Connect it or turn it on in Windows' sound settings, or choose another microphone in Audio."),

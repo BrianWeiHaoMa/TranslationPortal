@@ -7,7 +7,7 @@ namespace TranslationPortal.Audio.Edge;
 /// <summary>
 /// Audio's edge on Windows: WASAPI in shared mode through NAudio (Foundations: Audio). It lists the endpoints Windows
 /// lists as active, raises <see cref="EndpointsChanged"/> on a thread of its own whenever Windows reports one added,
-/// removed, enabled, disabled, or renamed (S7), and also once a stream it opened has failed, since Windows may list its endpoint
+/// removed, enabled, disabled, or renamed (S7), or its console-role default changes, and also once a stream it opened has failed, since Windows may list its endpoint
 /// active again before that failure shows. It opens streams on an endpoint's identifier, and never sets a volume, a
 /// mute, or a default device (R2). Disposing it ends its subscription; the streams it opened are their opener's to dispose.
 /// </summary>
@@ -36,6 +36,15 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
         notifications.DeviceAdded += (_, _) => notices.Notify();
         notifications.DeviceRemoved += (_, _) => notices.Notify();
         notifications.DeviceStateChanged += (_, _) => notices.Notify();
+
+        // Only the console role: the communications default is never followed (Composition Audio, presence).
+        notifications.DefaultDeviceChanged += (_, change) =>
+        {
+            if (change.Role == Role.Console)
+            {
+                notices.Notify();
+            }
+        };
         notifications.PropertyValueChanged += (_, change) =>
         {
             if (change.PropertyKey.Equals(PropertyKeys.PKEY_Device_FriendlyName)
@@ -98,6 +107,32 @@ public sealed class WindowsAudioEdge : IAudioEdge, IDisposable
         }
 
         return endpoints;
+    }
+
+    public string? DefaultEndpointId(EndpointFlow flow)
+    {
+        if (disposed)
+        {
+            return null;
+        }
+
+        try
+        {
+            if (!enumerator.TryGetDefaultAudioEndpoint(flow == EndpointFlow.Capture ? DataFlow.Capture : DataFlow.Render, Role.Console, out var device))
+            {
+                return null;
+            }
+
+            using (device)
+            {
+                return device.State == DeviceState.Active ? device.ID : null;
+            }
+        }
+        catch (COMException)
+        {
+            // What Windows cannot tell counts as missing (the G21 entry).
+            return null;
+        }
     }
 
     public IEdgeStream OpenCapture(string endpointId, ICaptureTarget target)

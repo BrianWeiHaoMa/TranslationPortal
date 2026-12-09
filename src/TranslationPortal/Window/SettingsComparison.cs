@@ -1,4 +1,5 @@
 using System.Globalization;
+using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 
@@ -147,10 +148,16 @@ internal static class SettingsComparison
             return;
         }
 
-        var before = saved?.Name ?? None;
-        var after = file?.Name ?? None;
-        rows.Add(new(DevicesGroup, label, before, after == before ? $"Another device named {after}" : after));
+        var before = DeviceLabel(saved);
+        var after = DeviceLabel(file);
+        rows.Add(new(DevicesGroup, label, before, after != before ? after
+            : file is { FollowsWindowsDefault: true } ? $"{after}, following Windows"
+            : $"Another device named {after}"));
     }
+
+    // Windows' default is its own choice even while Windows' default device has the other choice's name.
+    private static string DeviceLabel(DeviceChoice? device) =>
+        device is { FollowsWindowsDefault: true } ? AudioDeviceView.WindowsDefaultName : device?.Name ?? None;
 
     // Two call apps sharing a display name at different paths (or with different version info) are still distinct choices.
     private static void AddCallApp(List<SettingsDifference> rows, CallAppChoice? saved, CallAppChoice? file)

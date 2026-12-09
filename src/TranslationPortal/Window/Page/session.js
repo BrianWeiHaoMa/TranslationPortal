@@ -29,6 +29,19 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     button.setAttribute('aria-describedby', state.id);
     words.append(makeEl('strong', null, label), state);
     const engineRow = id === 'engine' ? makeEngineSetupRow(words, state, button) : null;
+    // Both devices as Windows' defaults, saved as one change; offered only while neither is chosen.
+    const defaultsButton = id === 'devices' ? makeEl('button', 'btn btn-small', 'Use Windows defaults') : null;
+    if (defaultsButton) {
+      defaultsButton.id = 'use-windows-default-devices';
+      defaultsButton.type = 'button';
+      defaultsButton.hidden = true;
+      defaultsButton.setAttribute('aria-describedby', state.id);
+      // One request at a time: a second click before the answer would only be refused once the first has saved.
+      defaultsButton.addEventListener('click', () => {
+        defaultsPending = postIntent('use-windows-default-devices', {});
+        defaultsButton.disabled = true;
+      });
+    }
     let address = null;
     button.addEventListener('click', () => {
       if (engineRow?.downloads()) downloadModels();
@@ -36,7 +49,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       else if (address) window.open(address, '_blank', 'noopener');
       else openMessageView(button.dataset.destination);
     });
-    row.append(words, button);
+    row.append(words, ...(defaultsButton ? [defaultsButton] : []), button);
     readiness.append(row);
     return (line, shown) => {
       const [view, name] = fixingView(line.lack);
@@ -47,10 +60,15 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       button.dataset.destination = address ? '' : view;
       button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label : 'Open ' + name + ' · ' + label);
       engineRow?.update(line.lack, shown, localModels);
+      if (defaultsButton) {
+        defaultsButton.hidden = line.ready || !line.windowsDefaults;
+        defaultsButton.disabled = defaultsPending !== null;
+      }
     };
   }
   // One row per setup line (setup-lines.js), made the first time the list shows, in the lines' order.
   const readinessRows = {};
+  let defaultsPending = null;
   let localModels = null;
 
   // Outgoing card
@@ -163,12 +181,14 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
 
   // A device's name and its state are separate parts, so the compact form can cut the name and keep the state (G21).
   // Unchosen words given as [kept, more] let the compact form leave out `more` and still name the device.
-  function renderDevice(foot, says, name, missing, unchosenWords) {
+  function renderDevice(foot, says, device, missing, unchosenWords) {
     const part = (className, text) => Object.assign(document.createElement('span'), { className, textContent: text });
     const [kept, more] = [].concat(unchosenWords);
+    const name = deviceShownName(device);
+    const state = !device.windowsDefault?.chosen ? 'not connected' : device.windowsDefault.usable ? 'not working' : 'missing';
     says.replaceChildren(...(name === null
       ? [part('device-state', kept), ...(more ? [part('device-state-more', more)] : [])]
-      : [part('device-name', name), ...(missing ? [part('device-separator', ' · '), part('device-state', 'not connected')] : [])]));
+      : [part('device-name', name), ...(missing ? [part('device-separator', ' · '), part('device-state', state)] : [])]));
     says.title = says.textContent;
     says.className = 'says' + (missing ? ' is-missing' : '');
     foot.classList.toggle('is-missing', missing);
@@ -305,7 +325,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     showIncomingVoiceVolume(view.incoming.settings.voiceVolume);
     const hp = view.headphones;
     const hpMissing = hp.name !== null && !hp.present;
-    renderDevice(headphonesFoot, headphonesName, hp.name, hpMissing, ['No headphones', ' chosen']);
+    renderDevice(headphonesFoot, headphonesName, hp, hpMissing, ['No headphones', ' chosen']);
   }
 
   // Confirmed-setting bindings: never leave an unsaved value shown before SettingsStore confirms via view (State: Settings).
@@ -370,9 +390,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         renderSlider(monitorSlider, monitorValue, settings.monitorVolume, 'Off', false);
       }
 
-      const microphone = view.microphone.name;
       const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
-      renderDevice(micFoot, micName, microphone, microphoneMissing, 'No microphone is chosen.');
+      renderDevice(micFoot, micName, view.microphone, microphoneMissing, 'No microphone is chosen.');
 
       cards.show(view);
       renderIncomingCard(view);
@@ -391,7 +410,14 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         renderOutgoingSpeak(lastView);
       }
     },
-    answer: cards.answer,
+    answer(answer) {
+      if (answer.id === defaultsPending) {
+        defaultsPending = null;
+        const button = document.getElementById('use-windows-default-devices');
+        if (button) button.disabled = false;
+      }
+      return cards.answer(answer);
+    },
     pushToTalkWords() {
       return hotkeyWords.get('push-to-talk') || null;
     },

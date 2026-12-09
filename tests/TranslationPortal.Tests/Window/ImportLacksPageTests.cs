@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
@@ -144,6 +145,26 @@ public sealed partial class ImportLacksPageTests : IDisposable
         Assert.Equal(["call-app"], Lines(shown));
         Assert.Contains(callApp == "not-running" ? "Discord is not running" : "Discord started TranslationPortal",
             shown.TextOf("import-lacks"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_file_choosing_Windows_defaults_on_a_PC_whose_defaults_cannot_serve_names_each_cause_on_its_line()
+    {
+        using var app = ReadyApp();
+        app.Edge.SetDefault(EndpointFlow.Render, app.Cable);
+        var source = SettingsStore.Open(otherPc.Path);
+        Assert.True(source.ChooseMicrophone(DeviceChoice.WindowsDefault).IsSaved);
+        Assert.True(source.ChooseHeadphones(DeviceChoice.WindowsDefault).IsSaved);
+        app.FileNaming.NamedFileToRead = elsewhere.File("defaults.tpsettings");
+        Assert.True(source.Export(app.FileNaming.NamedFileToRead).IsSaved);
+
+        Imported(app, out var shown);
+
+        Assert.Equal(DeviceChoice.WindowsDefault, app.Settings.Current.Microphone);
+        Assert.Contains("devices", Lines(shown));
+        var says = shown.TextOf("import-lacks");
+        Assert.Contains("Microphone: Windows has no default microphone.", says, StringComparison.Ordinal);
+        Assert.Contains("Headphones: Windows' default playback device is VB-CABLE", says, StringComparison.Ordinal);
     }
 
     private static AppRig ReadyApp()

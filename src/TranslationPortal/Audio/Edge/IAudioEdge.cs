@@ -67,8 +67,16 @@ public interface IAudioEdge
     IReadOnlyList<AudioEndpoint> ActiveEndpoints();
 
     /// <summary>
-    /// Raised whenever an endpoint is added, removed, enabled, disabled, or renamed (S7), on a thread from which Audio may open
-    /// and close streams. Audio reads <see cref="ActiveEndpoints"/> again when it fires.
+    /// The identifier of the active endpoint of this flow that Windows names as its default for sound other than
+    /// communications (the console role), or null while it names none. Only the identifier: Audio opens it by that
+    /// identifier like any other endpoint, never through the role (S14).
+    /// </summary>
+    string? DefaultEndpointId(EndpointFlow flow);
+
+    /// <summary>
+    /// Raised whenever an endpoint is added, removed, enabled, disabled, or renamed (S7), or Windows' console-role default
+    /// of either flow changes, on a thread from which Audio may open and close streams. Audio reads
+    /// <see cref="ActiveEndpoints"/> and <see cref="DefaultEndpointId"/> again when it fires.
     /// </summary>
     event Action EndpointsChanged;
 

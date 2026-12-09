@@ -21,6 +21,7 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
 
     private readonly List<StandInEndpoint> endpoints = [];
     private readonly List<StandInStream> running = [];
+    private readonly Dictionary<EndpointFlow, string> defaults = [];
     private readonly List<StandInProcess> processes =
     [
         new StandInProcess(
@@ -74,6 +75,38 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         lock (Gate)
         {
             return endpoints.Where(endpoint => endpoint.IsActive).Select(endpoint => endpoint.Endpoint).ToList();
+        }
+    }
+
+    /// <summary>Windows' console-role default of this flow: named only while that endpoint is active, as Windows names it.</summary>
+    public string? DefaultEndpointId(EndpointFlow flow)
+    {
+        lock (Gate)
+        {
+            return defaults.TryGetValue(flow, out var id) && endpoints.Any(endpoint => endpoint.IsActive && endpoint.Endpoint.Id == id)
+                ? id
+                : null;
+        }
+    }
+
+    /// <summary>Makes <paramref name="endpoint"/> (or none) Windows' console-role default of its flow, and says so as Windows does.</summary>
+    public void SetDefault(EndpointFlow flow, StandInEndpoint? endpoint, bool notify = true)
+    {
+        lock (Gate)
+        {
+            if (endpoint is null)
+            {
+                defaults.Remove(flow);
+            }
+            else
+            {
+                defaults[flow] = endpoint.Endpoint.Id;
+            }
+        }
+
+        if (notify)
+        {
+            RaiseEndpointsChanged();
         }
     }
 

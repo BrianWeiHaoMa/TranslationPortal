@@ -144,6 +144,25 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void Windows_default_is_said_as_itself_against_none_and_against_a_device_of_any_name()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var followed = defaults with { Microphone = DeviceChoice.WindowsDefault, Headphones = DeviceChoice.WindowsDefault };
+        var named = defaults with { Microphone = new("mic-1", "Windows default"), Headphones = new("headphones-1", "Headphones (USB Audio)") };
+
+        Assert.Equal(
+            ["Devices and call app | Microphone | None | Windows default", "Devices and call app | Headphones | None | Windows default"],
+            Rows(defaults, followed));
+        Assert.Equal(
+            ["Devices and call app | Microphone | Windows default | Another device named Windows default", "Devices and call app | Headphones | Windows default | Headphones (USB Audio)"],
+            Rows(followed, named));
+        Assert.Equal(
+            ["Devices and call app | Microphone | Windows default | Windows default, following Windows", "Devices and call app | Headphones | Headphones (USB Audio) | Windows default"],
+            Rows(named, followed));
+        Assert.Empty(Rows(followed, followed with { }));
+    }
+
+    [Fact]
     public void Two_call_apps_sharing_a_display_name_at_different_paths_still_show_as_differing()
     {
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
