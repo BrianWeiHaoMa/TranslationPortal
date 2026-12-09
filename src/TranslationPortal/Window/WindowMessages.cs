@@ -242,6 +242,7 @@ public static class WindowMessages
             ["delayMilliseconds"] = entry.Delay is { } delay ? (long)Math.Round(delay.TotalMilliseconds) : null,
             ["recognizedLanguage"] = entry.RecognizedLanguage?.Name(),
             ["translatedLanguage"] = entry.TranslatedLanguage?.Name(),
+            ["engine"] = entry.Engine?.Name(),
         };
         return message.ToJsonString();
     }

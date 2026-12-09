@@ -43,7 +43,7 @@ public sealed class GeminiRegistrationTests
             Assert.Equal(0, checks);
 
             first.PageSays(AppRig.EnterGeminiKey(72, Candidate));
-            Assert.Contains("Gemini rejected", LastKeyState(first)["feedback"]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
+            Assert.Contains("Google rejected", LastKeyState(first)["feedback"]!["text"]!.GetValue<string>(), StringComparison.Ordinal);
             Assert.False(LastKeyState(first)["stored"]!.GetValue<bool>());
             Assert.Equal(1, checks);
         }

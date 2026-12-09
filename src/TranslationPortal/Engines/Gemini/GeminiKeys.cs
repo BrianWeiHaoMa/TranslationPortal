@@ -127,6 +127,42 @@ public sealed class GeminiKeys
         }
     }
 
+    /// <summary>
+    /// Checks the stored unchecked key with the provider again, sending nothing of any utterance (G3). Acceptance marks
+    /// it checked; any other answer, a rejection included, keeps it stored and unchecked, because only the user removes a
+    /// stored key. Null when no unchecked key is stored.
+    /// </summary>
+    public async Task<GeminiKeyEntryResult?> RecheckAsync()
+    {
+        await changes.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (current is not { Status.IsChecked: false } stored)
+            {
+                return null;
+            }
+
+            var check = await GeminiKeyCheck.CheckAsync(stored.Value, send).ConfigureAwait(false);
+            if (check != GeminiKeyCheckResult.Accepted)
+            {
+                return new(check, GeminiKeyChange.Unchanged);
+            }
+
+            var next = new StoredKey(stored.Value, isChecked: true);
+            if (!TryReplace(next))
+            {
+                return new(check, GeminiKeyChange.SaveFailed);
+            }
+
+            Publish(next);
+            return new(check, GeminiKeyChange.Saved);
+        }
+        finally
+        {
+            changes.Release();
+        }
+    }
+
     public async Task<bool> RemoveAsync()
     {
         await changes.WaitAsync().ConfigureAwait(false);

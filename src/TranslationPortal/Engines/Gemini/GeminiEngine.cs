@@ -15,6 +15,8 @@ public sealed class GeminiEngine(GeminiKeys keys) : IEngine, IGeminiKeyControls
 
     Task<bool> IGeminiKeyControls.RemoveKeyAsync() => keys.RemoveAsync();
 
+    Task<GeminiKeyEntryResult?> IGeminiKeyControls.RecheckKeyAsync() => keys.RecheckAsync();
+
     public event Action? ReadinessChanged
     {
         add => keys.PresenceChanged += value;

@@ -59,12 +59,16 @@ internal sealed class SettingsIntents : IDisposable
 
     public long EngineChoiceVersion => settings.EngineChoiceVersion;
 
+    /// <summary>Selects Gemini for a key just saved when nothing chose otherwise; the answer's reason says so only when it did.</summary>
     public Task<IntentAnswer> SelectGeminiForSavedKey(long versionAtSubmission) => QueueInOrder(() =>
     {
         var result = settings.SelectGeminiForSavedKey(versionAtSubmission, () => local?.IsReady == true);
-        return result is { IsSaved: false }
-            ? IntentAnswer.No("Gemini could not be selected because the engine choice could not be saved.")
-            : IntentAnswer.Yes;
+        return result switch
+        {
+            null => IntentAnswer.Yes,
+            { IsSaved: false } => IntentAnswer.No("Gemini could not be selected because the engine choice could not be saved."),
+            _ => new(true, "Gemini is now the selected engine."),
+        };
     });
 
     /// <summary>Queues <paramref name="work"/> on the saves thread, behind every saved change queued before it.</summary>

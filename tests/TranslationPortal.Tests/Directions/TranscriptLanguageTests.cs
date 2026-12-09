@@ -1,8 +1,10 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Audio;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 
 namespace TranslationPortal.Tests.Directions;
 
@@ -39,6 +41,30 @@ public sealed class TranscriptLanguageTests
         AssertLanguages(rig.Entry(2), Language.MandarinChinese, Language.English);
         rig.EndRecognize("右边有敌人");
         Assert.All(rig.Entries.Where(entry => entry.Number == 2), entry => AssertLanguages(entry, Language.MandarinChinese, Language.English));
+    }
+
+    // A failure that arrives after a selection is told against the engine its utterance ran on (the stamp entry), so
+    // every revision carries the stamped engine, on the wire too.
+    [Fact]
+    public void Every_revision_of_an_entry_carries_the_engine_its_utterance_was_stamped_with_through_a_selection()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Gemini.SetReady(true);
+        rig.Hold();
+        rig.ChooseEngine(EngineName.Gemini);
+        rig.Settle();
+        rig.Steps.FailStep<RecognizeGiven>(FailureCause.EngineError, "The local engine failed.");
+        rig.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        Assert.All(rig.Entries.Where(entry => entry.Number == 1), entry => Assert.Equal(EngineName.Local, entry.Engine));
+        Assert.Equal("local", (string?)JsonNode.Parse(WindowMessages.Entry(rig.Entry(1)))!["engine"]);
+
+        rig.Hold();
+        Assert.Equal(EngineName.Gemini, rig.Entry(2).Engine);
+        Assert.Equal("gemini", (string?)JsonNode.Parse(WindowMessages.Entry(rig.Entry(2)))!["engine"]);
     }
 
     [Fact]

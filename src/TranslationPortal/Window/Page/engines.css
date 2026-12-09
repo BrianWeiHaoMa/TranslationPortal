@@ -77,8 +77,9 @@
 .stored-key-row {
   flex-wrap: wrap;
 }
+/* Room for the lock and the last four characters; the row's buttons wrap below before those are cut. */
 .stored-key-display {
-  min-width: 0;
+  min-width: 8em;
 }
 /* The bullets give way to a narrow card; the last four characters never shrink or clip (G3). */
 .stored-key-display .secret {
@@ -169,3 +170,12 @@
     gap: 3px 10px;
   }
 }
+
+/* Under the ready engine that is not selected, beside its Select. */
+.engine-card .engine-switch-hint { margin: 0; }
+
+/* An unready engine's cause in the Engine menu; the end tag keeps its kind. */
+.menu-item .menu-cause { margin-inline-start: 8px; color: var(--amber); font-size: var(--type-xs); white-space: nowrap; }
+
+/* The calm offer of the other engine among the direction problems: it keeps its height like they do. */
+.setbacks .engine-fallback { flex: 0 0 auto; overflow-wrap: anywhere; }

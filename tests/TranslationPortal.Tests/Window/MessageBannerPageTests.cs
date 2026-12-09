@@ -190,7 +190,7 @@ public sealed class MessageBannerPageTests
     // included, is a short-lived toast, and the card's status line says whether the key is checked.
     [Theory]
     [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved, "Gemini accepted", true, true)]
-    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Gemini rejected", false, false)]
+    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Google rejected", false, false)]
     [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", true, false)]
     public void A_key_check_finishing_after_navigation_says_a_refusal_only_in_the_gemini_card_and_confirms_an_acceptance_in_a_toast(
         GeminiKeyCheckResult verdict, GeminiKeyChange change, string words, bool stored, bool checkedKey)

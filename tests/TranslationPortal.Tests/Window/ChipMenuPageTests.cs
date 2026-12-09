@@ -50,6 +50,17 @@ public sealed class ChipMenuPageTests
         Assert.Equal(completed, page.IsDisabled("engine-menu-local"));
         Assert.Contains("<p class=\"menu-note\">Applies from the next utterance and clears conversation memory.</p>", page.Dom, StringComparison.Ordinal);
         Assert.Contains(completed ? "Downloaded" : "2.0 MB of 4.0 MB", page.TextOf("local-model-status"), StringComparison.Ordinal);
+        // The row keeps its kind in the tag and rewords its cause in place as the download moves.
+        Assert.Contains(">Local</span>", page.TextOf("engine-menu-local"), StringComparison.Ordinal);
+        if (completed)
+        {
+            Assert.DoesNotContain("menu-cause", page.TextOf("engine-menu-local"), StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.Contains("<span class=\"menu-cause\">50%</span>", page.TextOf("engine-menu-local"), StringComparison.Ordinal);
+        }
+
         Assert.Empty(Intents(page));
     }
 

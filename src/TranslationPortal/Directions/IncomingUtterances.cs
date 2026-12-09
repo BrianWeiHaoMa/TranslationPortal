@@ -93,7 +93,7 @@ internal sealed class IncomingUtterances(
 
     public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool listeningOnly = false)
     {
-        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false, stamp.Profile.CallLanguage, stamp.Profile.UserLanguage).Number, begun, stamp, listeningOnly);
+        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false, stamp.Profile.CallLanguage, stamp.Profile.UserLanguage, stamp.Engine.Name).Number, begun, stamp, listeningOnly);
         inOrder.Add(utterance);
         return utterance;
     }

@@ -11,7 +11,11 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
     public GeminiKeyStatus Status => keys.KeyStatus;
     public bool IsBusy => pending is not null;
 
-    public static bool Handles(string name) => name is "enter-gemini-key" or "remove-gemini-key";
+    public static bool Handles(string name) => name is "enter-gemini-key" or "remove-gemini-key" or "check-gemini-key";
+
+    // How a rejected key is replaced, said wherever Google rejects one (G3).
+    private const string KeyHelp =
+        "In Google AI Studio, open Get API key, copy the whole key, and paste it here.";
 
     // The window owns the pending slot until it delivers the result, including across page recovery.
     public Task<IntentAnswer> Start(Intent intent)
@@ -29,9 +33,12 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
     {
         try
         {
-            var result = intent.Name == "enter-gemini-key"
-                ? await Enter(intent.Arguments, engineChoiceVersion).ConfigureAwait(false)
-                : await Remove(intent.Arguments).ConfigureAwait(false);
+            var result = intent.Name switch
+            {
+                "enter-gemini-key" => await Enter(intent.Arguments, engineChoiceVersion).ConfigureAwait(false),
+                "check-gemini-key" => await Recheck(intent.Arguments).ConfigureAwait(false),
+                _ => await Remove(intent.Arguments).ConfigureAwait(false),
+            };
 
             // A replacement must not make the engine ready again before Directions handles a removal.
             await directions.Drained().ConfigureAwait(false);
@@ -59,7 +66,7 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
             (GeminiKeyCheckResult.Unchecked, GeminiKeyChange.SaveFailed) => IntentAnswer.No("Gemini could not check the API key, and the key could not be saved."),
             (GeminiKeyCheckResult.Rejected, GeminiKeyChange.Removed) => IntentAnswer.No("Gemini rejected the saved API key. The key was removed."),
             (GeminiKeyCheckResult.Rejected, GeminiKeyChange.RemovalFailed) => IntentAnswer.No("Gemini rejected the saved API key, but the key could not be removed."),
-            (GeminiKeyCheckResult.Rejected, _) => IntentAnswer.No("Gemini rejected the API key. The stored key status is unchanged."),
+            (GeminiKeyCheckResult.Rejected, _) => IntentAnswer.No($"Google rejected this key, so it was not saved. {KeyHelp}"),
             _ => IntentAnswer.No("Enter a Gemini API key without spaces."),
         };
 
@@ -70,9 +77,34 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
             {
                 return IntentAnswer.No($"{answer.Reason} {selection.Reason}");
             }
+
+            // Said only when the save did select Gemini; a Local engine that stays selected is not claimed changed.
+            if (selection.Reason is { Length: > 0 })
+            {
+                return answer with { Reason = $"{answer.Reason} {selection.Reason}" };
+            }
         }
 
         return answer;
+    }
+
+    private async Task<IntentAnswer> Recheck(IReadOnlyDictionary<string, string> arguments)
+    {
+        if (arguments.Count != 0)
+        {
+            return IntentAnswer.No("Checking the Gemini API key again takes no arguments.");
+        }
+
+        // The stored key is checked where it is kept; the page never sends it back, and a rejection never removes it (G3).
+        var result = await keys.RecheckKeyAsync().ConfigureAwait(false);
+        return result switch
+        {
+            null => IntentAnswer.No("No unchecked Gemini API key is stored."),
+            { Check: GeminiKeyCheckResult.Accepted, Change: GeminiKeyChange.Saved } => new(true, "Google accepted the API key. It is now checked."),
+            { Check: GeminiKeyCheckResult.Accepted } => IntentAnswer.No("Google accepted the API key, but its checked mark could not be saved. The key stays stored as unchecked."),
+            { Check: GeminiKeyCheckResult.Rejected } => IntentAnswer.No($"Google rejected the stored key. It stays stored as unchecked until you replace or remove it. {KeyHelp}"),
+            _ => IntentAnswer.No("Google could not confirm the key. It stays stored as unchecked."),
+        };
     }
 
     private async Task<IntentAnswer> Remove(IReadOnlyDictionary<string, string> arguments)

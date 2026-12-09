@@ -1,0 +1,156 @@
+'use strict';
+
+// The header's Engine chip and its menu (G1): the selected engine and whether it is local or cloud are always shown, and
+// an engine that is not ready says its short cause beside that kind, so the kind tag means only the kind.
+
+// The one home of an engine's short unready cause (G21: local models downloaded, or a cloud key stored); empty when
+// ready or not yet known.
+function engineUnreadyCause(name, models, key) {
+  if (name === 'gemini') {
+    return key === null || key.stored ? '' : 'No key';
+  }
+  if (models === null || models.ready) {
+    return '';
+  }
+  if (models.removing) {
+    return 'Removing…';
+  }
+  if (models.arrivedBytes !== null) {
+    return Math.floor(localModelsPercentValue(models)) + '%';
+  }
+  return models.failure !== null ? 'Failed' : 'Not downloaded';
+}
+
+// `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing,
+// ready: { local, gemini }, causes: { local, gemini } }.
+function makeEngineChip(choose) {
+  const chip = document.getElementById('engine-chip');
+  const menu = document.getElementById('engine-menu');
+  const icon = document.getElementById('engine-icon');
+  const name = document.getElementById('engine-name');
+  const kind = document.getElementById('engine-kind');
+  const readiness = document.getElementById('engine-readiness');
+  const entries = [
+    { name: 'local', label: 'Local engine', icon: 'i-engine', kind: 'Local', kindClass: 'tag-local' },
+    { name: 'gemini', label: 'Gemini', icon: 'i-cloud', kind: 'Cloud', kindClass: 'tag-cloud' },
+  ];
+  let state = null;
+  let renderedMenuState = null;
+
+  function menuButton(id, iconClass, text, detail, endText, endTagClass, selected, disabled, onClick) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'menu-item' + (selected ? ' is-selected' : '');
+    btn.setAttribute('role', 'menuitem');
+    btn.id = id;
+    btn.disabled = disabled;
+    const glyph = document.createElement('i');
+    glyph.className = 'icon ' + iconClass;
+    glyph.setAttribute('aria-hidden', 'true');
+    btn.append(glyph, document.createTextNode(text));
+    if (detail) {
+      const cause = document.createElement('span');
+      cause.className = 'menu-cause';
+      cause.textContent = detail;
+      btn.append(cause);
+    }
+    if (endText) {
+      const end = document.createElement('span');
+      end.className = 'end';
+      const tag = document.createElement('span');
+      tag.className = 'tag ' + endTagClass;
+      tag.textContent = endText;
+      end.append(tag);
+      btn.append(end);
+    }
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function renderMenu() {
+    if (state === null) {
+      return;
+    }
+    const { effective, saved, choosing, ready, causes } = state;
+    // Progress reports must leave a pressed button in place until the user's click or Space release, so a cause alone
+    // rewords its row in place; anything else the rows show rebuilds them.
+    const menuState = JSON.stringify([effective, saved, choosing, ready]);
+    if (menuState === renderedMenuState) {
+      for (const item of entries) {
+        const cause = menu.querySelector('#engine-menu-' + item.name + ' .menu-cause');
+        const words = causes[item.name] || 'Not ready';
+        if (cause && cause.textContent !== words) {
+          cause.textContent = words;
+        }
+      }
+      return;
+    }
+    renderedMenuState = menuState;
+    const box = document.createElement('div');
+    box.className = 'menu';
+    const label = document.createElement('div');
+    label.className = 'menu-label';
+    label.textContent = 'Engines';
+    box.append(label);
+
+    for (const item of entries) {
+      const isReady = ready[item.name];
+      const selected = item.name === effective;
+      const pending = item.name === saved && !selected;
+      const keepSelected = selected && item.name !== saved;
+      const tagText = pending ? 'Preparing…' : keepSelected ? 'Keep selected' : item.kind;
+      const tagClass = pending ? 'tag-warn' : keepSelected ? 'tag-ready' : item.kindClass;
+      const cause = isReady ? '' : causes[item.name] || 'Not ready';
+      const disabled = effective === null || choosing || (isReady && item.name === saved);
+      box.append(menuButton(
+        'engine-menu-' + item.name,
+        selected ? 'i-check' : item.icon,
+        item.label,
+        cause,
+        tagText,
+        tagClass,
+        selected,
+        disabled,
+        () => {
+          menuControl.close(isReady || keepSelected);
+          if (isReady || keepSelected) {
+            choose(item.name);
+          } else {
+            window.tpShell.openView('engines-view', true);
+          }
+        },
+      ));
+    }
+
+    const rule = document.createElement('div');
+    rule.className = 'menu-rule';
+    box.append(rule);
+    box.append(menuButton('engine-menu-manage', 'i-engine', 'Manage engines…', '', '', '', false, false, () => {
+      menuControl.close(false);
+      window.tpShell.openView('engines-view', true);
+    }));
+    const note = document.createElement('p');
+    note.className = 'menu-note';
+    note.textContent = 'Applies from the next utterance and clears conversation memory.';
+    box.append(note);
+    menu.replaceChildren(box);
+  }
+
+  const menuControl = window.tpOverlays.bindChipMenu(chip, menu, renderMenu);
+
+  return {
+    show(next) {
+      state = next;
+      const engine = next.engine;
+      if (engine) {
+        icon.className = 'icon ' + (engine.isLocal ? 'i-engine' : 'i-cloud');
+        name.textContent = engine.label;
+        kind.textContent = engine.isLocal ? 'Local' : 'Cloud';
+        kind.className = 'tag ' + (engine.isLocal ? 'is-local' : 'is-cloud');
+        readiness.hidden = engine.ready;
+        readiness.textContent = engine.ready ? '' : next.causes[engine.name] || 'Not ready';
+      }
+      menuControl.refresh();
+    },
+  };
+}

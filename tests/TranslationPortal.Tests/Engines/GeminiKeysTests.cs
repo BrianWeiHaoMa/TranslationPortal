@@ -266,6 +266,46 @@ public sealed class GeminiKeysTests
         Assert.Equal(original, File.ReadAllBytes(folder.File(SettingsStore.FileName)));
     }
 
+    // Checking a stored unchecked key again sends only the model-list request with the key, marks it checked on
+    // acceptance, and keeps it stored and unchecked on any other answer, a rejection included: only the user removes it (G3).
+    [CurrentUserDpapiTheory]
+    [InlineData(HttpStatusCode.OK, "", GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Unchanged, false)]
+    [InlineData(HttpStatusCode.BadRequest, GeminiKeyCheckTests.InvalidKey, GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, false)]
+    public async Task CheckingAStoredUncheckedKeyAgainMarksItCheckedOnlyOnAcceptanceAndNeverRemovesIt(
+        HttpStatusCode status, string body, GeminiKeyCheckResult check, GeminiKeyChange change, bool isChecked)
+    {
+        using var folder = new ScratchFolder();
+        await Open(folder, HttpStatusCode.ServiceUnavailable).EnterAsync(OldKey);
+        var reply = GeminiKeyCheckTests.Reply(status, body);
+        var requests = 0;
+        var keys = GeminiKeys.Open(folder.Path, (request, cancel) =>
+        {
+            requests++;
+            Assert.Equal(HttpMethod.Get, request.Method);
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models", request.RequestUri!.AbsoluteUri);
+            Assert.Equal(OldKey, Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            return reply(request, cancel);
+        });
+
+        Assert.Equal(new GeminiKeyEntryResult(check, change), await keys.RecheckAsync());
+        Assert.Equal(1, requests);
+        AssertEntry(keys, OldKey, isChecked);
+        AssertEntry(GeminiKeys.Open(folder.Path), OldKey, isChecked);
+    }
+
+    [CurrentUserDpapiFact]
+    public async Task CheckingAgainWithNoUncheckedKeyStoredSendsNothing()
+    {
+        using var folder = new ScratchFolder();
+        var keys = GeminiKeys.Open(folder.Path, (_, _) => throw new InvalidOperationException("Unexpected request."));
+        Assert.Null(await keys.RecheckAsync());
+        Assert.Equal(new(GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved), await Open(folder).EnterAsync(OldKey));
+        keys = GeminiKeys.Open(folder.Path, (_, _) => throw new InvalidOperationException("Unexpected request."));
+        Assert.Null(await keys.RecheckAsync());
+        AssertEntry(keys, OldKey, isChecked: true);
+    }
+
     private static GeminiKeys Open(ScratchFolder folder, HttpStatusCode status = HttpStatusCode.OK, string body = "") =>
         GeminiKeys.Open(folder.Path, GeminiKeyCheckTests.Reply(status, body));
 

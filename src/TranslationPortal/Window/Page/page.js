@@ -7,10 +7,6 @@
   const webview = window.chrome && window.chrome.webview;
   const modeButtons = Array.from(document.querySelectorAll('.mode [data-mode]'));
   const outgoingNow = document.getElementById('outgoing-now');
-  const engineIcon = document.getElementById('engine-icon');
-  const engineName = document.getElementById('engine-name');
-  const engineReadiness = document.getElementById('engine-readiness');
-  const engineKind = document.getElementById('engine-kind');
   const setbacks = document.getElementById('setbacks');
   const saveFeedback = document.getElementById('save-feedback');
   const waiting = document.getElementById('waiting');
@@ -54,6 +50,7 @@
   const audioDevices = makeAudioDevicesView(postIntent);
   const callAppCard = makeCallAppCard(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
+  const engineFallback = makeEngineFallback(engines.choose, shown, engines.isReady, () => activeView, syncSetbacks);
   const profiles = makeProfilesView(postIntent, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
@@ -333,12 +330,8 @@
     syncSetbacks();
 
     window.tpSelectionConfirmations.preparing(view.engine.preparingSubject);
-    engineIcon.className = 'icon ' + (view.engine.isLocal ? 'i-engine' : 'i-cloud');
-    engineName.textContent = view.engine.label;
-    engineReadiness.hidden = view.engine.ready;
-    engineKind.textContent = view.engine.isLocal ? 'Local' : 'Cloud';
-    engineKind.className = 'tag ' + (view.engine.isLocal ? 'is-local' : 'is-cloud');
     engines.show(view);
+    engineFallback.show(view);
     profiles.show(view);
     transcriptCopy.show(view);
     outgoingSettings.show(view);
@@ -413,6 +406,7 @@
       }
       shown.set(entry.number, { revision: entry.revision, row, entry });
       session.showEntry(entry);
+      engineFallback.refresh();
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       copyTranscript.disabled = false;
@@ -444,8 +438,10 @@
       showSaveFeedback(message);
     } else if (message.type === 'gemini-key') {
       engines.showKey(message);
+      engineFallback.refresh();
     } else if (message.type === 'local-models') {
       engines.showModels(message);
+      engineFallback.showModels(message);
       session.showModels(message);
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);

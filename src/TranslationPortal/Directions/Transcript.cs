@@ -26,7 +26,8 @@ public enum UtteranceOutcome
 /// its revision (a later revision of the same number replaces the earlier), its direction, the recognized and translated
 /// text as far as the engine produced them, its outcome once it has one, when a step failed the engine's failure, and,
 /// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants), and the
-/// language each text is in, from the profile the utterance was stamped with (G16).
+/// language each text is in, from the profile the utterance was stamped with (G16), and the engine it was stamped with
+/// (the One stamp per utterance entry), so a late failure is told against the engine that ran it, not the selection.
 /// </summary>
 public sealed record TranscriptEntry(
     int Number,
@@ -39,7 +40,8 @@ public sealed record TranscriptEntry(
     TimeSpan? Delay = null,
     bool IsTest = false,
     Language? RecognizedLanguage = null,
-    Language? TranslatedLanguage = null);
+    Language? TranslatedLanguage = null,
+    EngineName? Engine = null);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
@@ -52,12 +54,13 @@ internal sealed class Transcript(IDirectionsListener listener)
 
     /// <summary>
     /// A new entry for an utterance just begun, with the next number and no text yet, and the languages its utterance
-    /// is recognized in and translated into under its stamp (G16).
+    /// is recognized in and translated into under its stamp (G16), and the engine it is stamped with.
     /// </summary>
-    public TranscriptEntry Open(Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage)
+    public TranscriptEntry Open(
+        Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage, EngineName engine)
     {
         var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest,
-            RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage);
+            RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine);
         entries.Add(entry);
         listener.EntryChanged(entry);
         return entry;

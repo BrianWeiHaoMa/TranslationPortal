@@ -105,7 +105,7 @@ public sealed class EnginesCardsPageTests
         var rejected = Run([.. submit, .. rig.Sent.Skip(beforeRejection).Select(Deliver), Reveal("key-feedback")]);
         Assert.False(rejected.IsHidden("gemini-key-form"));
         Assert.False(rejected.IsDisabled("gemini-key"));
-        Assert.Contains("Gemini rejected the API key", rejected.TextOf("key-feedback"), StringComparison.Ordinal);
+        Assert.Contains("Google rejected this key, so it was not saved", rejected.TextOf("key-feedback"), StringComparison.Ordinal);
         Assert.Contains("is-error", rejected.Dom.Split("id=\"key-feedback\"")[0].Split('<')[^1], StringComparison.Ordinal);
         Assert.Equal(LastFour, rejected.TextOf("gemini-key-mask"));
         Assert.Equal("Checked with Google", rejected.TextOf("gemini-key-status"));
@@ -116,7 +116,7 @@ public sealed class EnginesCardsPageTests
         rig.PageFails();
         rig.PageLoaded();
         var reloaded = Run([InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines)]);
-        Assert.Contains("Gemini rejected the API key", reloaded.TextOf("key-feedback"), StringComparison.Ordinal);
+        Assert.Contains("Google rejected this key, so it was not saved", reloaded.TextOf("key-feedback"), StringComparison.Ordinal);
         Assert.False(reloaded.IsHidden("replace-gemini-key"));
         Assert.Empty(ToastsShown(reloaded));
 
@@ -293,11 +293,15 @@ public sealed class EnginesCardsPageTests
           } else if (Action === 'fits') {
             const pane = document.querySelector('#engines-view > .page');
             check(pane.scrollHeight <= pane.clientHeight, 'The Engines view scrolls: ' + pane.scrollHeight + ' > ' + pane.clientHeight);
-            const note = [...pane.querySelectorAll('.banner')].find(item => /Changing engines/.test(item.textContent));
-            check(note && isRenderedVisible(note), 'The Changing engines note is not shown');
+            check(![...pane.querySelectorAll('.banner')].some(item => /Changing engines/.test(item.textContent)), 'The always-on Changing engines banner is back');
+            // With both engines ready, the switch hint stands under the one that is not selected, uncut.
+            const hints = [...pane.querySelectorAll('.engine-switch-hint')].filter(isRenderedVisible);
+            check(hints.length === 1, 'The switch hint shows ' + hints.length + ' times');
+            const note = hints[0];
+            check(!note.closest('.engine-card').classList.contains('is-selected'), 'The switch hint is under the selected engine');
             const n = box(note);
             const p = box(pane);
-            check(n.top >= p.top && n.bottom <= p.bottom + 0.5, 'The Changing engines note is cut at ' + JSON.stringify(n));
+            check(n.top >= p.top && n.bottom <= p.bottom + 0.5, 'The switch hint is cut at ' + JSON.stringify(n));
           } else if (Action === 'scrolls') {
             const pane = document.querySelector('#engines-view > .page');
             check(pane.scrollHeight > pane.clientHeight && /auto|scroll/.test(getComputedStyle(pane).overflowY),

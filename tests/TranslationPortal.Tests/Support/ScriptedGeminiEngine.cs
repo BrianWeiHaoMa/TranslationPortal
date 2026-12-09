@@ -39,6 +39,33 @@ internal sealed class ScriptedGeminiEngine() : ScriptedEngine(EngineName.Gemini)
         return result;
     }
 
+    /// <summary>The provider's verdict on a stored key checked again; a rejection or no reply keeps it, as the owner does.</summary>
+    public GeminiKeyCheckResult RecheckVerdict { get; set; } = GeminiKeyCheckResult.Accepted;
+
+    public bool RecheckSaveSucceeds { get; set; } = true;
+
+    public Task<GeminiKeyEntryResult?> RecheckKeyAsync()
+    {
+        var stored = KeyStatus;
+        if (!stored.IsStored || stored.IsChecked)
+        {
+            return Task.FromResult<GeminiKeyEntryResult?>(null);
+        }
+
+        if (RecheckVerdict != GeminiKeyCheckResult.Accepted)
+        {
+            return Task.FromResult<GeminiKeyEntryResult?>(new(RecheckVerdict, GeminiKeyChange.Unchanged));
+        }
+
+        if (!RecheckSaveSucceeds)
+        {
+            return Task.FromResult<GeminiKeyEntryResult?>(new(RecheckVerdict, GeminiKeyChange.SaveFailed));
+        }
+
+        Publish(stored with { IsChecked = true });
+        return Task.FromResult<GeminiKeyEntryResult?>(new(RecheckVerdict, GeminiKeyChange.Saved));
+    }
+
     public Task<bool> RemoveKeyAsync()
     {
         if (RemovalSucceeds)

@@ -21,7 +21,7 @@ public sealed class GeminiKeyPageTests
     // A refusal is said in the Gemini card; an accepted key, an unchecked one included, confirms in a toast while the
     // card's status line says it is unchecked ("status inside the card it belongs to", confirmations as short-lived toasts).
     [Theory]
-    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Gemini rejected", true, "Checked with Google", "ABC1")]
+    [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Google rejected", true, "Checked with Google", "ABC1")]
     [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed, "could not be saved", true, "Checked with Google", "ABC1")]
     [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", false, "Unchecked: Google could not confirm it", "DEF2")]
     public void An_explicit_submit_clears_the_input_and_reports_the_verdict_and_the_stored_key_separately(
@@ -167,10 +167,10 @@ public sealed class GeminiKeyPageTests
             allowCheckToReturn.Set();
             reply.SetResult(new(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged));
             Assert.True(SpinWait.SpinUntil(
-                () => rig.Sent.Skip(replayAt).Any(text => text.Contains("Gemini rejected", StringComparison.Ordinal)), WaitLimit));
+                () => rig.Sent.Skip(replayAt).Any(text => text.Contains("Google rejected", StringComparison.Ordinal)), WaitLimit));
             rig.Settle();
             var page = Run([.. rig.Sent.Skip(replayAt).Select(Deliver), Click(OpenEngines)]);
-            Assert.Contains("Gemini rejected", page.TextOf("key-feedback"), StringComparison.Ordinal);
+            Assert.Contains("Google rejected", page.TextOf("key-feedback"), StringComparison.Ordinal);
             Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
             Assert.False(page.IsDisabled(KeyField));
             // The reloaded page saw the check running, so the rejection leaves the form open beside its reason.

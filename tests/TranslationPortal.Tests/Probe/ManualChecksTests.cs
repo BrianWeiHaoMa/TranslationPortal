@@ -119,7 +119,8 @@ public sealed class ManualChecksTests
         var setup = entries.Single(entry => entry.StartsWith("Fresh setup, Gemini translation", StringComparison.Ordinal));
         Assert.Contains("Saving the key automatically selects Gemini", setup, StringComparison.Ordinal);
         Assert.Contains("first profile is selected automatically", setup, StringComparison.Ordinal);
-        Assert.Contains("**Not ready**", setup, StringComparison.Ordinal);
+        Assert.Contains("**Not downloaded**", setup, StringComparison.Ordinal);
+        Assert.Contains("**No key**", setup, StringComparison.Ordinal);
         var spoken = entries.Single(entry => entry.StartsWith("A spoken test in headphones", StringComparison.Ordinal));
         Assert.Contains("transcript empty, choose **Test in headphones** beside **Start call**", spoken, StringComparison.Ordinal);
         Assert.Contains("**Test in headphones** switch in the transcript's head", spoken, StringComparison.Ordinal);

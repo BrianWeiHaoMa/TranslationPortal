@@ -33,6 +33,8 @@ public sealed class GeminiKeySelectionTests
         app.PageSays(AppRig.EnterGeminiKey(KeyIntent, Candidate));
 
         Assert.True((bool)Answer(app, KeyIntent)["accepted"]!);
+        // The confirmation says the save selected Gemini, because it did.
+        Assert.EndsWith("Gemini is now the selected engine.", (string?)Answer(app, KeyIntent)["reason"], StringComparison.Ordinal);
         AssertKeyState(app, isChecked);
         Assert.Equal(EngineName.Gemini, ReopenSettings(app).Engine);
         app.WaitForView(view => EffectiveEngine(view) == "gemini");
@@ -59,6 +61,8 @@ public sealed class GeminiKeySelectionTests
 
         AssertKeyState(app, isChecked: true);
         AssertSelection(app, EngineName.Local);
+        // A ready Local engine stays selected, and the confirmation claims no change of engine.
+        Assert.Equal("Gemini accepted the API key. The key was saved.", (string?)Answer(app, KeyIntent)["reason"]);
         Assert.Equal(0, gemini.PreparationCount);
         Assert.Equal("translating", app.Mode);
         app.Hold();
