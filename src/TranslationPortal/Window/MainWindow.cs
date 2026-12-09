@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Form
     private bool maximizeOnFirstShow;
     private bool pageFailed;
     private bool closingByCommand;
+    private Task? pageStarted;
 
     /// <param name="pageFolder">The app folder's page files.</param>
     /// <param name="dataFolder">WebView2's own data folder (Foundations: Storage).</param>
@@ -63,7 +64,7 @@ public sealed partial class MainWindow : Form
         host.Quit.ShowIn(() => WindowState = FormWindowState.Minimized, Close);
         ApplyTheme(host.IsDarkTheme);
         StartTray();
-        Load += async (_, _) => await ShowPage();
+        Load += async (_, _) => await StartPage();
     }
 
     /// <summary>The control could not be made or the page not shown; the words say why, for the user.</summary>
@@ -258,6 +259,9 @@ public sealed partial class MainWindow : Form
 
         base.Dispose(disposing);
     }
+
+    // Once per window: a hidden start begins it before the first show, whose Load must not make the control again.
+    private Task StartPage() => pageStarted ??= ShowPage();
 
     private async Task ShowPage()
     {

@@ -63,17 +63,40 @@
   flex-wrap: wrap;
   max-width: 100%;
 }
-.text-size-choices .seg {
+.text-size-choices .seg,
+.start-mode-choices .seg {
   height: 30px;
   min-width: 48px;
   padding-inline: 6px;
   justify-content: center;
 }
-.text-size-choices .seg[aria-checked="true"] {
+.text-size-choices .seg[aria-checked="true"],
+.start-mode-choices .seg[aria-checked="true"] {
   background: var(--surface-3);
   color: var(--text);
   font-weight: 600;
   box-shadow: inset 0 0 0 1px var(--edge);
+}
+/* A note can name a long folder path, and a monitor-clamped window at a large text size is narrower than the word
+   TranslationPortal: either breaks inside the row rather than widening the card. */
+.on-this-pc-card .toggle-row .text {
+  overflow-wrap: break-word;
+}
+
+.on-this-pc-card .toggle-row + .toggle-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+.start-mode-choices {
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+/* A monitor-clamped window at a large text size: the two choices go under the row's words, wrapping if they must. */
+@media (width < 300px) {
+  .start-mode-row { flex-wrap: wrap; }
+  .start-mode-row .text { flex-basis: 100%; }
 }
 .recent-length-select {
   width: 68px;

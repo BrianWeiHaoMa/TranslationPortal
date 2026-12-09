@@ -11,6 +11,9 @@ internal sealed record StartupChoices
 
     /// <summary>Whether the notice that a closed window keeps TranslationPortal running was already shown on this PC.</summary>
     public bool CloseToTrayNoticeShown { get; init; }
+
+    /// <summary>Whether a run starts in pass-through when everything pass-through needs is present (G6); off when not chosen.</summary>
+    public bool StartInPassThrough { get; init; }
 }
 
 /// <summary>
@@ -24,6 +27,8 @@ internal sealed class StartupFile
     // Two choices fit many times over; a larger file is no startup file this build wrote.
     private const long LargestFile = 64 * 1024;
     private const string CloseToTrayNoticeShownName = "closeToTrayNoticeShown";
+    private const string StartInPassThroughName = "startInPassThrough";
+    private static readonly string[] ChoiceNames = [CloseToTrayNoticeShownName, StartInPassThroughName];
 
     private readonly object gate = new();
     private readonly string path;
@@ -65,6 +70,7 @@ internal sealed class StartupFile
 
             var next = change(ChoicesIn(fields));
             Set(fields, CloseToTrayNoticeShownName, next.CloseToTrayNoticeShown);
+            Set(fields, StartInPassThroughName, next.StartInPassThrough);
             if (!TryCommit(fields))
             {
                 return false;
@@ -78,6 +84,7 @@ internal sealed class StartupFile
     private static StartupChoices ChoicesIn(JsonObject fields) => new()
     {
         CloseToTrayNoticeShown = fields[CloseToTrayNoticeShownName]?.GetValue<bool>() ?? false,
+        StartInPassThrough = fields[StartInPassThroughName]?.GetValue<bool>() ?? false,
     };
 
     // A choice at its default is no field at all, so a file holding only defaults is no file.
@@ -107,8 +114,8 @@ internal sealed class StartupFile
 
             // A known choice present with any other type, null included, is not one this build can keep.
             if (JsonNode.Parse(stream) is not JsonObject read
-                || (read.TryGetPropertyValue(CloseToTrayNoticeShownName, out var shown)
-                    && shown?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)))
+                || ChoiceNames.Any(name => read.TryGetPropertyValue(name, out var choice)
+                    && choice?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)))
             {
                 return false;
             }

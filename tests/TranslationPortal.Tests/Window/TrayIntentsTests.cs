@@ -351,7 +351,7 @@ public sealed class TrayIntentsTests
         /// <summary>The item at <paramref name="path"/>: each step a submenu, or a heading whose items follow it.</summary>
         public static TrayMenuItem Item(DirectionsView? view, params string[] path)
         {
-            IEnumerable<TrayMenuItem> items = TrayMenu.ItemsFor(view);
+            IEnumerable<TrayMenuItem> items = TrayMenu.ItemsFor(view, startWithWindows: null);
             TrayMenuItem? found = null;
             foreach (var text in path)
             {

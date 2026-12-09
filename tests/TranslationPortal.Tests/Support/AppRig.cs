@@ -47,7 +47,8 @@ public sealed class AppRig : IDisposable
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
         ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
-        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null)
+        bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null,
+        ScratchRunKey? runKey = null)
     {
         folder = storage ?? new ScratchFolder();
         ownsFolder = storage is null;
@@ -68,6 +69,8 @@ public sealed class AppRig : IDisposable
             About = new AboutIntents(AboutAppFolder, AboutDataFolder),
             TextSize = textSize,
             CloseToTray = closeToTray,
+            Startup = new StartupFile(folder.Path),
+            WindowsStartup = runKey is null ? null : new WindowsStartup(runKey.Path, runKey.Executable),
         };
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)

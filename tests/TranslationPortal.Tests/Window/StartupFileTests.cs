@@ -72,6 +72,39 @@ public sealed class StartupFileTests : IDisposable
     }
 
     [Fact]
+    public void Each_choice_is_kept_when_the_other_changes_and_both_off_leave_no_file()
+    {
+        var startup = new StartupFile(data.Path);
+        Assert.True(startup.Update(choices => choices with { CloseToTrayNoticeShown = true }));
+
+        Assert.True(new StartupFile(data.Path).Update(choices => choices with { StartInPassThrough = true }));
+        var both = new StartupFile(data.Path).Current;
+        Assert.True(both.CloseToTrayNoticeShown);
+        Assert.True(both.StartInPassThrough);
+
+        Assert.True(startup.Update(choices => choices with { CloseToTrayNoticeShown = false }));
+        Assert.True(new StartupFile(data.Path).Current.StartInPassThrough);
+        Assert.True(startup.Update(choices => choices with { StartInPassThrough = false }));
+        Assert.False(File.Exists(Committed));
+    }
+
+    [Fact]
+    public void Updates_of_the_two_choices_from_many_threads_at_once_keep_both()
+    {
+        var startup = new StartupFile(data.Path);
+
+        var results = new bool[16];
+        Parallel.For(0, results.Length, index => results[index] = index % 2 == 0
+            ? startup.Update(choices => choices with { CloseToTrayNoticeShown = true })
+            : startup.Update(choices => choices with { StartInPassThrough = true }));
+
+        Assert.All(results, Assert.True);
+        var left = new StartupFile(data.Path).Current;
+        Assert.True(left.CloseToTrayNoticeShown);
+        Assert.True(left.StartInPassThrough);
+    }
+
+    [Fact]
     public void Updates_from_many_threads_at_once_each_commit_and_leave_one_whole_file()
     {
         File.WriteAllText(Committed, """{"laterChoice":1}""");
@@ -93,6 +126,7 @@ public sealed class StartupFileTests : IDisposable
     [InlineData("[true]")]
     [InlineData("""{"closeToTrayNoticeShown":"yes"}""")]
     [InlineData("""{"closeToTrayNoticeShown":null,"laterChoice":2}""")]
+    [InlineData("""{"startInPassThrough":1}""")]
     public void A_file_that_cannot_be_read_counts_as_the_defaults_and_is_never_written_over(string text)
     {
         File.WriteAllText(Committed, text);

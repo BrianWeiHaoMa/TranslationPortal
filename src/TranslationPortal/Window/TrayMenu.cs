@@ -21,14 +21,16 @@ internal sealed record TrayMenuItem(string Text, TrayMenuAct Act, Intent? Intent
 
 /// <summary>
 /// The tray icon's right-click menu (A-20): open the window, the outgoing mode, Incoming on, the profiles governing each
-/// direction as the header's chip selects them, and quit. Mode switches go to Directions and profile selections to Settings
-/// as the page's own intents do (G16, G24, G30, R1); a refused one brings the window forward to say why (G21). Built from
-/// the latest view each time it opens. Runs on the window's thread.
+/// direction as the header's chip selects them, Start with Windows as Windows' startup entry reads, and quit. Mode
+/// switches go to Directions and profile selections to Settings as the page's own intents do (G16, G24, G30, R1); a
+/// refused one brings the window forward to say why (G21). Built from the latest view each time it opens. Runs on the
+/// window's thread.
 /// </summary>
 internal sealed class TrayMenu : IDisposable
 {
     public const string OpenText = "Open TranslationPortal";
     public const string QuitText = "Quit TranslationPortal";
+    public const string StartWithWindowsText = "Start with Windows";
 
     private readonly WindowHost host;
     private readonly Action bringForward;
@@ -44,8 +46,8 @@ internal sealed class TrayMenu : IDisposable
         requests = new TrayRequestWatch(bringForward);
         Strip = new ContextMenuStrip();
         defaultFont = new Font(Strip.Font, FontStyle.Bold);
-        Strip.Opening += (_, _) => Fill(Strip.Items, ItemsFor(view));
-        Fill(Strip.Items, ItemsFor(view));
+        Strip.Opening += (_, _) => Fill(Strip.Items, ItemsFor(view, host.WindowsStartup?.Read()));
+        Fill(Strip.Items, ItemsFor(view, startWithWindows: null));
     }
 
     public ContextMenuStrip Strip { get; }
@@ -57,8 +59,11 @@ internal sealed class TrayMenu : IDisposable
         requests.Seen(shown);
     }
 
-    /// <summary>The menu for <paramref name="shown"/>; before Directions sends a view, only opening and quitting.</summary>
-    public static IReadOnlyList<TrayMenuItem> ItemsFor(DirectionsView? shown)
+    /// <summary>
+    /// The menu for <paramref name="shown"/> and the startup entry as <paramref name="startWithWindows"/> reads; before
+    /// Directions sends a view, only opening and quitting. Start with Windows is left out where there is no entry to read.
+    /// </summary>
+    public static IReadOnlyList<TrayMenuItem> ItemsFor(DirectionsView? shown, WindowsStartupStatus? startWithWindows)
     {
         var open = new TrayMenuItem(OpenText, TrayMenuAct.Open, IsDefault: true);
         var quitItem = new TrayMenuItem(QuitText, TrayMenuAct.Quit);
@@ -83,8 +88,23 @@ internal sealed class TrayMenu : IDisposable
             new TrayMenuItem("Incoming on", TrayMenuAct.Ask, Intent.SwitchIncoming(!shown.Incoming.On), shown.Incoming.On),
             new TrayMenuItem("Profile", TrayMenuAct.None) { Children = ProfileItems(shown.Profiles) },
             TrayMenuItem.Separator,
+            .. StartWithWindowsItems(startWithWindows),
             quitItem,
         ];
+    }
+
+    private static IEnumerable<TrayMenuItem> StartWithWindowsItems(WindowsStartupStatus? status)
+    {
+        if (status is null)
+        {
+            yield break;
+        }
+
+        // An entry that cannot be read is shown, not offered: the card says why.
+        yield return status.State == WindowsStartupState.Unreadable
+            ? new TrayMenuItem(StartWithWindowsText, TrayMenuAct.None)
+            : new TrayMenuItem(StartWithWindowsText, TrayMenuAct.Ask, StartupIntents.StartWithWindows(!status.On), status.On);
+        yield return TrayMenuItem.Separator;
     }
 
     /// <summary>Does what <paramref name="item"/> says, as a click on it would.</summary>

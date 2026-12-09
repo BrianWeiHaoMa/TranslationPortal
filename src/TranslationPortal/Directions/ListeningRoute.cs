@@ -31,7 +31,7 @@ public sealed partial class DirectionsPart
         && IncomingNeeds.ListeningLacks(facts) == IncomingLacks.None;
 
     /// <summary>
-    /// Unlocks listening for this run after a committed switch of outgoing out of off or incoming to on (G25).
+    /// Unlocks listening for this run after the user's first committed switch of outgoing, to any mode, or of incoming (G25).
     /// </summary>
     private void UnlockListening(IEngine? engineJustPrepared = null, StepFailure? preparationFailure = null)
     {

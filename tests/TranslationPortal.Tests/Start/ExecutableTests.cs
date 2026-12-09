@@ -5,9 +5,10 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Start;
 
 /// <summary>
-/// The built executable, started as the user starts it, with <c>%LOCALAPPDATA%</c> a scratch folder so no check
-/// touches the user's own files: a second copy (G22), an unreadable <c>settings.json</c>, and a window that cannot be
-/// made each end within seconds, never on a dialog nobody can see.
+/// The built executable, started as the user starts it, with <c>%LOCALAPPDATA%</c> a scratch folder and a scratch key for
+/// its startup entry so no check touches the user's own files or startup entries: a second copy (G22), an unreadable
+/// <c>settings.json</c>, and a window that cannot be made, shown or hidden, each end within seconds, never on a dialog
+/// nobody can see.
 /// </summary>
 [Collection(OneCopyPlace.Name)]
 public sealed class ExecutableTests
@@ -85,6 +86,86 @@ public sealed class ExecutableTests
         Assert.Equal(savedPlacement, placementAfterFailure);
     }
 
+    [NoDesktopFact]
+    public void Started_hidden_by_windows_where_no_control_can_be_made_it_ends_with_words_for_the_user()
+    {
+        using var localAppData = new ScratchFolder();
+
+        var run = RunExecutable(localAppData.Path, noControl: true, arguments: WindowsStartup.TrayArgument);
+
+        Assert.True(
+            SpinWait.SpinUntil(() => TryDelete(localAppData), TimeSpan.FromSeconds(15)),
+            "The data folder was still held 15 seconds after the executable exited.");
+        Assert.Equal(Program.CouldNotStart, run.ExitCode);
+        Assert.Contains("could not show its window", run.Words, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_second_start_leaves_the_startup_entry_alone_even_for_a_folder_that_is_gone()
+    {
+        using var running = OneCopyTests.TakeOrFail();
+        using var localAppData = new ScratchFolder();
+        using var runKey = new ScratchRunKey();
+        var stale = $"\"{runKey.Folder.File(@"gone\TranslationPortal.exe")}\" --tray";
+        runKey.Write(stale);
+
+        var exitCode = RunExecutable(localAppData.Path, runKey: runKey, arguments: WindowsStartup.TrayArgument).ExitCode;
+
+        Assert.Equal(Program.Ended, exitCode);
+        Assert.Equal(stale, runKey.Value);
+    }
+
+    // Only where the process has a desktop: without one, Windows refuses the executable its control.
+    [DesktopFact]
+    public void Started_hidden_by_windows_it_shows_no_window_until_a_second_start_asks_for_it()
+    {
+        using var localAppData = new ScratchFolder();
+        using var runKey = new ScratchRunKey();
+        using var hidden = Process.Start(StartOf(localAppData.Path, runKey, WindowsStartup.TrayArgument))!;
+        _ = hidden.StandardError.ReadToEndAsync();
+        _ = hidden.StandardOutput.ReadToEndAsync();
+        try
+        {
+            Assert.True(SpinWait.SpinUntil(HoldsTheOneCopyPlace, Seconds), "The hidden start did not take the one copy's place.");
+            // Neither the window nor its taskbar button appears while the parts and the page start.
+            Assert.False(
+                SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), TimeSpan.FromSeconds(5)),
+                hidden.HasExited ? $"The hidden start exited with {hidden.ExitCode}." : "The hidden start showed a window.");
+
+            Assert.Equal(Program.Ended, RunExecutable(localAppData.Path, runKey: runKey).ExitCode);
+
+            Assert.True(SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), Seconds), "Asked by a second start, it showed no window.");
+            Assert.False(hidden.HasExited, "Asked by a second start, it exited.");
+        }
+        finally
+        {
+            hidden.Kill(entireProcessTree: true);
+            hidden.WaitForExit();
+        }
+
+        Assert.True(
+            SpinWait.SpinUntil(() => TryDelete(localAppData), TimeSpan.FromSeconds(15)),
+            "The data folder was still held 15 seconds after the executable was ended.");
+    }
+
+    private static bool HoldsTheOneCopyPlace()
+    {
+        if (!Mutex.TryOpenExisting(OneCopy.PlaceName, out var place))
+        {
+            return false;
+        }
+
+        place.Dispose();
+        return true;
+    }
+
+    // A visible top-level window is what Windows shows on screen and the taskbar.
+    private static bool HasExitedOrShowsAWindow(Process process)
+    {
+        process.Refresh();
+        return process.HasExited || process.MainWindowHandle != IntPtr.Zero;
+    }
+
     private static bool TryDelete(ScratchFolder folder)
     {
         try
@@ -113,15 +194,24 @@ public sealed class ExecutableTests
         }
     }
 
-    private static (int ExitCode, string Words) RunExecutable(string localAppData, bool noControl = false)
+    private static ProcessStartInfo StartOf(string localAppData, ScratchRunKey runKey, string? arguments)
     {
-        var start = new ProcessStartInfo(Executable)
+        var start = new ProcessStartInfo(Executable, arguments ?? "")
         {
             UseShellExecute = false,
             RedirectStandardError = true,
             RedirectStandardOutput = true,
         };
         start.Environment["LOCALAPPDATA"] = localAppData;
+        start.Environment[WindowsStartup.RunKeyVariable] = runKey.Path;
+        return start;
+    }
+
+    private static (int ExitCode, string Words) RunExecutable(
+        string localAppData, bool noControl = false, ScratchRunKey? runKey = null, string? arguments = null)
+    {
+        using var ownRunKey = runKey is null ? new ScratchRunKey() : null;
+        var start = StartOf(localAppData, (runKey ?? ownRunKey)!, arguments);
         if (noControl)
         {
             start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(ExecutableTests).Assembly.Location;

@@ -23,6 +23,19 @@ public sealed partial class MainWindow
 
     internal TrayMenu? TrayMenu => trayMenu;
 
+    /// <summary>
+    /// On the window's thread, before the message loop, for a start at sign-in: the window stays hidden in the notification
+    /// area, never flashing on screen or the taskbar, and its page starts now, at the low memory target, so hotkeys act and
+    /// the page acknowledges what is voiced before the window is first shown (G11, G18). Audio's microphone chooser counts
+    /// as unseen until then (G33).
+    /// </summary>
+    internal void StartHidden()
+    {
+        reportedVisible = false;
+        host.WindowVisibilityChanged(false);
+        _ = StartPage();
+    }
+
     /// <summary>On the window's thread: hides the window to the notification area, its place and state kept for showing again.</summary>
     internal void HideToTray()
     {

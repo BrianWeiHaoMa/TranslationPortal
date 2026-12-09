@@ -115,7 +115,8 @@ public sealed class RunningParts
                     {
                         localEngine.Release();
                     }
-                });
+                },
+                startInPassThrough: host.Startup?.Current.StartInPassThrough == true);
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!, directions, registered);
             hotkeyChanges = new HotkeyIntents(hotkeys, settings);

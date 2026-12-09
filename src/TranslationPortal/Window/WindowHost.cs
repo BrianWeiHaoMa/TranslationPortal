@@ -301,6 +301,11 @@ public sealed partial class WindowHost : IDirectionsListener
             return;
         }
 
+        if (TryAskStartup(id, intent, generation))
+        {
+            return;
+        }
+
         if (attached is null)
         {
             SendAnswer(id, IntentAnswer.No("TranslationPortal is still starting."), generation);
@@ -523,6 +528,7 @@ public sealed partial class WindowHost : IDirectionsListener
 
         AddTextSize(message);
         AddCloseToTray(message);
+        AddStartupChoices(message);
         return message.ToJsonString();
     }
 

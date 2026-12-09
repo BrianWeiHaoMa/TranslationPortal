@@ -129,7 +129,7 @@ public sealed class MainWindowTrayTests
             using var call = WindowCall.Open(folder);
             call.Window.Show();
             call.Window.HideToTray();
-            var translating = TrayMenu.ItemsFor(call.Host.LatestView).Single(item => item.Text == "Outgoing")
+            var translating = TrayMenu.ItemsFor(call.Host.LatestView, startWithWindows: null).Single(item => item.Text == "Outgoing")
                 .Children.Single(item => item.Text == "Translating");
 
             // No engine is registered here: translating lacks one, and the refusal must be seen.

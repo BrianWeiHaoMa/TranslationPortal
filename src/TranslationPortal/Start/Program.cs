@@ -7,7 +7,10 @@ using TranslationPortal.Window;
 
 namespace TranslationPortal.Start;
 
-/// <summary>The executable's start: one copy, then every part, then the window until the user closes it.</summary>
+/// <summary>
+/// The executable's start: one copy, then every part, then the window until the user quits. Started by Windows at sign-in
+/// (<see cref="WindowsStartup.TrayArgument"/>), the window stays hidden in the notification area until the user opens it.
+/// </summary>
 public static class Program
 {
     /// <summary>The run ended normally, or a second start asked the running copy to show its window.</summary>
@@ -20,7 +23,7 @@ public static class Program
     public const int CouldNotStart = 3;
 
     [STAThread]
-    public static int Main()
+    public static int Main(string[] args)
     {
         // The G22 entry: the first act, before any device, file, or engine is opened.
         using var oneCopy = OneCopy.TryTake();
@@ -53,6 +56,11 @@ public static class Program
             return CouldNotStart;
         }
 
+        // After the one-copy mutex, so a second start never touches Windows' startup entry (G22).
+        var windowsStartup = WindowsStartup.ForThisExecutable();
+        windowsStartup.RepairMovedFolder();
+        var startHidden = args.Contains(WindowsStartup.TrayArgument, StringComparer.OrdinalIgnoreCase);
+
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
@@ -67,6 +75,7 @@ public static class Program
             TextSize = textSize,
             CloseToTray = closeToTray,
             Startup = new StartupFile(folder),
+            WindowsStartup = windowsStartup,
         };
         window = new MainWindow(host, Path.Combine(AppContext.BaseDirectory, "Page"), Path.Combine(folder, "WebView2"),
             setTitleBarDarkMode: null, placementFolder: folder);
@@ -96,8 +105,31 @@ public static class Program
                 Tell(reason);
                 window.Close();
             };
-            window.Shown += (_, _) => oneCopy.OnShowAsked(() => window.Post(window.BringForward));
-            Application.Run(window);
+            // Before the loop, so a second start shows a window started hidden, even before its page is ready (G22).
+            oneCopy.OnShowAsked(() => window.Post(window.BringForward));
+            if (startHidden)
+            {
+                using var hidden = new ApplicationContext();
+                var closed = false;
+                void End()
+                {
+                    closed = true;
+                    hidden.ExitThread();
+                }
+
+                window.FormClosed += (_, _) => End();
+                window.Disposed += (_, _) => End();
+                window.StartHidden();
+                // A page that failed at once has already closed the window, and no loop would see it end.
+                if (!closed)
+                {
+                    Application.Run(hidden);
+                }
+            }
+            else
+            {
+                Application.Run(window);
+            }
         }
         finally
         {

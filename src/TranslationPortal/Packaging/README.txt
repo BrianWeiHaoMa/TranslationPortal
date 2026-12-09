@@ -67,8 +67,10 @@ list closes once all four are ready.
    the header. Hold F8 while speaking and release it to translate. Press F9 again for pass-through, where the call
    hears your own voice.
 
-Each time TranslationPortal starts, both the outgoing and incoming directions are off. When you quit
-TranslationPortal, a call app still set to CABLE Output hears nothing: set it back to your own microphone.
+Each time TranslationPortal starts, both the outgoing and incoming directions are off, unless you choose Pass-through
+under When TranslationPortal starts (see Optional): then outgoing starts in Pass-through whenever your microphone and
+the virtual microphone are both ready. When you quit TranslationPortal, a call app still set to CABLE Output hears
+nothing: set it back to your own microphone, or leave TranslationPortal running in Pass-through.
 
 
 Optional
@@ -88,6 +90,11 @@ Optional
   A key another hotkey already has is refused, with the reason under that row. Hotkeys work while another program,
   such as a game, has the keyboard, unless that program runs as administrator.
 - In Settings, Voices lets you listen to the voices and choose one for each language.
+- In Settings, General's On this PC card: Start with Windows starts TranslationPortal in the notification area when
+  you sign in, unless Windows' Startup apps settings, Safe Mode or a policy stops it; also in the notification-area
+  icon's menu. When TranslationPortal starts chooses whether outgoing starts Off or in Pass-through. Both stay on this
+  PC and are in no export. If you move this folder, start TranslationPortal.exe once from its new place, and Start
+  with Windows follows it there, unless the new path is too long for a Windows startup entry.
 - In Profiles, Select switches profiles, Edit changes one, and each row's More actions button duplicates or deletes
   it. With Use a separate profile for Incoming turned on, Select reads Use for Outgoing and More actions also offers
   Use for Incoming.
@@ -103,13 +110,14 @@ TranslationPortal downloads, with each one's licence. The licence texts it names
 Remove TranslationPortal
 ------------------------
 
-1. To keep your profiles and settings, use Export in Settings under General. Quit TranslationPortal: close its window,
+1. In Settings under General, turn off Start with Windows, so Windows no longer tries to start it when you sign in.
+2. To keep your profiles and settings, use Export in Settings under General. Quit TranslationPortal: close its window,
    or, while Keep running when I close the window is on in Settings under General, right-click its icon in the
    notification area and choose Quit TranslationPortal.
-2. Delete this folder.
-3. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
+3. Delete this folder.
+4. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
    settings and profiles, your Gemini key, the downloaded models, and the window's own data.
-4. When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of
+5. When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of
    TranslationPortal.exe, and, once it first tries to start the local models, of TranslationPortal.EngineHost.exe. To
    remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:
 

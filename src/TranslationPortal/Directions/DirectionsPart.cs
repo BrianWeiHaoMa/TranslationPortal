@@ -11,8 +11,8 @@ namespace TranslationPortal.Directions;
 /// its state it alone decides what the outgoing direction lacks (G21) and the microphone's gain at Audio (the G6 entry).
 /// While translating, each hold or detected speech interval becomes an outgoing utterance, taken through the engine's steps and
 /// shown in the transcript, and voiced on the virtual microphone once the page has acknowledged its text (G7, G18). A
-/// cancel, or leaving translating, stops the voice and discards what waits (G12). Each run starts in off; nothing of the
-/// mode is saved (State, Everything else).
+/// cancel, or leaving translating, stops the voice and discards what waits (G12). Each run starts in off, or in pass-through
+/// as <c>DirectionsStartMode.cs</c> says; nothing of the mode is saved (State, Everything else).
 /// </summary>
 public sealed partial class DirectionsPart : IDisposable
 {
@@ -76,17 +76,18 @@ public sealed partial class DirectionsPart : IDisposable
     /// current one on; the microphone's capture opens only on demand (<c>DirectionsMicrophoneCapture.cs</c>).
     /// <paramref name="engines"/> are the engines there are, at most one per name; a selected engine not among them counts as not ready. <paramref name="release"/> is handed,
     /// on Directions' thread, each engine once no selection, preparation, utterance or stamp still names it.
+    /// <paramref name="startInPassThrough"/> is this PC's start choice (<c>DirectionsStartMode.cs</c>).
     /// </summary>
     public static DirectionsPart Start(
         IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener,
-        Action<EngineName>? release = null)
+        Action<EngineName>? release = null, bool startInPassThrough = false)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(startAudio);
         ArgumentNullException.ThrowIfNull(engines);
         ArgumentNullException.ThrowIfNull(listener);
-        var part = new DirectionsPart(clock, settings, startAudio, engines, listener, release);
+        var part = new DirectionsPart(clock, settings, startAudio, engines, listener, release) { startInPassThrough = startInPassThrough };
         part.thread.Post(part.Begin);
         part.thread.Drained().GetAwaiter().GetResult();
         return part;
@@ -191,6 +192,7 @@ public sealed partial class DirectionsPart : IDisposable
 
         TakeEngineChoice(engineBefore, handed.Engine);
         CheckPrerequisites(hadCallAppCapture: hadCallAppCapture);
+        SettleStartMode();
 
         if (mode == OutgoingMode.Translating || HeadphoneTestActive)
         {
@@ -539,7 +541,8 @@ public sealed partial class DirectionsPart : IDisposable
 
     private void Publish()
     {
-        if (document is null)
+        // The first view shows the mode the run starts in.
+        if (document is null || !startSettled)
         {
             return;
         }

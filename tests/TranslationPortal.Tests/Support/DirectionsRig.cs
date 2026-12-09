@@ -30,7 +30,11 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <param name="withCable">Whether VB-CABLE is installed.</param>
     /// <param name="engines">The engines registered; both when null.</param>
     /// <param name="audioListener">Stands between Audio and Directions' listener, when a check delays what Audio reports.</param>
-    public DirectionsRig(string? folder = null, bool withCable = true, EngineName[]? engines = null, Func<IAudioListener, IAudioListener>? audioListener = null)
+    /// <param name="startInPassThrough">This PC's start choice, as the startup file holds it.</param>
+    /// <param name="beforeStart">Changes Windows' devices before Directions starts.</param>
+    public DirectionsRig(
+        string? folder = null, bool withCable = true, EngineName[]? engines = null, Func<IAudioListener, IAudioListener>? audioListener = null,
+        bool startInPassThrough = false, Action<StandInAudioEdge>? beforeStart = null)
     {
         if (folder is null)
         {
@@ -41,6 +45,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         Folder = folder;
         Edge = new StandInAudioEdge(Clock) { AfterCapture = Settle };
         Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
+        beforeStart?.Invoke(Edge);
         Settings = SettingsStore.Open(folder);
         Local = new ScriptedEngine(EngineName.Local);
         Gemini = new ScriptedEngine(EngineName.Gemini);
@@ -57,7 +62,8 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
                 {
                     released.Add(name);
                 }
-            });
+            },
+            startInPassThrough);
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         Settle();
     }

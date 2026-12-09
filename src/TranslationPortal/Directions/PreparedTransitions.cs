@@ -348,10 +348,8 @@ public sealed partial class DirectionsPart
         if (Enter(target))
         {
             PlayModeSound(target);
-            if (target != OutgoingMode.Off)
-            {
-                UnlockListening(engineJustPrepared, preparationFailure);
-            }
+            // Any committed switch by the user, off included: a run can start in pass-through without one (G25).
+            UnlockListening(engineJustPrepared, preparationFailure);
         }
 
         Publish();

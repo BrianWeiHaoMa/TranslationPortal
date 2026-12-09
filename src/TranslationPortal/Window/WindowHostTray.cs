@@ -31,6 +31,11 @@ public sealed partial class WindowHost
             settingsIntents = saving;
         }
 
+        if (TryAskStartupFromTray(intent, onWindow))
+        {
+            return;
+        }
+
         if (attached is null)
         {
             onWindow(IntentAnswer.No("TranslationPortal is still starting."));
