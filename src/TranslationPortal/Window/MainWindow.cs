@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Form
         host.Quit.TitleChanged += ShowTitle;
         host.Quit.ShowIn(() => WindowState = FormWindowState.Minimized, Close);
         ApplyTheme(host.IsDarkTheme);
+        StartTray();
         Load += async (_, _) => await ShowPage();
     }
 
@@ -157,6 +158,7 @@ public sealed partial class MainWindow : Form
             lastVisibleState = WindowState;
         }
 
+        ReportVisibility();
         FitAfterRestore();
     }
 
@@ -216,13 +218,8 @@ public sealed partial class MainWindow : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
-        if (!pageFailed && placementFile is not null)
-        {
-            var bounds = WindowState == FormWindowState.Normal ? Bounds : normalBounds;
-            var maximized = WindowState == FormWindowState.Minimized
-                ? lastVisibleState == FormWindowState.Maximized : WindowState == FormWindowState.Maximized;
-            placementFile.Write(new WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
-        }
+        SavePlacement();
+        StopTray();
         host.ThemeChanged -= ApplyTheme;
         host.TextSizeChanged -= ApplyTextSize;
         host.Quit.TitleChanged -= ShowTitle;
@@ -230,10 +227,22 @@ public sealed partial class MainWindow : Form
         base.OnFormClosed(e);
     }
 
+    private void SavePlacement()
+    {
+        if (!pageFailed && placementFile is not null)
+        {
+            var bounds = WindowState == FormWindowState.Normal ? Bounds : normalBounds;
+            var maximized = WindowState == FormWindowState.Minimized
+                ? lastVisibleState == FormWindowState.Maximized : WindowState == FormWindowState.Maximized;
+            placementFile.Write(new WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
+        }
+    }
+
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            StopTray();
             host.ThemeChanged -= ApplyTheme;
             host.TextSizeChanged -= ApplyTextSize;
             host.Quit.TitleChanged -= ShowTitle;
@@ -259,6 +268,8 @@ public sealed partial class MainWindow : Form
             // Only the saved text size zooms the page: Ctrl + wheel or Ctrl + +/- would shrink it below the window's
             // minimum unsaved. Browser accelerator keys stay on, so Ctrl + F still finds on the page.
             core.Settings.IsZoomControlEnabled = false;
+            // A new control, the first or one made after the browser's process exited, starts at the default target.
+            ApplyMemoryTarget();
             core.SetVirtualHostNameToFolderMapping(WindowNavigation.PageHost, pageFolder, CoreWebView2HostResourceAccessKind.Deny);
             core.NavigationStarting += (_, args) => KeepToPage(args.Uri, () => args.Cancel = true);
             core.FrameNavigationStarting += (_, args) => KeepToPage(args.Uri, () => args.Cancel = true);
@@ -318,6 +329,23 @@ public sealed partial class MainWindow : Form
         Controls.Add(control);
         loadAgain?.Invoke();
     });
+
+    // Hidden in the notification area the page keeps running, never suspended, so hotkey utterances still get its
+    // acknowledgment (G18); it only asks the browser to hold less memory until shown again.
+    private void ApplyMemoryTarget()
+    {
+        try
+        {
+            if (control.CoreWebView2 is { } core)
+            {
+                core.MemoryUsageTargetLevel = Visible ? CoreWebView2MemoryUsageTargetLevel.Normal : CoreWebView2MemoryUsageTargetLevel.Low;
+            }
+        }
+        catch (Exception e) when (e is InvalidOperationException or COMException)
+        {
+            // The control's processes are failing or gone: the control made after them applies the target again.
+        }
+    }
 
     private void ShowTitle(string title)
     {

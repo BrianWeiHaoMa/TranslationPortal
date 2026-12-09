@@ -163,6 +163,28 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
         return IntentAnswer.Yes;
     }
 
+    /// <summary>
+    /// The tray menu's Quit, a choice already made: no question; any question open is no longer answered, and the directions
+    /// go Off with their sounds and then the window closes, as after a confirmed quit.
+    /// </summary>
+    public void QuitFromTray()
+    {
+        if (quitting || closeAllowed)
+        {
+            return;
+        }
+
+        asked = null;
+        quitting = true;
+        if (view is null || (view.Mode == OutgoingMode.Off && !view.Incoming.On))
+        {
+            CloseNow();
+            return;
+        }
+
+        SwitchOffThenClose();
+    }
+
     private void SwitchOffThenClose()
     {
         DirectionsPart? running;

@@ -121,7 +121,11 @@ public sealed class OutgoingAcceptanceTests
         Assert.Empty(NonSilent(cable.HandedToEveryStream[cancelledAt..]));
         Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
         AssertStepCounts(rig, 1, 1, 1);
-        Assert.All(rig.Views.Skip(viewsBeforeTranslating), view =>
+        // While translating's preparation runs, the window shows the mode as it was (the G5 entry); every view after is translating.
+        var afterRequest = rig.Views.Skip(viewsBeforeTranslating).ToList();
+        Assert.All(afterRequest.TakeWhile(view => view.RoutePreparing), view => Assert.Equal(OutgoingMode.PassThrough, view.Mode));
+        Assert.NotEmpty(afterRequest.SkipWhile(view => view.RoutePreparing));
+        Assert.All(afterRequest.SkipWhile(view => view.RoutePreparing), view =>
         {
             Assert.Equal(OutgoingMode.Translating, view.Mode);
             Assert.True(view.TranslatingCarriesOwnVoice);

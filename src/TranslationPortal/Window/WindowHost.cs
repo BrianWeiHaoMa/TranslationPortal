@@ -92,6 +92,11 @@ public sealed partial class WindowHost : IDirectionsListener
             hotkeyChanges = hotkeyIntents;
             imports = importIntents;
             theme = windowTheme;
+            if (!windowVisible)
+            {
+                started.HandWindowVisible(false);
+            }
+
             // A saved choice or a reported change of Windows' mode: native chrome and the view last sent update with the theme now in effect.
             windowTheme.Changed += () => toWindowThread(OnThemeChanged);
             // A saved document, or an assignment beginning or ending: the page is sent the state read on the window thread.
@@ -188,6 +193,7 @@ public sealed partial class WindowHost : IDirectionsListener
             var previousCallApp = viewSent?.Incoming.CallApp;
             viewSent = view;
             Quit.ViewShown(view);
+            ShowInTray(view);
             if (previousCallApp?.RelocationSaveFailure != view.Incoming.CallApp.RelocationSaveFailure
                 || (previousCallApp?.RelocationFailureOccurrence ?? 0) != view.Incoming.CallApp.RelocationFailureOccurrence)
             {

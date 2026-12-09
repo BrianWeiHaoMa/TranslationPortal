@@ -90,8 +90,8 @@ public static class IncomingMessages
         ArgumentNullException.ThrowIfNull(view);
         var now = view.Incoming.Lacks;
         var combined = setback.Lacked | now;
-        var captureUnconfirmed = setback.Lacked.HasFlag(IncomingLacks.CallAppCaptureFailed) && !view.Incoming.CaptureFailureRecovered;
-        var ready = now == IncomingLacks.None && !captureUnconfirmed;
+        var captureUnconfirmed = CaptureUnconfirmed(setback, view);
+        var ready = !StillBlocks(setback, view);
         foreach (var (lack, _, restored) in LackEntries)
         {
             if (!combined.HasFlag(lack))
@@ -119,6 +119,13 @@ public static class IncomingMessages
             }
         }
     }
+
+    /// <summary>Whether Incoming still cannot turn on again after <paramref name="setback"/>, as things stand in <paramref name="view"/>.</summary>
+    internal static bool StillBlocks(IncomingSetback setback, DirectionsView view) =>
+        view.Incoming.Lacks != IncomingLacks.None || CaptureUnconfirmed(setback, view);
+
+    private static bool CaptureUnconfirmed(IncomingSetback setback, DirectionsView view) =>
+        setback.Lacked.HasFlag(IncomingLacks.CallAppCaptureFailed) && !view.Incoming.CaptureFailureRecovered;
 
     internal static Words Missing(IncomingLacks lack, DirectionsView view)
     {

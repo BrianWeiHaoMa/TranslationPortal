@@ -96,6 +96,13 @@ public sealed record DirectionsView(
     internal VoicesView Voices { get; init; } = new(EngineName.Local, [], null, null);
     public IncomingView Incoming { get; init; } = IncomingView.Empty;
     internal long SetbackOccurrence { get; init; }
+
+    /// <summary>The local models are loading: the local engine's selection, or a route on it, is being prepared (G5).</summary>
+    internal bool LocalModelsPreparing { get; init; }
+
+    /// <summary>A switch into a speech route waits for its engine's preparation, which can still refuse it (G5, G21).</summary>
+    internal bool RoutePreparing { get; init; }
+
     internal OutgoingLacks LacksFor(OutgoingMode target) => target switch
     {
         OutgoingMode.PassThrough => PassThroughLacks,

@@ -1,0 +1,107 @@
+using TranslationPortal.Directions;
+
+namespace TranslationPortal.Window;
+
+/// <summary>
+/// The window's notification-area icon and its hidden state (A-20). Hidden, the window keeps its handle and its page, so
+/// hotkeys act and the page acknowledges what is voiced (G11, G18); hidden or minimized, Audio's microphone chooser no
+/// longer counts as seen (G33).
+/// </summary>
+public sealed partial class MainWindow
+{
+    // A click on the notification area activates the taskbar first: a window deactivated this recently was in front.
+    private const long InFrontAtPressMilliseconds = 500;
+
+    private TrayIcon? tray;
+    private TrayMenu? trayMenu;
+    private long deactivatedAt = long.MinValue / 2;
+    private bool inFrontAtPress;
+    private bool reportedVisible = true;
+    private bool everShown;
+
+    internal TrayIcon? Tray => tray;
+
+    internal TrayMenu? TrayMenu => trayMenu;
+
+    /// <summary>On the window's thread: hides the window to the notification area, its place and state kept for showing again.</summary>
+    internal void HideToTray()
+    {
+        if (!Visible)
+        {
+            return;
+        }
+
+        SavePlacement();
+        Hide();
+    }
+
+    /// <summary>On the window's thread: a left click on the icon, as if the window was in front when it was pressed or not.</summary>
+    internal void ToggleFromTray(bool wasInFront)
+    {
+        if (wasInFront && Visible && WindowState != FormWindowState.Minimized)
+        {
+            HideToTray();
+        }
+        else
+        {
+            BringForward();
+        }
+    }
+
+    protected override void OnVisibleChanged(EventArgs e)
+    {
+        base.OnVisibleChanged(e);
+        ReportVisibility();
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        deactivatedAt = Environment.TickCount64;
+        base.OnDeactivate(e);
+    }
+
+    private void StartTray()
+    {
+        trayMenu = new TrayMenu(host, BringForward);
+        tray = new TrayIcon(
+            trayMenu.Strip,
+            () => inFrontAtPress = ContainsFocus || Environment.TickCount64 - deactivatedAt < InFrontAtPressMilliseconds,
+            () => ToggleFromTray(inFrontAtPress));
+        host.TrayViewShown += ShowInTray;
+    }
+
+    private void StopTray()
+    {
+        host.TrayViewShown -= ShowInTray;
+        tray?.Dispose();
+        tray = null;
+        trayMenu?.Dispose();
+        trayMenu = null;
+    }
+
+    private void ShowInTray(DirectionsView view)
+    {
+        tray?.Show(view);
+        trayMenu?.Show(view);
+    }
+
+    // Seen means shown and not minimized; the page's memory target follows whether it is shown at all. Before its first
+    // showing the window is being laid out, and Directions keeps its own start, seen.
+    private void ReportVisibility()
+    {
+        everShown |= Visible;
+        if (!everShown)
+        {
+            return;
+        }
+
+        var visible = Visible && WindowState != FormWindowState.Minimized;
+        if (visible != reportedVisible)
+        {
+            reportedVisible = visible;
+            host.WindowVisibilityChanged(visible);
+        }
+
+        ApplyMemoryTarget();
+    }
+}

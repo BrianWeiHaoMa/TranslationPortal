@@ -1,0 +1,67 @@
+using TranslationPortal.Directions;
+
+namespace TranslationPortal.Window;
+
+/// <summary>
+/// What the notification-area icon and the hidden window need of the host: each view as it reaches the window, the tray
+/// menu's intents routed as the page's are (R1), and whether the window can be seen, for Audio's microphone chooser (G33).
+/// </summary>
+public sealed partial class WindowHost
+{
+    private bool windowVisible = true;
+
+    /// <summary>On the window's thread: a view reached the window, in the order Directions published them.</summary>
+    internal event Action<DirectionsView>? TrayViewShown;
+
+    /// <summary>On the window's thread: the view last shown, or null before Directions sent one.</summary>
+    internal DirectionsView? LatestView => viewSent;
+
+    /// <summary>
+    /// On the window's thread: <paramref name="intent"/> from the tray menu, a settings intent saved as the page's is and
+    /// anything else handed to Directions; <paramref name="onWindow"/> gets the answer on the window's thread. A refused
+    /// save is remembered for the page as the page's own refusals are.
+    /// </summary>
+    internal void AskFromTray(Intent intent, Action<IntentAnswer> onWindow)
+    {
+        DirectionsPart? attached;
+        SettingsIntents? settingsIntents;
+        lock (gate)
+        {
+            attached = directions;
+            settingsIntents = saving;
+        }
+
+        if (attached is null)
+        {
+            onWindow(IntentAnswer.No("TranslationPortal is still starting."));
+            return;
+        }
+
+        if (settingsIntents?.TryQueue(intent) is { } save)
+        {
+            WhenAnswered(save, answer =>
+            {
+                RememberSave(intent.Name, answer, generation: -1);
+                onWindow(answer);
+            });
+            return;
+        }
+
+        WhenAnswered(attached.HandIntent(intent), onWindow);
+    }
+
+    /// <summary>On the window's thread: whether the window can be seen now, neither hidden nor minimized.</summary>
+    internal void WindowVisibilityChanged(bool visible)
+    {
+        DirectionsPart? attached;
+        lock (gate)
+        {
+            windowVisible = visible;
+            attached = directions;
+        }
+
+        attached?.HandWindowVisible(visible);
+    }
+
+    private void ShowInTray(DirectionsView view) => TrayViewShown?.Invoke(view);
+}

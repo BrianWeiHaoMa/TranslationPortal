@@ -357,6 +357,10 @@ public sealed partial class DirectionsPart
         Publish();
     }
 
+    // Local models load while the local engine's selection or a route on it prepares, the same engine's included after an idle release.
+    private bool LocalModelsPreparing() =>
+        (preparingSelection is not null && document?.Engine.IsLocal() == true) || preparingRoute?.Engine.Name.IsLocal() == true;
+
     private void RememberPreparation(StepFailure? failure) =>
         failedPreparation = failure is null ? null : new FailedPreparation(failure);
 

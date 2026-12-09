@@ -568,6 +568,8 @@ public sealed partial class DirectionsPart : IDisposable
             RecentConversationCount = conversation.Count,
             Voices = VoicesState(),
             Incoming = IncomingState(),
+            LocalModelsPreparing = LocalModelsPreparing(),
+            RoutePreparing = preparingRoute is not null,
         };
         view = WithSetbackOccurrences(view);
         if (view != lastView)
