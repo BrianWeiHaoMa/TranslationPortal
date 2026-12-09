@@ -344,27 +344,6 @@
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
           <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">To hear the call in a different language than you speak to it, or under a different context. Selecting a profile applies from the next utterance and clears conversation memory.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
-        <div class="scrim" id="profile-editor-scrim" hidden>
-          <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
-            <h2 id="profile-editor-title">New profile</h2>
-            <div class="dialog-body">
-              <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
-              <div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div>
-              <div class="columns profile-languages"><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div><p class="hint profile-language-note" id="profile-language-note" aria-live="polite"></p></div>
-              <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="counter" id="profile-context-limit"></span></div></div>
-            </div>
-            <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
-          </form>
-        </div>
-        <div class="scrim" id="profile-delete-scrim" hidden>
-          <section class="dialog profile-card profile-delete" id="profile-delete" role="dialog" aria-labelledby="profile-delete-title" aria-describedby="delete-profile-name" hidden>
-            <h2 id="profile-delete-title">Delete profile?</h2>
-            <div class="dialog-body">
-              <p id="delete-profile-name"></p>
-            </div>
-            <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-deletion">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-profile-deletion"><i class="icon i-trash" aria-hidden="true"></i>Delete profile</button></div>
-          </section>
-        </div>
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="nav-hotkeys" hidden>
         <div class="page">
@@ -484,6 +463,26 @@
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
+      <div class="scrim" id="profile-editor-scrim" hidden>
+        <form class="dialog wide profile-card profile-editor" id="profile-editor" role="dialog" aria-labelledby="profile-editor-title" autocomplete="off" hidden>
+          <h2 id="profile-editor-title">New profile</h2>
+          <div class="dialog-body">
+            <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
+            <div class="profile-languages"><div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
+            <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="profile-context-notes"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="hint profile-language-note" id="profile-language-note" aria-live="polite"></span></span><span class="counter" id="profile-context-limit"></span></div></div>
+          </div>
+          <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
+        </form>
+      </div>
+      <div class="scrim" id="profile-delete-scrim" hidden>
+        <section class="dialog profile-card profile-delete" id="profile-delete" role="dialog" aria-labelledby="profile-delete-title" aria-describedby="delete-profile-name" hidden>
+          <h2 id="profile-delete-title">Delete profile?</h2>
+          <div class="dialog-body">
+            <p id="delete-profile-name"></p>
+          </div>
+          <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-deletion">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-profile-deletion"><i class="icon i-trash" aria-hidden="true"></i>Delete profile</button></div>
+        </section>
+      </div>
     </div>
     <div class="live-transcript-dock" id="live-transcript-dock" hidden></div>
     </div>
@@ -508,6 +507,7 @@
 <script src="engines.js"></script>
 <script src="same-language.js"></script>
 <script src="profile-chip.js"></script>
+<script src="profile-editor.js"></script>
 <script src="profiles.js"></script>
 <script src="settings-controls.js"></script>
 <script src="outgoing.js"></script>
@@ -521,6 +521,7 @@
 <script src="transcript-copy.js"></script>
 <script src="transcript-row.js"></script>
 <script src="transcript-scroll.js"></script>
+<script src="transcript-dock-height.js"></script>
 <script src="mode-words.js"></script>
 <script src="session.js"></script>
 <script src="session-start.js"></script>

@@ -58,17 +58,32 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* Its line is kept whether or not it holds words, so its coming and going moves no field (G17). */
-.profile-editor .profile-language-note {
-  grid-column: 1 / -1;
-  min-height: 1lh;
-  margin: -10px 0 0;
+/* The name and both languages share one row, so the context is in view at the smallest window mid-call; a narrower
+   dialog stacks them. */
+.profile-editor { container: profile-editor / inline-size; }
+.profile-editor .profile-languages {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px 10px;
+  align-items: end;
 }
-/* Kept in its place, unshown, while nothing is translated. */
+/* 446 px inside the dialog's padding and border: a dialog 480 px wide. */
+@container profile-editor (width < 446px) {
+  .profile-editor .profile-languages { grid-template-columns: minmax(0, 1fr); }
+}
+/* While both languages match, the note that the profile only re-voices (G17) takes the place of the context's hint,
+   which is then untrue: neither takes a row of its own, and its coming and going moves no field. */
+.profile-editor .profile-context-notes { display: grid; flex: 1; min-width: 0; }
+.profile-editor .profile-context-notes > * { grid-area: 1 / 1; }
 .profile-editor .hint.is-untrue { visibility: hidden; }
-@container view-content (max-width: 560px) {
-  .profile-editor .profile-languages {
-    grid-template-columns: minmax(0, 1fr);
+
+/* Below a profile dialog the transcript rests at one entry, and a voiced text being revealed grows it
+   (transcript-dock-height.js), leaving the dialog its title and actions. The dialog sits on the dock, so the capture
+   meter's row coming above the view moves neither its actions nor the dock. */
+@media (width < 1100px) {
+  .view-main.has-dock:has(> .view-content > .scrim:not([hidden])) {
+    grid-template-rows: minmax(0, 1fr) clamp(76px, var(--dock-reveal-height, 76px), calc(100% - 140px));
+    > .view-content > .scrim { align-items: end; }
   }
 }
 

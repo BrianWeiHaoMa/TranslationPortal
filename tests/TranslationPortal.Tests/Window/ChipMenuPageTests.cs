@@ -168,7 +168,7 @@ public sealed class ChipMenuPageTests
     [InlineData("engine", "engine-menu-local", "Home", "engines-view", "engines-view")]
     [InlineData("engine", "engine-menu-manage", "End", "engines-view", "engines-view")]
     [InlineData("profile", "profile-menu-manage", "End", "profiles-view", "profiles-view")]
-    [InlineData("profile", "profile-menu-edit", "ArrowUp", "profiles-view", "profile-name")]
+    [InlineData("profile", "profile-menu-edit", "ArrowUp", "profile-editor", "profile-name")]
     public void A_navigating_keyboard_action_focuses_the_destination_panel_or_editor_field(
         string chip, string item, string key, string panel, string focus)
     {
@@ -190,7 +190,9 @@ public sealed class ChipMenuPageTests
         Assert.Equal(focus, page.FocusedId);
         if (item == "profile-menu-edit")
         {
+            // Over the current view: Session stays current.
             Assert.False(page.IsHidden("profile-editor"));
+            Assert.True(page.IsHidden("profiles-view"));
         }
         Assert.Empty(Intents(page));
     }

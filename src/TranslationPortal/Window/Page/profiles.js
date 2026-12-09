@@ -1,45 +1,21 @@
 'use strict';
 
-function makeProfilesView(postIntent) {
+function makeProfilesView(postIntent, layoutChanged) {
   const profilesView = document.getElementById('profiles-view');
-  const profilesPage = document.getElementById('profiles-page');
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
   const showCatalogueNote = makeFeedback('profile-catalogue-note', 'profile languages notice');
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
-  const editorScrim = document.getElementById('profile-editor-scrim');
-  const editor = document.getElementById('profile-editor');
-  const editorTitle = document.getElementById('profile-editor-title');
-  const editorLede = document.getElementById('profile-editor-lede');
-  const name = document.getElementById('profile-name');
-  const userLanguage = document.getElementById('profile-user-language');
-  const callLanguage = document.getElementById('profile-call-language');
-  const context = document.getElementById('profile-context');
-  const contextLimit = document.getElementById('profile-context-limit');
-  const contextHint = document.getElementById('profile-context-hint');
-  const languageNote = document.getElementById('profile-language-note');
-  const save = document.getElementById('save-profile');
-  const cancelEdit = document.getElementById('cancel-profile-edit');
-  const deletionScrim = document.getElementById('profile-delete-scrim');
-  const deletion = document.getElementById('profile-delete');
-  const deletionName = document.getElementById('delete-profile-name');
-  const confirmDeletion = document.getElementById('confirm-profile-deletion');
-  const cancelDeletion = document.getElementById('cancel-profile-deletion');
-
+  const profileChip = document.getElementById('profile-chip');
   const shortLang = { en: 'EN', ja: 'JA', zh: 'ZH' };
   let state = null;
   let stateKey = null;
-  let catalogueKey = null;
   let pending = null;
   let pendingFromForm = false;
-  let editing = null;
-  let deleting = null;
+  let outgoingMode = 'off';
   let separateModeRequested = false;
   let pendingRowFocus = null;
-
-  const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, profilesPage, () => closeForms(true));
-  const deleteDialog = window.tpOverlays.bindPanelDialog(deletionScrim, deletion, profilesPage, () => closeForms(true));
 
   function isImportLocked() {
     return Boolean(window.tpShell && window.tpShell.isImportInFlight());
@@ -84,47 +60,19 @@ function makeProfilesView(postIntent) {
     return id === 'ja' ? 'Japanese' : id === 'zh' ? 'Mandarin Chinese' : id === 'en' ? 'English' : id;
   }
 
-  function fillLanguages(select, chosen) {
-    const prompt = new Option('Choose a language', '');
-    prompt.disabled = true;
-    select.replaceChildren(prompt, ...state.languages.map((language) => new Option(language.label, language.id)));
-    select.value = state.languages.some((language) => language.id === chosen) ? chosen : '';
-  }
-
-  // The controls normalize line breaks. Preserve saved text that the user did not edit.
-  function draftContext() {
-    return editing && context.value === editing.shownContext ? editing.profile.context : context.value;
-  }
-
-  function updateEditor() {
-    if (!state) {
-      return;
-    }
-    const length = draftContext().length;
-    const atLimit = length >= state.contextLimit;
-    contextLimit.textContent = length.toLocaleString('en-US') + ' / ' + state.contextLimit.toLocaleString('en-US') + ' characters';
-    contextLimit.classList.toggle('is-full', atLimit);
-    // Said as soon as both languages match, before saving (G17); with nothing translated, the context's hint is not true.
-    const revoices = isSameLanguageProfile({ userLanguage: userLanguage.value, callLanguage: callLanguage.value });
-    languageNote.textContent = revoices ? sameLanguageEditorWords : '';
-    contextHint.classList.toggle('is-untrue', revoices);
-    context.setAttribute('aria-describedby', (revoices ? '' : contextHint.id + ' ') + contextLimit.id);
-    for (const select of [userLanguage, callLanguage]) {
-      if (revoices) {
-        select.setAttribute('aria-describedby', languageNote.id);
-      } else {
-        select.removeAttribute('aria-describedby');
-      }
-    }
-    context.classList.toggle('is-full', atLimit);
-    const saving = pending !== null || isImportLocked();
-    name.disabled = context.disabled = saving;
-    userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
-    save.disabled = saving || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit;
-    cancelEdit.disabled = pending !== null;
-    confirmDeletion.disabled = saving;
-    cancelDeletion.disabled = pending !== null;
-  }
+  const editor = makeProfileEditor({
+    getState: () => state,
+    isTranslating: () => outgoingMode === 'translating',
+    ask,
+    isPending: () => pending !== null,
+    isImportLocked,
+    changed() {
+      showList();
+      layoutChanged();
+    },
+    // Back to the control that opened it; when that is gone, to New profile on Profiles or the chip elsewhere.
+    fallbackFocus: () => (profilesView.hidden ? profileChip : add),
+  });
 
   function iconEl(className) {
     const icon = document.createElement('i');
@@ -157,13 +105,11 @@ function makeProfilesView(postIntent) {
     canUseSeparate,
     ask,
     toggleSeparateMode,
+    canEdit: () => editor.canOpenOverView(),
+    // Over the current view: the user stays where they were (G16).
     editSelected(selected) {
-      window.tpShell.openView('profiles-view', true);
-      if (!editor.hidden && editing && editing.profile.id === selected.id) {
-        name.focus();
-        return;
-      }
-      openEditor(selected, 'new-profile');
+      pendingRowFocus = null;
+      editor.openEdit(selected, profileChip);
     },
     langCode,
     langLabel,
@@ -232,9 +178,9 @@ function makeProfilesView(postIntent) {
       }, busy));
     }
     actions.append(
-      action('edit-profile-' + index, 'Edit', 'i-edit', '', profile, () => openEditor(profile, 'edit-profile-' + index), busy || !hasCatalogue),
-      action('duplicate-profile-' + index, 'Duplicate', 'i-duplicate', '', profile, () => openDuplicate(profile, 'duplicate-profile-' + index), busy || !hasCatalogue),
-      action('delete-profile-' + index, 'Delete', 'i-trash', 'btn-ghost btn-icon', profile, () => confirmProfile(profile, 'delete-profile-' + index), busy, true),
+      action('edit-profile-' + index, 'Edit', 'i-edit', '', profile, (event) => openFrom(editor.openEdit, profile, event), busy || !hasCatalogue),
+      action('duplicate-profile-' + index, 'Duplicate', 'i-duplicate', '', profile, (event) => openFrom(editor.openDuplicate, profile, event), busy || !hasCatalogue),
+      action('delete-profile-' + index, 'Delete', 'i-trash', 'btn-ghost btn-icon', profile, (event) => openFrom(editor.openDelete, profile, event), busy, true),
     );
     row.append(iconEl('i-profile row-icon'), main, actions);
     return row;
@@ -244,7 +190,7 @@ function makeProfilesView(postIntent) {
     if (!state) {
       return;
     }
-    const busy = pending !== null || !editor.hidden || !deletion.hidden || isImportLocked();
+    const busy = pending !== null || editor.isOpen() || isImportLocked();
     const hasCatalogue = state.languages.length > 0;
     add.disabled = busy || !hasCatalogue;
     empty.hidden = state.items.length > 0;
@@ -287,69 +233,9 @@ function makeProfilesView(postIntent) {
     chip.refresh();
   }
 
-  function openEditor(profile, triggerId) {
+  function openFrom(open, profile, event) {
     pendingRowFocus = null;
-    if (!deletion.hidden) {
-      closeForms(false);
-    }
-    name.value = profile?.name ?? '';
-    context.value = profile?.context ?? '';
-    editing = profile ? { profile, shownName: name.value, shownContext: context.value } : null;
-    fillLanguages(userLanguage, profile?.userLanguage);
-    fillLanguages(callLanguage, profile?.callLanguage);
-    editorTitle.textContent = profile ? 'Edit profile' : 'New profile';
-    if (profile && state) {
-      const isOut = profile.id === state.selectedId;
-      const isIn = profile.id === state.incomingId;
-      const role = isOut && !state.incomingId ? 'Selected for both directions · ' : isOut ? 'Selected for Outgoing · ' : isIn ? 'Selected for Incoming · ' : '';
-      editorLede.textContent = role + 'saved changes apply from the next utterance.';
-    } else {
-      editorLede.textContent = 'Choose your language, the call’s language, and context for translations.';
-    }
-    editorDialog.open(name, triggerId);
-    showList();
-    updateEditor();
-  }
-
-  function openDuplicate(profile, triggerId) {
-    pendingRowFocus = null;
-    if (!deletion.hidden) {
-      closeForms(false);
-    }
-    name.value = profile.name + ' (copy)';
-    context.value = profile.context ?? '';
-    editing = null;
-    fillLanguages(userLanguage, profile.userLanguage);
-    fillLanguages(callLanguage, profile.callLanguage);
-    editorTitle.textContent = 'New profile';
-    editorLede.textContent = 'Duplicated from ' + profile.name + '.';
-    editorDialog.open(name, triggerId);
-    showList();
-    updateEditor();
-  }
-
-  function confirmProfile(profile, triggerId) {
-    pendingRowFocus = null;
-    if (!editor.hidden) {
-      closeForms(false);
-    }
-    deleting = profile;
-    deletionName.textContent = 'This removes “' + profile.name + '”, including its languages and context.';
-    deleteDialog.open(cancelDeletion, triggerId);
-    showList();
-    updateEditor();
-  }
-
-  function closeForms(restoreFocus = false) {
-    const hadEditor = !editor.hidden;
-    const hadDelete = !deletion.hidden;
-    editing = deleting = null;
-    if (hadEditor) {
-      editorDialog.close(restoreFocus, add, showList);
-    }
-    if (hadDelete) {
-      deleteDialog.close(restoreFocus, add, showList);
-    }
+    open(profile, event.currentTarget);
   }
 
   function ask(operation, arguments_) {
@@ -357,7 +243,7 @@ function makeProfilesView(postIntent) {
     // Only the dialog's own save ends it; a selection made from the chip's menu leaves an open dialog and its draft.
     pendingFromForm = ['create-profile', 'edit-profile', 'delete-profile'].includes(operation);
     showList();
-    updateEditor();
+    editor.update();
   }
 
   separateToggle.addEventListener('click', () => {
@@ -365,42 +251,18 @@ function makeProfilesView(postIntent) {
     pendingRowFocus = { profileId: null, buttonId: separateToggle.id };
     toggleSeparateMode();
   });
-  add.addEventListener('click', () => openEditor(null, 'new-profile'));
-  for (const input of [name, context, userLanguage, callLanguage]) {
-    input.addEventListener('input', updateEditor);
-    input.addEventListener('change', updateEditor);
-  }
-  for (const cancel of [cancelEdit, cancelDeletion]) {
-    cancel.addEventListener('click', () => closeForms(true));
-  }
-  confirmDeletion.addEventListener('click', () => {
-    if (!deleting || isImportLocked()) {
-      return;
-    }
-    ask('delete-profile', { id: deleting.id });
-  });
-  editor.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (save.disabled || isImportLocked()) {
-      return;
-    }
-    const fields = {
-      name: editing && name.value === editing.shownName ? editing.profile.name : name.value,
-      userLanguage: userLanguage.value,
-      callLanguage: callLanguage.value,
-      context: draftContext(),
-    };
-    if (editing) {
-      fields.id = editing.profile.id;
-    }
-    ask(editing ? 'edit-profile' : 'create-profile', fields);
+  add.addEventListener('click', () => {
+    pendingRowFocus = null;
+    editor.openNew(add);
   });
 
   return {
     languageLabel: langLabel,
-    leave: () => closeForms(false),
+    leave: () => editor.close(false),
+    dialogOpen: () => editor.isOpen(),
     show(view) {
       const prevIncomingId = state?.incomingId ?? null;
+      outgoingMode = view.outgoing.mode;
       state = view.profiles;
       const key = JSON.stringify(state);
       if (stateKey === key) {
@@ -412,38 +274,28 @@ function makeProfilesView(postIntent) {
         separateModeRequested = false;
       }
       // Invalidate both edit and delete dialogs whenever the target profile was removed or modified (e.g. by an import).
-      const now = (profile) => state.items.find((item) => item.id === profile.id);
-      if ((editing && JSON.stringify(now(editing.profile)) !== JSON.stringify(editing.profile)) ||
-          (deleting && JSON.stringify(now(deleting)) !== JSON.stringify(deleting))) {
-        closeForms(false);
-      }
-      const nextCatalogue = JSON.stringify(state.languages);
-      if (catalogueKey !== nextCatalogue) {
-        catalogueKey = nextCatalogue;
-        fillLanguages(userLanguage, userLanguage.value);
-        fillLanguages(callLanguage, callLanguage.value);
-      }
-      context.maxLength = state.contextLimit;
+      editor.show(state, pending !== null && pendingFromForm);
       showList();
-      updateEditor();
+      editor.update();
     },
     syncImportLock() {
       if (isImportLocked()) {
         separateModeRequested = false;
       }
       showList();
-      updateEditor();
+      editor.update();
     },
     answer(answer) {
       if (pending !== answer.id) {
         return false;
       }
       pending = null;
-      if (answer.accepted && pendingFromForm) {
-        closeForms(true);
-      }
       showList();
-      updateEditor();
+      editor.update();
+      // Last: the list rebuilt after focus went back to a row's control would drop it.
+      if (answer.accepted && pendingFromForm) {
+        editor.close(true);
+      }
       return true;
     },
   };

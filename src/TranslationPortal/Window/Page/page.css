@@ -349,7 +349,9 @@ a { color: var(--teal); }
   min-height: 0;
   container: workspace / size;
 }
-.view-workspace:has(.scrim:not([hidden])) { container-name: workspace dialog-workspace; }
+/* An import's comparison, a dialog inside General, keeps the dock beside it in a short workspace (below); a profile
+   dialog, over the whole view's content, keeps it below. */
+.view-workspace:has(.view-content > [data-panel] .scrim:not([hidden])) { container-name: workspace dialog-workspace; }
 .view-main {
   height: 100%;
   display: grid;
@@ -363,6 +365,8 @@ a { color: var(--teal); }
 }
 .view-content {
   container: view-content / size;
+  /* A profile dialog's scrim covers the view's content, whichever view it is, and never the dock. */
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 304px;
   grid-template-rows: minmax(0, 1fr);
@@ -417,7 +421,8 @@ a { color: var(--teal); }
   }
   .live-transcript-dock .headphone-test-status { padding: 2px 8px; }
 
-  /* React to the height remaining below notices, tabs and the meter. */
+  /* React to the height remaining below notices, tabs and the meter. A profile dialog keeps the dock below it from there
+     up, so starting capture, which shows the meter, moves neither. */
   @container workspace (height < 120px), dialog-workspace (height < 250px) {
     .view-main.has-dock {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);

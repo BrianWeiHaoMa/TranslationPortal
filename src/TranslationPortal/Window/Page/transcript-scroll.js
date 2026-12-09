@@ -37,6 +37,8 @@ function makeTranscriptScroll(transcript, shown) {
   let pageSize = null;
   // Set when the pane moved or hid since the last revision: the position read before that revision is not the reader's.
   let paneMoved = false;
+  // The voiced text last revealed for voicing, in the list or the strip, while it awaits its voicing.
+  let revealed = null;
 
   function size() {
     return { width: transcript.clientWidth, height: transcript.clientHeight, content: transcript.scrollHeight };
@@ -143,6 +145,7 @@ function makeTranscriptScroll(transcript, shown) {
   }
 
   function endHold() {
+    revealed = null;
     held = false;
     anchor = null;
     unseen.clear();
@@ -188,8 +191,10 @@ function makeTranscriptScroll(transcript, shown) {
         pinnedNumber = Math.max(...shown.keys());
       }
       showPinned(reveals || pinnedNumber !== before);
+      if (reveals) revealed = { number: entry.number, line: pinnedRow.querySelector('.voiced-text'), scroller: pinnedRow };
     } else if (reveals) {
       revealLine(translation, transcript, 'start');
+      revealed = { number: entry.number, line: translation, scroller: transcript };
     } else if (translation && previousTranslation.textContent === translation.textContent && translation.offsetHeight > transcript.clientHeight) {
       transcript.scrollTop = previousScroll;
     } else if (row === transcript.lastElementChild) {
@@ -252,5 +257,25 @@ function makeTranscriptScroll(transcript, shown) {
   // A resize the reader has not scrolled after is the page's place to keep, so their next scroll reads as theirs.
   new ResizeObserver(settle).observe(transcript);
 
-  return { reveal, paneShown, paneHidden };
+  function awaitingVoicing() {
+    return Array.from(shown.keys()).some(awaitsVoicing);
+  }
+
+  // How much of the voiced text last revealed is out of its scroller's view, while it awaits its voicing.
+  function shortfall() {
+    if (!revealed || !revealed.line?.isConnected || !awaitsVoicing(revealed.number)) {
+      return 0;
+    }
+    return Math.max(0, revealed.line.getBoundingClientRect().height - lineView(revealed.line, revealed.scroller).height);
+  }
+
+  // After the pane grew to show the voiced text last revealed: shown again at its start.
+  function revealAgain() {
+    if (revealed?.line?.isConnected) {
+      revealLine(revealed.line, revealed.scroller, 'start');
+      settle();
+    }
+  }
+
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain };
 }

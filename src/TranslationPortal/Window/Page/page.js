@@ -47,13 +47,14 @@
   let lastSettingsView = 'outgoing-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
+  let dialogShown = false;
   let shownTest = [{ active: false }, null];
   let incomingOn = false;
   let listeningActive = false;
   const audioDevices = makeAudioDevicesView(postIntent);
   const callAppCard = makeCallAppCard(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
-  const profiles = makeProfilesView(postIntent);
+  const profiles = makeProfilesView(postIntent, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
   const general = makeGeneralView(postIntent);
@@ -64,6 +65,7 @@
   const testSwitch = makeHeadphoneTestSwitch(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
   const transcriptScroll = makeTranscriptScroll(transcript, shown);
+  const dockHeight = makeTranscriptDockHeight(viewMain, liveDock, transcriptScroll);
   const transcriptCopy = makeTranscriptCopy({
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
@@ -106,8 +108,14 @@
     return false;
   }
 
+  // Session's own layout, with the transcript beside its cards; a profile dialog over Session docks the transcript as
+  // another view does, beside or below the dialog, so it stays uncovered (G18).
+  function sessionLaidOut() {
+    return activeView === 'session-view' && !profiles.dialogOpen();
+  }
+
   function syncLiveDock() {
-    const onSession = activeView === 'session-view';
+    const onSession = sessionLaidOut();
     side.hidden = !onSession;
     viewContent.classList.toggle('is-single', !onSession);
     const destination = onSession ? viewContent : liveDock;
@@ -119,25 +127,31 @@
         liveDock.append(transcriptPane);
       }
     }
-    // Show the dock on non-Session views whenever speech can be voiced or heard, or an entry still awaits a terminal outcome (G18, G25).
+    // Show the dock on non-Session views whenever speech can be voiced or heard, or an entry still awaits a terminal outcome
+    // (G18, G25); under a dialog over Session, whenever Session showed entries.
     const needsDock = !onSession && (
       currentMode === 'translating'
       || headphoneTestActive
       || incomingOn
       || listeningActive
       || hasPendingEntry()
+      || (activeView === 'session-view' && shown.size > 0)
     );
     const dockMoves = liveDock.hidden === needsDock;
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
-    dockOpenSession.hidden = onSession;
+    // The dock rests at one entry under a dialog: it follows the list's end into its new height as a move would.
+    const dialogMoves = dialogShown !== profiles.dialogOpen();
+    dialogShown = profiles.dialogOpen();
+    if (!dialogShown) dockHeight.rest();
+    dockOpenSession.hidden = activeView === 'session-view';
     const cancelSlot = onSession ? sessionCancelSlot : paneActions;
     if (cancel.parentElement !== cancelSlot) {
       cancelSlot.insertBefore(cancel, onSession ? null : dockOpenSession);
     }
     placeSessionMeter();
     placeHeadphoneTestButton();
-    if (paneMoves || dockMoves) {
+    if (paneMoves || dockMoves || (dialogMoves && needsDock)) {
       if (onSession || needsDock) transcriptScroll.paneShown(false);
       else transcriptScroll.paneHidden();
     }
@@ -147,14 +161,14 @@
   // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).
   function placeSessionMeter() {
     window.tpSessionCards.fit();
-    if (activeView === 'session-view' && side.scrollTop === 0 && getComputedStyle(viewContent).display === 'grid') {
+    if (sessionLaidOut() && side.scrollTop === 0 && getComputedStyle(viewContent).display === 'grid') {
       if (sessionMicReading.parentElement !== speakMeterSlot) {
         speakMeterSlot.append(sessionMicReading);
       }
     } else if (sessionMicReading.parentElement !== viewRoot) {
       const sideTop = side.getBoundingClientRect().top;
       viewRoot.prepend(sessionMicReading);
-      if (activeView === 'session-view') {
+      if (sessionLaidOut()) {
         side.scrollTop += side.getBoundingClientRect().top - sideTop;
       }
     }
@@ -171,7 +185,8 @@
     const view = requested === 'settings' ? lastSettingsView : requested;
     if (activeView !== view) {
       if (activeView === 'general-view') general.leave();
-      if (activeView === 'profiles-view') profiles.leave();
+      // A profile dialog opens over any view and ends with it.
+      profiles.leave();
     }
     activeView = view;
     const isSettings = settingsViews.has(view);
@@ -407,6 +422,7 @@
       // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
       transcriptScroll.reveal(row, entry, current, previousScroll);
     }
+    dockHeight.fit();
     webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
   }
 
@@ -437,6 +453,8 @@
       testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
       outgoingSettings.showHotkeys(message);
     } else if (message.type === 'settings-import') {
+      // An import's comparison keeps its precedence: one arriving late ends a profile dialog opened meanwhile.
+      if (message.pending) profiles.leave();
       general.showImport(message);
     } else if (message.type === 'conversation-emptied') {
       window.tpSelectionConfirmations.cleared(message.subject, message.text, message.clause);

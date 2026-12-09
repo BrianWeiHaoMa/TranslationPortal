@@ -1,7 +1,7 @@
 'use strict';
 
 // The header's Profile chip and its menu. profiles.js owns the profile state and hands it here.
-function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, ask, toggleSeparateMode, editSelected, langCode, langLabel }) {
+function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, ask, toggleSeparateMode, canEdit, editSelected, langCode, langLabel }) {
   const active = document.getElementById('active-profile');
   const activePair = document.getElementById('active-profile-pair');
   const statusLabel = document.getElementById('profile-status-label');
@@ -119,7 +119,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
 
     box.append(menuRule());
     if (selected && state.languages.length > 0) {
-      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, busy, () => {
+      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, busy || !canEdit(), () => {
         menuControl.close(false);
         editSelected(selected);
       }));

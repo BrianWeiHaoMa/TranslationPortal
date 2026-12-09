@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using TranslationPortal.Audio;
 using TranslationPortal.Audio.Edge;
@@ -82,6 +83,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 Click("edit-profile-0"),
                 NoHorizontalOverflow(),
                 ReadStyle(".profile-editor .profile-languages", "grid-template-columns"),
+                ReadStyle("#profile-editor", "width"),
                 WithinViewport("session-view"),
                 Reveal("save-profile"),
                 PressKey("profile-name", "Escape"),
@@ -530,7 +532,6 @@ public sealed class DockedTranscriptAndContainersPageTests
     {
         var isSideDock = cssWidth >= 1100;
         var expectTwoColumns = cssWidth is 964 or 1099;
-        var expectSingleLangColumn = cssWidth is 1100 or 1164;
 
         Assert.False(run.IsHidden("live-transcript-dock"));
         Assert.Equal(isSideDock ? 2 : 1, TrackCount(run.Styles["#view-main grid-template-columns"]));
@@ -547,7 +548,9 @@ public sealed class DockedTranscriptAndContainersPageTests
 
         Assert.Equal(cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
         Assert.Equal(expectTwoColumns ? 3 : 1, TrackCount(run.Styles[".choices.three.theme-choices grid-template-columns"]));
-        Assert.Equal(expectSingleLangColumn ? 1 : 2, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
+        // The name and both languages share one row in a dialog at least 480 px wide, and stack in a narrower one.
+        var editorWidth = double.Parse(run.Styles["#profile-editor width"].Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
+        Assert.Equal(editorWidth >= 480 ? 3 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
     }
 
     private static int TrackCount(string gridTemplate) =>

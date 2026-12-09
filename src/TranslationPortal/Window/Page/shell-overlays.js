@@ -97,12 +97,16 @@ window.tpOverlays = (() => {
     return { close: popover.close, refresh };
   }
 
+  // pageBody is the element the dialog covers, or a function naming the elements it covers as it opens.
   function bindPanelDialog(scrim, dialog, pageBody, onDismiss) {
     let returnFocusId = null;
+    let covered = [];
     function open(focusTarget, triggerId) {
       returnFocusId = triggerId || document.activeElement?.id || null;
       dismissDialog = onDismiss;
-      pageBody.inert = true;
+      for (const each of covered) each.inert = false;
+      covered = typeof pageBody === 'function' ? pageBody() : [pageBody];
+      for (const each of covered) each.inert = true;
       scrim.hidden = false;
       dialog.hidden = false;
       dialog.querySelector('.dialog-body').scrollTop = 0;
@@ -117,7 +121,8 @@ window.tpOverlays = (() => {
       if (dismissDialog === onDismiss) dismissDialog = null;
       scrim.hidden = true;
       dialog.hidden = true;
-      pageBody.inert = false;
+      for (const each of covered) each.inert = false;
+      covered = [];
       if (beforeRestore) {
         beforeRestore();
       }
