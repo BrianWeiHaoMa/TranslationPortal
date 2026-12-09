@@ -67,7 +67,7 @@ list closes once all four are ready.
    the header. Hold F8 while speaking and release it to translate. Press F9 again for pass-through, where the call
    hears your own voice.
 
-Each time TranslationPortal starts, both the outgoing and incoming directions are off. When you close
+Each time TranslationPortal starts, both the outgoing and incoming directions are off. When you quit
 TranslationPortal, a call app still set to CABLE Output hears nothing: set it back to your own microphone.
 
 
@@ -103,7 +103,9 @@ TranslationPortal downloads, with each one's licence. The licence texts it names
 Remove TranslationPortal
 ------------------------
 
-1. To keep your profiles and settings, use Export in Settings under General. Close TranslationPortal.
+1. To keep your profiles and settings, use Export in Settings under General. Quit TranslationPortal: close its window,
+   or, while Keep running when I close the window is on in Settings under General, right-click its icon in the
+   notification area and choose Quit TranslationPortal.
 2. Delete this folder.
 3. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
    settings and profiles, your Gemini key, the downloaded models, and the window's own data.

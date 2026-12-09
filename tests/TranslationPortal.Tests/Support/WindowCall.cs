@@ -21,8 +21,9 @@ internal sealed class WindowCall : IDisposable
     private readonly List<string> sent = [];
     private readonly RunningParts parts;
     private readonly string browserData;
+    private readonly CloseToTraySetting closeToTray;
 
-    private WindowCall(ScratchFolder folder)
+    private WindowCall(ScratchFolder folder, bool keepRunningOnClose)
     {
         Clock = new StandInClock();
         Edge = new StandInAudioEdge(Clock);
@@ -30,8 +31,16 @@ internal sealed class WindowCall : IDisposable
         Microphone = Edge.AddMicrophone(AppRig.MicrophoneId, AppRig.MicrophoneName, StandInAudioEdge.Stereo48k);
         var settings = SettingsStore.Open(Directory.CreateDirectory(folder.File("settings")).FullName);
         Assert.True(settings.ChooseMicrophone(new DeviceChoice(AppRig.MicrophoneId, AppRig.MicrophoneName)).IsSaved);
+        Assert.True(settings.SetCloseToTray(keepRunningOnClose).IsSaved);
+        Settings = settings;
+        closeToTray = new CloseToTraySetting(settings);
         MainWindow? window = null;
-        Host = new WindowHost(action => window!.Post(action), new StandInColourMode(), new StandInFileNaming());
+        // As the executable composes it: the saved close-to-tray choice and this run's startup file beside settings.json.
+        Host = new WindowHost(action => window!.Post(action), new StandInColourMode(), new StandInFileNaming())
+        {
+            CloseToTray = closeToTray,
+            Startup = new StartupFile(settings.Folder),
+        };
         browserData = folder.File("WebView2");
         window = new MainWindow(Host, HeadlessPage.PageFolder, browserData, setTitleBarDarkMode: null, placementFolder: folder.Path);
         Window = window;
@@ -54,13 +63,19 @@ internal sealed class WindowCall : IDisposable
 
     public WindowHost Host { get; }
 
+    public SettingsStore Settings { get; }
+
+    /// <summary>Every message the host sent the page's place, in order.</summary>
+    public IReadOnlyList<string> Sent => sent;
+
     public MainWindow Window { get; }
 
     public DirectionsPart Directions => parts.Directions;
 
     public int Questions => sent.Count(text => text.Contains($"\"type\":\"{QuitIntents.QuestionType}\"", StringComparison.Ordinal));
 
-    public static WindowCall Open(ScratchFolder folder) => new(folder);
+    /// <param name="keepRunningOnClose">Keep running when I close the window, saved before the window is made.</param>
+    public static WindowCall Open(ScratchFolder folder, bool keepRunningOnClose = false) => new(folder, keepRunningOnClose);
 
     /// <summary>Runs <paramref name="action"/> on a thread of its own in a single-threaded apartment, as the window's thread is.</summary>
     public static void RunOnSta(Action action)
@@ -109,6 +124,7 @@ internal sealed class WindowCall : IDisposable
     {
         parts.Shutdown();
         Window.Dispose();
+        closeToTray.Dispose();
         // A shown window starts the control, whose browser processes outlive it for a moment and hold its data folder.
         Assert.True(SpinWait.SpinUntil(BrowserDataDeleted, EventWait.Limit), $"{browserData} stayed in use after the window closed.");
     }

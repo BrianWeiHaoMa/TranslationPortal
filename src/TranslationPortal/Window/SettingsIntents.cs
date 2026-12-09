@@ -37,6 +37,7 @@ internal sealed class SettingsIntents : IDisposable
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
             ["choose-theme"] = intent => ChooseTheme(intent, settings),
             ["choose-text-size"] = intent => ChooseTextSize(intent, settings),
+            ["set-close-to-tray"] = intent => SetCloseToTray(intent, settings),
             [VoiceMessages.ChooseVoiceName] = intent => ChooseVoice(intent, settings, catalogues, directions),
         };
         RegisterSettingsAppliedByDirections(settings, directions);
@@ -253,6 +254,18 @@ internal sealed class SettingsIntents : IDisposable
 
         // The view's text size confirms the choice, and the window zooms only once it is saved; nothing in Directions depends on it.
         var result = settings.ChooseTextSize(size);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private static IntentAnswer SetCloseToTray(Intent intent, SettingsStore settings)
+    {
+        if (intent.Arguments.Count != 1 || !TryBoolean(intent.Arguments.GetValueOrDefault("value") ?? "", out var on))
+        {
+            return IntentAnswer.No("Keep running when I close the window needs on or off. The change was not saved.");
+        }
+
+        // The view confirms the choice, and the window closes by it only once it is saved; nothing in Directions depends on it.
+        var result = settings.SetCloseToTray(on);
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
     }
 

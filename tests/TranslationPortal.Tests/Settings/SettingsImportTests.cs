@@ -283,6 +283,8 @@ public sealed class SettingsImportTests : IDisposable
     [InlineData("gemini.key.new")]
     [InlineData("window.json")]
     [InlineData("window.json.new")]
+    [InlineData("startup.json")]
+    [InlineData("startup.json.new")]
     public void A_file_in_Settings_own_folder_is_not_read_as_an_import(string name)
     {
         var settings = SettingsStore.Open(data.Path);

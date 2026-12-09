@@ -114,6 +114,18 @@ public sealed partial class PublishedArchiveTests
         _ = RemovalCommand();
     }
 
+    [Fact]
+    public void The_text_says_to_quit_from_the_notification_area_when_closing_keeps_TranslationPortal_running()
+    {
+        var remove = Section("Remove TranslationPortal");
+
+        Assert.Contains(
+            "Quit TranslationPortal: close its window,\n   or, while Keep running when I close the window is on in Settings under General, right-click its icon in the\n" +
+            "   notification area and choose Quit TranslationPortal.",
+            remove, StringComparison.Ordinal);
+        Assert.DoesNotContain("When you close", UserText, StringComparison.Ordinal);
+    }
+
     // The app's exclusion exists once it has started, the host's only once the local engine has; the key, once either has.
     [Theory]
     [InlineData(true, true)]

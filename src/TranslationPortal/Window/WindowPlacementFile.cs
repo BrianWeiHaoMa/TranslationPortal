@@ -37,28 +37,7 @@ internal sealed class WindowPlacementFile(string folder)
         }
     }
 
-    internal void Write(WindowPlacement placement)
-    {
-        try
-        {
-            Directory.CreateDirectory(folder);
-            File.Delete(replacement);
-            using (var stream = new FileStream(replacement, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-            {
-                JsonSerializer.Serialize(stream, placement, Format);
-            }
-            File.Move(replacement, path, overwrite: true);
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            // Keep the committed record. A future save retries removal if the sibling is still locked.
-            try
-            {
-                File.Delete(replacement);
-            }
-            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-    }
+    // A write that fails keeps the committed record; the next save tries again.
+    internal void Write(WindowPlacement placement) =>
+        FileReplacement.TryReplace(path, replacement, JsonSerializer.SerializeToUtf8Bytes(placement, Format));
 }

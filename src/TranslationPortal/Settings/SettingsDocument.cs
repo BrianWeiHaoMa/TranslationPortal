@@ -88,6 +88,9 @@ public sealed record SettingsDocument
     /// <summary>How large the interface is drawn; the standard size until the user chooses another.</summary>
     public TextSize TextSize { get; init; } = TextSize.Standard;
 
+    /// <summary>Whether the user's own close of the window hides it to the notification area instead of quitting; off until they turn it on.</summary>
+    public bool CloseToTray { get; init; }
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     /// <summary>The profile <see cref="SeparateIncomingProfileId"/> names, or null.</summary>

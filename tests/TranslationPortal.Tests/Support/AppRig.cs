@@ -25,6 +25,7 @@ public sealed class AppRig : IDisposable
     private readonly ScratchFolder aboutFolder = new();
     private readonly bool ownsFolder;
     private readonly WindowTextSize textSize;
+    private readonly CloseToTraySetting closeToTray;
     private readonly bool realLocal;
     private readonly List<string> sent = [];
     private bool connected;
@@ -61,10 +62,12 @@ public sealed class AppRig : IDisposable
         Directory.CreateDirectory(AboutAppFolder);
         File.WriteAllText(AboutDataFolder, "");
         textSize = new WindowTextSize(Settings);
+        closeToTray = new CloseToTraySetting(Settings);
         Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming)
         {
             About = new AboutIntents(AboutAppFolder, AboutDataFolder),
             TextSize = textSize,
+            CloseToTray = closeToTray,
         };
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
@@ -392,6 +395,7 @@ public sealed class AppRig : IDisposable
     {
         Parts.Shutdown();
         textSize.Dispose();
+        closeToTray.Dispose();
         WindowThread.Dispose();
         aboutFolder.Dispose();
         if (ownsFolder)

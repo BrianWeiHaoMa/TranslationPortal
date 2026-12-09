@@ -106,6 +106,15 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void Keep_running_when_I_close_the_window_is_said_as_the_On_this_PC_card_names_it()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+
+        Assert.Equal(["Settings | Keep running when I close the window | Off | On"], Rows(defaults, defaults with { CloseToTray = true }));
+        Assert.Equal(["Settings | Keep running when I close the window | On | Off"], Rows(defaults with { CloseToTray = true }, defaults));
+    }
+
+    [Fact]
     public void A_volume_above_nothing_is_never_said_as_nothing()
     {
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion) with { OutgoingOriginalVolume = 0.00012 };

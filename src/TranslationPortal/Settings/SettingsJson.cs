@@ -104,6 +104,7 @@ internal static class SettingsJson
 
             json.WriteString("theme", document.Theme.Name());
             json.WriteNumber("textSize", document.TextSize.Percent());
+            json.WriteBoolean("closeToTray", document.CloseToTray);
             json.WriteEndObject();
         }
 
@@ -186,6 +187,7 @@ internal static class SettingsJson
                 Listening = Optional(root, "listening")?.GetBoolean() ?? defaults.Listening,
                 Theme = Optional(root, "theme") is { } theme ? ParseTheme(theme) : defaults.Theme,
                 TextSize = Optional(root, "textSize") is { } textSize ? ParseTextSize(textSize) : defaults.TextSize,
+                CloseToTray = Optional(root, "closeToTray")?.GetBoolean() ?? defaults.CloseToTray,
             };
         }
         catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)

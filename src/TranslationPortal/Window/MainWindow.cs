@@ -199,11 +199,18 @@ public sealed partial class MainWindow : Form
         }
     }
 
-    // Only the user's own close asks first: Windows ending the session, a raw WM_CLOSE, or the app itself is never held up.
+    // Only the user's own close asks first, or hides with Keep running when I close the window on: Windows ending the
+    // session, a raw WM_CLOSE, or the app itself is never held up.
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
         var reason = e.CloseReason == CloseReason.UserClosing && !closingByCommand ? CloseReason.None : e.CloseReason;
-        if (!e.Cancel && host.HoldClose(reason))
+        if (!e.Cancel && reason == CloseReason.UserClosing && host.ClosesToTray)
+        {
+            // Keep running when I close the window: the user's own close only hides, whatever runs goes on running.
+            e.Cancel = true;
+            CloseToTray();
+        }
+        else if (!e.Cancel && host.HoldClose(reason))
         {
             e.Cancel = true;
             // A close from the taskbar reaches a minimized window, and the question it asks or shows again is inside it.

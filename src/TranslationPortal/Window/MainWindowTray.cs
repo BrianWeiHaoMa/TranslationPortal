@@ -35,6 +35,19 @@ public sealed partial class MainWindow
         Hide();
     }
 
+    /// <summary>
+    /// On the window's thread: the user closed the window with <c>Keep running when I close the window</c> on. It hides, and
+    /// the first time on this PC the icon says where TranslationPortal went, once that it did is recorded.
+    /// </summary>
+    private void CloseToTray()
+    {
+        HideToTray();
+        if (host.ClosedToTray())
+        {
+            tray?.ShowNotice(WindowHost.CloseToTrayNotice);
+        }
+    }
+
     /// <summary>On the window's thread: a left click on the icon, as if the window was in front when it was pressed or not.</summary>
     internal void ToggleFromTray(bool wasInFront)
     {

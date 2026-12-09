@@ -10,7 +10,9 @@ namespace TranslationPortal.Window;
 /// cancel leave both directions as they are; <c>Quit</c>, the page's or the tray's, hands Directions its one quit (R1),
 /// which switches off each direction that was on with its sound, lets the headphones play those sounds to their end
 /// (G30), within <see cref="SoundsLimit"/> on the one clock, and only then closes.
-/// Windows ending the session, Task Manager, and a close while no page can answer are never held. Runs on the window's
+/// Only a close inside the window's <c>SC_CLOSE</c> command counts as the user's (title-bar Close, Alt+F4, the taskbar's
+/// Close window, and Task Manager's End task, which Windows sends the same way): Windows ending the session, a raw
+/// <c>WM_CLOSE</c>, the app's own close, and a close while no page can answer are never held. Runs on the window's
 /// thread, except where a member says otherwise.
 /// </summary>
 internal sealed class QuitIntents(Action<Action> toWindowThread)
@@ -43,6 +45,9 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
     public event Action<string>? TitleChanged;
 
     public string Title => title;
+
+    /// <summary>A quit is under way or done: no close is held or turned into hiding any more.</summary>
+    public bool Ending => quitting || closeAllowed;
 
     public static bool Handles(string name) => name == AnswerName;
 
@@ -178,20 +183,30 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
             return;
         }
 
-        if (asked is { } open)
-        {
-            asked = null;
-            toPage(new JsonObject
-            {
-                ["type"] = QuestionType,
-                ["request"] = open.Request,
-                [DismissedField] = true,
-            }.ToJsonString());
-        }
-
+        Dismiss(toPage);
         quitting = true;
         // Through Directions even with both directions shown off: a test, listening, or a preparation may still run.
         SwitchOffThenClose();
+    }
+
+    /// <summary>
+    /// Takes any open question off the page through <paramref name="toPage"/>; it is no longer answered, and a page that
+    /// goes away later closes nothing for it.
+    /// </summary>
+    public void Dismiss(Action<string> toPage)
+    {
+        if (asked is not { } open)
+        {
+            return;
+        }
+
+        asked = null;
+        toPage(new JsonObject
+        {
+            ["type"] = QuestionType,
+            ["request"] = open.Request,
+            [DismissedField] = true,
+        }.ToJsonString());
     }
 
     private void SwitchOffThenClose()

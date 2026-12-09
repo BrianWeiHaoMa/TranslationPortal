@@ -60,10 +60,13 @@ public static class Program
         var colourMode = WindowsAppColourMode.Open();
         // Read from the saved document before the window's handle exists: making the handle lays the window out at it.
         using var textSize = new WindowTextSize(settings);
+        using var closeToTray = new CloseToTraySetting(settings);
         var host = new WindowHost(action => window!.Post(action), colourMode, new DialogFileNaming(() => window!))
         {
             About = new AboutIntents(AppContext.BaseDirectory, folder),
             TextSize = textSize,
+            CloseToTray = closeToTray,
+            Startup = new StartupFile(folder),
         };
         window = new MainWindow(host, Path.Combine(AppContext.BaseDirectory, "Page"), Path.Combine(folder, "WebView2"),
             setTitleBarDarkMode: null, placementFolder: folder);

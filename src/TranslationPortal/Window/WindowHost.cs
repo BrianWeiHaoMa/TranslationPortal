@@ -522,6 +522,7 @@ public sealed partial class WindowHost : IDirectionsListener
         }
 
         AddTextSize(message);
+        AddCloseToTray(message);
         return message.ToJsonString();
     }
 
