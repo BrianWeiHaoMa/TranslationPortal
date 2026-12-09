@@ -56,6 +56,9 @@ public sealed class WindowHost : IDirectionsListener
 
     internal IAppColourMode ColourMode { get; }
 
+    /// <summary>What the About card opens; without it, its actions are refused.</summary>
+    internal AboutIntents? About { get; init; }
+
     /// <summary>The native title and the question a close asks while a direction is on.</summary>
     internal QuitIntents Quit { get; }
 
@@ -286,6 +289,12 @@ public sealed class WindowHost : IDirectionsListener
             models = modelChanges;
         }
 
+        if (AboutIntents.Handles(intent.Name))
+        {
+            SendAnswer(id, About?.Ask(intent) ?? AboutIntents.NotOpened, generation);
+            return;
+        }
+
         if (attached is null)
         {
             SendAnswer(id, IntentAnswer.No("TranslationPortal is still starting."), generation);
@@ -500,6 +509,7 @@ public sealed class WindowHost : IDirectionsListener
         }
 
         var message = JsonNode.Parse(WindowMessages.View(view))!.AsObject();
+        message["version"] = AboutIntents.Version;
         if (current is not null)
         {
             message["theme"] = WindowTheme.Describe(current.State);

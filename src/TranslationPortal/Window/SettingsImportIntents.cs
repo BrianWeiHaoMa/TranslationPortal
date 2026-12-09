@@ -4,7 +4,7 @@ using TranslationPortal.Settings;
 namespace TranslationPortal.Window;
 
 /// <summary>What the page is shown of an import: the file waiting for the user's answer with what it would replace, and why the last one ended unanswered.</summary>
-internal sealed record SettingsImportState(string? File, IReadOnlyList<string> Differences, string? Notice);
+internal sealed record SettingsImportState(string? File, IReadOnlyList<SettingsDifference> Differences, string? Notice);
 
 /// <summary>
 /// Importing a file the user named (G31, State Export and import). Settings reads and checks it once; the document read
@@ -202,5 +202,5 @@ internal sealed class SettingsImportIntents : IDisposable
         Changed?.Invoke();
     }
 
-    private sealed record Pending(SettingsImport Import, string File, IReadOnlyList<string> Differences);
+    private sealed record Pending(SettingsImport Import, string File, IReadOnlyList<SettingsDifference> Differences);
 }

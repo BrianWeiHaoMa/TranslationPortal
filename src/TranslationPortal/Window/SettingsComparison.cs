@@ -4,105 +4,117 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Window;
 
+/// <summary>One thing an import would replace: its group on the import's table, what it is, and how it reads on this PC and in the file.</summary>
+internal sealed record SettingsDifference(string Group, string Label, string Before, string After);
+
 /// <summary>
 /// What an import would replace, in words (G31): each part of everything saved that differs between this PC's document
-/// and the file's, said as "this PC → the file".
+/// and the file's, as a row of its group. No word joins the two sides, so a name holding any character reads verbatim.
 /// </summary>
 internal static class SettingsComparison
 {
+    public const string ProfilesGroup = "Profiles";
+    public const string HotkeysGroup = "Hotkeys";
+    public const string DevicesGroup = "Devices and call app";
+    public const string VoicesGroup = "Voices";
+    public const string SettingsGroup = "Settings";
     private const string None = "None";
 
-    /// <summary>Each difference, in the order the views show them; empty when the file holds what is saved here.</summary>
-    public static IReadOnlyList<string> Differences(SettingsDocument saved, SettingsDocument file, Func<Hotkey, string> say)
+    /// <summary>Each difference, group by group in the order the table shows them; empty when the file holds what is saved here.</summary>
+    public static IReadOnlyList<SettingsDifference> Differences(SettingsDocument saved, SettingsDocument file, Func<Hotkey, string> say)
     {
         ArgumentNullException.ThrowIfNull(saved);
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(say);
-        var lines = new List<string>();
-        AddProfiles(lines, saved, file);
-        AddProfileSelection(lines, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
-        AddProfileSelection(lines, "Incoming profile", saved.SeparateIncomingProfileId, saved.IncomingProfile, file.SeparateIncomingProfileId, file.IncomingProfile, "Same as outgoing");
+        var rows = new List<SettingsDifference>();
+        AddProfiles(rows, saved, file);
+        AddProfileSelection(rows, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
+        AddProfileSelection(rows, "Incoming profile", saved.SeparateIncomingProfileId, saved.IncomingProfile, file.SeparateIncomingProfileId, file.IncomingProfile, "Same as outgoing");
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
-            AddHotkey(lines, $"{HotkeyMessages.Capitalized(action)} hotkey", saved.HotkeyFor(action), file.HotkeyFor(action), say);
+            AddHotkey(rows, $"{HotkeyMessages.Capitalized(action)} hotkey", saved.HotkeyFor(action), file.HotkeyFor(action), say);
         }
 
         // A device is compared whole: the same name on another identifier is another endpoint.
-        AddDevice(lines, "Microphone", saved.Microphone, file.Microphone);
-        AddDevice(lines, "Headphones", saved.Headphones, file.Headphones);
-        AddCallApp(lines, saved.CallApp, file.CallApp);
-        Add(lines, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
+        AddDevice(rows, "Microphone", saved.Microphone, file.Microphone);
+        AddDevice(rows, "Headphones", saved.Headphones, file.Headphones);
+        AddCallApp(rows, saved.CallApp, file.CallApp);
         foreach (var engine in Enum.GetValues<EngineName>())
         {
             foreach (var language in Enum.GetValues<Language>())
             {
-                Add(lines, $"{WindowMessages.EngineLabel(engine)} voice for {WindowMessages.LanguageLabel(language)}",
+                Add(rows, VoicesGroup, $"{WindowMessages.EngineLabel(engine)} voice for {WindowMessages.LanguageLabel(language)}",
                     saved.VoiceFor(engine, language) ?? "The engine's default", file.VoiceFor(engine, language) ?? "The engine's default");
             }
         }
 
-        Add(lines, "Theme", Theme(saved.Theme), Theme(file.Theme));
-        Add(lines, "Capture style", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
-        Add(lines, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));
-        Add(lines, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
+        Add(rows, SettingsGroup, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
+        Add(rows, SettingsGroup, "Theme", Theme(saved.Theme), Theme(file.Theme));
+        Add(rows, SettingsGroup, "Capture style", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
+        Add(rows, SettingsGroup, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));
+        Add(rows, SettingsGroup, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
         // Named as the Outgoing view labels them.
-        AddVolume(lines, "Translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
-        AddVolume(lines, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
-        AddVolume(lines, "Hear the translation", saved.MonitorVolume, file.MonitorVolume);
-        Add(lines, "Lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
-        Add(lines, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
-        Add(lines, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
-        AddVolume(lines, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
-        Add(lines, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
-        Add(lines, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
-        Add(lines, "Mode sounds", ModeSounds(saved.ModeSoundsSilenced), ModeSounds(file.ModeSoundsSilenced));
-        Add(lines, "Conversation memory length",
+        AddVolume(rows, "Translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
+        AddVolume(rows, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
+        AddVolume(rows, "Hear the translation", saved.MonitorVolume, file.MonitorVolume);
+        Add(rows, SettingsGroup, "Lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
+        Add(rows, SettingsGroup, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
+        Add(rows, SettingsGroup, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
+        AddVolume(rows, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
+        Add(rows, SettingsGroup, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
+        Add(rows, SettingsGroup, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
+        Add(rows, SettingsGroup, "Mode sounds", ModeSounds(saved.ModeSoundsSilenced), ModeSounds(file.ModeSoundsSilenced));
+        Add(rows, SettingsGroup, "Conversation memory length",
             saved.RecentConversationLength.ToString(CultureInfo.InvariantCulture), file.RecentConversationLength.ToString(CultureInfo.InvariantCulture));
 
-        // Settings' own writer decides whether anything differs, so a difference no line above words is never said as nothing.
-        if (lines.Count == 0 && !SettingsJson.Write(saved with { Version = file.Version }).AsSpan().SequenceEqual(SettingsJson.Write(file)))
+        // Settings' own writer decides whether anything differs, so a difference no row above words is never said as nothing.
+        if (rows.Count == 0 && !SettingsJson.Write(saved with { Version = file.Version }).AsSpan().SequenceEqual(SettingsJson.Write(file)))
         {
-            lines.Add("Other saved details differ.");
+            rows.Add(new(SettingsGroup, "Other saved details", "As saved here", "As in the file"));
         }
 
-        return lines;
+        return rows;
     }
 
-    private static void AddProfiles(List<string> lines, SettingsDocument saved, SettingsDocument file)
+    private static void AddProfiles(List<SettingsDifference> rows, SettingsDocument saved, SettingsDocument file)
     {
         foreach (var profile in saved.Profiles)
         {
             if (file.FindProfile(profile.Id) is not { } incoming)
             {
-                lines.Add($"Profile “{profile.Name}” is deleted ({LanguagePair(profile)}).");
+                rows.Add(new(ProfilesGroup, profile.Name, LanguagePair(profile), "Deleted"));
                 continue;
             }
 
-            var parts = new List<string>();
+            // One row per kept profile, so edits to one of two alike-named profiles never read as edits to both.
+            var (before, after) = (new List<string>(), new List<string>());
             if (incoming.Name != profile.Name)
             {
-                parts.Add($"renamed “{incoming.Name}”");
+                before.Add($"Named “{profile.Name}”");
+                after.Add($"Named “{incoming.Name}”");
             }
 
             if (incoming.UserLanguage != profile.UserLanguage || incoming.CallLanguage != profile.CallLanguage)
             {
-                parts.Add($"languages {LanguagePair(profile)} → {LanguagePair(incoming)}");
+                before.Add(LanguagePair(profile));
+                after.Add(LanguagePair(incoming));
             }
 
             if (incoming.Context != profile.Context)
             {
-                parts.Add("its context replaced");
+                before.Add("This PC's context");
+                after.Add("The file's context");
             }
 
-            if (parts.Count > 0)
+            if (before.Count > 0)
             {
-                lines.Add($"Profile “{profile.Name}”: {string.Join("; ", parts)}.");
+                rows.Add(new(ProfilesGroup, profile.Name, string.Join(" · ", before), string.Join(" · ", after)));
             }
         }
 
         foreach (var incoming in file.Profiles.Where(profile => saved.FindProfile(profile.Id) is null))
         {
-            lines.Add($"Profile “{incoming.Name}” is added ({LanguagePair(incoming)}).");
+            rows.Add(new(ProfilesGroup, incoming.Name, "Not on this PC", $"Added, {LanguagePair(incoming)}"));
         }
 
         // The Profiles view lists them in their saved order.
@@ -110,13 +122,13 @@ internal static class SettingsComparison
         var arriving = file.Profiles.Where(profile => saved.FindProfile(profile.Id) is not null).Select(profile => profile.Id);
         if (!kept.SequenceEqual(arriving))
         {
-            lines.Add("The order of the profiles changes.");
+            rows.Add(new(ProfilesGroup, "Order of the profiles", "This PC's order", "The file's order"));
         }
     }
 
     // By id: profiles may share a name, and the selection is what governs the next utterance (G16).
     private static void AddProfileSelection(
-        List<string> lines, string label, string? savedId, Profile? savedProfile, string? fileId, Profile? fileProfile, string noneLabel)
+        List<SettingsDifference> rows, string label, string? savedId, Profile? savedProfile, string? fileId, Profile? fileProfile, string noneLabel)
     {
         if (savedId == fileId)
         {
@@ -125,10 +137,10 @@ internal static class SettingsComparison
 
         var before = savedProfile is not null ? $"{savedProfile.Name} ({LanguagePair(savedProfile)})" : noneLabel;
         var after = fileProfile is not null ? $"{fileProfile.Name} ({LanguagePair(fileProfile)})" : noneLabel;
-        lines.Add($"{label}: {before} → {(after == before ? $"another profile, {after}" : after)}");
+        rows.Add(new(ProfilesGroup, label, before, after == before ? $"Another profile, {after}" : after));
     }
 
-    private static void AddDevice(List<string> lines, string label, DeviceChoice? saved, DeviceChoice? file)
+    private static void AddDevice(List<SettingsDifference> rows, string label, DeviceChoice? saved, DeviceChoice? file)
     {
         if (saved == file)
         {
@@ -137,11 +149,11 @@ internal static class SettingsComparison
 
         var before = saved?.Name ?? None;
         var after = file?.Name ?? None;
-        lines.Add($"{label}: {before} → {(after == before ? $"another device named {after}" : after)}");
+        rows.Add(new(DevicesGroup, label, before, after == before ? $"Another device named {after}" : after));
     }
 
     // Two call apps sharing a display name at different paths (or with different version info) are still distinct choices.
-    private static void AddCallApp(List<string> lines, CallAppChoice? saved, CallAppChoice? file)
+    private static void AddCallApp(List<SettingsDifference> rows, CallAppChoice? saved, CallAppChoice? file)
     {
         if (saved == file)
         {
@@ -154,21 +166,21 @@ internal static class SettingsComparison
         {
             if (saved is not null && file is not null && !string.Equals(saved.Path, file.Path, StringComparison.OrdinalIgnoreCase))
             {
-                lines.Add($"Call app: {before} ({saved.Path}) → {after} ({file.Path})");
+                rows.Add(new(DevicesGroup, "Call app", $"{before} ({saved.Path})", $"{after} ({file.Path})"));
             }
             else if (saved is not null && file is not null)
             {
-                lines.Add($"Call app: {before} ({CallAppDetails(saved)}) → {after} ({CallAppDetails(file)})");
+                rows.Add(new(DevicesGroup, "Call app", $"{before} ({CallAppDetails(saved)})", $"{after} ({CallAppDetails(file)})"));
             }
             else
             {
-                lines.Add($"Call app: {before} → another program named {after}");
+                rows.Add(new(DevicesGroup, "Call app", before, $"Another program named {after}"));
             }
 
             return;
         }
 
-        lines.Add($"Call app: {before} → {after}");
+        rows.Add(new(DevicesGroup, "Call app", before, after));
     }
 
     private static string CallAppDetails(CallAppChoice callApp)
@@ -184,7 +196,7 @@ internal static class SettingsComparison
     }
 
     // Two keys Windows names alike are still two keys: the hotkey acts on the file's.
-    private static void AddHotkey(List<string> lines, string label, Hotkey? saved, Hotkey? file, Func<Hotkey, string> say)
+    private static void AddHotkey(List<SettingsDifference> rows, string label, Hotkey? saved, Hotkey? file, Func<Hotkey, string> say)
     {
         if (saved == file)
         {
@@ -192,11 +204,11 @@ internal static class SettingsComparison
         }
 
         var (before, after) = (Say(saved, say), Say(file, say));
-        lines.Add($"{label}: {before} → {(after == before ? $"another key also shown as {after}" : after)}");
+        rows.Add(new(HotkeysGroup, label, before, after == before ? $"Another key also shown as {after}" : after));
     }
 
     // A difference finer than the views round to, or a volume above nothing that rounds to nothing, is said with the stored values in full.
-    private static void AddVolume(List<string> lines, string label, double saved, double file)
+    private static void AddVolume(List<SettingsDifference> rows, string label, double saved, double file)
     {
         if (saved == file)
         {
@@ -204,21 +216,22 @@ internal static class SettingsComparison
         }
 
         var (before, after) = (Percent(saved), Percent(file));
-        lines.Add(before == after || (saved != 0 && before == Percent(0)) || (file != 0 && after == Percent(0))
-            ? $"{label}: {(saved * 100).ToString("R", CultureInfo.InvariantCulture)} % → {(file * 100).ToString("R", CultureInfo.InvariantCulture)} %"
-            : $"{label}: {before} → {after}");
+        rows.Add(before == after || (saved != 0 && before == Percent(0)) || (file != 0 && after == Percent(0))
+            ? new(SettingsGroup, label, $"{(saved * 100).ToString("R", CultureInfo.InvariantCulture)} %", $"{(file * 100).ToString("R", CultureInfo.InvariantCulture)} %")
+            : new(SettingsGroup, label, before, after));
     }
 
-    private static void Add(List<string> lines, string label, string saved, string file)
+    private static void Add(List<SettingsDifference> rows, string group, string label, string saved, string file)
     {
         if (!string.Equals(saved, file, StringComparison.Ordinal))
         {
-            lines.Add($"{label}: {saved} → {file}");
+            rows.Add(new(group, label, saved, file));
         }
     }
 
+    // In words, so a pair never reads like the arrow between this PC and the file.
     private static string LanguagePair(Profile profile) =>
-        $"{WindowMessages.LanguageLabel(profile.UserLanguage)} → {WindowMessages.LanguageLabel(profile.CallLanguage)}";
+        $"{WindowMessages.LanguageLabel(profile.UserLanguage)} to {WindowMessages.LanguageLabel(profile.CallLanguage)}";
 
     private static string Say(Hotkey? hotkey, Func<Hotkey, string> say) => hotkey is { } assigned ? say(assigned) : "Not assigned";
 

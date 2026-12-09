@@ -343,7 +343,7 @@
   }
 
   function showAnswer(answer) {
-    if (general.exportAnswered(answer) || general.importAnswered(answer)) {
+    if (general.exportAnswered(answer) || general.importAnswered(answer) || general.aboutAnswered(answer)) {
       return;
     }
     if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || general.answer(answer)) {

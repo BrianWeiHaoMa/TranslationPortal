@@ -59,10 +59,11 @@ public sealed class SettingsImportIntentTests : IDisposable
             // Shown, and nothing replaced yet.
             var pending = ImportState(app)["pending"]!;
             Assert.Equal("moved.tpsettings", (string?)pending["file"]);
-            var differences = pending["differences"]!.AsArray().Select(line => (string)line!).ToList();
-            Assert.Contains("Profile “Chat” is added (Mandarin Chinese → English).", differences);
-            Assert.Contains($"Translate on/off hotkey: {changedWords} → {exportedWords}", differences);
-            Assert.Contains("Theme: Dark → Light", differences);
+            var differences = pending["differences"]!.AsArray()
+                .Select(row => $"{row!["group"]} | {row["label"]} | {row["before"]} | {row["after"]}").ToList();
+            Assert.Contains("Profiles | Chat | Not on this PC | Added, Mandarin Chinese to English", differences);
+            Assert.Contains($"Hotkeys | Translate on/off hotkey | {changedWords} | {exportedWords}", differences);
+            Assert.Contains("Settings | Theme | Dark | Light", differences);
             Assert.Equal(3, differences.Count);
             Assert.Same(changed, app.Settings.Current);
             Assert.Equal(beforeImport, File.ReadAllBytes(settingsFile));

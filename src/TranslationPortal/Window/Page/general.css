@@ -1,18 +1,43 @@
 .general-card {
   min-width: 0;
 }
+/* Appearance as one row (G32): the heading beside three choices, each a small picture of the window in that theme. */
+.appearance-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.appearance-card .card-head {
+  margin-bottom: 0;
+}
 .theme-choices {
-  margin-bottom: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 #theme-choice {
   color: var(--text);
 }
-.theme-choice-card .field {
-  gap: 10px;
+/* The shared choice, sized to its picture and name. */
+.choice.theme-choice-card {
+  align-items: center;
+  gap: 8px;
+  width: auto;
   min-width: 0;
+  padding: 5px 12px 5px 6px;
+}
+.theme-choice-card .theme-swatch {
+  flex: 0 0 40px;
+  height: 26px;
+}
+.theme-choice-card .radio {
+  margin-top: 0;
 }
 .theme-choice-card .choice-title {
   font-size: var(--type-md);
+  white-space: nowrap;
 }
 .recent-length-select {
   width: 68px;
@@ -70,27 +95,68 @@
   margin: 0;
 }
 .import-pending .dialog-body { overflow-wrap: anywhere; }
-.import-differences {
-  margin: 0;
-  padding: 8px 12px 8px 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-2);
+/* The import's table: wider than other dialogs, held inside the window. */
+.dialog.import-pending {
+  width: min(720px, 100%);
+}
+.import-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
   font-size: var(--type-md);
   color: var(--text);
+}
+.import-table th,
+.import-table td {
+  padding: 3px 8px;
+  text-align: left;
+  vertical-align: top;
   overflow-wrap: anywhere;
 }
-.import-differences li + li {
-  margin-top: 4px;
+.import-table thead th {
+  color: var(--text-2);
+  font-size: var(--type-sm);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.import-table thead th:first-child { width: 32%; }
+.import-table tbody th[scope="row"] {
+  font-weight: 400;
+  color: var(--text-2);
+}
+.import-table tbody td + td {
+  font-weight: 600;
+}
+.import-table tbody tr:not(.import-group) > * {
+  border-top: 1px solid var(--border);
+}
+.import-table .import-group th {
+  padding-top: 12px;
+  font-weight: 600;
 }
 @container view-content (max-width: 720px) {
   .general-columns {
     grid-template-columns: minmax(0, 1fr);
   }
-  .choices.three.theme-choices {
-    grid-template-columns: minmax(0, 1fr);
+}
+/* Too narrow for three columns: each row's cells stack, each value led by its column's name. */
+@container view-content (max-width: 540px) {
+  .import-table thead { display: none; }
+  .import-table tr,
+  .import-table th,
+  .import-table td { display: block; }
+  .import-table tbody tr:not(.import-group) > * { border-top: 0; }
+  .import-table tbody tr:not(.import-group) { border-top: 1px solid var(--border); padding-block: 2px; }
+  .import-table td::before {
+    content: attr(data-column) ": ";
+    color: var(--text-2);
+    font-weight: 400;
   }
-  .theme-choice-card { padding-block: 6px; }
-  .theme-choice-card .field { flex-direction: row; align-items: center; }
-  .theme-choice-card .theme-swatch { flex: 0 0 56px; height: 36px; }
+}
+.about-version {
+  font-size: var(--type-md);
+}
+.about-storage {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

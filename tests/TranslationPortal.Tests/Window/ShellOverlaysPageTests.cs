@@ -35,7 +35,7 @@ public sealed class ShellOverlaysPageTests
             Inspect(new
             {
                 Action = "dialog-fit", Dialog = "import-pending",
-                First = "#import-differences li:first-child", Last = "#import-differences li:last-child",
+                First = "#import-differences tbody:first-of-type tr:nth-child(2)", Last = "#import-differences tbody:last-child tr:last-child",
                 Buttons = new[] { "cancel-import", "confirm-import" },
             }),
         ], Inspection);
@@ -287,7 +287,7 @@ public sealed class ShellOverlaysPageTests
     // Only deliver the host's comparison state. The file and the result of cancellation are outside these UI checks.
     private static PageStep PendingImport(int count, string file = "backup.tpsettings") => Deliver(SettingsImportMessages.State(new(
         file,
-        [.. Enumerable.Range(1, count).Select(number => $"Profile {number} is added (Japanese to English)")],
+        [.. Enumerable.Range(1, count).Select(number => new SettingsDifference("Profiles", $"Profile {number}", "Not on this PC", "Added, Japanese to English"))],
         Notice: null)));
 
     private const string Inspection = """
@@ -407,7 +407,7 @@ public sealed class ShellOverlaysPageTests
               break;
             }
             case 'read-wrapped-comparison': {
-              const line = byId('import-differences').firstElementChild;
+              const line = byId('import-differences').querySelector('tbody tr:not(.import-group)');
               line.scrollIntoView({ block: 'start' });
               check(window.standInTextVisible(line, 'first'), 'Capture clips the first comparison line');
               line.scrollIntoView({ block: 'end' });
@@ -415,10 +415,12 @@ public sealed class ShellOverlaysPageTests
               break;
             }
             case 'read-line': {
-              const line = byId('import-differences').firstElementChild;
-              line.scrollIntoView({ block: 'center' });
-              check(window.standInTextVisible(line), 'Cannot read a full comparison line: ' +
-                JSON.stringify({ line: rect(line), body: rect(line.closest('.dialog-body')) }));
+              // Each cell of a comparison row (what changes, this PC now, from the file) reads whole once scrolled to.
+              for (const line of byId('import-differences').querySelector('tbody tr:not(.import-group)').cells) {
+                line.scrollIntoView({ block: 'center' });
+                check(window.standInTextVisible(line), 'Cannot read a full comparison cell: ' +
+                  JSON.stringify({ line: rect(line), body: rect(line.closest('.dialog-body')) }));
+              }
               break;
             }
             case 'import-controls':

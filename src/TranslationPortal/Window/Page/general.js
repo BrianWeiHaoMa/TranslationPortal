@@ -33,6 +33,7 @@ function makeGeneralView(postIntent) {
   let confirmedTheme = null;
   let pendingTheme = null;
 
+  const about = makeAboutCard(postIntent, generalPage);
   const importDialog = window.tpOverlays.bindPanelDialog(importScrim, importPending, generalPage, () => abandonImport(true));
 
   function syncImportButton() {
@@ -228,11 +229,10 @@ function makeGeneralView(postIntent) {
         }
         const wasClosed = importPending.hidden;
         importFilename.textContent = waiting.file;
-        importDifferences.replaceChildren(...waiting.differences.map((line) => {
-          const item = document.createElement('li');
-          item.textContent = line;
-          return item;
-        }));
+        renderImportTable(importDifferences, waiting.differences);
+        // The cloud key and downloaded models are no part of a settings file (G31), and stay.
+        importLede.textContent = 'Importing replaces your profiles and settings with the file\'s. '
+          + importChangeCount(waiting.differences.length) + ':';
         const hasDifferences = waiting.differences.length > 0;
         importLede.hidden = !hasDifferences;
         importDifferences.hidden = !hasDifferences;
@@ -277,6 +277,8 @@ function makeGeneralView(postIntent) {
       }
       return true;
     },
+    // The About card's own answers.
+    aboutAnswered: about.answer,
     // The export's own answer: the file written, why nothing was, or nothing after a cancel.
     exportAnswered(answer) {
       if (answer.id !== pendingExport) {
@@ -289,6 +291,7 @@ function makeGeneralView(postIntent) {
     },
     show(view) {
       importLacks.show(view);
+      about.show(view);
       if (view.theme) {
         confirmedTheme = view.theme.choice;
         theme.value = confirmedTheme;

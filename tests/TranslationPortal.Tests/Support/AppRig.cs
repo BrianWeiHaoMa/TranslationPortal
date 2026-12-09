@@ -22,6 +22,7 @@ public sealed class AppRig : IDisposable
     public const string MicrophoneName = "Headset Microphone";
 
     private readonly ScratchFolder folder;
+    private readonly ScratchFolder aboutFolder = new();
     private readonly bool ownsFolder;
     private readonly bool realLocal;
     private readonly List<string> sent = [];
@@ -54,7 +55,11 @@ public sealed class AppRig : IDisposable
         Settings = SettingsStore.Open(folder.Path);
         Local = local ?? new ScriptedEngine(EngineName.Local);
         Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
-        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming);
+        // About's targets here are never there: an app folder without README.txt or the notices, and a data folder that
+        // cannot be made because a file holds its name, so no check starts Notepad or File Explorer (R8).
+        Directory.CreateDirectory(AboutAppFolder);
+        File.WriteAllText(AboutDataFolder, "");
+        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming) { About = new AboutIntents(AboutAppFolder, AboutDataFolder) };
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
         {
@@ -81,6 +86,7 @@ public sealed class AppRig : IDisposable
         catch
         {
             WindowThread.Dispose();
+            aboutFolder.Dispose();
             if (ownsFolder)
             {
                 folder.Dispose();
@@ -118,6 +124,12 @@ public sealed class AppRig : IDisposable
     public StandInFileNaming FileNaming { get; } = new();
 
     public WindowHost Host { get; }
+
+    /// <summary>The About card's app folder, holding neither file it opens.</summary>
+    public string AboutAppFolder => aboutFolder.File("app");
+
+    /// <summary>The About card's data folder, which cannot be made: a file holds its name.</summary>
+    public string AboutDataFolder => aboutFolder.File("data");
 
     /// <summary>The scripted engines' steps, as the check ends or fails them.</summary>
     public ScriptedSteps Steps { get; }
@@ -374,6 +386,7 @@ public sealed class AppRig : IDisposable
     {
         Parts.Shutdown();
         WindowThread.Dispose();
+        aboutFolder.Dispose();
         if (ownsFolder)
         {
             folder.Dispose();

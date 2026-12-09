@@ -6,7 +6,10 @@ using TranslationPortal.Window;
 
 namespace TranslationPortal.Tests.Window;
 
-/// <summary>What an import shows it will replace (G31): every part of the saved document that differs is said, and nothing when nothing differs.</summary>
+/// <summary>
+/// What an import shows it will replace (G31): every part of the saved document that differs is a row of its group, and
+/// nothing when nothing differs. Rows read "group | what changes | on this PC now | from the file" here.
+/// </summary>
 public sealed class SettingsComparisonTests
 {
     [Fact]
@@ -26,9 +29,9 @@ public sealed class SettingsComparisonTests
                 : defaults;
             var file = saved with { };
             property.SetValue(file, property.GetValue(changed));
-            var lines = SettingsComparison.Differences(saved, file, Say);
+            var lines = Rows(saved, file);
             Assert.True(lines.Count > 0, $"{property.Name} differs and nothing says so.");
-            Assert.DoesNotContain(lines, line => line.StartsWith("Other saved details", StringComparison.Ordinal));
+            Assert.DoesNotContain(lines, line => line.Contains("Other saved details", StringComparison.Ordinal));
         }
     }
 
@@ -46,9 +49,9 @@ public sealed class SettingsComparisonTests
         };
 
         Assert.Equal(
-            ["Translate on/off hotkey: F9 → F10", "Your mic in the call: 0 % → 25 %",
-             "Hear the translation: 0 % → 50 %", "Conversation memory length: 8 → 4"],
-            SettingsComparison.Differences(saved, file, key => key == alternate ? "F10" : "F9"));
+            ["Hotkeys | Translate on/off hotkey | F9 | F10", "Settings | Your mic in the call | 0 % | 25 %",
+             "Settings | Hear the translation | 0 % | 50 %", "Settings | Conversation memory length | 8 | 4"],
+            Rows(saved, file, key => key == alternate ? "F10" : "F9"));
     }
 
     [Fact]
@@ -59,9 +62,9 @@ public sealed class SettingsComparisonTests
         var changed = SettingsExportTests.ChangeEveryField(settings);
         var reordered = changed with { Profiles = [.. changed.Profiles.Reverse()] };
 
-        Assert.Equal([ProfileOrder], SettingsComparison.Differences(changed, reordered, Say));
-        Assert.Equal([ProfileOrder, "Theme: Light → Dark"], SettingsComparison.Differences(
-            changed with { Theme = ThemeChoice.Light }, reordered with { Theme = ThemeChoice.Dark }, Say));
+        Assert.Equal([ProfileOrder], Rows(changed, reordered));
+        Assert.Equal([ProfileOrder, "Settings | Theme | Light | Dark"], Rows(
+            changed with { Theme = ThemeChoice.Light }, reordered with { Theme = ThemeChoice.Dark }));
     }
 
     [Fact]
@@ -70,9 +73,9 @@ public sealed class SettingsComparisonTests
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
         var file = defaults with { Hotkeys = defaults.Hotkeys.SetItem(HotkeyAction.PushToTalk, Hotkey.FromVirtualKey(0x77, HotkeyModifiers.None)) };
 
-        var lines = SettingsComparison.Differences(defaults, file, _ => "F8");
+        var lines = Rows(defaults, file, _ => "F8");
 
-        Assert.Equal(["Push-to-talk hotkey: F8 → another key also shown as F8"], lines);
+        Assert.Equal(["Hotkeys | Push-to-talk hotkey | F8 | Another key also shown as F8"], lines);
     }
 
     [Fact]
@@ -82,9 +85,9 @@ public sealed class SettingsComparisonTests
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
         var file = defaults with { Hotkeys = defaults.Hotkeys.SetItem(HotkeyAction.Incoming, Hotkey.FromScanCode(0x30, true, HotkeyModifiers.Ctrl)) };
 
-        var lines = SettingsComparison.Differences(defaults, file, hotkeys.Hotkeys.Say);
+        var lines = Rows(defaults, file, hotkeys.Hotkeys.Say);
 
-        Assert.Equal(["Incoming hotkey: Not assigned → Strg + Volume Up"], lines);
+        Assert.Equal(["Hotkeys | Incoming hotkey | Not assigned | Strg + Volume Up"], lines);
     }
 
     [Fact]
@@ -97,9 +100,9 @@ public sealed class SettingsComparisonTests
             SelectedProfileId = "a",
         };
 
-        var lines = SettingsComparison.Differences(saved, saved with { Profiles = [saved.Profiles[0]] }, Say);
+        var lines = Rows(saved, saved with { Profiles = [saved.Profiles[0]] });
 
-        Assert.Equal(["Profile “Work” is deleted (Mandarin Chinese → English)."], lines);
+        Assert.Equal(["Profiles | Work | Mandarin Chinese to English | Deleted"], lines);
     }
 
     [Fact]
@@ -109,8 +112,9 @@ public sealed class SettingsComparisonTests
 
         var line = Assert.Single(SettingsComparison.Differences(defaults, defaults with { OutgoingOriginalVolume = 0.00004 }, Say));
 
-        Assert.StartsWith("Your mic in the call: 0.01", line, StringComparison.Ordinal);
-        Assert.Contains("→ 0.004", line, StringComparison.Ordinal);
+        Assert.Equal("Your mic in the call", line.Label);
+        Assert.StartsWith("0.01", line.Before, StringComparison.Ordinal);
+        Assert.StartsWith("0.004", line.After, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -123,9 +127,9 @@ public sealed class SettingsComparisonTests
             SelectedProfileId = "a",
         };
 
-        var lines = SettingsComparison.Differences(saved, saved with { SelectedProfileId = "b" }, Say);
+        var lines = Rows(saved, saved with { SelectedProfileId = "b" });
 
-        Assert.Equal(["Selected profile: Game (Japanese → English) → Game (Mandarin Chinese → English)"], lines);
+        Assert.Equal(["Profiles | Selected profile | Game (Japanese to English) | Game (Mandarin Chinese to English)"], lines);
     }
 
     [Fact]
@@ -133,11 +137,10 @@ public sealed class SettingsComparisonTests
     {
         var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion) with { Microphone = new("mic-1", "Headset Microphone") };
 
-        var lines = SettingsComparison.Differences(
-            defaults, defaults with { OutgoingOriginalVolume = 0.00004, Microphone = new("mic-2", "Headset Microphone") }, Say);
+        var lines = Rows(defaults, defaults with { OutgoingOriginalVolume = 0.00004, Microphone = new("mic-2", "Headset Microphone") });
 
-        Assert.Contains("Microphone: Headset Microphone → another device named Headset Microphone", lines);
-        Assert.Contains(lines, line => line.StartsWith("Your mic in the call: 0 % → 0.004", StringComparison.Ordinal));
+        Assert.Contains("Devices and call app | Microphone | Headset Microphone | Another device named Headset Microphone", lines);
+        Assert.Contains(lines, line => line.StartsWith("Settings | Your mic in the call | 0 % | 0.004", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -149,12 +152,13 @@ public sealed class SettingsComparisonTests
         var differentMeta = defaults with { CallApp = new CallAppChoice(@"C:\Users\alice\AppData\Local\Discord\app-1\Discord.exe", "Discord", "Other Co.") };
 
         var pathDiff = Assert.Single(SettingsComparison.Differences(saved, moved, Say));
-        Assert.Contains(@"app-1\Discord.exe", pathDiff, StringComparison.Ordinal);
-        Assert.Contains(@"app-2\Discord.exe", pathDiff, StringComparison.Ordinal);
+        Assert.Equal(("Devices and call app", "Call app"), (pathDiff.Group, pathDiff.Label));
+        Assert.Contains(@"app-1\Discord.exe", pathDiff.Before, StringComparison.Ordinal);
+        Assert.Contains(@"app-2\Discord.exe", pathDiff.After, StringComparison.Ordinal);
 
         var metaDiff = Assert.Single(SettingsComparison.Differences(saved, differentMeta, Say));
-        Assert.Contains("Discord Inc.", metaDiff, StringComparison.Ordinal);
-        Assert.Contains("Other Co.", metaDiff, StringComparison.Ordinal);
+        Assert.Contains("Discord Inc.", metaDiff.Before, StringComparison.Ordinal);
+        Assert.Contains("Other Co.", metaDiff.After, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -170,10 +174,10 @@ public sealed class SettingsComparisonTests
             Hotkeys = saved.Hotkeys.SetItem(HotkeyAction.Incoming, Hotkey.FromScanCode(0x44, false, HotkeyModifiers.None)),
         };
 
-        var lines = SettingsComparison.Differences(saved, file, Say);
+        var lines = Rows(saved, file);
 
-        Assert.Contains("Incoming profile: Same as outgoing → Apex (Mandarin Chinese → English)", lines);
-        Assert.Contains("Incoming hotkey: Not assigned → key 68/0/None", lines);
+        Assert.Contains("Profiles | Incoming profile | Same as outgoing | Apex (Mandarin Chinese to English)", lines);
+        Assert.Contains("Hotkeys | Incoming hotkey | Not assigned | key 68/0/None", lines);
     }
 
     [Fact]
@@ -184,18 +188,83 @@ public sealed class SettingsComparisonTests
         var banter = new Profile("p2", "Banter", Language.MandarinChinese, Language.English, "");
         var saved = defaults with { Profiles = [apex, banter], SelectedProfileId = "p1", IncomingProfileId = "p2" };
 
-        var lines = SettingsComparison.Differences(saved, saved with { SelectedProfileId = "p2" }, Say);
+        var lines = Rows(saved, saved with { SelectedProfileId = "p2" });
 
         Assert.Equal(
-            ["Selected profile: Apex (Japanese → English) → Banter (Mandarin Chinese → English)",
-             "Incoming profile: Banter (Mandarin Chinese → English) → Same as outgoing"],
+            ["Profiles | Selected profile | Apex (Japanese to English) | Banter (Mandarin Chinese to English)",
+             "Profiles | Incoming profile | Banter (Mandarin Chinese to English) | Same as outgoing"],
             lines);
         Assert.DoesNotContain(
             SettingsComparison.Differences(saved with { IncomingProfileId = null }, saved with { IncomingProfileId = "p1" }, Say),
-            line => line.StartsWith("Incoming profile", StringComparison.Ordinal));
+            row => row.Label == "Incoming profile");
     }
 
-    private const string ProfileOrder = "The order of the profiles changes.";
+    [Fact]
+    public void Names_holding_an_arrow_read_verbatim_and_language_pairs_are_said_in_words()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var kept = new Profile("k", "Work → Home", Language.English, Language.Japanese, "a");
+        var gone = new Profile("g", "A→B", Language.Japanese, Language.Japanese, "");
+        var saved = defaults with
+        {
+            Profiles = [kept, gone],
+            SelectedProfileId = "k",
+            Microphone = new("mic-1", "Mic → USB"),
+            CallApp = new CallAppChoice(@"C:\Apps\Chat → Pro\chat.exe", "Chat → Pro", "Maker"),
+        };
+        var file = saved with
+        {
+            Profiles = [kept with { Name = "Home → Work", UserLanguage = Language.Japanese, CallLanguage = Language.English, Context = "b" },
+                new Profile("n", "New → One", Language.MandarinChinese, Language.English, "")],
+            SelectedProfileId = "n",
+            Microphone = new("mic-2", "Headset → Arctis"),
+            CallApp = new CallAppChoice(@"C:\Apps\Talk\talk.exe", "Talk → Now", "Maker"),
+        };
+
+        Assert.Equal(
+            ["Profiles | Work → Home | Named “Work → Home” · English to Japanese · This PC's context | Named “Home → Work” · Japanese to English · The file's context",
+             "Profiles | A→B | Japanese to Japanese | Deleted",
+             "Profiles | New → One | Not on this PC | Added, Mandarin Chinese to English",
+             "Profiles | Selected profile | Work → Home (English to Japanese) | New → One (Mandarin Chinese to English)",
+             "Devices and call app | Microphone | Mic → USB | Headset → Arctis",
+             "Devices and call app | Call app | Chat → Pro | Talk → Now"],
+            Rows(saved, file));
+    }
+
+    [Fact]
+    public void Edits_to_one_of_two_alike_named_profiles_are_told_from_edits_to_both()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var first = new Profile("a", "Work", Language.Japanese, Language.English, "one");
+        var second = new Profile("b", "Work", Language.Japanese, Language.English, "two");
+        var saved = defaults with { Profiles = [first, second], SelectedProfileId = "a" };
+
+        var oneProfile = Rows(saved, saved with { Profiles = [first with { Name = "Play", Context = "new" }, second] });
+        var twoProfiles = Rows(saved, saved with { Profiles = [first with { Name = "Play" }, second with { Context = "new" }] });
+
+        Assert.Equal(["Profiles | Work | Named “Work” · This PC's context | Named “Play” · The file's context"], oneProfile);
+        Assert.Equal(["Profiles | Work | Named “Work” | Named “Play”", "Profiles | Work | This PC's context | The file's context"], twoProfiles);
+    }
+
+    [Fact]
+    public void Every_row_falls_in_one_of_the_five_groups_in_the_table_order()
+    {
+        using var data = new ScratchFolder();
+        var settings = SettingsStore.Open(data.Path);
+        var changed = SettingsExportTests.ChangeEveryField(settings);
+        string[] order = ["Profiles", "Hotkeys", "Devices and call app", "Voices", "Settings"];
+
+        var groups = SettingsComparison.Differences(SettingsDocument.Defaults(SettingsStore.BuildVersion), changed, Say).Select(row => row.Group).ToList();
+
+        Assert.All(groups, group => Assert.Contains(group, order));
+        Assert.Equal(groups.OrderBy(group => Array.IndexOf(order, group)), groups);
+        Assert.Equal(order, groups.Distinct());
+    }
+
+    private const string ProfileOrder = "Profiles | Order of the profiles | This PC's order | The file's order";
+
+    private static List<string> Rows(SettingsDocument saved, SettingsDocument file, Func<Hotkey, string>? say = null) =>
+        [.. SettingsComparison.Differences(saved, file, say ?? Say).Select(row => $"{row.Group} | {row.Label} | {row.Before} | {row.After}")];
 
     private static string Say(Hotkey hotkey) => $"key {hotkey.ScanCode}/{hotkey.VirtualKey}/{hotkey.Modifiers}";
 }

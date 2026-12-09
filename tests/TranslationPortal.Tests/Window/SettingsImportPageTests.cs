@@ -46,10 +46,11 @@ public sealed partial class SettingsImportPageTests : IDisposable
 
         Assert.False(shown.IsHidden(Pending));
         Assert.Equal("moved.tpsettings", shown.TextOf("import-filename"));
+        // "Send each difference as data and draw 'What changes | On this PC now | From the file'": each row's cells as sent.
         var differences = shown.TextOf("import-differences");
-        Assert.Contains("Profile “Only here” is deleted (", differences, StringComparison.Ordinal);
-        Assert.Contains("Profile “Apex” is added", differences, StringComparison.Ordinal);
-        Assert.Contains("Theme: Match Windows → Light", differences, StringComparison.Ordinal);
+        Assert.Contains("<th scope=\"row\">Only here</th><td data-column=\"On this PC now\">English to Japanese</td><td data-column=\"From the file\">Deleted</td>", differences, StringComparison.Ordinal);
+        Assert.Contains("<th scope=\"row\">Apex</th><td data-column=\"On this PC now\">Not on this PC</td><td data-column=\"From the file\">Added, Japanese to English</td>", differences, StringComparison.Ordinal);
+        Assert.Contains("<th scope=\"row\">Theme</th><td data-column=\"On this PC now\">Match Windows</td><td data-column=\"From the file\">Light</td>", differences, StringComparison.Ordinal);
         Assert.True(shown.IsHidden("import-same"));
         Assert.True(shown.IsDisabled(Button));
         Assert.Equal(["Only here"], app.Settings.Current.Profiles.Select(profile => profile.Name));

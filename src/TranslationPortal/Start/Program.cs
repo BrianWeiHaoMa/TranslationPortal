@@ -58,7 +58,10 @@ public static class Program
         Application.SetCompatibleTextRenderingDefault(false);
         MainWindow? window = null;
         var colourMode = WindowsAppColourMode.Open();
-        var host = new WindowHost(action => window!.Post(action), colourMode, new DialogFileNaming(() => window!));
+        var host = new WindowHost(action => window!.Post(action), colourMode, new DialogFileNaming(() => window!))
+        {
+            About = new AboutIntents(AppContext.BaseDirectory, folder),
+        };
         window = new MainWindow(host, Path.Combine(AppContext.BaseDirectory, "Page"), Path.Combine(folder, "WebView2"),
             setTitleBarDarkMode: null, placementFolder: folder);
         // Made now, so messages can be queued to the window's thread before it is shown.

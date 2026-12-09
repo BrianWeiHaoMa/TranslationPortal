@@ -385,13 +385,13 @@
       </section>
       <section class="general-view" id="general-view" data-panel="general-view" aria-labelledby="nav-general" hidden>
         <div class="page" id="general-page">
-          <section class="card general-card" aria-labelledby="appearance-title">
+          <section class="card general-card appearance-card" aria-labelledby="appearance-title">
             <div class="card-head"><i class="icon i-display" aria-hidden="true"></i><h2 id="appearance-title">Appearance</h2></div>
             <select id="theme-choice" tabindex="-1" aria-hidden="true" hidden disabled><option value="match-windows">Match Windows</option><option value="light">Light</option><option value="dark">Dark</option></select>
-            <div class="choices three theme-choices" id="theme-choices" role="radiogroup" aria-label="Appearance">
-              <button type="button" class="choice theme-choice-card" id="theme-option-match-windows" role="radio" data-theme-choice="match-windows" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch system" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Match Windows</div></div></button>
-              <button type="button" class="choice theme-choice-card" id="theme-option-light" role="radio" data-theme-choice="light" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch light" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Light</div></div></button>
-              <button type="button" class="choice theme-choice-card" id="theme-option-dark" role="radio" data-theme-choice="dark" aria-checked="false" disabled><div class="field grow"><div class="theme-swatch dark" aria-hidden="true"></div><div class="choice-title"><span class="radio" aria-hidden="true"></span>Dark</div></div></button>
+            <div class="theme-choices" id="theme-choices" role="radiogroup" aria-labelledby="appearance-title">
+              <button type="button" class="choice theme-choice-card" id="theme-option-match-windows" role="radio" data-theme-choice="match-windows" aria-checked="false" disabled><span class="theme-swatch system" aria-hidden="true"></span><span class="choice-title"><span class="radio" aria-hidden="true"></span>Match Windows</span></button>
+              <button type="button" class="choice theme-choice-card" id="theme-option-light" role="radio" data-theme-choice="light" aria-checked="false" disabled><span class="theme-swatch light" aria-hidden="true"></span><span class="choice-title"><span class="radio" aria-hidden="true"></span>Light</span></button>
+              <button type="button" class="choice theme-choice-card" id="theme-option-dark" role="radio" data-theme-choice="dark" aria-checked="false" disabled><span class="theme-swatch dark" aria-hidden="true"></span><span class="choice-title"><span class="radio" aria-hidden="true"></span>Dark</span></button>
             </div>
           </section>
           <div class="columns general-columns">
@@ -419,8 +419,8 @@
             <h2 id="import-pending-title">Import settings?</h2>
             <div class="dialog-body">
               <strong id="import-filename"></strong>
-              <p class="dim" id="import-pending-lede">Replacing everything saved here with the file changes this, as <strong>this PC → the file</strong>:</p>
-              <ul class="import-differences" id="import-differences"></ul>
+              <p class="dim" id="import-pending-lede"></p>
+              <table class="import-table" id="import-differences"></table>
               <p class="dim" id="import-same" hidden>Nothing differs: the file holds what is saved here.</p>
             </div>
             <div class="dialog-actions"><button type="button" class="btn" id="cancel-import">Cancel</button><button type="button" class="btn btn-danger-solid" id="confirm-import">Replace and import</button></div>
@@ -514,6 +514,8 @@
 <script src="outgoing.js"></script>
 <script src="incoming.js"></script>
 <script src="import-lacks.js"></script>
+<script src="import-table.js"></script>
+<script src="about.js"></script>
 <script src="general.js"></script>
 <script src="hotkeys.js"></script>
 <script src="voice-language-order.js"></script>

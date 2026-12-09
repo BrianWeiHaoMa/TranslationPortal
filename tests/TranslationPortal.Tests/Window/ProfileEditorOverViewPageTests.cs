@@ -171,7 +171,7 @@ public sealed class ProfileEditorOverViewPageTests
             PressKey("profile-context", "Escape"), Inspect(new { Action = "dock-below" }),
             Click("nav-profiles"), Click("delete-profile-0"), Inspect(new { Action = "dock-below" }), Inspect(new { Action = "actions", Dialog = "profile-delete" }),
             Click("cancel-profile-deletion"), Inspect(new { Action = "dock-below" }),
-            Click("nav-general"), Deliver(SettingsImportMessages.State(new("backup.tpsettings", ["Profile 1 is added (Japanese to English)"], Notice: null))),
+            Click("nav-general"), Deliver(SettingsImportMessages.State(new("backup.tpsettings", [new("Profiles", "Profile 1", "Not on this PC", "Added, Japanese to English")], Notice: null))),
             Inspect(new { Action = "dock-below" }), Inspect(new { Action = "actions", Dialog = "import-pending" }),
         ], Inspection);
         Assert.Empty(Intents(page));
@@ -193,7 +193,7 @@ public sealed class ProfileEditorOverViewPageTests
     {
         var page = RunAtCssViewport(800, 580, [
             .. App(translating: false), Click("nav-general"), Click("profile-chip"), Click("profile-menu-edit"),
-            Deliver(SettingsImportMessages.State(new("backup.tpsettings", ["Profile 1 is added (Japanese to English)"], Notice: null))),
+            Deliver(SettingsImportMessages.State(new("backup.tpsettings", [new("Profiles", "Profile 1", "Not on this PC", "Added, Japanese to English")], Notice: null))),
             Inspect(new { Action = "actions", Dialog = "import-pending" }),
         ], Inspection);
         Assert.True(page.IsHidden("profile-editor"));
@@ -233,7 +233,7 @@ public sealed class ProfileEditorOverViewPageTests
     {
         var page = RunAtCssViewport(800, 580, [
             .. App(translating: false), Click("nav-general"),
-            Deliver(SettingsImportMessages.State(new("backup.tpsettings", ["Profile 1 is added (Japanese to English)"], Notice: null))),
+            Deliver(SettingsImportMessages.State(new("backup.tpsettings", [new("Profiles", "Profile 1", "Not on this PC", "Added, Japanese to English")], Notice: null))),
             Click("profile-chip"),
         ], Inspection);
         Assert.True(page.IsDisabled("profile-menu-edit"));

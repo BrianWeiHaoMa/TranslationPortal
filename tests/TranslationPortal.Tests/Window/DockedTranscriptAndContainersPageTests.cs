@@ -165,14 +165,13 @@ public sealed class DockedTranscriptAndContainersPageTests
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
                 ReadStyle(".general-columns", "grid-template-columns"),
-                ReadStyle(".choices.three.theme-choices", "grid-template-columns"),
+                ControlsFit("#theme-choices", ".theme-choice-card"),
             ]);
         Assert.True(idle.IsHidden("live-transcript-dock"));
         Assert.Equal(2, TrackCount(idle.Styles[".audio-columns grid-template-columns"]));
         Assert.Equal(2, TrackCount(idle.Styles[".engine-columns grid-template-columns"]));
         Assert.Equal(2, TrackCount(idle.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(2, TrackCount(idle.Styles[".general-columns grid-template-columns"]));
-        Assert.Equal(3, TrackCount(idle.Styles[".choices.three.theme-choices grid-template-columns"]));
 
         Assert.True((bool)app.PageAsks("translating", id: 20)["accepted"]!);
         app.Settle();
@@ -190,14 +189,13 @@ public sealed class DockedTranscriptAndContainersPageTests
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
                 ReadStyle(".general-columns", "grid-template-columns"),
-                ReadStyle(".choices.three.theme-choices", "grid-template-columns"),
+                ControlsFit("#theme-choices", ".theme-choice-card"),
             ]);
         Assert.False(docked.IsHidden("live-transcript-dock"));
         Assert.Equal(1, TrackCount(docked.Styles[".audio-columns grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".engine-columns grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".general-columns grid-template-columns"]));
-        Assert.Equal(1, TrackCount(docked.Styles[".choices.three.theme-choices grid-template-columns"]));
     }
 
     [Fact]
@@ -518,7 +516,7 @@ public sealed class DockedTranscriptAndContainersPageTests
         Click("nav-general"),
         NoHorizontalOverflow(),
         ReadStyle(".general-columns", "grid-template-columns"),
-        ReadStyle(".choices.three.theme-choices", "grid-template-columns"),
+        ControlsFit("#theme-choices", ".theme-choice-card"),
         FitsWithoutClipping(".general-card .card-head"),
         FitsWithoutClipping(".theme-choice-card .choice-title"),
         .. importReplies,
@@ -547,7 +545,6 @@ public sealed class DockedTranscriptAndContainersPageTests
         Assert.Equal(expectTwoColumns ? "sticky" : "static", run.Styles[".voices-summary-card position"].Trim());
 
         Assert.Equal(cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
-        Assert.Equal(expectTwoColumns ? 3 : 1, TrackCount(run.Styles[".choices.three.theme-choices grid-template-columns"]));
         // The name and both languages share one row in a dialog at least 480 px wide, and stack in a narrower one.
         var editorWidth = double.Parse(run.Styles["#profile-editor width"].Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
         Assert.Equal(editorWidth >= 480 ? 3 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
