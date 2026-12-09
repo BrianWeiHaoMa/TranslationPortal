@@ -9,7 +9,7 @@ namespace TranslationPortal.Window;
 /// original intent answers, the local models' state, and the hotkeys' state, ending an assignment or an import no page is
 /// left to finish. Pending meter readings coalesce.
 /// </summary>
-public sealed class WindowHost : IDirectionsListener
+public sealed partial class WindowHost : IDirectionsListener
 {
     private readonly object gate = new();
     private readonly Action<Action> toWindowThread;
@@ -515,6 +515,7 @@ public sealed class WindowHost : IDirectionsListener
             message["theme"] = WindowTheme.Describe(current.State);
         }
 
+        AddTextSize(message);
         return message.ToJsonString();
     }
 

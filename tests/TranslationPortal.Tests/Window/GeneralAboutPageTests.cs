@@ -25,7 +25,7 @@ public sealed class GeneralAboutPageTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Appearance_is_one_row_and_Export_and_import_is_in_reach(bool dark)
+    public void Appearance_is_one_row_where_there_is_room_and_Export_and_import_is_in_reach(bool dark)
     {
         using var app = new AppRig();
         Assert.True(app.Settings.ChooseTheme(dark ? ThemeChoice.Dark : ThemeChoice.Light).IsSaved);
@@ -43,10 +43,15 @@ public sealed class GeneralAboutPageTests
             ReadStyle(".appearance-card", "height"),
             ReadStyle("#theme-choices", "height"),
         ]);
-        RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(General), WithinViewport("export-settings"), WithinViewport("about-notices")]);
+        var roomy = RunAtCssViewport(1280, 800, [
+            .. app.Sent.Select(Deliver), Click(General), WithinViewport("export-settings"), WithinViewport("about-notices"),
+            ReadStyle(".appearance-card", "height"),
+        ]);
 
-        // One row: the heading beside the three choices, which share one line.
-        Assert.True(Pixels(run.Styles[".appearance-card height"]) <= 90, "Appearance is " + run.Styles[".appearance-card height"] + " tall.");
+        // One row where there is room: the heading beside the three choices and the text size. At the smallest window
+        // the text size takes a second row, and the three choices still share one line.
+        Assert.True(Pixels(roomy.Styles[".appearance-card height"]) <= 90, "Appearance is " + roomy.Styles[".appearance-card height"] + " tall.");
+        Assert.True(Pixels(run.Styles[".appearance-card height"]) <= 130, "Appearance is " + run.Styles[".appearance-card height"] + " tall.");
         Assert.True(Pixels(run.Styles["#theme-choices height"]) <= 48, "The choices wrap: " + run.Styles["#theme-choices height"] + " tall.");
         Assert.Equal(3, run.Dom.Split("role=\"radio\" data-theme-choice=").Length - 1);
     }

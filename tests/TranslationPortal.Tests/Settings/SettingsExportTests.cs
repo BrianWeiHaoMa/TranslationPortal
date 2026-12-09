@@ -261,6 +261,7 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetIncomingLagLimitMilliseconds(SettingsRules.MinIncomingLagLimitMilliseconds).IsSaved);
         Assert.True(settings.SetListening(true).IsSaved);
         Assert.True(settings.ChooseTheme(ThemeChoice.Dark).IsSaved);
+        Assert.True(settings.ChooseTextSize(TextSize.Largest).IsSaved);
         return settings.Current;
     }
 }

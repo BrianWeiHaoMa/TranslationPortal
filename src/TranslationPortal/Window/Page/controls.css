@@ -179,6 +179,10 @@
   cursor: pointer;
 }
 .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* A monitor-clamped window at a large text size can be narrower than a button's words: they wrap inside it. */
+@media (width < 300px) {
+  .btn:not(.btn-icon) { min-width: 0; max-width: 100%; height: auto; min-height: 26px; padding-block: 4px; line-height: 1.2; white-space: normal; }
+}
 .btn-primary { background: var(--teal-fill); border-color: var(--teal-fill); color: var(--teal-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
 .btn-danger-solid { background: var(--red-fill); border-color: var(--red-fill); color: var(--red-ink); }
 .btn-ghost { background: transparent; border-color: transparent; color: var(--text-2); }

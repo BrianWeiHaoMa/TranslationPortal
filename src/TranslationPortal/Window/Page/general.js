@@ -34,6 +34,7 @@ function makeGeneralView(postIntent) {
   let pendingTheme = null;
 
   const about = makeAboutCard(postIntent, generalPage);
+  const textSize = makeTextSizeChoice(postIntent);
   const importDialog = window.tpOverlays.bindPanelDialog(importScrim, importPending, generalPage, () => abandonImport(true));
 
   function syncImportButton() {
@@ -292,6 +293,7 @@ function makeGeneralView(postIntent) {
     show(view) {
       importLacks.show(view);
       about.show(view);
+      textSize.show(view);
       if (view.theme) {
         confirmedTheme = view.theme.choice;
         theme.value = confirmedTheme;
@@ -316,6 +318,9 @@ function makeGeneralView(postIntent) {
       syncLengthVisuals();
     },
     answer(answer) {
+      if (textSize.answer(answer)) {
+        return true;
+      }
       if (answer.id === pendingTheme) {
         pendingTheme = null;
         syncThemeVisuals();

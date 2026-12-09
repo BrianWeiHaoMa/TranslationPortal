@@ -2,7 +2,8 @@ namespace TranslationPortal.Window;
 
 /// <summary>
 /// Derives device-pixel window bounds and minimum outer size from the app's CSS-pixel client sizes at any Windows
-/// display DPI, clamped inside the current monitor's working area (F2, F3).
+/// display DPI and text size, clamped inside the current monitor's working area (F2, F3). The page is zoomed by the text
+/// size's factor, so the client sizes grow by it too and the page keeps its CSS-pixel room wherever the monitor allows.
 /// </summary>
 public static class WindowSizing
 {
@@ -14,25 +15,29 @@ public static class WindowSizing
     /// <summary>Target startup CSS-pixel client viewport when the monitor's working area allows it.</summary>
     public static readonly Size TargetStartupClientCssSize = new(1280, 800);
 
-    /// <summary>Converts a CSS-pixel size (96 DPI) to device pixels at <paramref name="dpi"/>, rounding up so the CSS viewport never shrinks below the requested size.</summary>
-    public static Size ScaleCssToDevice(Size cssSize, int dpi)
+    /// <summary>
+    /// Converts a CSS-pixel size (96 DPI) to device pixels at <paramref name="dpi"/> with the page zoomed by
+    /// <paramref name="textScale"/>, rounding up so the CSS viewport never shrinks below the requested size.
+    /// </summary>
+    public static Size ScaleCssToDevice(Size cssSize, int dpi, double textScale = 1.0)
     {
         var effectiveDpi = NormalizeDpi(dpi);
-        return new Size(ScaleDimension(cssSize.Width, effectiveDpi), ScaleDimension(cssSize.Height, effectiveDpi));
+        var scale = NormalizeTextScale(textScale);
+        return new Size(ScaleDimension(cssSize.Width, effectiveDpi, scale), ScaleDimension(cssSize.Height, effectiveDpi, scale));
     }
 
-    /// <summary>Computes the outer minimum window size at <paramref name="dpi"/>, clamped inside <paramref name="workingArea"/>.</summary>
-    public static Size ComputeMinimumOuterSize(int dpi, Size nonClientFrame, Rectangle workingArea)
+    /// <summary>Computes the outer minimum window size at <paramref name="dpi"/> and <paramref name="textScale"/>, clamped inside <paramref name="workingArea"/>.</summary>
+    public static Size ComputeMinimumOuterSize(int dpi, Size nonClientFrame, Rectangle workingArea, double textScale = 1.0)
     {
-        var minClient = ScaleCssToDevice(MinimumClientCssSize, dpi);
+        var minClient = ScaleCssToDevice(MinimumClientCssSize, dpi, textScale);
         return ClampToSize(AddFrame(minClient, nonClientFrame), workingArea.Size);
     }
 
     /// <summary>Computes both the clamped outer minimum size and centered, clamped outer startup bounds for <paramref name="workingArea"/>.</summary>
-    public static WindowStartupLayout ComputeStartup(int dpi, Size nonClientFrame, Rectangle workingArea)
+    public static WindowStartupLayout ComputeStartup(int dpi, Size nonClientFrame, Rectangle workingArea, double textScale = 1.0)
     {
-        var minimumOuter = ComputeMinimumOuterSize(dpi, nonClientFrame, workingArea);
-        var startClient = ScaleCssToDevice(TargetStartupClientCssSize, dpi);
+        var minimumOuter = ComputeMinimumOuterSize(dpi, nonClientFrame, workingArea, textScale);
+        var startClient = ScaleCssToDevice(TargetStartupClientCssSize, dpi, textScale);
         var startOuter = ClampToSize(AddFrame(startClient, nonClientFrame), workingArea.Size);
         startOuter = new Size(
             Math.Max(startOuter.Width, minimumOuter.Width),
@@ -113,6 +118,8 @@ public static class WindowSizing
 
     private static int NormalizeDpi(int dpi) => dpi > 0 ? dpi : BaseDpi;
 
+    private static double NormalizeTextScale(double textScale) => double.IsFinite(textScale) && textScale > 0 ? textScale : 1.0;
+
     // Rectangle.Contains adds in Int32. A malformed coordinate near Int32.MaxValue can wrap onto the display.
     // The invisible border lies outside the visible frame, so a window snapped to a half or stretched to full height
     // overhangs its working area by exactly that border and still fits.
@@ -180,8 +187,8 @@ public static class WindowSizing
         return (measure(cursorArea).Layout, cursorArea, false);
     }
 
-    private static int ScaleDimension(int cssPixels, int dpi) =>
-        cssPixels <= 0 ? 0 : (int)Math.Ceiling(cssPixels * (double)dpi / BaseDpi);
+    private static int ScaleDimension(int cssPixels, int dpi, double textScale) =>
+        cssPixels <= 0 ? 0 : (int)Math.Ceiling(cssPixels * (double)dpi * textScale / BaseDpi);
 
     private static Size AddFrame(Size clientSize, Size nonClientFrame) =>
         new(clientSize.Width + Math.Max(0, nonClientFrame.Width), clientSize.Height + Math.Max(0, nonClientFrame.Height));

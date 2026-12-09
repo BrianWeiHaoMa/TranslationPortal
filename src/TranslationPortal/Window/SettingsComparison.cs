@@ -51,6 +51,7 @@ internal static class SettingsComparison
 
         Add(rows, SettingsGroup, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
         Add(rows, SettingsGroup, "Theme", Theme(saved.Theme), Theme(file.Theme));
+        Add(rows, SettingsGroup, "Text size", TextSizePercent(saved.TextSize), TextSizePercent(file.TextSize));
         Add(rows, SettingsGroup, "Capture style", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
         Add(rows, SettingsGroup, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));
         Add(rows, SettingsGroup, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
@@ -248,6 +249,8 @@ internal static class SettingsComparison
         ThemeChoice.Dark => "Dark",
         _ => "Match Windows",
     };
+
+    private static string TextSizePercent(TextSize size) => size.Percent().ToString(CultureInfo.InvariantCulture) + "%";
 
     private static string CaptureStyle(OutgoingCaptureStyle style) => style == OutgoingCaptureStyle.OpenMic ? "Open mic" : "Push-to-talk";
 

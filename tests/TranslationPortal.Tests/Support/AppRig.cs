@@ -24,6 +24,7 @@ public sealed class AppRig : IDisposable
     private readonly ScratchFolder folder;
     private readonly ScratchFolder aboutFolder = new();
     private readonly bool ownsFolder;
+    private readonly WindowTextSize textSize;
     private readonly bool realLocal;
     private readonly List<string> sent = [];
     private bool connected;
@@ -59,7 +60,12 @@ public sealed class AppRig : IDisposable
         // cannot be made because a file holds its name, so no check starts Notepad or File Explorer (R8).
         Directory.CreateDirectory(AboutAppFolder);
         File.WriteAllText(AboutDataFolder, "");
-        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming) { About = new AboutIntents(AboutAppFolder, AboutDataFolder) };
+        textSize = new WindowTextSize(Settings);
+        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming)
+        {
+            About = new AboutIntents(AboutAppFolder, AboutDataFolder),
+            TextSize = textSize,
+        };
         Steps = new ScriptedSteps(Local, Gemini, Settle);
         if (pageConnected)
         {
@@ -385,6 +391,7 @@ public sealed class AppRig : IDisposable
     public void Dispose()
     {
         Parts.Shutdown();
+        textSize.Dispose();
         WindowThread.Dispose();
         aboutFolder.Dispose();
         if (ownsFolder)

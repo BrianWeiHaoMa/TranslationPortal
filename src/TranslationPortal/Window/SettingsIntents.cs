@@ -36,6 +36,7 @@ internal sealed class SettingsIntents : IDisposable
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.DeleteProfile, directions, name => $"“{name}” deleted."),
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
             ["choose-theme"] = intent => ChooseTheme(intent, settings),
+            ["choose-text-size"] = intent => ChooseTextSize(intent, settings),
             [VoiceMessages.ChooseVoiceName] = intent => ChooseVoice(intent, settings, catalogues, directions),
         };
         RegisterSettingsAppliedByDirections(settings, directions);
@@ -238,6 +239,20 @@ internal sealed class SettingsIntents : IDisposable
 
         // The theme message confirms the choice; nothing in Directions depends on it.
         var result = settings.ChooseTheme(theme);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+    }
+
+    private static IntentAnswer ChooseTextSize(Intent intent, SettingsStore settings)
+    {
+        if (intent.Arguments.Count != 1
+            || !TryNonNegativeInteger(intent.Arguments.GetValueOrDefault("textSize") ?? "", out var percent)
+            || !TextSizes.TryParse(percent, out var size))
+        {
+            return IntentAnswer.No("Choose 100%, 125% or 150% in the General view. The change was not saved.");
+        }
+
+        // The view's text size confirms the choice, and the window zooms only once it is saved; nothing in Directions depends on it.
+        var result = settings.ChooseTextSize(size);
         return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
     }
 

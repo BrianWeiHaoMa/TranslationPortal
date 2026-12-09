@@ -10,7 +10,7 @@ namespace TranslationPortal.Window;
 /// so everything the page is sent or asks is decided in the host. A window that cannot make its control says so
 /// through <see cref="Failed"/>.
 /// </summary>
-public sealed class MainWindow : Form
+public sealed partial class MainWindow : Form
 {
     private const int WmSysCommand = 0x0112;
     private const int ScClose = 0xF060;
@@ -55,9 +55,10 @@ public sealed class MainWindow : Form
         Icon = appIcon;
         ClientSize = WindowSizing.TargetStartupClientCssSize;
         StartPosition = FormStartPosition.Manual;
-        control = CreateWebView(host.IsDarkTheme);
+        control = CreateWebView(host.IsDarkTheme, host.TextSizeFactor);
         Controls.Add(control);
         host.ThemeChanged += ApplyTheme;
+        host.TextSizeChanged += ApplyTextSize;
         host.Quit.TitleChanged += ShowTitle;
         host.Quit.ShowIn(() => WindowState = FormWindowState.Minimized, Close);
         ApplyTheme(host.IsDarkTheme);
@@ -155,6 +156,8 @@ public sealed class MainWindow : Form
         {
             lastVisibleState = WindowState;
         }
+
+        FitAfterRestore();
     }
 
     private void RememberNormalBounds()
@@ -170,51 +173,6 @@ public sealed class MainWindow : Form
         inSizeMove = false;
         base.OnResizeEnd(e);
         RefreshMinimumSizeForCurrentMonitor();
-    }
-
-    protected override void OnDpiChanged(DpiChangedEventArgs e)
-    {
-        if (measuringStartup)
-        {
-            base.OnDpiChanged(e);
-            return;
-        }
-
-        var pointerPosition = Cursor.Position;
-        var workingArea = WindowSizing.SelectDpiChangeWorkingArea(
-            inSizeMove && Control.MouseButtons != MouseButtons.None,
-            lastMinimumWorkingArea,
-            Screen.FromPoint(pointerPosition).WorkingArea,
-            Screen.FromRectangle(e.SuggestedRectangle).WorkingArea);
-        // Clear the prior DPI's minimum before WinForms applies the suggested rectangle so moving to a lower-DPI monitor can shrink.
-        MinimumSize = Size.Empty;
-        base.OnDpiChanged(e);
-        var frame = NonClientFrame();
-        var minimumOuter = WindowSizing.ComputeMinimumOuterSize(e.DeviceDpiNew, frame, workingArea);
-        lastMinimumDpi = e.DeviceDpiNew;
-        lastMinimumWorkingArea = workingArea;
-        MinimumSize = minimumOuter;
-        if (WindowState == FormWindowState.Normal)
-        {
-            if (inSizeMove)
-            {
-                // Keep the OS-suggested origin during a cross-monitor drag so the window never snaps away from the pointer or oscillates.
-                var clampedBounds = WindowSizing.ClampDpiChangedBounds(Bounds, minimumOuter, workingArea);
-                if (Size != clampedBounds.Size)
-                {
-                    Size = clampedBounds.Size;
-                }
-            }
-            else
-            {
-                // Outside a drag (e.g., Windows display scale change), keep the resized window wholly inside the monitor working area.
-                var clampedBounds = WindowSizing.ClampBoundsToWorkingArea(Bounds, minimumOuter, workingArea);
-                if (Bounds != clampedBounds)
-                {
-                    Bounds = clampedBounds;
-                }
-            }
-        }
     }
 
     // Title-bar Close, Alt+F4 and the taskbar's Close window arrive as SC_CLOSE; since Windows 8.1 so does Task Manager's
@@ -266,6 +224,7 @@ public sealed class MainWindow : Form
             placementFile.Write(new WindowPlacement(bounds.X, bounds.Y, bounds.Width, bounds.Height, maximized));
         }
         host.ThemeChanged -= ApplyTheme;
+        host.TextSizeChanged -= ApplyTextSize;
         host.Quit.TitleChanged -= ShowTitle;
         host.DisconnectPage();
         base.OnFormClosed(e);
@@ -276,76 +235,13 @@ public sealed class MainWindow : Form
         if (disposing)
         {
             host.ThemeChanged -= ApplyTheme;
+            host.TextSizeChanged -= ApplyTextSize;
             host.Quit.TitleChanged -= ShowTitle;
             appIcon.Dispose();
         }
 
         base.Dispose(disposing);
     }
-
-    private void ApplyStartupLayout()
-    {
-        var cursorArea = Screen.FromPoint(Cursor.Position).WorkingArea;
-        var saved = placementFile?.Read();
-        measuringStartup = true;
-        try
-        {
-            var (layout, area, maximized) = WindowSizing.SelectStartup(saved, Screen.AllScreens.Select(s => s.WorkingArea), cursorArea, MeasureStartup);
-            lastMinimumDpi = DeviceDpi;
-            lastMinimumWorkingArea = area;
-            Bounds = layout.StartupBounds;
-            MinimumSize = layout.MinimumOuterSize;
-            normalBounds = Bounds;
-            // Handle creation finishes by synchronizing WindowState with the still-hidden native window.
-            maximizeOnFirstShow = maximized;
-        }
-        finally
-        {
-            measuringStartup = false;
-        }
-    }
-
-    private (WindowStartupLayout Layout, Padding InvisibleBorder) MeasureStartup(Rectangle workingArea)
-    {
-        MinimumSize = Size.Empty;
-        if (Screen.FromHandle(Handle).WorkingArea != workingArea)
-        {
-            // Put the hidden HWND wholly on the target even if the old display was much larger.
-            Bounds = new Rectangle(workingArea.Location, new Size(Math.Min(320, workingArea.Width), Math.Min(240, workingArea.Height)));
-        }
-        return (WindowSizing.ComputeStartup(DeviceDpi, NonClientFrame(), workingArea), InvisibleBorder());
-    }
-
-    private void RefreshMinimumSizeForCurrentMonitor()
-    {
-        if (!IsHandleCreated)
-        {
-            return;
-        }
-
-        // Moving between equal-DPI monitors with different working areas does not fire WM_DPICHANGED, and WinForms
-        // can also constrain MinimumSize while straddling during OnDpiChanged; re-apply whenever the stored value differs.
-        var dpi = DeviceDpi;
-        var workingArea = Screen.FromHandle(Handle).WorkingArea;
-        var minimumOuter = WindowSizing.ComputeMinimumOuterSize(dpi, NonClientFrame(), workingArea);
-        if (dpi == lastMinimumDpi && workingArea == lastMinimumWorkingArea && MinimumSize == minimumOuter)
-        {
-            return;
-        }
-
-        lastMinimumDpi = dpi;
-        lastMinimumWorkingArea = workingArea;
-        MinimumSize = minimumOuter;
-    }
-
-    private Size NonClientFrame()
-    {
-        var frame = Size - ClientSize;
-        return new Size(Math.Max(0, frame.Width), Math.Max(0, frame.Height));
-    }
-
-    private Padding InvisibleBorder() => WindowSizing.InvisibleBorder(
-        Bounds, WindowChrome.VisibleFrame(Handle), WindowChrome.DrawnBorderThickness(Handle), NonClientFrame());
 
     private async Task ShowPage()
     {
@@ -360,6 +256,9 @@ public sealed class MainWindow : Form
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
+            // Only the saved text size zooms the page: Ctrl + wheel or Ctrl + +/- would shrink it below the window's
+            // minimum unsaved. Browser accelerator keys stay on, so Ctrl + F still finds on the page.
+            core.Settings.IsZoomControlEnabled = false;
             core.SetVirtualHostNameToFolderMapping(WindowNavigation.PageHost, pageFolder, CoreWebView2HostResourceAccessKind.Deny);
             core.NavigationStarting += (_, args) => KeepToPage(args.Uri, () => args.Cancel = true);
             core.FrameNavigationStarting += (_, args) => KeepToPage(args.Uri, () => args.Cancel = true);
@@ -398,7 +297,11 @@ public sealed class MainWindow : Form
     {
         if (kind != CoreWebView2ProcessFailedKind.BrowserProcessExited)
         {
-            host.PageFailed(() => core.Navigate(WindowNavigation.PageAddressForTheme(host.IsDarkTheme).AbsoluteUri));
+            host.PageFailed(() =>
+            {
+                control.ZoomFactor = host.TextSizeFactor;
+                core.Navigate(WindowNavigation.PageAddressForTheme(host.IsDarkTheme).AbsoluteUri);
+            });
             return;
         }
 
@@ -411,7 +314,7 @@ public sealed class MainWindow : Form
         host.DisconnectPage();
         Controls.Remove(control);
         control.Dispose();
-        control = CreateWebView(host.IsDarkTheme);
+        control = CreateWebView(host.IsDarkTheme, host.TextSizeFactor);
         Controls.Add(control);
         loadAgain?.Invoke();
     });
@@ -441,7 +344,8 @@ public sealed class MainWindow : Form
         }
     }
 
-    private static WebView2 CreateWebView(bool dark)
+    // The control keeps the zoom factor it is made with and gives it to its CoreWebView2 once that exists.
+    private static WebView2 CreateWebView(bool dark, double zoom)
     {
         var background = WindowChrome.BackgroundColor(dark);
         return new WebView2
@@ -449,7 +353,20 @@ public sealed class MainWindow : Form
             Dock = DockStyle.Fill,
             BackColor = background,
             DefaultBackgroundColor = background,
+            ZoomFactor = zoom,
         };
+    }
+
+    // A size saved while running: the page zooms, and the window's minimum follows it.
+    private void ApplyTextSize(double factor)
+    {
+        if (IsDisposed)
+        {
+            return;
+        }
+
+        control.ZoomFactor = factor;
+        FitToTextSize();
     }
 
     // A crashed process of the control can leave a dump of its memory, which holds the transcript's text, in the failure

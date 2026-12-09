@@ -103,6 +103,7 @@ internal static class SettingsJson
             json.WriteBoolean("listening", document.Listening);
 
             json.WriteString("theme", document.Theme.Name());
+            json.WriteNumber("textSize", document.TextSize.Percent());
             json.WriteEndObject();
         }
 
@@ -184,6 +185,7 @@ internal static class SettingsJson
                     : defaults.IncomingLagLimitMilliseconds,
                 Listening = Optional(root, "listening")?.GetBoolean() ?? defaults.Listening,
                 Theme = Optional(root, "theme") is { } theme ? ParseTheme(theme) : defaults.Theme,
+                TextSize = Optional(root, "textSize") is { } textSize ? ParseTextSize(textSize) : defaults.TextSize,
             };
         }
         catch (Exception e) when (e is JsonException or FormatException or ArgumentException or OverflowException or InvalidOperationException)
@@ -417,6 +419,11 @@ internal static class SettingsJson
         ThemeChoiceNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var theme)
             ? theme
             : throw new FormatException("Not a theme.");
+
+    private static TextSize ParseTextSize(JsonElement element) =>
+        Expect(element, JsonValueKind.Number).TryGetInt32(out var percent) && TextSizes.TryParse(percent, out var size)
+            ? size
+            : throw new FormatException("Not a text size.");
 
     private static string? NullableString(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : Expect(element, JsonValueKind.String).GetString();

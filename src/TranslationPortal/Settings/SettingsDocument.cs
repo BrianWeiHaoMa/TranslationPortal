@@ -85,6 +85,9 @@ public sealed record SettingsDocument
     /// <summary>The theme the user chose; matching Windows until they choose light or dark (G32).</summary>
     public ThemeChoice Theme { get; init; } = ThemeChoice.MatchWindows;
 
+    /// <summary>How large the interface is drawn; the standard size until the user chooses another.</summary>
+    public TextSize TextSize { get; init; } = TextSize.Standard;
+
     public Profile? SelectedProfile => SelectedProfileId is null ? null : FindProfile(SelectedProfileId);
 
     /// <summary>The profile <see cref="SeparateIncomingProfileId"/> names, or null.</summary>

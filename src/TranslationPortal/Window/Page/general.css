@@ -39,6 +39,42 @@
   font-size: var(--type-md);
   white-space: nowrap;
 }
+/* A monitor-clamped window at a large text size is narrower than a choice's picture and name: the name alone, wrapping. */
+@media (width < 300px) {
+  .theme-choice-card .theme-swatch { display: none; }
+  .theme-choice-card .choice-title { white-space: normal; }
+}
+/* Text size beside the theme: three compact sizes, the saved one marked as the header's switches mark theirs. */
+.text-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.text-size-label {
+  font-size: var(--type-md);
+  font-weight: 600;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* Wraps only where a monitor-clamped window is narrower than the three sizes. */
+.text-size-choices {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.text-size-choices .seg {
+  height: 30px;
+  min-width: 48px;
+  padding-inline: 6px;
+  justify-content: center;
+}
+.text-size-choices .seg[aria-checked="true"] {
+  background: var(--surface-3);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
 .recent-length-select {
   width: 68px;
 }
