@@ -20,6 +20,8 @@ public sealed class DirectionsModeTests
         var microphone = rig.MakeEverythingPresent();
 
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);
+        // Audio's chooser keeps the microphone running in off; without it no stream runs at all.
+        rig.ShowMicrophoneChooser();
         microphone.Feed(Signals.Stereo(Signals.Ramp(48_000)));
         rig.Advance(1.2 * Second);
 
@@ -139,6 +141,7 @@ public sealed class DirectionsModeTests
 
         Assert.Equal(OutgoingMode.Off, again.View.Mode);
         Assert.Equal(OutgoingLacks.None, again.View.TranslatingLacks);
+        again.ShowMicrophoneChooser();
         microphone.Feed(Signals.Stereo(Signals.Ramp(24_000)));
         again.Advance(Second);
         Assert.All(again.Cable!.HandedToEveryStream, sample => Assert.Equal(0f, sample));

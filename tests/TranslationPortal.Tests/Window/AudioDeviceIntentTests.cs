@@ -47,6 +47,9 @@ public sealed class AudioDeviceIntentTests
         var headphones = AddEndpoint(rig.Edge, "headphones", "headphones-2", "USB headphones");
         (string Device, StandInEndpoint Chosen)[] choices = [("microphone", microphone), ("headphones", headphones)];
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
 
         AssertAccepted(Ask(rig, 1, "choose-microphone", microphone.Endpoint.Id));
         AssertAccepted(Ask(rig, 2, "choose-headphones", headphones.Endpoint.Id));
@@ -104,7 +107,8 @@ public sealed class AudioDeviceIntentTests
                 }
 
                 AssertChoice(views[^1], device, chosen.Endpoint.Name, returned.Endpoint.Id, present: true);
-                Assert.True(returned.Stream?.IsRunning == true);
+                // A run resting in off opens the microphone only when something needs it.
+                AssertRunningUnlessMicrophone(device, returned);
                 returned.Remove();
                 await restarted.Directions.Drained();
                 windowThread.Drain();
@@ -113,7 +117,7 @@ public sealed class AudioDeviceIntentTests
                 await restarted.Directions.Drained();
                 windowThread.Drain();
                 AssertChoice(views[^1], device, chosen.Endpoint.Name, returned.Endpoint.Id, present: true);
-                Assert.True(returned.Stream?.IsRunning == true);
+                AssertRunningUnlessMicrophone(device, returned);
                 Assert.Equal(ToChoice(chosen), SavedChoice(SettingsStore.Open(reopened.Folder), device));
             }
         }
@@ -137,6 +141,9 @@ public sealed class AudioDeviceIntentTests
         var seeded = device == "microphone" ? rig.Settings.ChooseMicrophone(choice) : rig.Settings.ChooseHeadphones(choice);
         Assert.True(seeded.IsSaved);
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         var savedStream = saved.Stream;
         Assert.True(savedStream?.IsRunning == true);
         var before = rig.ViewsSent.Count;
@@ -189,6 +196,9 @@ public sealed class AudioDeviceIntentTests
         var headphones = rig.Edge.AddHeadphones();
         var removed = rig.Edge.AddMicrophone("removed-mic", "Gone");
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         removed.Remove();
         rig.Settle();
         microphone.Rename("Windows microphone name", notify: false);
@@ -243,6 +253,9 @@ public sealed class AudioDeviceIntentTests
         var seeded = device == "microphone" ? rig.Settings.ChooseMicrophone(choice) : rig.Settings.ChooseHeadphones(choice);
         Assert.True(seeded.IsSaved);
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         rig.Settle();
         AssertChoice(rig.View, device, name, fallback.Endpoint.Id, present: true);
         var before = rig.ViewsSent.Count;
@@ -326,6 +339,18 @@ public sealed class AudioDeviceIntentTests
     }
 
     private static void AssertAccepted(JsonObject answer) => Assert.True((bool)answer["accepted"]!, answer.ToJsonString());
+
+    private static void AssertRunningUnlessMicrophone(string device, StandInEndpoint endpoint)
+    {
+        if (device == "microphone")
+        {
+            Assert.Empty(endpoint.Streams);
+        }
+        else
+        {
+            Assert.True(endpoint.Stream?.IsRunning == true);
+        }
+    }
 
     private static void AssertRefused(JsonObject answer)
     {

@@ -295,6 +295,7 @@ public sealed class HeadphoneTestTests
 
         device.Return();
         rig.Settle();
+        rig.ShowMicrophoneChooser();
         mic.Feed(SpeechSamples.Vowels(2 * Rate));
         rig.Advance(Ms(1400));
         Assert.Empty(rig.Entries);

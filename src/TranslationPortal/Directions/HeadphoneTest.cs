@@ -39,6 +39,7 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No("A headphone test is already in progress.");
         }
 
+        DemandMicrophone();
         var facts = Facts();
         var lacks = HeadphoneTestLacks(facts);
         if (lacks != OutgoingLacks.None)

@@ -62,6 +62,11 @@ public sealed partial class DirectionsPart
             preparingSelection = null;
             var ready = engine.IsReady;
             ApplyEngineChoice(saved, ready ? failure : null);
+            if (preparingRoute is { TranslatingRequested: true } or { TestRequested: true })
+            {
+                DemandMicrophone();
+            }
+
             Reconsider(preparedSelection: ready ? engine : null);
         });
     }
@@ -96,6 +101,12 @@ public sealed partial class DirectionsPart
     /// <summary>A request that lacks something is refused before it can supersede another request (G21).</summary>
     private IntentAnswer Switch(OutgoingMode target)
     {
+        if (target != OutgoingMode.Off)
+        {
+            // Audio's answer, not a report still on its way, decides whether the microphone is there (G21).
+            DemandMicrophone();
+        }
+
         var facts = Facts();
         var lacks = OutgoingNeeds.Lacks(target, facts);
         if (lacks != OutgoingLacks.None)
@@ -192,6 +203,12 @@ public sealed partial class DirectionsPart
         preparingRoute = route;
         attempt.Start(engine, thread.Post, failure =>
         {
+            if (preparingRoute == route && (route.TranslatingRequested || route.TestRequested))
+            {
+                // Audio's answer, not a report still on its way, decides whether the microphone is there (G21).
+                DemandMicrophone();
+            }
+
             Reconsider();
             if (preparingRoute != route)
             {

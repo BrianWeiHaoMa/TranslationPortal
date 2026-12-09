@@ -29,7 +29,8 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <param name="folder">The settings folder; a scratch folder of the rig's own when null.</param>
     /// <param name="withCable">Whether VB-CABLE is installed.</param>
     /// <param name="engines">The engines registered; both when null.</param>
-    public DirectionsRig(string? folder = null, bool withCable = true, EngineName[]? engines = null)
+    /// <param name="audioListener">Stands between Audio and Directions' listener, when a check delays what Audio reports.</param>
+    public DirectionsRig(string? folder = null, bool withCable = true, EngineName[]? engines = null, Func<IAudioListener, IAudioListener>? audioListener = null)
     {
         if (folder is null)
         {
@@ -47,7 +48,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         Directions = DirectionsPart.Start(
             Clock,
             Settings,
-            listener => AudioRouter.Start(Edge, listener),
+            listener => AudioRouter.Start(Edge, audioListener is null ? listener : audioListener(listener)),
             all.Where(engine => engines is null || engines.Contains(engine.Name)),
             this,
             name =>
@@ -144,6 +145,23 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     public void ChooseMicrophone(string id = MicrophoneId, string name = MicrophoneName)
     {
         Assert.True(Settings.ChooseMicrophone(new DeviceChoice(id, name)).IsSaved);
+        Settle();
+    }
+
+    /// <summary>
+    /// The page shows Audio's microphone chooser (visit <paramref name="visit"/>), or leaves it (null): in a visible
+    /// window that keeps the microphone's capture open while the outgoing direction is off.
+    /// </summary>
+    public void ShowMicrophoneChooser(int? visit = 1)
+    {
+        Directions.HandMicrophoneChooser(visit);
+        Settle();
+    }
+
+    /// <summary>The native window is shown, or hidden or minimized.</summary>
+    public void ShowWindow(bool visible)
+    {
+        Directions.HandWindowVisible(visible);
         Settle();
     }
 

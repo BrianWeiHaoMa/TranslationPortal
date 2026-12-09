@@ -418,7 +418,7 @@ public sealed class OpenMicRouteTests
         var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
         Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
         Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(1000).IsSaved);
-        rig.Settle();
+        rig.ShowMicrophoneChooser();
         var next = SpeechSamples.Vowels(20_000);
         microphone.Feed([0.75f, .. next]);
         rig.Clock.Advance(TimeSpan.FromTicks(1));
@@ -469,6 +469,7 @@ public sealed class OpenMicRouteTests
         Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
         microphone.Return();
         rig.Settle();
+        rig.ShowMicrophoneChooser();
         microphone.Feed(SpeechSamples.Vowels(20_000));
         rig.Advance(Ms(1500));
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);

@@ -71,6 +71,9 @@ public sealed class WindowsDefaultDevicesTests
         app.Edge.SetDefault(EndpointFlow.Capture, microphone);
         Assert.True(app.Settings.ChooseMicrophone(DeviceChoice.WindowsDefault).IsSaved);
         app.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        app.PageShowsMicrophoneChooser(1);
+        app.Settle();
         app.Settle();
 
         var device = app.View["microphone"]!;
@@ -108,6 +111,9 @@ public sealed class WindowsDefaultDevicesTests
         app.Edge.AddMicrophone("mic-2", "Desk Microphone");
         app.Edge.SetDefault(EndpointFlow.Capture, microphone);
         app.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        app.PageShowsMicrophoneChooser(1);
+        app.Settle();
         PageStep[] choose = [.. app.Sent.Select(Deliver), Click("nav-audio-devices"), ChooseOption("microphone-choice", "windows-default")];
 
         var asked = Run(choose);
@@ -170,6 +176,9 @@ public sealed class WindowsDefaultDevicesTests
         using var _ = app.Settings.Subscribe(saves.Add);
         saves.Clear();
         app.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        app.PageShowsMicrophoneChooser(1);
+        app.Settle();
         app.Settle();
         PageStep[] click = [.. app.Sent.Select(Deliver), Click("use-windows-default-devices")];
 

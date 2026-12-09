@@ -345,6 +345,9 @@ public sealed class StandInEndpoint(StandInAudioEdge edge, AudioEndpoint endpoin
     /// <summary>While true, Windows refuses to open a stream on it.</summary>
     public bool RefusesToOpen { get; set; }
 
+    /// <summary>While true, Windows opens a stream on it but refuses to start it.</summary>
+    public bool RefusesToStart { get; set; }
+
     /// <summary>The audio sessions Windows lists on it, or null while it will not list them.</summary>
     public List<CaptureSession>? Sessions { get; set; }
 
@@ -498,6 +501,11 @@ public sealed class StandInStream : IEdgeStream
             if (!endpoint.IsActive)
             {
                 throw new AudioEdgeException($"{endpoint.Endpoint.Id} went before its stream started.");
+            }
+
+            if (endpoint.RefusesToStart)
+            {
+                throw new AudioEdgeException($"Windows refused to start {endpoint.Endpoint.Id}.");
             }
 
             started = true;

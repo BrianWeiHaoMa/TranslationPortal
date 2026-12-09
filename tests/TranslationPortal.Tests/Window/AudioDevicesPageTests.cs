@@ -26,6 +26,9 @@ public sealed class AudioDevicesPageTests
         rig.MakeHeadphonesPresent();
         var next = rig.Edge.AddMicrophone("second-mic", old.Endpoint.Name);
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         var initial = rig.Sent.Select(Deliver).ToArray();
         PageStep[] select = [.. initial, Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
 
@@ -59,6 +62,9 @@ public sealed class AudioDevicesPageTests
         var old = rig.MakeEverythingPresent();
         var next = rig.Edge.AddMicrophone("unsaved-mic", "New microphone");
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         PageStep[] select = [.. rig.Sent.Select(Deliver), Click(OpenDevices), ChooseOption(Microphone, next.Endpoint.Id)];
         var ask = Assert.Single(Posts(Run(select), "intent"));
         var start = rig.Sent.Count;
@@ -173,6 +179,9 @@ public sealed class AudioDevicesPageTests
         var path = Path.Combine(rig.Settings.Folder, SettingsStore.FileName);
         var before = File.ReadAllBytes(path);
         rig.PageLoaded();
+        // Audio's chooser keeps the microphone's stream open while the outgoing direction is off.
+        rig.PageShowsMicrophoneChooser(1);
+        rig.Settle();
         var initial = rig.Sent.Select(Deliver).ToArray();
         var start = rig.Sent.Count;
         var missing = Run([.. initial, Click(OpenDevices)]);

@@ -50,7 +50,7 @@ public sealed class PresenceTests
     }
 
     [Fact]
-    public void A_chosen_microphone_is_the_active_endpoint_with_its_identifier_and_the_caller_opens_nothing()
+    public void A_chosen_microphone_is_the_active_endpoint_with_its_identifier_and_opens_only_with_capture()
     {
         var rig = new AudioRig();
         rig.Edge.AddMicrophone("mic-a", "USB Microphone");
@@ -60,6 +60,8 @@ public sealed class PresenceTests
         rig.Router.ChooseMicrophone(choice);
 
         Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true, "mic-b"), rig.Presence.Last());
+        Assert.DoesNotContain("mic-b", rig.Edge.Opened);
+        using var capture = rig.Router.OpenMicrophoneCapture();
         Assert.Equal("mic-b", rig.Edge.Opened.Last());
     }
 
@@ -71,6 +73,7 @@ public sealed class PresenceTests
         var choice = new DeviceChoice("mic-old-id", "USB Microphone");
 
         rig.Router.ChooseMicrophone(choice);
+        using var capture = rig.Router.OpenMicrophoneCapture();
 
         Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, true, "mic-new-id"), rig.Presence.Last());
         Assert.Equal("mic-new-id", rig.Edge.Opened.Last());
@@ -115,8 +118,9 @@ public sealed class PresenceTests
         microphone.Remove();
         microphone.Return();
 
+        // Present on the listing when chosen, then again with its running stream once capture opens.
         Assert.Equal(
-            [true, false, true],
+            [true, true, false, true],
             rig.Presence.Where(report => report.Device == AudioDevice.Microphone).Select(report => report.IsPresent));
         Assert.True(microphone.Stream!.IsRunning);
     }
@@ -130,6 +134,7 @@ public sealed class PresenceTests
         var choice = new DeviceChoice("mic-1", "Headset Microphone");
 
         rig.Router.ChooseMicrophone(choice);
+        using var capture = rig.Router.OpenMicrophoneCapture();
 
         Assert.Equal(new PresenceReport(AudioDevice.Microphone, choice, false), rig.Presence.Last());
     }

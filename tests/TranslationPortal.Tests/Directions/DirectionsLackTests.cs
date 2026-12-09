@@ -161,6 +161,7 @@ public sealed class DirectionsLackTests
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);
         Assert.Equal(new OutgoingSetback(mode, Refused: false, lack), rig.View.Setback);
         rig.Advance(0.2 * Second);
+        rig.ShowMicrophoneChooser();
         microphone.Feed(Signals.Stereo(Signals.Ramp(24_000)));
         rig.Advance(Second);
         Assert.All(rig.Cable!.HandedToEveryStream, sample => Assert.Equal(0f, sample));

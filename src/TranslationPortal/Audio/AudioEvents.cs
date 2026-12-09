@@ -19,6 +19,13 @@ public interface IAudioListener
     /// <summary>A device's presence. A running capture stream has a unique identifier for its blocks and level reports.</summary>
     void PresenceChanged(PresenceReport report, long? microphoneStream = null);
 
+    /// <summary>
+    /// The microphone's presence with its order among Audio's microphone reports, so a listener that also takes
+    /// <see cref="AudioRouter.MicrophoneNow"/>'s answers can drop a report older than one it took.
+    /// </summary>
+    internal void MicrophonePresenceChanged(PresenceReport report, long? microphoneStream, long order) =>
+        PresenceChanged(report, microphoneStream);
+
     /// <summary>The allowed microphone and headphone options, reported whenever the active list changes.</summary>
     void DeviceOptionsChanged(AudioDeviceOptions options);
 

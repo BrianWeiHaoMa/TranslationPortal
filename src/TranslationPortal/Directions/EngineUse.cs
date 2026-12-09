@@ -8,7 +8,8 @@ namespace TranslationPortal.Directions;
 /// remains"): the effective selection, a selection or route being prepared, every utterance's stamp until it ends, a
 /// stamp a capture start can still take, and every voice sample still being synthesized. After each event an engine
 /// that has left that set is handed to the release the composition gave, once, on Directions' thread; it can join the
-/// set again and leave it again.
+/// set again and leave it again. The local engine, selected but resting, stays in the set for ten minutes after the last
+/// route, preparation, utterance, stamp or sample that needed it ends, so its models leave memory while the app rests (T2).
 /// </summary>
 public sealed partial class DirectionsPart
 {
@@ -16,7 +17,11 @@ public sealed partial class DirectionsPart
     // it is not coming. Should it arrive all the same, its utterance counts again and its engine serves it.
     private static readonly TimeSpan KeyReportLateness = TimeSpan.FromSeconds(1);
 
+    // Long enough that a pause between calls keeps the models loaded (G5), short enough that a resting app frees the card.
+    private static readonly TimeSpan LocalEngineRest = TimeSpan.FromMinutes(10);
+
     private readonly HashSet<EngineName> enginesInUse = [];
+    private Instant? localEngineRestingSince;
     private IDisposable? engineUseWake;
     private Instant? engineUseWakeAt;
 
@@ -41,7 +46,7 @@ public sealed partial class DirectionsPart
 
     private HashSet<EngineName> EnginesInUse(Instant now, out Instant? wakeAt)
     {
-        HashSet<EngineName> inUse = [effectiveEngine, .. outgoing.StampedEngines(), .. incoming.StampedEngines(), .. SampledEngines()];
+        HashSet<EngineName> inUse = [.. outgoing.StampedEngines(), .. incoming.StampedEngines(), .. SampledEngines()];
         if (preparingSelection is not null && document is not null)
         {
             inUse.Add(document.Engine);
@@ -88,7 +93,32 @@ public sealed partial class DirectionsPart
             }
         }
 
+        KeepEffectiveEngine(inUse, now, ref wakeAt);
         return inUse;
+    }
+
+    /// <summary>
+    /// The selection stays in use, except the local engine once nothing has needed it for <see cref="LocalEngineRest"/>:
+    /// no speech route on or being prepared, and none of the work already counted in <paramref name="inUse"/>.
+    /// </summary>
+    private void KeepEffectiveEngine(HashSet<EngineName> inUse, Instant now, ref Instant? wakeAt)
+    {
+        var working = mode == OutgoingMode.Translating || HeadphoneTestActive || incomingOn || listeningActive
+            || inUse.Contains(effectiveEngine);
+        if (!effectiveEngine.IsLocal() || working)
+        {
+            localEngineRestingSince = null;
+            inUse.Add(effectiveEngine);
+            return;
+        }
+
+        localEngineRestingSince ??= now;
+        var due = localEngineRestingSince.Value + LocalEngineRest;
+        if (due > now)
+        {
+            inUse.Add(effectiveEngine);
+            wakeAt = wakeAt is { } earlier && earlier < due ? earlier : due;
+        }
     }
 
     private void WakeForEngineUse(Instant? at)

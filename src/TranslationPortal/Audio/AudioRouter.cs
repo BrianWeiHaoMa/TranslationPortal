@@ -50,8 +50,8 @@ public sealed partial class AudioRouter
     }
 
     /// <summary>
-    /// The microphone the user chose, from each settings document; null when none is. Audio opens it, answers with its
-    /// presence, and reports every change of it until another is chosen.
+    /// The microphone the user chose, from each settings document; null when none is. Audio answers with its presence,
+    /// opens it while capture is open, and reports every change of it until another is chosen.
     /// </summary>
     public void ChooseMicrophone(DeviceChoice? choice)
     {
@@ -72,7 +72,10 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
-    /// <summary>While the result is not disposed, the microphone's blocks and measured levels reach the listener.</summary>
+    /// <summary>
+    /// While the result is not disposed, the microphone's stream is open and its blocks and measured levels reach the
+    /// listener; disposing it closes the stream.
+    /// </summary>
     public IDisposable OpenMicrophoneCapture()
     {
         lock (stateGate)
@@ -85,6 +88,12 @@ public sealed partial class AudioRouter
             captureOpen = true;
         }
 
+        lock (deviceGate)
+        {
+            ReconcileMicrophoneNow();
+        }
+
+        outbox.Drain();
         return new CaptureOpen(this);
     }
 
@@ -282,31 +291,7 @@ public sealed partial class AudioRouter
             choice = chosen;
         }
 
-        var meant = devices.Resolve(AudioDevice.Microphone, choice);
-        CaptureLink? oldMicrophone = null;
-        lock (stateGate)
-        {
-            if (microphone is not null && (microphone.Failed || microphone.EndpointId != meant?.Id))
-            {
-                oldMicrophone = microphone;
-                microphone = null;
-            }
-        }
-
-        oldMicrophone?.Stream?.Dispose();
-        if (meant is not null && CurrentMicrophone() is null)
-        {
-            OpenMicrophone(meant.Id);
-        }
-
-        if (choice is not null)
-        {
-            lock (stateGate)
-            {
-                ReportMicrophone(microphone is { Failed: false }, answerMicrophone);
-            }
-        }
-
+        ReconcileMicrophone(devices, choice, answerMicrophone);
         ReconcileHeadphones(devices, answerHeadphones);
         ReportDeviceOptions(devices);
     }
@@ -340,23 +325,6 @@ public sealed partial class AudioRouter
             link.Stream = stream;
             link.Mix = new VirtualMicrophoneMix(stream.Format, gain);
             cable = link;
-        }
-
-        StartOrClose(link);
-    }
-
-    private void OpenMicrophone(string endpointId)
-    {
-        var link = new CaptureLink(this, endpointId, ++lastMicrophoneStream);
-        if (Open(() => edge.OpenCapture(endpointId, link)) is not { } stream)
-        {
-            return;
-        }
-
-        lock (stateGate)
-        {
-            link.Stream = stream;
-            microphone = link;
         }
 
         StartOrClose(link);
@@ -397,14 +365,6 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportMicrophone(bool present, bool answer)
-    {
-        var stream = present ? microphone!.StreamNumber : (long?)null;
-        ReportDevicePresence(AudioDevice.Microphone, chosen, present ? microphone!.EndpointId : null, answer,
-            ref microphoneReported, stream);
-        microphoneStreamReported = stream;
-    }
-
     private void Captured(CaptureLink link, ReadOnlySpan<float> frames, Instant firstFrame)
     {
         lock (stateGate)
@@ -415,9 +375,10 @@ public sealed partial class AudioRouter
             }
 
             // A stream can deliver its first packet during Start, before reconciliation reports its presence.
+            link.Started = true;
             if (microphoneStreamReported != link.StreamNumber)
             {
-                ReportMicrophone(present: true, answer: true);
+                ReportMicrophone(answer: true);
             }
 
             var format = link.Stream!.Format;
@@ -511,7 +472,8 @@ public sealed partial class AudioRouter
             }
             else if (link == microphone)
             {
-                ReportMicrophone(false, answer: false);
+                failedMicrophoneId = link.EndpointId;
+                ReportMicrophone(answer: false);
             }
             else if (link == headphones)
             {
@@ -550,6 +512,9 @@ public sealed partial class AudioRouter
     {
         public long StreamNumber { get; } = streamNumber;
 
+        // Set once Start returned or a packet arrived: only then does the stream count as running.
+        public bool Started { get; set; }
+
         public MicrophoneCapture? Capture { get; set; }
 
         public Instant? Anchor { get; set; }
@@ -567,13 +532,10 @@ public sealed partial class AudioRouter
 
         public void Dispose()
         {
-            lock (router.stateGate)
+            if (!disposed)
             {
-                if (!disposed)
-                {
-                    disposed = true;
-                    router.captureOpen = false;
-                }
+                disposed = true;
+                router.CloseMicrophoneCapture();
             }
         }
     }

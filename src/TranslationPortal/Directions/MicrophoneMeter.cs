@@ -31,6 +31,11 @@ public sealed partial class DirectionsPart
     internal void HandMicrophoneChooser(int? visit) => thread.Post(() =>
     {
         chooserVisit = visit;
+        if (MicrophoneChooserShown)
+        {
+            DemandMicrophone();
+        }
+
         Publish();
     });
 

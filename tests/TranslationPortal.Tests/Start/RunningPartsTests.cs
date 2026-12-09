@@ -162,7 +162,8 @@ public sealed class RunningPartsTests
             startHotkeys: (_, _, _) => throw new InvalidOperationException("The keyboard registration was refused.")));
 
         Assert.Equal("The keyboard registration was refused.", failure.Message);
-        Assert.True(microphone!.Stream!.IsDisposed, "The microphone's capture was left open.");
+        // A run resting in off opens no microphone stream at all.
+        Assert.Empty(microphone!.Streams);
         Assert.True(cable!.Stream!.IsDisposed, "The virtual microphone's stream was left open.");
     }
 

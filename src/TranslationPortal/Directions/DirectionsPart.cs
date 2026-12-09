@@ -45,7 +45,7 @@ public sealed partial class DirectionsPart : IDisposable
     private string? runningMicrophoneId;
     private bool virtualMicrophonePresent;
     private VirtualCableListing cableListing = new(false, null);
-    private List<(PresenceReport Report, long? Stream)>? answersDuringChoice;
+    private List<(PresenceReport Report, long? Stream, long Order)>? answersDuringChoice;
 
     // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
     // behind such a block takes effect from here, never recalling what passed (STAGE: instants and confirming a gain).
@@ -72,9 +72,9 @@ public sealed partial class DirectionsPart : IDisposable
     }
 
     /// <summary>
-    /// Starts Directions: Audio is started with Directions as its listener, the microphone's capture is kept open, and
-    /// Settings hands it each document from the current one on. <paramref name="engines"/> are the engines there are,
-    /// at most one per name; a selected engine not among them counts as not ready. <paramref name="release"/> is handed,
+    /// Starts Directions: Audio is started with Directions as its listener, and Settings hands it each document from the
+    /// current one on; the microphone's capture opens only on demand (<c>DirectionsMicrophoneCapture.cs</c>).
+    /// <paramref name="engines"/> are the engines there are, at most one per name; a selected engine not among them counts as not ready. <paramref name="release"/> is handed,
     /// on Directions' thread, each engine once no selection, preparation, utterance or stamp still names it.
     /// </summary>
     public static DirectionsPart Start(
@@ -142,7 +142,7 @@ public sealed partial class DirectionsPart : IDisposable
             AbandonRoutePreparation();
             AbandonSelectionPreparation();
             speechDetector?.Dispose();
-            capture?.Dispose();
+            EndMicrophoneCapture();
             outgoing.AbandonAll();
             DisposeIncoming();
             engineUseWake?.Dispose();
@@ -158,7 +158,6 @@ public sealed partial class DirectionsPart : IDisposable
     {
         router = startAudio(new AudioIntake(this));
         router.SetMicrophoneLevelFrom(null);
-        capture = router.OpenMicrophoneCapture();
         foreach (var engine in engines.Values)
         {
             engine.ReadinessChanged += engineChanged;
@@ -223,9 +222,9 @@ public sealed partial class DirectionsPart : IDisposable
         {
             var answers = answersDuringChoice;
             answersDuringChoice = null;
-            foreach (var (report, stream) in answers)
+            foreach (var (report, stream, order) in answers)
             {
-                TakeMicrophoneReport(report, stream);
+                TakeOrderedMicrophoneReport(report, stream, order);
             }
 
             OnMicrophoneStreamChanged(previousStream);
@@ -241,12 +240,6 @@ public sealed partial class DirectionsPart : IDisposable
         else if (report.Device == AudioDevice.Headphones)
         {
             headphones.Take(report, place);
-        }
-        else if (place >= microphoneChosenAt)
-        {
-            var previousStream = reportedMicrophoneStream;
-            TakeMicrophoneReport(report, stream);
-            OnMicrophoneStreamChanged(previousStream);
         }
 
         Reconsider();
@@ -534,6 +527,7 @@ public sealed partial class DirectionsPart : IDisposable
 
     private void AfterEvent()
     {
+        KeepMicrophoneCaptureToDemand();
         // Engine and clip reports can change the count without changing the rest of the view.
         if (lastView is { } view && view.RecentConversationCount != conversation.Count)
         {
@@ -592,12 +586,6 @@ public sealed partial class DirectionsPart : IDisposable
 
         public void PresenceChanged(PresenceReport report, long? microphoneStream)
         {
-            if (part.thread.IsCurrent && part.answersDuringChoice is { } answers && report.Device == AudioDevice.Microphone)
-            {
-                answers.Add((report, microphoneStream));
-                return;
-            }
-
             if (part.thread.IsCurrent && report.Device == AudioDevice.Headphones && part.headphones.TakeDuringChoice(report))
             {
                 return;
