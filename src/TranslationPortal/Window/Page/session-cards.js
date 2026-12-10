@@ -6,13 +6,16 @@
 // call-app menu of running programs (G13, P2).
 
 // The Hotkeys row's own Assign runs the capture, so Stop, leaving the view and a duplicate's refusal behave as there.
+// One act with leaving Session: held whole while a changed profile draft waits on its question.
 function assignHotkeyFromSession(hotkey) {
-  openMessageView('hotkeys-view');
-  const assign = document.getElementById('assign-' + hotkey + '-hotkey');
-  document.querySelector(`[data-hotkey-row="${hotkey}"]`).scrollIntoView({ block: 'nearest' });
-  if (!assign.disabled) {
-    assign.click();
-  }
+  window.tpShell.leaveView(() => {
+    openMessageView('hotkeys-view');
+    const assign = document.getElementById('assign-' + hotkey + '-hotkey');
+    document.querySelector(`[data-hotkey-row="${hotkey}"]`).scrollIntoView({ block: 'nearest' });
+    if (!assign.disabled) {
+      assign.click();
+    }
+  });
 }
 
 // The pair a direction translates under its governing profile, or a same-language profile's one language and what it
@@ -193,7 +196,7 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     options.forEach((option, index) => {
       const selected = chosen(option.path) && callApp.state === 'present';
       box.append(menuItem('call-app-menu-' + index, selected ? 'i-check' : 'i-app', labels[index], selected,
-        selected || choosing !== null, () => choose(option.path), option.path));
+        selected, () => choose(option.path), option.path, choosing !== null));
     });
     if (callApp.name !== null && callApp.state !== 'present') {
       const item = menuItem('call-app-menu-chosen', 'i-alert', callApp.name, true, true, null, callApp.path);
@@ -218,13 +221,17 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     menu.replaceChildren(box);
   }
 
-  function menuItem(id, icon, text, selected, disabled, onClick, focusKey) {
+  // `waiting`: a choice's save is running; the item stays focusable but does nothing (tpOverlays.bindChipMenu's rule).
+  function menuItem(id, icon, text, selected, disabled, onClick, focusKey, waiting = false) {
     const item = document.createElement('button');
     item.type = 'button';
     item.id = id;
     item.className = 'menu-item' + (selected ? ' is-selected' : '');
     item.setAttribute('role', 'menuitem');
-    item.disabled = disabled;
+    item.disabled = disabled && !waiting;
+    if (waiting) {
+      item.setAttribute('aria-disabled', 'true');
+    }
     if (focusKey) {
       item.dataset.focusKey = focusKey;
     }
@@ -242,9 +249,10 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     return item;
   }
 
+  // A choice keeps the menu open; its items wait while the host saves it, and the tick moves with the host's view.
   function choose(path) {
-    menuControl.close(true);
     choosing = postIntent('choose-call-app', { path });
+    menuControl.refresh();
   }
 
   const menu = document.createElement('div');

@@ -15,7 +15,8 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     return icon;
   }
 
-  function menuButton(id, iconClass, labelText, endContent, selected, disabled, onClick) {
+  // `waiting`: a save is running; the item stays focusable but does nothing (tpOverlays.bindChipMenu's rule).
+  function menuButton(id, iconClass, labelText, endContent, selected, disabled, onClick, waiting = false) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'menu-item' + (selected ? ' is-selected' : '');
@@ -23,7 +24,10 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       btn.id = id;
     }
     btn.setAttribute('role', 'menuitem');
-    btn.disabled = disabled;
+    btn.disabled = disabled && !waiting;
+    if (waiting) {
+      btn.setAttribute('aria-disabled', 'true');
+    }
     if (iconClass) {
       btn.append(iconEl(iconClass));
     }
@@ -62,10 +66,10 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
         ? sameLanguagePair(profile, profile.callLanguage, profile.userLanguage, ' → ', langCode)
         : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, ' → ', langCode);
       const id = (incomingGroup ? 'profile-menu-incoming-' : 'profile-menu-item-') + index;
-      const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, busy || isCurrent, () => {
-        menuControl.close(true);
+      // A pick keeps the menu open: the tick moves once the host has saved it.
+      const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, isCurrent, () => {
         ask(incomingGroup ? 'select-incoming-profile' : 'select-profile', { id: profile.id });
-      });
+      }, busy);
       choice.title = profile.name;
       if (separateActive) {
         choice.setAttribute('aria-label', (incomingGroup ? 'Incoming: ' : 'Outgoing: ') + profile.name + ', ' + pair);
@@ -99,17 +103,12 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     const dot = document.createElement('span');
     dot.className = 'switch-track';
     dot.setAttribute('aria-hidden', 'true');
-    const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for Incoming', dot, false, busy || !canUseSeparate(items, incoming), () => {
-      // Turning it on stays in the menu with the Incoming choices; turning it off is a saved change and closes it.
-      if (incoming) {
-        menuControl.close(true);
-        toggleSeparateMode();
-        return;
-      }
+    // Either way the menu stays open: turned on it shows the Incoming choices; turned off it is a saved change.
+    const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for Incoming', dot, false, !canUseSeparate(items, incoming), () => {
       toggleSeparateMode();
       // With many profiles the Incoming choices start below the menu's edge: bring the first into view.
       profileMenu.querySelector('[id^="profile-menu-incoming-"]')?.scrollIntoView({ block: 'nearest' });
-    });
+    }, busy);
     separateBtn.setAttribute('role', 'menuitemcheckbox');
     separateBtn.setAttribute('aria-checked', String(separateActive));
     box.append(menuRule(), separateBtn);
@@ -119,14 +118,14 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
 
     box.append(menuRule());
     if (selected && state.languages.length > 0) {
-      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, busy || !canEdit(), () => {
+      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, !canEdit(), () => {
         menuControl.close(false);
         editSelected(selected);
-      }));
+      }, busy && canEdit()));
     }
     box.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
       menuControl.close(false);
-      window.tpShell.openView('profiles-view', true);
+      window.tpShell.leaveView(() => window.tpShell.openView('profiles-view', true));
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';

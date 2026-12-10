@@ -137,7 +137,8 @@ public sealed class SameLanguageProfilesPageTests
         ]);
         Assert.True(last.RecognitionVisibleWhenPosted[last.AcknowledgmentIndex(9, 2)], "The text to be voiced was clipped or covered.");
         Assert.True(last.RecognitionVisibleWhenPosted[last.AcknowledgmentIndex(9, 3)], "The text being voiced was clipped or covered.");
-        Assert.True(last.IsHidden("profile-menu"));
+        // The menu lies over neither the held list's text nor the strip that shows it, so it stays open.
+        Assert.False(last.IsHidden("profile-menu"));
 
         // Not the last entry: newer captures below it, the transcript at its end, again when its voicing starts.
         var newer = Enumerable.Range(10, 4).Select(number => Deliver(WindowMessages.Entry(SameLanguage(number, 1, null)))).ToArray();

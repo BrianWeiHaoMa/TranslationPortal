@@ -383,6 +383,7 @@ function makeProfilesView(postIntent, layoutChanged) {
     languageCode: langCode,
     languageLabel: langLabel,
     leave: () => editor.close(false),
+    whenDraftLetGo: editor.whenDraftLetGo,
     entered: revealSelected,
     dialogOpen: () => editor.isOpen(),
     show(view) {

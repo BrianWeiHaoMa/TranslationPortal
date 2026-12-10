@@ -113,7 +113,7 @@ public sealed class InfoPopoverPageTests
     }
 
     [Fact]
-    public void An_open_explanation_closes_before_a_translation_is_acknowledged_so_the_docked_line_shows()
+    public void An_open_explanation_clear_of_the_docked_line_stays_open_while_the_translation_shows_at_acknowledgment()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -128,14 +128,14 @@ public sealed class InfoPopoverPageTests
         var entry = app.Entry(1);
         var page = RunAtCssViewport(800, 580, [
             Deliver(app.View.ToJsonString()), Click("nav-settings"), Click("nav-outgoing"), Reveal("outgoing-lag-info"),
-            Click("outgoing-lag-info"), Inspect(new { Action = "closed-at-acknowledgment", Popover = "outgoing-lag-hint" }),
+            Click("outgoing-lag-info"), Inspect(new { Action = "open-at-acknowledgment", Popover = "outgoing-lag-hint" }),
             Deliver(entry.ToJsonString()),
         ], Inspection);
 
         var ack = page.AcknowledgmentIndex(1, (int)entry["revision"]!);
         Assert.Contains("Test translation", page.ShownWhenPosted[ack], StringComparison.Ordinal);
         Assert.True(page.TranslationVisibleWhenPosted[ack]);
-        Assert.True(page.IsHidden("outgoing-lag-hint"));
+        Assert.False(page.IsHidden("outgoing-lag-hint"));
     }
 
     [Theory]
@@ -309,13 +309,13 @@ public sealed class InfoPopoverPageTests
               '#' + expected.Button + ' is covered by the row');
           } else if (Action === 'view') {
             check(isRenderedVisible(byId(expected.Panel)), 'Escape left #' + expected.Panel);
-          } else if (Action === 'closed-at-acknowledgment') {
+          } else if (Action === 'open-at-acknowledgment') {
             const popover = byId(expected.Popover);
             check(!popover.hidden, '#' + expected.Popover + ' did not open before the translation');
             const webview = window.chrome.webview;
             const post = webview.postMessage.bind(webview);
             webview.postMessage = message => {
-              if (message.type === 'acknowledged') check(popover.hidden, '#' + expected.Popover + ' is open when the translation is acknowledged');
+              if (message.type === 'acknowledged') check(!popover.hidden, '#' + expected.Popover + ' closed for a translation it does not cover');
               post(message);
             };
           } else if (Action === 'inline') {

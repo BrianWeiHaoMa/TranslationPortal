@@ -290,7 +290,8 @@ public sealed class SessionCardsPageTests
         var intent = JsonNode.Parse(Assert.Single(OutgoingControlsPage.Intents(chosen)))!;
         Assert.Equal("choose-call-app", (string?)intent["name"]);
         Assert.Equal(Meet.Path, (string?)intent["arguments"]!["path"]);
-        Assert.True(chosen.IsHidden("incoming-call-app-menu"));
+        // A choice keeps the menu open; its tick moves once the host has saved it.
+        Assert.False(chosen.IsHidden("incoming-call-app-menu"));
 
         var settings = Run([.. rig.Sent.Select(Deliver), Click("incoming-summary-call-app"), Click("call-app-menu-settings")]);
         Assert.True(settings.IsShown("audio-devices-view"));

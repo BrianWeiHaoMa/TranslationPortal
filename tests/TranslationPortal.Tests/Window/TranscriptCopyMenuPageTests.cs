@@ -139,9 +139,15 @@ public sealed class TranscriptCopyMenuPageTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void An_arriving_entry_closes_an_open_menu_before_its_text_is_acknowledged_and_focus_stays_on_copy(bool dock)
+    public void An_arriving_entry_closes_an_open_menu_over_its_row_before_its_text_is_acknowledged_and_focus_stays_on_copy(bool dock)
     {
         var second = Outgoing with { Number = 2, Revision = 3, Outcome = null, Delay = null, RecognizedText = "左の建物に入った", TranslatedText = "She went into the building on the left" };
+        // On Session the menu opens below its Copy, over the rows; in the dock, short of room below, it opens above the
+        // row and covers none of the arriving text, so it stays open there.
+        object Answered() => dock
+            ? new { focused = "entry-1-copy-both", expanded = "entry-1-copy" }
+            : new { focused = "entry-1-copy", closed = "entry-1-copy-menu" };
+        PageStep[] Reopen() => dock ? [] : [PressKey("entry-1-copy", "Enter"), Inspect(new { focused = "entry-1-copy-both", expanded = "entry-1-copy" })];
         var page = RunAtCssViewport(1280, 800, [
             .. ReadySession(),
             .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
@@ -153,13 +159,12 @@ public sealed class TranscriptCopyMenuPageTests
             Inspect(new { focused = "entry-1-copy-both", expanded = "entry-1-copy" }),
             // A revision of the menu's own entry.
             Deliver(WindowMessages.Entry(Outgoing)),
-            Inspect(new { focused = "entry-1-copy", closed = "entry-1-copy-menu" }),
-            PressKey("entry-1-copy", "Enter"),
-            Inspect(new { focused = "entry-1-copy-both", expanded = "entry-1-copy" }),
-            // Another entry's text to be voiced, which the open menu would cover.
+            Inspect(Answered()),
+            .. Reopen(),
+            // Another entry's text to be voiced, in the row below the menu's.
             Deliver(WindowMessages.Entry(second)),
-            Inspect(new { focused = "entry-1-copy", closed = "entry-1-copy-menu" }),
-            PressKey("entry-1-copy", "Enter"),
+            Inspect(Answered()),
+            .. dock ? Array.Empty<PageStep>() : [PressKey("entry-1-copy", "Enter")],
             PressKey("entry-1-copy-en", "Enter"),
             Inspect(new { id = "entry-1-copy", label = "Copied" }),
         ], InspectMenu + TranscriptCopyPageTests.InspectLabel.Replace("function inspectPage", "function inspectLabel", StringComparison.Ordinal));
@@ -168,6 +173,28 @@ public sealed class TranscriptCopyMenuPageTests
         Assert.True(page.TranslationVisibleWhenPosted[acknowledged]);
         Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(Outgoing.Number, Outgoing.Revision)]);
         Assert.Equal([Outgoing.TranslatedText!], page.Clipboard);
+    }
+
+    [Fact]
+    public void A_menu_over_the_pinned_strip_closes_before_the_text_there_is_acknowledged()
+    {
+        var earlier = Enumerable.Range(1, 16)
+            .Select(number => Deliver(WindowMessages.Entry(Outgoing with { Number = number, TranslatedText = "This is utterance number " + number })))
+            .ToArray();
+        var arriving = Outgoing with { Number = 17, Revision = 2, Outcome = null, Delay = null };
+        var page = RunAtCssViewport(800, 580, [
+            .. ReadySession(), .. earlier,
+            // The reader holds the list with entry 5's Copy low in it; an entry being recognized then shows in the strip.
+            Inspect(new { holdWithCopyLow = "entry-5-copy" }),
+            Deliver(WindowMessages.Entry(Recognizing with { Number = 17 })),
+            PointerClick("#entry-5-copy"),
+            Inspect(new { menuOverStrip = "entry-5-copy-menu" }),
+            // Its translation, to be voiced, arrives in the strip: the menu over it closes before the acknowledgment.
+            Deliver(WindowMessages.Entry(arriving)),
+        ], InspectMenu);
+
+        Assert.True(page.TranslationVisibleWhenPosted[page.AcknowledgmentIndex(17, 2)]);
+        Assert.True(page.IsHidden("entry-5-copy-menu"));
     }
 
     private static PageStep[] ReadySession(bool separateIncoming = false)
@@ -187,7 +214,24 @@ public sealed class TranscriptCopyMenuPageTests
 
     private const string InspectMenu = """
         function inspectPage(step) {
-          const { menu, items, direct, previews, focused, expanded, closed, id } = step;
+          const { menu, items, direct, previews, focused, expanded, closed, id, holdWithCopyLow, menuOverStrip } = step;
+          if (holdWithCopyLow) {
+            // The reader's own scroll, then the event the browser sends after it.
+            const list = document.getElementById('transcript');
+            const copy = document.getElementById(holdWithCopyLow).getBoundingClientRect();
+            list.scrollTop += copy.bottom - (list.getBoundingClientRect().top + list.clientHeight * 0.75);
+            list.dispatchEvent(new Event('scroll'));
+            return;
+          }
+          if (menuOverStrip) {
+            const panel = document.getElementById(menuOverStrip);
+            const strip = document.getElementById('transcript-pinned');
+            const a = panel.getBoundingClientRect();
+            const b = strip.getBoundingClientRect();
+            if (panel.hidden || strip.hidden || a.bottom <= b.top || a.top >= b.bottom || a.right <= b.left || a.left >= b.right)
+              throw new Error('#' + menuOverStrip + ' does not lie over the strip: ' + JSON.stringify([a, b]));
+            return;
+          }
           for (let i = 0; previews && i < previews.length; i += 2) {
             const preview = document.getElementById(previews[i])?.querySelector('.end');
             if (preview?.lang !== previews[i + 1]) throw new Error('#' + previews[i] + ' previews in ' + preview?.lang + ', not ' + previews[i + 1]);

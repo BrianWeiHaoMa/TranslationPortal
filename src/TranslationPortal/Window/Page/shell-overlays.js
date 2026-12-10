@@ -35,8 +35,9 @@ window.tpOverlays = (() => {
       menu.hidden = true;
       chip.classList.remove('is-open');
       chip.setAttribute('aria-expanded', 'false');
+      // Without scrolling: a trigger the list scrolled away must not pull the list back from the text just revealed.
       if (restoreFocus) {
-        chip.focus();
+        chip.focus({ preventScroll: true });
       }
     }
     const entry = { trigger: chip, panel: menu, close, position };
@@ -59,6 +60,9 @@ window.tpOverlays = (() => {
     return { close, position };
   }
 
+  // A chip menu's rule: an item that picks a value keeps the menu open and moves its tick; an item that goes somewhere
+  // closes the menu first. An item whose save is running is aria-disabled, never natively disabled, so keyboard focus
+  // stays on it, and a click or key that reaches it does nothing.
   function bindChipMenu(chip, menu, render, { canOpen } = {}) {
     const items = () => Array.from(menu.querySelectorAll(':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'));
     const key = (item) => item.dataset.focusKey ?? item.id;
@@ -75,6 +79,12 @@ window.tpOverlays = (() => {
       refresh();
       items()[0]?.focus();
     }, canOpen);
+    menu.addEventListener('click', (event) => {
+      if (event.target.closest?.('[aria-disabled="true"]')) {
+        event.stopPropagation();
+        event.preventDefault();
+      }
+    }, true);
     menu.addEventListener('keydown', (event) => {
       if (event.key === 'Tab') {
         // Let the browser continue from the trigger in the requested direction.
@@ -144,15 +154,54 @@ window.tpOverlays = (() => {
     else dismissDialog();
   }, true);
 
+  // The part of an element the window and every clipping box around it show, or null when none shows.
+  function shownBox(element) {
+    if (!element?.isConnected || element.getClientRects().length === 0) return null;
+    const rect = element.getBoundingClientRect();
+    let [left, top, right, bottom] = [Math.max(rect.left, 0), Math.max(rect.top, 0), Math.min(rect.right, innerWidth), Math.min(rect.bottom, innerHeight)];
+    for (let box = element.parentElement; box; box = box.parentElement) {
+      const style = getComputedStyle(box);
+      if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+      const clip = box.getBoundingClientRect();
+      [left, top, right, bottom] = [Math.max(left, clip.left), Math.max(top, clip.top), Math.min(right, clip.right), Math.min(bottom, clip.bottom)];
+    }
+    return right > left && bottom > top ? { left, top, right, bottom } : null;
+  }
+
+  // An arriving transcript entry closes the open popover only when it lies over where the entry shows (G18): the text
+  // to be voiced must be on screen when the page acknowledges it. Any other popover stays open under the traffic.
+  function closeOver(elements) {
+    if (!activePopover) return;
+    const panel = activePopover.panel.getBoundingClientRect();
+    const covers = elements.map(shownBox).some(box => box && box.left < panel.right && box.right > panel.left && box.top < panel.bottom && box.bottom > panel.top);
+    if (covers) closeChipMenus();
+  }
+
   function closeOutside(target) {
     if (activePopover && !activePopover.trigger.contains(target) && !activePopover.panel.contains(target)) {
       activePopover.close(false);
     }
   }
+  // A press inside the open popover on what takes no focus (the ticked item, a label, a note) drops focus to nothing:
+  // the popover stays open and focus goes back to where it was.
+  let pressedInside = false;
+  document.addEventListener('pointerdown', event => {
+    pressedInside = Boolean(activePopover?.panel.contains(event.target));
+  }, true);
+  document.addEventListener('pointerup', () => {
+    pressedInside = false;
+  }, true);
   document.addEventListener('focusin', event => closeOutside(event.target));
   document.addEventListener('focusout', event => {
+    if (!activePopover || event.relatedTarget) return;
+    if (pressedInside && activePopover.panel.contains(event.target)) {
+      pressedInside = false;
+      const left = event.target;
+      queueMicrotask(() => left.isConnected && !left.disabled && left.focus());
+      return;
+    }
     // Replacing a focused menu item also blurs it. Let its render restore focus first.
-    if (activePopover && !event.relatedTarget) queueMicrotask(() => closeOutside(document.activeElement));
+    queueMicrotask(() => closeOutside(document.activeElement));
   });
   // A menu item that re-renders its menu leaves the click's target detached; the click's path still shows where it was.
   document.addEventListener('click', event => {
@@ -187,5 +236,5 @@ window.tpOverlays = (() => {
     if (activePopover.panel.contains(focused)) focused.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
 
-  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, followTrigger };
+  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, closeOver, followTrigger };
 })();

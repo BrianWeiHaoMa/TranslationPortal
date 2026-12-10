@@ -109,9 +109,10 @@ public sealed class SeparateIncomingProfilePageTests
             Inspect(new { Outgoing = 0, Incoming = 1 }), PressKey(item, "Enter"),
         ], MenuMarksScript);
 
-        Assert.True(page.IsHidden("profile-menu"));
+        // A pick keeps the menu open for the other direction's, focus on the item while its save runs.
+        Assert.False(page.IsHidden("profile-menu"));
         Assert.True(page.IsShown("engines-view"));
-        Assert.Equal("profile-chip", page.FocusedId);
+        Assert.Equal(item, page.FocusedId);
         var intent = JsonNode.Parse(Assert.Single(Intents(page)))!;
         Assert.Equal(intentName, (string?)intent["name"]);
         Assert.Equal(c, (string?)intent["arguments"]!["id"]);
@@ -195,7 +196,7 @@ public sealed class SeparateIncomingProfilePageTests
         app.Settle();
         var oneLeft = RunAtCssViewport(800, 580, [Deliver(app.View.ToJsonString()), Click("profile-chip"), Click("profile-menu-separate")]);
         Assert.Equal("clear-incoming-profile", (string?)JsonNode.Parse(Assert.Single(Intents(oneLeft)))!["name"]);
-        Assert.True(oneLeft.IsHidden("profile-menu"));
+        Assert.False(oneLeft.IsHidden("profile-menu"));
         Assert.Matches("No profile</span>.*Banter</span>", oneLeft.TextOf("profile-chip"));
     }
 

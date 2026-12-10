@@ -41,18 +41,21 @@
     }
   }
 
+  // Leaving the view, recording the route and focusing the fix are one act, held whole for a changed profile draft.
   function follow(line) {
     const [target] = fixingView(line.lack) ?? [];
     if (!target) return;
-    followed = { id: line.id, view: target };
-    openMessageView(target);
-    const control = fixingControls(line).map(selector => document.querySelector(selector))
-      .find(element => element && !element.disabled && element.getClientRects().length);
-    if (control) {
-      control.focus({ preventScroll: true });
-      control.scrollIntoView({ block: 'nearest' });
-    }
-    render();
+    window.tpShell.leaveView(() => {
+      followed = { id: line.id, view: target };
+      openMessageView(target);
+      const control = fixingControls(line).map(selector => document.querySelector(selector))
+        .find(element => element && !element.disabled && element.getClientRects().length);
+      if (control) {
+        control.focus({ preventScroll: true });
+        control.scrollIntoView({ block: 'nearest' });
+      }
+      render();
+    });
   }
 
   function render() {
@@ -79,24 +82,28 @@
     const button = event.target.closest('button[id^="setup-"]');
     const id = button?.id.slice('setup-'.length);
     const destination = button?.dataset.destination;
-    if (!id || !destination || shownView() !== destination) return;
-    followed = { id, view: destination };
-    render();
+    if (!id || !destination) return;
+    // Queued behind the button's own leaving, so a held press records its route only once the view opened.
+    window.tpShell.leaveView(() => {
+      if (shownView() !== destination) return;
+      followed = { id, view: destination };
+      render();
+    });
   });
   next.addEventListener('click', () => {
     const line = view && setupLines(view).find(item => item.id === next.dataset.line);
     if (line) follow(line);
   });
-  back.addEventListener('click', () => {
+  back.addEventListener('click', () => window.tpShell.leaveView(() => {
     followed = null;
     openMessageView('session-view');
     render();
-  });
+  }));
   for (const button of document.querySelectorAll('.rail button, .tabs [data-view]')) {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', () => window.tpShell.leaveView(() => {
       followed = null;
       render();
-    });
+    }));
   }
   // Any other way out of the followed view (a banner's or the dock's button) leaves setup navigation too.
   document.addEventListener('click', () => {

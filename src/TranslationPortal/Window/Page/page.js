@@ -226,9 +226,7 @@
     if (activeView === 'session-view' || !liveDock.hidden) {
       transcriptScroll.paneShown(true);
     }
-    if (window.tpOverlays) {
-      window.tpOverlays.closeChipMenus();
-    }
+    window.tpOverlays?.closeChipMenus();
     if (focusPanel) document.getElementById(view).focus();
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
   }
@@ -236,6 +234,8 @@
   window.tpShell = {
     postConfirmedSetting,
     openView,
+    // A press that leaves the view runs whole through this: at once, or after a changed profile draft is let go.
+    leaveView: (act) => profiles.whenDraftLetGo(act),
     isImportInFlight: () => importInFlight,
     setImportInFlight: (flag) => {
       importInFlight = Boolean(flag);
@@ -415,15 +415,13 @@
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       copyTranscript.disabled = false;
-      // Close any fixed chip menu and unhide the non-Session dock before scrolling and acknowledging so the text to be voiced is unobstructed (G18).
-      if (window.tpOverlays) {
-        window.tpOverlays.closeChipMenus();
-      }
       syncLiveDock();
       // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
       transcriptScroll.reveal(row, entry, current, previousScroll);
     }
     dockHeight.fit();
+    // Last before acknowledging, once the dock has its height: a popover over the row or the strip closes (G18).
+    window.tpOverlays?.closeOver([shown.get(entry.number).row, document.getElementById('transcript-pinned')]);
     webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
   }
 
@@ -479,17 +477,17 @@
   }
 
   for (const button of viewButtons) {
-    button.addEventListener('click', () => openView(button.dataset.view));
+    button.addEventListener('click', () => window.tpShell.leaveView(() => openView(button.dataset.view)));
   }
 
   cancel.addEventListener('click', () => postIntent('cancel', {}));
-  document.getElementById('virtual-microphone-rail').addEventListener('click', () => {
+  document.getElementById('virtual-microphone-rail').addEventListener('click', () => window.tpShell.leaveView(() => {
     openView('audio-devices-view');
     const heading = document.getElementById('virtual-microphone-heading');
     heading.focus({ preventScroll: true });
     heading.scrollIntoView({ block: 'start' });
-  });
-  dockOpenSession.addEventListener('click', () => openView('session-view'));
+  }));
+  dockOpenSession.addEventListener('click', () => window.tpShell.leaveView(() => openView('session-view')));
   emptyConversation.addEventListener('click', () => emptyConversationIntents.add(postIntent('empty-conversation', {})));
   startTest.addEventListener('click', startHeadphoneTest);
 

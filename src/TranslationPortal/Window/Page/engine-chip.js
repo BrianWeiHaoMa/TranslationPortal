@@ -37,13 +37,17 @@ function makeEngineChip(choose) {
   let state = null;
   let renderedMenuState = null;
 
-  function menuButton(id, iconClass, text, detail, endText, endTagClass, selected, disabled, onClick) {
+  // `waiting`: a choice's save is running; the item stays focusable but does nothing (tpOverlays.bindChipMenu's rule).
+  function menuButton(id, iconClass, text, detail, endText, endTagClass, selected, disabled, onClick, waiting = false) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'menu-item' + (selected ? ' is-selected' : '');
     btn.setAttribute('role', 'menuitem');
     btn.id = id;
-    btn.disabled = disabled;
+    btn.disabled = disabled && !waiting;
+    if (waiting) {
+      btn.setAttribute('aria-disabled', 'true');
+    }
     const glyph = document.createElement('i');
     glyph.className = 'icon ' + iconClass;
     glyph.setAttribute('aria-hidden', 'true');
@@ -101,7 +105,7 @@ function makeEngineChip(choose) {
       const tagText = pending ? 'Preparing…' : keepSelected ? 'Keep selected' : item.kind;
       const tagClass = pending ? 'tag-warn' : keepSelected ? 'tag-ready' : item.kindClass;
       const cause = isReady ? '' : causes[item.name] || 'Not ready';
-      const disabled = effective === null || choosing || (isReady && item.name === saved);
+      const disabled = effective === null || (isReady && item.name === saved);
       box.append(menuButton(
         'engine-menu-' + item.name,
         selected ? 'i-check' : item.icon,
@@ -112,13 +116,15 @@ function makeEngineChip(choose) {
         selected,
         disabled,
         () => {
-          menuControl.close(isReady || keepSelected);
+          // A choice keeps the menu open; an unready engine goes to Engines, where it is readied.
           if (isReady || keepSelected) {
             choose(item.name);
-          } else {
-            window.tpShell.openView('engines-view', true);
+            return;
           }
+          menuControl.close(false);
+          window.tpShell.leaveView(() => window.tpShell.openView('engines-view', true));
         },
+        choosing && !disabled,
       ));
     }
 
@@ -127,7 +133,7 @@ function makeEngineChip(choose) {
     box.append(rule);
     box.append(menuButton('engine-menu-manage', 'i-engine', 'Manage engines…', '', '', '', false, false, () => {
       menuControl.close(false);
-      window.tpShell.openView('engines-view', true);
+      window.tpShell.leaveView(() => window.tpShell.openView('engines-view', true));
     }));
     const note = document.createElement('p');
     note.className = 'menu-note';

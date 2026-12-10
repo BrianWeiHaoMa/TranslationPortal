@@ -211,6 +211,29 @@ public sealed class TranscriptScrollHoldPageTests
         ], InspectHold);
     }
 
+    [Theory]
+    [InlineData("nav-session")]
+    [InlineData("nav-profiles")]
+    public void A_resize_while_following_keeps_the_newest_line_or_the_text_awaiting_its_voicing_in_view(string view)
+    {
+        PageStep[] entries = [
+            .. ReadySession(), Click(view),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            // Still being recognized: the dock stays open on another view.
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+        ];
+        // The browser moves a list it lays out again at another size (its scroll anchoring), then says so; following,
+        // the list goes back to its newest line.
+        RunAtCssViewport(1280, 800, [.. entries, Inspect(new { following = true }), Inspect(new { reflow = 0.5 }), Inspect(new { following = true, noStrip = true })], InspectHold);
+
+        // A voiced text awaiting its voicing, revealed at its start above newer rows, is revealed again.
+        RunAtCssViewport(1280, 800, [
+            .. entries, Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる", Translation))),
+            .. Enumerable.Range(18, 3).Select(number => Deliver(WindowMessages.Entry(Arriving(number, 1)))),
+            Inspect(new { reflow = 0.2 }), TextInView("entry-17-translated"), Inspect(new { noStrip = true }),
+        ], InspectHold);
+    }
+
     private static PageStep[] ReadySession()
     {
         using var app = new AppRig();
@@ -246,6 +269,14 @@ public sealed class TranscriptScrollHoldPageTests
             list.scrollTop = list.scrollHeight;
             list.dispatchEvent(new Event('scroll'));
             window.readerTop = list.scrollTop;
+            return;
+          }
+          if (step.reflow) {
+            // As a smaller window would: the list shrinks, the browser moves it within its new range, then says so.
+            list.style.flex = '0 0 ' + Math.round(list.clientHeight * 0.6) + 'px';
+            list.style.maxHeight = Math.round(list.clientHeight * 0.6) + 'px';
+            list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) * step.reflow);
+            list.dispatchEvent(new Event('scroll'));
             return;
           }
           if (step.restoreSize) {

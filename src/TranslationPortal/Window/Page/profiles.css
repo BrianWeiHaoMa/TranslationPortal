@@ -65,6 +65,18 @@
 }
 /* The name and both languages share one row, so the context is in view at the smallest window mid-call; a narrower
    dialog stacks them. */
+/* The discard question stands between the scrolling fields and the actions, as Engines' removal question does. */
+.profile-discard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.profile-discard p { margin: 0; font-size: var(--type-md); color: var(--text); }
+.profile-discard .row { flex-wrap: wrap; }
 .profile-editor { container: profile-editor / inline-size; }
 .profile-editor .profile-languages {
   display: grid;

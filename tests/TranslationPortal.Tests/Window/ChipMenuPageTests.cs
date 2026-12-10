@@ -138,7 +138,7 @@ public sealed class ChipMenuPageTests
     [InlineData("engine", "engine-menu-gemini", "choose-engine", "engine")]
     [InlineData("profile", "profile-menu-item-1", "select-profile", "id")]
     [InlineData("profile", "profile-menu-separate", "clear-incoming-profile", null)]
-    public void An_in_place_keyboard_selection_posts_its_intent_and_returns_focus_to_the_chip(
+    public void An_in_place_keyboard_selection_posts_its_intent_and_keeps_the_menu_open_with_focus_on_the_item(
         string chip, string item, string intentName, string? argument)
     {
         using var app = new AppRig(gemini: new ScriptedGeminiEngine());
@@ -164,8 +164,11 @@ public sealed class ChipMenuPageTests
             PressKey(item, argument is null ? " " : "Enter"),
         ], MenuFocusInspection);
 
-        Assert.True(page.IsHidden(menu));
-        Assert.Equal($"{chip}-chip", page.FocusedId);
+        // A pick keeps its menu open for another; the item waits, still focused, while its save runs.
+        Assert.False(page.IsHidden(menu));
+        Assert.Equal(item, page.FocusedId);
+        Assert.Matches($"id=\"{item}\"[^>]*aria-disabled=\"true\"|aria-disabled=\"true\"[^>]*id=\"{item}\"", page.Dom);
+        Assert.False(page.IsDisabled(item));
         Assert.True(page.IsShown("session-view"));
         var intent = JsonNode.Parse(Assert.Single(Intents(page)))!;
         Assert.Equal(intentName, (string?)intent["name"]);
@@ -211,7 +214,7 @@ public sealed class ChipMenuPageTests
     [Theory]
     [InlineData("engine", "engine-menu-local")]
     [InlineData("profile", "profile-menu-item-1")]
-    public void A_translation_closes_the_focused_menu_and_returns_focus_to_the_chip_before_acknowledgment(string chip, string item)
+    public void A_translation_leaves_a_menu_clear_of_its_text_open_with_focus_and_the_text_shown_at_acknowledgment(string chip, string item)
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -228,14 +231,14 @@ public sealed class ChipMenuPageTests
         var menu = $"{chip}-menu";
         var page = RunAtCssViewport(800, 580, [
             Deliver(app.View.ToJsonString()), PressKey($"{chip}-chip", "Enter"), Inspect(new { Focus = item, Menu = menu }),
-            Inspect(new { Menu = menu, FocusAtAcknowledgment = $"{chip}-chip" }), Deliver(entry.ToJsonString()),
+            Inspect(new { Menu = menu, OpenAtAcknowledgment = item }), Deliver(entry.ToJsonString()),
         ], MenuFocusInspection);
 
         var ack = page.AcknowledgmentIndex(1, (int)entry["revision"]!);
         Assert.Contains("Test translation", page.ShownWhenPosted[ack], StringComparison.Ordinal);
         Assert.True(page.TranslationVisibleWhenPosted[ack]);
-        Assert.True(page.IsHidden(menu));
-        Assert.Equal($"{chip}-chip", page.FocusedId);
+        Assert.False(page.IsHidden(menu));
+        Assert.Equal(item, page.FocusedId);
     }
 
     private static string SaveProfile(AppRig app, string name)
@@ -249,7 +252,7 @@ public sealed class ChipMenuPageTests
 
     private const string MenuFocusInspection = """
         let pressedItem;
-        function inspectPage({ Menu, Key, Focus, MoveFocusTo, TabTo, Shift, FocusAtAcknowledgment, Hold, StillHeld }) {
+        function inspectPage({ Menu, Key, Focus, MoveFocusTo, TabTo, Shift, OpenAtAcknowledgment, Hold, StillHeld }) {
           const menu = document.getElementById(Menu);
           function checkFocus(expected) {
             if (document.activeElement.id !== expected) {
@@ -262,13 +265,13 @@ public sealed class ChipMenuPageTests
               throw new Error(`Expected an enabled item focused in #${Menu}, found #${item.id || item.tagName}`);
             }
           }
-          if (FocusAtAcknowledgment) {
+          if (OpenAtAcknowledgment) {
             const webview = window.chrome.webview;
             const post = webview.postMessage.bind(webview);
             webview.postMessage = message => {
               if (message.type === 'acknowledged') {
-                if (!menu.hidden) throw new Error(`#${Menu} is open when the translation is acknowledged`);
-                checkFocus(FocusAtAcknowledgment);
+                if (menu.hidden) throw new Error(`#${Menu} closed though it covers none of the text`);
+                checkFocus(OpenAtAcknowledgment);
               }
               post(message);
             };

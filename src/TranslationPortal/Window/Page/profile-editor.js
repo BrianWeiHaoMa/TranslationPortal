@@ -5,6 +5,8 @@
 // docked beside or below while one is open (page.js), stay uncovered and usable (G18). Each opens from a triggering
 // control and gives focus back to it when it ends, by Save, Cancel or Escape, even when the host's updated view arrives
 // before the save's answer. A duplicate opens from its source profile and is saved right after it in the list.
+// A changed draft is never dropped unasked: an act that would end the editor or replace its fields, other than its own
+// Save and Cancel, waits for "Discard changes?" in the editor, Keep editing focused first.
 function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLocked, changed, fallbackFocus }) {
   const editorScrim = document.getElementById('profile-editor-scrim');
   const editor = document.getElementById('profile-editor');
@@ -30,10 +32,51 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   let duplicating = null;
   let deleting = null;
   let catalogueKey = null;
+  // The fields as the editor opened them: the saved profile's, or a new one's starting values.
+  let opened = null;
+  // The acts waiting on the discard question, run in order on Discard and dropped on Keep editing.
+  let held = [];
+  // True for the rest of the press that raised the question: every listener of one press joins its act; a later press
+  // replaces it.
+  let joining = false;
+  // Set while the editor's own Save is with the host: those changes are being kept, not dropped.
+  let submitted = false;
+  let heldFocus = null;
+  let lastField = name;
+
+  const discard = document.createElement('div');
+  discard.className = 'profile-discard';
+  discard.id = 'profile-discard';
+  discard.setAttribute('role', 'group');
+  discard.setAttribute('aria-labelledby', 'profile-discard-question');
+  discard.hidden = true;
+  const discardWords = document.createElement('p');
+  discardWords.id = 'profile-discard-question';
+  discardWords.textContent = 'Discard changes?';
+  const keepEditing = document.createElement('button');
+  keepEditing.type = 'button';
+  keepEditing.className = 'btn';
+  keepEditing.id = 'keep-profile-draft';
+  keepEditing.textContent = 'Keep editing';
+  const discardDraft = document.createElement('button');
+  discardDraft.type = 'button';
+  discardDraft.className = 'btn btn-danger-solid';
+  discardDraft.id = 'discard-profile-draft';
+  discardDraft.textContent = 'Discard';
+  const discardRow = document.createElement('div');
+  discardRow.className = 'row';
+  discardRow.append(keepEditing, discardDraft);
+  discard.append(discardWords, discardRow);
+  // Between the fields and the actions, which do not scroll, so the question shows however long the fields run.
+  editor.querySelector('.dialog-actions').before(discard);
 
   // The view's own content goes inert beneath the dialog; the transcript pane, wherever it stands, never does.
   const covered = () => Array.from(viewContent.children).filter((each) => !each.classList.contains('scrim') && each.id !== 'session-view');
-  const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, covered, () => close(true));
+  // Escape asks first with a changed draft; on the question, Escape keeps editing.
+  const editorDialog = window.tpOverlays.bindPanelDialog(editorScrim, editor, covered, () => {
+    if (!discard.hidden) keepDraft();
+    else whenDraftLetGo(() => close(true));
+  });
   const deleteDialog = window.tpOverlays.bindPanelDialog(deletionScrim, deletion, covered, () => close(true));
 
   function fillLanguages(select, chosen) {
@@ -71,6 +114,9 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
       }
     }
     context.classList.toggle('is-full', atLimit);
+    if (!isPending()) {
+      submitted = false;
+    }
     const saving = isPending() || isImportLocked();
     name.disabled = context.disabled = saving;
     userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
@@ -102,10 +148,50 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     }
   }
 
+  function draftFields() {
+    return JSON.stringify([name.value, context.value, userLanguage.value, callLanguage.value]);
+  }
+
+  function draftChanged() {
+    return !editor.hidden && opened !== null && !submitted && draftFields() !== opened;
+  }
+
+  // Runs `act` now, or with a changed draft open, once the user answers Discard (after the editor ends) and never on
+  // Keep editing. A press that leaves the view and then does more passes all of it as one act.
+  function whenDraftLetGo(act) {
+    if (!draftChanged()) {
+      act();
+      return;
+    }
+    if (discard.hidden || !joining) {
+      held = [];
+      heldFocus = editor.contains(document.activeElement) ? null : document.activeElement;
+      joining = true;
+      setTimeout(() => {
+        joining = false;
+      });
+      discard.hidden = false;
+      keepEditing.focus();
+    }
+    held.push(act);
+  }
+
+  function endQuestion() {
+    discard.hidden = true;
+    held = [];
+    heldFocus = null;
+  }
+
+  function keepDraft() {
+    endQuestion();
+    lastField.focus();
+  }
+
   function openForm(profile, fields, title, lede, trigger, source = null) {
     if (!deletion.hidden) {
       close(false);
     }
+    endQuestion();
     duplicating = source;
     name.value = fields.name;
     context.value = fields.context;
@@ -114,11 +200,13 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     fillLanguages(callLanguage, fields.callLanguage);
     editorTitle.textContent = title;
     editorLede.textContent = lede;
+    opened = draftFields();
+    lastField = profile && isTranslating() ? context : name;
     focusField(profile, trigger);
   }
 
   function openNew(trigger) {
-    openForm(null, { name: '', context: '' }, 'New profile', 'Choose your language, the call’s language, and context for translations.', trigger);
+    whenDraftLetGo(() => openForm(null, { name: '', context: '' }, 'New profile', 'Choose your language, the call’s language, and context for translations.', trigger));
   }
 
   function openEdit(profile, trigger) {
@@ -131,14 +219,18 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     const isOut = profile.id === state.selectedId;
     const isIn = profile.id === state.incomingId;
     const role = isOut && !state.incomingId ? 'Selected for both directions · ' : isOut ? 'Selected for Outgoing · ' : isIn ? 'Selected for Incoming · ' : '';
-    openForm(profile, profile, 'Edit profile', role + 'saved changes apply from the next utterance.', trigger);
+    whenDraftLetGo(() => openForm(profile, profile, 'Edit profile', role + 'saved changes apply from the next utterance.', trigger));
   }
 
   function openDuplicate(source, trigger) {
-    openForm(null, { ...source, name: source.name + ' (copy)', context: source.context ?? '' }, 'New profile', 'Duplicated from ' + source.name + '.', trigger, source);
+    whenDraftLetGo(() => openForm(null, { ...source, name: source.name + ' (copy)', context: source.context ?? '' }, 'New profile', 'Duplicated from ' + source.name + '.', trigger, source));
   }
 
   function openDelete(profile, trigger) {
+    whenDraftLetGo(() => openDeleteNow(profile, trigger));
+  }
+
+  function openDeleteNow(profile, trigger) {
     if (!editor.hidden) {
       close(false);
     }
@@ -174,7 +266,8 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     const hadDelete = !deletion.hidden;
     // A deleted profile's row is gone, and its control's id now names the next row's: focus goes to the fallback.
     const deleted = hadDelete && deleting && !getState()?.items.some((item) => item.id === deleting.id);
-    editing = duplicating = deleting = null;
+    editing = duplicating = deleting = opened = null;
+    endQuestion();
     if (hadEditor) {
       editorDialog.close(restoreFocus, fallbackFocus(), changed);
     }
@@ -189,7 +282,24 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   for (const input of [name, context, userLanguage, callLanguage]) {
     input.addEventListener('input', update);
     input.addEventListener('change', update);
+    input.addEventListener('focus', () => {
+      lastField = input;
+    });
   }
+  keepEditing.addEventListener('click', keepDraft);
+  // The editor ends (focus back to its opener), then the held press runs whole: another profile's Edit opens it again
+  // with that profile, a press to another view goes there and places focus as it would have.
+  discardDraft.addEventListener('click', () => {
+    const acts = held;
+    const presser = heldFocus;
+    close(true);
+    for (const act of acts) act();
+    // A press that moved no focus itself leaves it on the control that was pressed, not on the ended editor.
+    const focused = document.activeElement;
+    if ((!focused || focused === document.body || focused.closest('[hidden]')) && presser?.isConnected && !presser.closest('[hidden]')) {
+      presser.focus();
+    }
+  });
   for (const cancel of [cancelEdit, cancelDeletion]) {
     cancel.addEventListener('click', () => close(true));
   }
@@ -215,12 +325,14 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     } else if (duplicating) {
       fields.afterId = duplicating.id;
     }
+    submitted = true;
     ask(editing ? 'edit-profile' : 'create-profile', fields);
   });
 
   return {
     openNew,
     openEdit,
+    whenDraftLetGo,
     openDuplicate,
     openDelete,
     close,

@@ -46,15 +46,18 @@ function fixingView(lack) {
 
 // A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the
 // lack and not on what is above it.
+// Like every press that leaves the view, it waits whole for a changed profile draft to be let go.
 function openMessageView(view, targetId) {
-  window.tpShell.openView(view);
-  const target = targetId ? document.getElementById(targetId) : null;
-  if (target) {
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ block: 'start' });
-    return;
-  }
-  document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
+  window.tpShell.leaveView(() => {
+    window.tpShell.openView(view);
+    const target = targetId ? document.getElementById(targetId) : null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'start' });
+      return;
+    }
+    document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
+  });
 }
 
 function setbackItem(item, missing) {

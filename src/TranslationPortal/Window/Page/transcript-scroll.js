@@ -44,6 +44,18 @@ function makeTranscriptScroll(transcript, shown) {
     return { width: transcript.clientWidth, height: transcript.clientHeight, content: transcript.scrollHeight };
   }
 
+  // The list's own box changed size since the page last left it (not only its content).
+  function boxResized() {
+    return Boolean(pageSize) && (pageSize.width !== transcript.clientWidth || pageSize.height !== transcript.clientHeight);
+  }
+
+  // After the list's box changed size: a following list goes back to its newest line, or to the voiced text awaiting
+  // its voicing; a held one stays where the browser keeps the reader's passage.
+  function resized() {
+    if (held || !boxResized()) settle();
+    else keepPlace(true);
+  }
+
   function sameSize(one, other) {
     return Boolean(one && other) && one.width === other.width && one.height === other.height && one.content === other.content;
   }
@@ -213,6 +225,12 @@ function makeTranscriptScroll(transcript, shown) {
   // After the pane moved between Session and the dock, or the dock appeared, or another view opened.
   function paneShown(revealPending) {
     paneMoved = true;
+    keepPlace(revealPending);
+  }
+
+  // Held, the reader's passage comes back into view; following, the voiced text awaiting its voicing is revealed (when
+  // asked) or else the newest line is.
+  function keepPlace(revealPending) {
     const row = held && anchor && shown.get(anchor.number)?.row;
     if (row) {
       transcript.scrollTop += row.getBoundingClientRect().top - transcript.getBoundingClientRect().top - transcript.clientTop + anchor.share * row.offsetHeight;
@@ -244,7 +262,7 @@ function makeTranscriptScroll(transcript, shown) {
       return;
     }
     if (pageSize && !sameSize(size(), pageSize)) {
-      settle();
+      resized();
       return;
     }
     readerScrolled(transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop);
@@ -260,8 +278,10 @@ function makeTranscriptScroll(transcript, shown) {
       settle();
     }
   });
-  // A resize the reader has not scrolled after is the page's place to keep, so their next scroll reads as theirs.
-  new ResizeObserver(settle).observe(transcript);
+  // A resize (the window, the dock's share) is the page's place to keep, so the reader's next scroll reads as theirs.
+  new ResizeObserver(() => {
+    if (transcript.clientHeight > 0) resized();
+  }).observe(transcript);
 
   function awaitingVoicing() {
     return Array.from(shown.keys()).some(awaitsVoicing);
