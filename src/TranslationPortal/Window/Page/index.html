@@ -347,8 +347,8 @@
           <div class="page-head"><div class="page-title"><h1 id="profiles-title">Profiles</h1><p class="page-lede" id="profiles-lede">Your language, the call’s language, and what the call is about.</p></div><div class="actions"><button type="button" class="btn btn-primary" id="new-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>New profile</button></div></div>
           <p class="banner note" id="profile-catalogue-note" role="status" hidden></p>
           <section class="card profiles-empty-card" id="profiles-empty" hidden><p class="strong">No profiles saved.</p><p class="dim">Create a profile to choose your language, the call’s language, and context for translations.</p><div class="actions"><button type="button" class="btn btn-primary" id="create-first-profile" disabled><i class="icon i-plus" aria-hidden="true"></i>Create your first profile</button></div></section>
+          <section class="card active-profiles-card" id="active-profiles-card" aria-labelledby="active-profiles-title" hidden><div class="active-profiles-head"><h2 id="active-profiles-title">Active profiles</h2><div class="active-profiles-switch" id="separate-profile-switch"><span id="separate-profile-label">Separate profile for Incoming</span><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></div><div class="active-profiles-pickers"><div class="field active-profile-field" id="active-outgoing-field"><label class="field-label" for="active-profile-outgoing"><i class="icon i-out" aria-hidden="true"></i><span id="active-profile-outgoing-label">Both directions</span></label><select class="select" id="active-profile-outgoing"></select></div><div class="field active-profile-field is-in" id="active-incoming-field" hidden><label class="field-label" for="active-profile-incoming"><i class="icon i-in" aria-hidden="true"></i><span>Incoming · you hear with</span></label><select class="select" id="active-profile-incoming"></select></div></div><p class="sub" id="active-profiles-note">Changing active profiles applies from the next utterance and clears conversation memory.</p></section>
           <ul class="list profile-list" id="profile-list" aria-label="Saved profiles"></ul>
-          <section class="card" id="separate-profile-card"><div class="toggle-row"><div class="text"><div class="title" id="separate-profile-label">Use a separate profile for Incoming</div><p class="sub">Hear the call in another language or context than you speak in. Selecting a profile applies from the next utterance and clears conversation memory.</p></div><button type="button" class="switch-track" id="separate-incoming-toggle" role="switch" aria-checked="false" aria-labelledby="separate-profile-label" disabled></button></div></section>
         </div>
       </section>
       <section class="hotkeys-view" id="hotkeys-view" data-panel="hotkeys-view" aria-labelledby="nav-hotkeys" hidden>
@@ -519,6 +519,7 @@
 <script src="engine-fallback.js"></script>
 <script src="same-language.js"></script>
 <script src="profile-chip.js"></script>
+<script src="active-profiles-card.js"></script>
 <script src="profile-editor.js"></script>
 <script src="profiles.js"></script>
 <script src="settings-controls.js"></script>

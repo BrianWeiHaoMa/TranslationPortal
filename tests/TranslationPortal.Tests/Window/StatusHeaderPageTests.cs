@@ -222,7 +222,7 @@ public sealed class StatusHeaderPageTests
         var intents = page.Posted.Select(post => JsonNode.Parse(post)!).Where(post => (string?)post["type"] == "intent").ToList();
         Assert.True(intents.Any(post => (string?)post["name"] == "choose-engine" && (string?)post["arguments"]?["engine"] == "gemini"),
             "Clicking the Engine chip and the ready Gemini menu item did not post a Gemini selection.");
-        Assert.True(intents.Any(post => (string?)post["name"] == "select-profile" && (string?)post["arguments"]?["id"] == next.ProfileId),
+        Assert.True(intents.Any(post => (string?)post["name"] == "select-outgoing-profile" && (string?)post["arguments"]?["id"] == next.ProfileId),
             "Pressing Enter on the Profile chip and the long-name menu item did not post that profile's selection.");
     }
 

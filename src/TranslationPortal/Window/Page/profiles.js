@@ -5,7 +5,6 @@ function makeProfilesView(postIntent, layoutChanged) {
   const list = document.getElementById('profile-list');
   const empty = document.getElementById('profiles-empty');
   const createFirst = document.getElementById('create-first-profile');
-  const separateCard = document.getElementById('separate-profile-card');
   const showCatalogueNote = makeFeedback('profile-catalogue-note', 'profile languages notice');
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
@@ -15,9 +14,13 @@ function makeProfilesView(postIntent, layoutChanged) {
   let stateKey = null;
   let pending = null;
   let pendingFromForm = false;
+  let pendingOperation = null;
   let outgoingMode = 'off';
   let separateModeRequested = false;
   let pendingRowFocus = null;
+  // Set by a pick that makes one profile govern both: the switch holds itself on through the view that shows it, which
+  // the saved form cannot tell from the tray's "same as outgoing".
+  let holdThroughCollapse = false;
   // Each row's ⋯ button and its menu, kept by profile across the list's rebuilds so an open menu and focus stay.
   const rowMenus = new Map();
 
@@ -25,13 +28,28 @@ function makeProfilesView(postIntent, layoutChanged) {
     return Boolean(window.tpShell && window.tpShell.isImportInFlight());
   }
 
-  function canUseSeparate(items, incoming) {
-    return Boolean(incoming) || items.length >= 2;
+  // Offered while a second profile could take Incoming from one that governs. With none governing, the first pick
+  // governs both (the saved form has no Outgoing-only profile), so the switch waits for it.
+  function canUseSeparate(items, selected, incoming) {
+    return Boolean(incoming) || (items.length >= 2 && Boolean(selected));
   }
 
   // The rows' Incoming actions, the switch and the chip's Incoming choices show while this holds.
   function isSeparateActive(incoming) {
     return Boolean(incoming) || separateModeRequested;
+  }
+
+  // A pick names one direction and moves only it (G16). With the switch off one profile governs both, so the pick is
+  // the plain selection; with it on, an Outgoing pick leaves Incoming with the profile governing it now.
+  // `separate` is given for a pick that waited on a save, which may have ended the separate profile before its view.
+  function pickProfile(direction, id, separate = isSeparateActive(state.items.find((profile) => profile.id === state.incomingId))) {
+    holdThroughCollapse = separate && id === (direction === 'incoming' ? state.selectedId : state.incomingId);
+    pendingRowFocus = null;
+    if (direction === 'incoming') {
+      ask('select-incoming-profile', { id });
+    } else {
+      ask(separate ? 'select-outgoing-profile' : 'select-profile', { id });
+    }
   }
 
   // Turning the separate profile on selects nothing: one profile governs both until the user picks the Incoming one.
@@ -46,7 +64,7 @@ function makeProfilesView(postIntent, layoutChanged) {
     } else if (separateModeRequested) {
       separateModeRequested = false;
       showList();
-    } else if (state.items.length >= 2) {
+    } else if (canUseSeparate(state.items, state.items.find((profile) => profile.id === state.selectedId), null)) {
       separateModeRequested = true;
       showList();
     }
@@ -105,16 +123,25 @@ function makeProfilesView(postIntent, layoutChanged) {
     isBusy: () => pending !== null || isImportLocked(),
     isSeparateActive,
     canUseSeparate,
-    ask,
+    pick: pickProfile,
     toggleSeparateMode,
     canEdit: () => editor.canOpenOverView(),
     // Over the current view: the user stays where they were (G16).
-    editSelected(selected) {
+    editProfile(profile) {
       pendingRowFocus = null;
-      editor.openEdit(selected, profileChip);
+      editor.openEdit(profile, profileChip);
     },
     langCode,
     langLabel,
+  });
+
+  const card = makeActiveProfilesCard({
+    getState: () => state,
+    isPending: () => pending !== null,
+    isLocked: () => editor.isOpen() || isImportLocked(),
+    canUseSeparate,
+    pick: pickProfile,
+    langCode,
   });
 
   // What a profile governs, in words: a same-language profile voices outgoing again and only shows incoming (G13, G17).
@@ -211,6 +238,7 @@ function makeProfilesView(postIntent, layoutChanged) {
   function buildProfileRow(profile, index, selected, incoming, separateActive, busy, hasCatalogue) {
     const isOutgoing = profile === selected;
     const isIncoming = profile === incoming;
+    const governsIncoming = profile === (incoming ?? selected);
     const row = document.createElement('li');
     row.className = 'list-row' + (isOutgoing ? ' is-selected' : '') + (isIncoming ? ' is-incoming' : '');
     row.dataset.profileId = profile.id;
@@ -242,17 +270,20 @@ function makeProfilesView(postIntent, layoutChanged) {
     }
 
     // Choosing is the plain button and chosen is words in its slot (one way across Engines, Profiles and Voices); only
-    // these buttons select, never a click on the row, which mid-call would empty the conversation memory (G24).
+    // these buttons select, never a click on the row, which mid-call would empty the conversation memory (G24). With a
+    // separate Incoming profile the card above chooses, and the row is the library's: Edit and ⋯.
     const actions = document.createElement('div');
     actions.className = 'end';
-    if (isOutgoing) {
+    if (separateActive) {
+      // Nothing in the main slot: a row's button there would claim one direction while the card holds both.
+    } else if (isOutgoing) {
       const chosen = document.createElement('span');
       chosen.className = 'is-selected-badge';
       chosen.textContent = 'Selected';
       actions.append(chosen);
     } else {
       const outgoingId = 'select-profile-' + index;
-      actions.append(action(outgoingId, separateActive ? 'Use for Outgoing' : 'Select', '', profile, () => {
+      actions.append(action(outgoingId, 'Select', '', profile, () => {
         pendingRowFocus = { profileId: profile.id, buttonId: outgoingId };
         ask('select-profile', { id: profile.id });
       }, busy));
@@ -261,11 +292,18 @@ function makeProfilesView(postIntent, layoutChanged) {
       { key: 'duplicate', id: 'duplicate-profile-' + index, label: 'Duplicate', icon: 'i-duplicate', disabled: busy || !hasCatalogue,
         invoke: (entry) => openFromMenu(editor.openDuplicate, profile, entry) },
     ];
-    if (separateActive && !isIncoming && !isOutgoing) {
+    if (separateActive && !isOutgoing) {
+      choices.push({ key: 'outgoing', id: 'select-profile-' + index, label: 'Use for Outgoing', icon: 'i-out', disabled: busy, invoke: (entry) => {
+        entry.control.close(false);
+        pickProfile('outgoing', profile.id);
+        pendingRowFocus = { profileId: profile.id, buttonId: entry.button.id };
+      } });
+    }
+    if (separateActive && !governsIncoming) {
       choices.push({ key: 'incoming', id: 'select-incoming-profile-' + index, label: 'Use for Incoming', icon: 'i-in', disabled: busy, invoke: (entry) => {
         entry.control.close(false);
+        pickProfile('incoming', profile.id);
         pendingRowFocus = { profileId: profile.id, buttonId: entry.button.id };
-        ask('select-incoming-profile', { id: profile.id });
       } });
     }
     choices.push({ key: 'delete', id: 'delete-profile-' + index, label: 'Delete…', icon: 'i-trash', danger: true, disabled: busy,
@@ -293,9 +331,7 @@ function makeProfilesView(postIntent, layoutChanged) {
     const selected = state.items.find((profile) => profile.id === state.selectedId);
     const incoming = state.items.find((profile) => profile.id === state.incomingId);
     const separateActive = isSeparateActive(incoming);
-    separateToggle.disabled = busy || !canUseSeparate(state.items, incoming);
-    separateCard.hidden = !canUseSeparate(state.items, incoming);
-    separateToggle.setAttribute('aria-checked', String(separateActive));
+    card.show(selected, incoming, separateActive, busy);
     chip.renderHeader(selected, incoming);
 
     const activeEl = document.activeElement;
@@ -361,6 +397,7 @@ function makeProfilesView(postIntent, layoutChanged) {
 
   function ask(operation, arguments_) {
     pending = postIntent(operation, arguments_);
+    pendingOperation = operation;
     // Only the dialog's own save ends it; a selection made from the chip's menu leaves an open dialog and its draft.
     pendingFromForm = ['create-profile', 'edit-profile', 'delete-profile'].includes(operation);
     showList();
@@ -396,8 +433,17 @@ function makeProfilesView(postIntent, layoutChanged) {
       }
       stateKey = key;
       const hasIncoming = Boolean(state.items.find((profile) => profile.id === state.incomingId));
-      if (hasIncoming || prevIncomingId || state.items.length < 2) {
+      // The switch holds itself on through a pick that makes one profile govern both (the saved form cannot say so); it
+      // goes off when the user turns it off, the Incoming profile is deleted, no profile governs, or fewer than two remain.
+      const incomingDeleted = prevIncomingId !== null && !state.items.some((profile) => profile.id === prevIncomingId);
+      const collapsed = prevIncomingId !== null && !hasIncoming;
+      if (hasIncoming) {
+        separateModeRequested = true;
+      } else if (incomingDeleted || !state.selectedId || state.items.length < 2 || (collapsed && !holdThroughCollapse)) {
         separateModeRequested = false;
+      }
+      if (collapsed) {
+        holdThroughCollapse = false;
       }
       // Invalidate both edit and delete dialogs whenever the target profile was removed or modified (e.g. by an import).
       editor.show(state, pending !== null && pendingFromForm);
@@ -416,6 +462,14 @@ function makeProfilesView(postIntent, layoutChanged) {
         return false;
       }
       pending = null;
+      if (!answer.accepted) {
+        holdThroughCollapse = false;
+      }
+      const incoming = state.items.find((profile) => profile.id === state.incomingId);
+      const cleared = answer.accepted && pendingOperation === 'clear-incoming-profile';
+      if (card.sendWaiting(!cleared && isSeparateActive(incoming))) {
+        return true;
+      }
       showList();
       editor.update();
       // Last: the list rebuilt after focus went back to a row's control would drop it.

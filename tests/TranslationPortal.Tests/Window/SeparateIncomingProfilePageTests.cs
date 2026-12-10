@@ -92,7 +92,7 @@ public sealed class SeparateIncomingProfilePageTests
 
     [Theory]
     [InlineData("profile-menu-incoming-2", "select-incoming-profile")]
-    [InlineData("profile-menu-item-2", "select-profile")]
+    [InlineData("profile-menu-item-2", "select-outgoing-profile")]
     public void The_menu_marks_both_directions_and_each_choice_sends_its_own_intent(string item, string intentName)
     {
         using var app = new AppRig();
@@ -316,8 +316,8 @@ public sealed class SeparateIncomingProfilePageTests
             if (marked('profile-menu-item-') !== Outgoing) throw Error('Outgoing mark at ' + marked('profile-menu-item-'));
             const incomingItems = menu.querySelectorAll('[id^="profile-menu-incoming-"]').length;
             if (Incoming === -1) {
-              if (incomingItems || labels !== 'Profiles') throw Error('One profile for both shows groups: ' + labels);
-            } else if (labels !== 'Outgoing|Incoming' || marked('profile-menu-incoming-') !== Incoming) {
+              if (incomingItems || labels !== 'Both directions') throw Error('One profile for both shows groups: ' + labels);
+            } else if (labels !== 'Outgoing · you speak with|Incoming · you hear with' || marked('profile-menu-incoming-') !== Incoming) {
               throw Error('Incoming group wrong: ' + labels + ' mark ' + marked('profile-menu-incoming-'));
             }
           }
@@ -331,7 +331,8 @@ public sealed class SeparateIncomingProfilePageTests
             const box = menu.getBoundingClientRect();
             const rail = document.querySelector('.rail').getBoundingClientRect();
             if (box.left < rail.right || box.bottom > innerHeight || box.top < 0) throw Error('Menu leaves the window or covers the rail');
-            if (menu.scrollHeight <= menu.clientHeight || !['auto', 'scroll'].includes(getComputedStyle(menu).overflowY))
+            const choices = menu.querySelector('.profile-menu-choices');
+            if (choices.scrollHeight <= choices.clientHeight || !['auto', 'scroll'].includes(getComputedStyle(choices).overflowY))
               throw Error('Twelve profiles in two groups do not scroll in the menu');
           }
         }

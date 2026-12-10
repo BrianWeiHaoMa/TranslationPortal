@@ -96,7 +96,7 @@ public sealed class ChipMenuPageTests
         Assert.Contains("Second", page.TextOf(secondRow), StringComparison.Ordinal);
         Assert.Contains(">JA → EN</span>", page.TextOf(secondRow), StringComparison.Ordinal);
         Assert.DoesNotContain("⇄", page.TextOf(secondRow), StringComparison.Ordinal);
-        Assert.Contains("<p class=\"menu-note\">A new selection applies from the next utterance and clears conversation memory.</p>", page.Dom, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"menu-note\">Changing active profiles applies from the next utterance and clears conversation memory.</p>", page.Dom, StringComparison.Ordinal);
         Assert.Equal(selected, page.IsDisabled(secondRow));
         Assert.Empty(Intents(page));
     }

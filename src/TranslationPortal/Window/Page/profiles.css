@@ -112,3 +112,34 @@
 .chip .profile-direction.is-out .icon { color: var(--teal); }
 .chip .profile-direction.is-in .icon { color: var(--violet); }
 .chip .direction-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* The Active profiles card above the list: which profile governs each direction, and the switch that separates them. */
+.active-profiles-card { display: flex; flex-direction: column; gap: 10px; container: active-profiles / inline-size; }
+.active-profiles-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.active-profiles-head h2 { flex: 1 1 auto; margin: 0; font-size: var(--type-base); font-weight: 600; }
+.active-profiles-switch { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--type-md); color: var(--text-2); }
+.active-profiles-pickers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 14px; }
+.active-profiles-card.is-separate .active-profiles-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@container active-profiles (width < 520px) {
+  .active-profiles-card.is-separate .active-profiles-pickers { grid-template-columns: minmax(0, 1fr); }
+}
+.active-profile-field { min-width: 0; }
+.active-profile-field + .active-profile-field { margin-top: 0; }
+.active-profile-field .field-label { display: inline-flex; align-items: center; gap: 5px; font-size: var(--type-sm); }
+.active-profile-field .field-label .icon { --icon-size: var(--icon-sm); display: none; }
+.active-profiles-card.is-separate .active-profile-field .field-label { color: var(--teal); }
+.active-profiles-card.is-separate .active-profile-field .field-label .icon { display: inline-block; }
+.active-profiles-card.is-separate .active-profile-field.is-in .field-label { color: var(--violet); }
+.active-profile-field .select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.active-profiles-card > .sub { margin: 0; font-size: var(--type-sm); color: var(--text-2); }
+
+/* The header's Profile menu: its choices scroll inside the menu's height and its foot stays in view. */
+#profile-menu:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+#profile-menu > .menu { display: flex; flex-direction: column; min-height: 0; }
+#profile-menu .profile-menu-choices { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+#profile-menu .profile-menu-foot { flex: none; }
+#profile-menu .menu-label.is-out, #profile-menu .menu-label.is-in { display: flex; align-items: center; gap: 5px; }
+#profile-menu .menu-label .icon { --icon-size: var(--icon-sm); color: inherit; }
+#profile-menu .menu-label.is-out { color: var(--teal); }
+#profile-menu .menu-label.is-in { color: var(--violet); }
+#profile-menu .menu-item.is-incoming.is-selected .i-check { color: var(--violet); }

@@ -112,7 +112,7 @@ public sealed class OutgoingTimingPageTests
         {
             Assert.Contains(fact, listening, StringComparison.Ordinal);
         }
-        Assert.Contains("applies from the next utterance and clears conversation memory", page.TextOf("separate-profile-card"), StringComparison.Ordinal);
+        Assert.Contains("applies from the next utterance and clears conversation memory", page.TextOf("active-profiles-note"), StringComparison.Ordinal);
     }
 
     [Fact]

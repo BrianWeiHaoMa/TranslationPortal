@@ -31,6 +31,7 @@ internal sealed class SettingsIntents : IDisposable
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
             ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectProfile, directions, name => $"“{name}” selected."),
+            ["select-outgoing-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectOutgoingProfile, directions, name => $"“{name}” selected for Outgoing."),
             ["select-incoming-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectIncomingProfile, directions, name => $"“{name}” selected for Incoming."),
             ["clear-incoming-profile"] = intent => ProfileIntents.ClearIncoming(intent, settings, directions),
             ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.DeleteProfile, directions, name => $"“{name}” deleted."),

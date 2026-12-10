@@ -1,7 +1,7 @@
 'use strict';
 
 // The header's Profile chip and its menu. profiles.js owns the profile state and hands it here.
-function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, ask, toggleSeparateMode, canEdit, editSelected, langCode, langLabel }) {
+function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, pick, toggleSeparateMode, canEdit, editProfile, langCode, langLabel }) {
   const active = document.getElementById('active-profile');
   const activePair = document.getElementById('active-profile-pair');
   const statusLabel = document.getElementById('profile-status-label');
@@ -45,10 +45,14 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     return btn;
   }
 
-  function menuLabel(text) {
+  // The Active profiles card's words, each direction marked by its icon and colour.
+  function menuLabel(text, direction) {
     const label = document.createElement('div');
-    label.className = 'menu-label';
-    label.textContent = text;
+    label.className = 'menu-label' + (direction ? ' is-' + direction : '');
+    if (direction) {
+      label.append(iconEl(direction === 'in' ? 'i-in' : 'i-out'));
+    }
+    label.append(document.createTextNode(text));
     return label;
   }
 
@@ -58,18 +62,17 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     return rule;
   }
 
-  // One choice per profile. Outgoing choices select the profile; Incoming ones select the incoming direction's own.
+  // One choice per profile; each moves only the direction it is listed under (profiles.js decides the intent).
   function profileChoices(items, current, busy, separateActive, incomingGroup) {
     return items.map((profile, index) => {
       const isCurrent = profile === current;
-      const pair = incomingGroup
-        ? sameLanguagePair(profile, profile.callLanguage, profile.userLanguage, ' → ', langCode)
-        : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, ' → ', langCode);
+      const pair = profileDirectionPair(profile, incomingGroup ? 'incoming' : 'outgoing', ' → ', langCode);
       const id = (incomingGroup ? 'profile-menu-incoming-' : 'profile-menu-item-') + index;
       // A pick keeps the menu open: the tick moves once the host has saved it.
       const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, isCurrent, () => {
-        ask(incomingGroup ? 'select-incoming-profile' : 'select-profile', { id: profile.id });
+        pick(incomingGroup ? 'incoming' : 'outgoing', profile.id);
       }, busy);
+      choice.classList.toggle('is-incoming', incomingGroup);
       choice.title = profile.name;
       if (separateActive) {
         choice.setAttribute('aria-label', (incomingGroup ? 'Incoming: ' : 'Outgoing: ') + profile.name + ', ' + pair);
@@ -79,10 +82,22 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     });
   }
 
+  function editItem(id, profile, words) {
+    return menuButton(id, 'i-edit', words, null, false, !canEdit(), () => {
+      menuControl.close(false);
+      editProfile(profile);
+    }, isBusy() && canEdit());
+  }
+
+  // The choices and the switch scroll; the foot (Edit, Manage profiles, the note) stays on screen however many profiles.
   function renderProfileMenu() {
     const state = getState();
     const box = document.createElement('div');
     box.className = 'menu';
+    const choices = document.createElement('div');
+    choices.className = 'profile-menu-choices';
+    const foot = document.createElement('div');
+    foot.className = 'profile-menu-foot';
 
     const items = state?.items ?? [];
     const selected = items.find((profile) => profile.id === state.selectedId);
@@ -90,47 +105,58 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     const busy = isBusy();
     const separateActive = state ? isSeparateActive(incoming) : false;
 
-    box.append(menuLabel(separateActive ? 'Outgoing' : 'Profiles'));
+    choices.append(separateActive ? menuLabel('Outgoing · you speak with', 'out') : menuLabel('Both directions'));
     if (items.length === 0) {
       const none = document.createElement('p');
       none.className = 'menu-note';
       none.textContent = 'No profiles saved.';
-      box.append(none);
+      choices.append(none);
     } else {
-      box.append(...profileChoices(items, selected, busy, separateActive, false));
+      choices.append(...profileChoices(items, selected, busy, separateActive, false));
     }
 
-    const dot = document.createElement('span');
-    dot.className = 'switch-track';
-    dot.setAttribute('aria-hidden', 'true');
-    // Either way the menu stays open: turned on it shows the Incoming choices; turned off it is a saved change.
-    const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for Incoming', dot, false, !canUseSeparate(items, incoming), () => {
-      toggleSeparateMode();
-      // With many profiles the Incoming choices start below the menu's edge: bring the first into view.
-      profileMenu.querySelector('[id^="profile-menu-incoming-"]')?.scrollIntoView({ block: 'nearest' });
-    }, busy);
-    separateBtn.setAttribute('role', 'menuitemcheckbox');
-    separateBtn.setAttribute('aria-checked', String(separateActive));
-    box.append(menuRule(), separateBtn);
+    // Offered as the card offers it. Either way the menu stays open: turned on it shows the Incoming choices; turned
+    // off it is a saved change.
+    if (canUseSeparate(items, selected, incoming)) {
+      const dot = document.createElement('span');
+      dot.className = 'switch-track';
+      dot.setAttribute('aria-hidden', 'true');
+      const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for Incoming', dot, false, false, () => {
+        toggleSeparateMode();
+        // With many profiles the Incoming choices start below the list's edge: bring the first into view.
+        profileMenu.querySelector('[id^="profile-menu-incoming-"]')?.scrollIntoView({ block: 'nearest' });
+      }, busy);
+      separateBtn.setAttribute('role', 'menuitemcheckbox');
+      separateBtn.setAttribute('aria-checked', String(separateActive));
+      choices.append(menuRule(), separateBtn);
+    }
     if (separateActive) {
-      box.append(menuLabel('Incoming'), ...profileChoices(items, incoming ?? selected, busy, separateActive, true));
+      choices.append(menuLabel('Incoming · you hear with', 'in'), ...profileChoices(items, incoming ?? selected, busy, separateActive, true));
     }
 
-    box.append(menuRule());
-    if (selected && state.languages.length > 0) {
-      box.append(menuButton('profile-menu-edit', 'i-edit', 'Edit ' + selected.name + '…', null, false, !canEdit(), () => {
-        menuControl.close(false);
-        editSelected(selected);
-      }, busy && canEdit()));
+    foot.append(menuRule());
+    if (state && state.languages.length > 0) {
+      // Edit for each profile that governs a direction, named by its direction while two do.
+      if (incoming && selected) {
+        foot.append(editItem('profile-menu-edit', selected, 'Edit Outgoing (' + selected.name + ')…'),
+          editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + incoming.name + ')…'));
+      } else if (incoming) {
+        foot.append(editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + incoming.name + ')…'));
+      } else if (selected) {
+        foot.append(editItem('profile-menu-edit', selected, 'Edit ' + selected.name + '…'));
+      }
     }
-    box.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
+    foot.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
       menuControl.close(false);
       window.tpShell.leaveView(() => window.tpShell.openView('profiles-view', true));
     }));
-    const note = document.createElement('p');
-    note.className = 'menu-note';
-    note.textContent = 'A new selection applies from the next utterance and clears conversation memory.';
-    box.append(note);
+    if (items.length > 0) {
+      const note = document.createElement('p');
+      note.className = 'menu-note';
+      note.textContent = 'Changing active profiles applies from the next utterance and clears conversation memory.';
+      foot.append(note);
+    }
+    box.append(choices, foot);
     profileMenu.replaceChildren(box);
   }
 
@@ -151,8 +177,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
     if (!profile) {
       return direction + ': no profile';
     }
-    const [from, to] = direction === 'Outgoing' ? [profile.userLanguage, profile.callLanguage] : [profile.callLanguage, profile.userLanguage];
-    return direction + ': ' + profile.name + ', ' + sameLanguagePair(profile, from, to, ' to ', langLabel);
+    return direction + ': ' + profile.name + ', ' + profileDirectionPair(profile, direction.toLowerCase(), ' to ', langLabel);
   }
 
   // With a separate profile the chip shows both names, each marked by its direction's icon, as far as its room allows,
@@ -174,7 +199,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, a
       active.textContent = selected?.name ?? 'No profile selected';
       active.title = active.textContent;
       activePair.hidden = !selected;
-      activePair.textContent = selected ? sameLanguagePair(selected, selected.userLanguage, selected.callLanguage, ' → ', langCode) : '';
+      activePair.textContent = selected ? profileDirectionPair(selected, 'outgoing', ' → ', langCode) : '';
       profileChip.removeAttribute('title');
       profileChip.removeAttribute('aria-label');
     }

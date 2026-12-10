@@ -38,10 +38,13 @@ public sealed class ProfileRowsPageTests
               rows.forEach((row, index) => {
                 const words = visibleActions(row).map((each) => each.tagName + ':' + (each.getAttribute('aria-label') || each.textContent).split(' · ')[0]);
                 const chosen = row.classList.contains('is-selected');
-                const expect = [chosen ? 'SPAN:Selected' : 'BUTTON:' + expected.Select, 'BUTTON:Edit', 'BUTTON:More actions'];
+                // With the separate switch on the card chooses: no row has a choosing slot, chosen or not.
+                const expect = expected.Select === ''
+                  ? ['BUTTON:Edit', 'BUTTON:More actions']
+                  : [chosen ? 'SPAN:Selected' : 'BUTTON:' + expected.Select, 'BUTTON:Edit', 'BUTTON:More actions'];
                 check(words.join('|') === expect.join('|'), 'Row ' + index + ' shows ' + words.join('|'));
                 for (const button of row.querySelectorAll('.end button')) check(!button.classList.contains('btn-primary'), 'A teal row button: ' + button.id);
-                if (chosen) {
+                if (chosen && expected.Select !== '') {
                   const badge = row.querySelector('.end .is-selected-badge');
                   check(getComputedStyle(badge).borderTopStyle === 'none', 'The Selected words have a border');
                 }
@@ -120,7 +123,7 @@ public sealed class ProfileRowsPageTests
         var page = RunAtCssViewport(1280, 800, [
             .. app.Sent.Select(Deliver), Click("nav-engines"), Inspect(new { Action = "engines" }),
             Click(OpenProfiles), Inspect(new { Action = "rows", Select = "Select" }),
-            Click("separate-incoming-toggle"), Inspect(new { Action = "rows", Select = "Use for Outgoing" })], Inspection);
+            Click("separate-incoming-toggle"), Inspect(new { Action = "rows", Select = "" })], Inspection);
 
         Assert.Empty(Posts(page, "intent"));
     }
@@ -227,15 +230,15 @@ public sealed class ProfileRowsPageTests
         Assert.False(shared.Has("select-incoming-profile-2"));
 
         var walked = RunAtCssViewport(1280, 800, [.. open, Click("separate-incoming-toggle"), PressKey("profile-more-2", "Enter"),
-            Inspect(new { Action = "menu-open", Menu = "profile-more-2-menu", Items = new[] { "Duplicate", "Use for Incoming", "Delete…" } }),
-            PressKey("duplicate-profile-2", "ArrowDown"), PressKey("select-incoming-profile-2", "ArrowDown")], Inspection);
+            Inspect(new { Action = "menu-open", Menu = "profile-more-2-menu", Items = new[] { "Duplicate", "Use for Outgoing", "Use for Incoming", "Delete…" } }),
+            PressKey("duplicate-profile-2", "ArrowDown"), PressKey("select-profile-2", "ArrowDown"), PressKey("select-incoming-profile-2", "ArrowDown")], Inspection);
         Assert.Equal("delete-profile-2", walked.FocusedId);
 
         var escaped = Run([.. open, PressKey("profile-more-2", "Enter"), PressKey("duplicate-profile-2", "Escape")]);
         Assert.True(escaped.IsHidden("profile-more-2-menu"));
         Assert.Equal("profile-more-2", escaped.FocusedId);
 
-        // The selected row's own menu has no Incoming choice: it already governs Outgoing.
+        // The selected row's own menu has no Incoming choice while it governs both directions.
         var selectedRow = Run([.. open, Click("separate-incoming-toggle")]);
         Assert.False(selectedRow.Has("select-incoming-profile-0"));
         Assert.Equal(first, app.Settings.Current.SelectedProfileId);
@@ -409,7 +412,7 @@ public sealed class ProfileRowsPageTests
     }
 
     [Fact]
-    public void On_first_run_the_empty_card_creates_the_first_profile_and_the_separate_card_waits_for_two()
+    public void On_first_run_the_empty_card_creates_the_first_profile_and_the_separate_switch_waits_for_two()
     {
         using var app = new AppRig();
         app.PageLoaded();
@@ -418,19 +421,20 @@ public sealed class ProfileRowsPageTests
             Inspect(new { Action = "first-run", HeaderPrimary = false }), Click("create-first-profile")], Inspection);
         Assert.False(empty.IsHidden("profile-editor"));
         Assert.Equal("profile-name", empty.FocusedId);
-        Assert.True(empty.IsHidden("separate-profile-card"));
+        Assert.True(empty.IsHidden("active-profiles-card"));
 
         Assert.True(app.Settings.CreateProfile("Apex – Japanese", Language.Japanese, Language.English, "").IsSaved);
         app.Settle();
         var one = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
         Assert.True(one.IsHidden("profiles-empty"));
         Assert.Matches("<button[^>]*class=\"btn btn-primary\"[^>]*id=\"new-profile\"", one.Dom);
-        Assert.True(one.IsHidden("separate-profile-card"));
+        Assert.False(one.IsHidden("active-profiles-card"));
+        Assert.True(one.IsHidden("separate-profile-switch"));
 
         Assert.True(app.Settings.CreateProfile("Mandarin practice", Language.MandarinChinese, Language.English, "").IsSaved);
         app.Settle();
         var two = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles));
-        Assert.False(two.IsHidden("separate-profile-card"));
+        Assert.False(two.IsHidden("separate-profile-switch"));
     }
 
     private static IEnumerable<JsonObject> Posts(PageRun page, string type) =>

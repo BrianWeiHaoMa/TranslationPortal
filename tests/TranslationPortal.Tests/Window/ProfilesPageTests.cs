@@ -39,8 +39,8 @@ public sealed class ProfilesPageTests
             }
             """);
 
-        Assert.Contains("Selecting a profile applies from the next utterance and clears conversation memory.",
-            page.TextOf("separate-profile-card"), StringComparison.Ordinal);
+        Assert.Contains("Changing active profiles applies from the next utterance and clears conversation memory.",
+            page.TextOf("active-profiles-note"), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -206,8 +206,9 @@ public sealed class ProfilesPageTests
         Assert.Contains("Study – Mandarin", separate.TextOf("profile-chip"), StringComparison.Ordinal);
         Assert.Contains("id=\"separate-incoming-toggle\" role=\"switch\" aria-checked=\"true\"", separate.Dom, StringComparison.Ordinal);
         Assert.False(separate.IsDisabled("separate-incoming-toggle"));
+        // Each row's ⋯ offers the directions it does not govern: the Outgoing row can become Incoming as well.
         Assert.False(separate.Has("select-profile-0"));
-        Assert.False(separate.Has("select-incoming-profile-0"));
+        Assert.True(separate.Has("select-incoming-profile-0"));
         Assert.False(separate.Has("select-incoming-profile-1"));
         Assert.True(separate.Has("select-profile-1"));
 
@@ -275,7 +276,8 @@ public sealed class ProfilesPageTests
             Click("separate-incoming-toggle"),
             NoHorizontalOverflow(),
             ScrollableContainerBounded("#profiles-page", height),
-            Reveal("select-profile-11"),
+            Reveal("active-profile-outgoing"),
+            Reveal("active-profile-incoming"),
             Reveal("edit-profile-11"),
             Reveal("profile-more-11"),
             Reveal("separate-incoming-toggle"),
@@ -283,6 +285,7 @@ public sealed class ProfilesPageTests
             Reveal("profile-more-0"),
             Reveal("profile-more-11"),
             Click("profile-more-11"),
+            Reveal("select-profile-11"),
             Reveal("select-incoming-profile-11"),
             Reveal("duplicate-profile-11"),
             Reveal("delete-profile-11"),
@@ -304,10 +307,10 @@ public sealed class ProfilesPageTests
         Assert.True(app.Settings.SelectProfile(p1).IsSaved);
         app.PageLoaded();
 
-        // With 1 profile, separate-profile controls are disabled and Use for Incoming is absent.
+        // With 1 profile, the card's switch is disabled, the menu offers none, and Use for Incoming is absent.
         var oneProfile = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("profile-chip"));
         Assert.True(oneProfile.IsDisabled("separate-incoming-toggle"));
-        Assert.True(oneProfile.IsDisabled("profile-menu-separate"));
+        Assert.False(oneProfile.Has("profile-menu-separate"));
         Assert.False(oneProfile.Has("select-incoming-profile-0"));
 
         // With 3 profiles, activating separate mode from the header profile menu stays in the open view ("the menu's 'switch' navigates away")

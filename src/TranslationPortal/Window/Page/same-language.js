@@ -27,3 +27,10 @@ function isSameLanguageEntry(entry) {
 function sameLanguagePair(profile, from, to, separator, name) {
   return isSameLanguageProfile(profile) ? name(from) + ' · ' + sameLanguageMark : name(from) + separator + name(to);
 }
+
+// The language pair of the direction a profile would govern: Outgoing from the user's language, Incoming from the call's.
+function profileDirectionPair(profile, direction, separator, name) {
+  return direction === 'incoming'
+    ? sameLanguagePair(profile, profile.callLanguage, profile.userLanguage, separator, name)
+    : sameLanguagePair(profile, profile.userLanguage, profile.callLanguage, separator, name);
+}

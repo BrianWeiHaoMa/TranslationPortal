@@ -1,3 +1,5 @@
+using TranslationPortal.Engines;
+
 namespace TranslationPortal.Settings;
 
 public sealed partial class SettingsStore
@@ -11,6 +13,20 @@ public sealed partial class SettingsStore
     public SettingsResult SelectIncomingProfile(string? id) =>
         Change(document => id is null || document.FindProfile(id) is not null
             ? document with { IncomingProfileId = id == document.SelectedProfileId ? null : id }
+            : Refuse("That profile does not exist."));
+
+    /// <summary>
+    /// Selects the profile governing outgoing and leaves incoming governed by the profile governing it now, whichever
+    /// that is: a pick for one direction never moves the other (G16). Naming the incoming one stores one profile for both,
+    /// as earlier builds wrote it; with no profile governing either, the pick governs both.
+    /// </summary>
+    public SettingsResult SelectOutgoingProfile(string id) =>
+        Change(document => document.FindProfile(id) is not null
+            ? document with
+            {
+                SelectedProfileId = id,
+                IncomingProfileId = document.GoverningProfileId(Direction.Incoming) is { } incoming && incoming != id ? incoming : null,
+            }
             : Refuse("That profile does not exist."));
 
     /// <summary>Stores the chosen call app, or clears it with null (G13, P2).</summary>
