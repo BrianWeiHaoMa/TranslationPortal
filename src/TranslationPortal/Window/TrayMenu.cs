@@ -20,7 +20,7 @@ internal sealed record TrayMenuItem(string Text, TrayMenuAct Act, Intent? Intent
 }
 
 /// <summary>
-/// The tray icon's right-click menu (A-20): open the window, the outgoing mode, Incoming on, the profiles governing each
+/// The tray icon's right-click menu: open the window, the outgoing mode, Incoming on, the profiles governing each
 /// direction as the header's chip selects them, Start with Windows as Windows' startup entry reads, and quit. Mode
 /// switches go to Directions and profile selections to Settings as the page's own intents do (G16, G24, G30, R1); a
 /// refused one brings the window forward to say why (G21). Built from the latest view each time it opens. Runs on the

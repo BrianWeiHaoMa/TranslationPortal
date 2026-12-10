@@ -11,7 +11,7 @@ namespace TranslationPortal.Tests.Window;
 /// <summary>
 /// Keep running when I close the window, on the real window in pass-through over the composition on stand-ins: only the
 /// user's own close hides it, with whatever runs still running, and the first such close on this PC asks Windows for one
-/// notice once that it did is recorded in the startup file; every other close ends the window (G22, A-01, G23, G31).
+/// notice once that it did is recorded in the startup file; every other close ends the window (G22, G23, G31).
 /// </summary>
 public sealed class MainWindowCloseToTrayTests
 {

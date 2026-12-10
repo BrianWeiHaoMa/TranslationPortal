@@ -12,7 +12,7 @@ namespace TranslationPortal.Tests.Window;
 /// <summary>
 /// The notification-area icon's look and tooltip, from the views the app's composition on stand-ins sends the window:
 /// the modes, an active setback only, the governing profiles or the local models loading, within Windows' tooltip limit
-/// (A-20, G5, G6, G13, G21).
+/// (G5, G6, G13, G21).
 /// </summary>
 public sealed class TrayIconTests
 {

@@ -8,7 +8,7 @@ namespace TranslationPortal.Tests.Window;
 /// <summary>
 /// The real window hidden to the notification area and shown again from its icon, over the composition on stand-ins: its
 /// place and state survive, its handle and page stay, Audio's chooser stops counting as seen while it is hidden or
-/// minimized, and a refused tray switch brings it forward (A-20, G21, G22, G33).
+/// minimized, and a refused tray switch brings it forward (G21, G22, G33).
 /// </summary>
 public sealed class MainWindowTrayTests
 {

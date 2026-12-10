@@ -3,7 +3,7 @@ using TranslationPortal.Directions;
 namespace TranslationPortal.Window;
 
 /// <summary>
-/// The window's notification-area icon and its hidden state (A-20). Hidden, the window keeps its handle and its page, so
+/// The window's notification-area icon and its hidden state. Hidden, the window keeps its handle and its page, so
 /// hotkeys act and the page acknowledges what is voiced (G11, G18); hidden or minimized, Audio's microphone chooser no
 /// longer counts as seen (G33).
 /// </summary>

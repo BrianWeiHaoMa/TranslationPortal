@@ -13,7 +13,7 @@ namespace TranslationPortal.Tests.Window;
 /// The tray menu over the app's composition on stand-ins, with the window's acts counted: its switches and selections go
 /// through Directions and Settings with their sounds and conversation emptying, a refusal brings the window forward once
 /// however late it comes, a superseded request does not, Quit switches off with its sounds and closes, and a hidden
-/// window's page still releases voicing (A-01, A-20, G11, G16, G18, G21, G24, G30).
+/// window's page still releases voicing (G11, G16, G18, G21, G24, G30).
 /// </summary>
 public sealed class TrayIntentsTests
 {
