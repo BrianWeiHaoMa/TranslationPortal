@@ -103,6 +103,33 @@ public sealed class WindowPlacementTests
         });
     }
 
+    // A start at sign-in makes the handle hidden and may quit from the tray without ever showing the window.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Closing_a_window_never_shown_keeps_the_saved_record(bool fitsTheMonitors)
+    {
+        using var folder = new ScratchFolder();
+        RunOnSta(() =>
+        {
+            var saved = FittingBounds(folder);
+            if (!fitsTheMonitors)
+            {
+                saved.Offset(1_000_000, 1_000_000);
+            }
+
+            WritePlacement(folder, saved, maximized: true);
+            var before = File.ReadAllBytes(folder.File("window.json"));
+
+            using (var window = OpenWindow(folder))
+            {
+                window.Close();
+            }
+
+            Assert.Equal(before, File.ReadAllBytes(folder.File("window.json")));
+        });
+    }
+
     [Theory]
     [InlineData(FormWindowState.Normal, false)]
     [InlineData(FormWindowState.Normal, true)]

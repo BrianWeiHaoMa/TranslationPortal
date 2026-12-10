@@ -235,9 +235,11 @@ public sealed partial class MainWindow : Form
         base.OnFormClosed(e);
     }
 
+    // A window never shown (a start at sign-in quit from the tray, or Windows ending the session first) still holds only its
+    // hidden layout, a maximized record's deferred and a record that did not fit the monitors replaced: the saved one stands.
     private void SavePlacement()
     {
-        if (!pageFailed && placementFile is not null)
+        if (everShown && !pageFailed && placementFile is not null)
         {
             var bounds = WindowState == FormWindowState.Normal ? Bounds : normalBounds;
             var maximized = WindowState == FormWindowState.Minimized

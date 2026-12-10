@@ -34,6 +34,8 @@ public sealed class MainWindowCloseTests
         WindowCall.RunOnSta(() =>
         {
             using var call = WindowCall.Open(folder);
+            // Only a window once shown has a place of its own to save.
+            call.Window.Show();
             (CloseReason Reason, bool Cancel)? closing = null;
             call.Window.FormClosing += (_, e) => closing = (e.CloseReason, e.Cancel);
 
@@ -89,6 +91,7 @@ public sealed class MainWindowCloseTests
         WindowCall.RunOnSta(() =>
         {
             using var call = WindowCall.Open(folder);
+            call.Window.Show();
 
             SendMessage(call.Window.Handle, WmSysCommand, ScClose, 0);
             Assert.False(call.Window.IsDisposed);
