@@ -155,13 +155,51 @@ public sealed class BothDirectionsSetbackPageTests
             Expect(Both, alarm: true, says: ["capture"], missing: ["call-app-capture-failed"], action: "Switch to Translating")]);
     }
 
-    private static PageStep Expect(string banner, bool shown = true, bool? alarm = null, string[]? says = null, string[]? missing = null, string? action = "")
-        => Inspect(new { banner, shown, alarm, says, missing, action, checkAction = action != "" });
+    [Theory]
+    [InlineData(false, false, "Translating and Incoming turned off · the call hears nothing", null)]
+    [InlineData(true, false, "Translating and Incoming turned off · Translating can resume, Incoming cannot yet", "Switch to Translating")]
+    [InlineData(false, true, "Translating and Incoming turned off · Incoming can resume, Translating cannot yet", "Turn Incoming on")]
+    [InlineData(true, true, "Translating and Incoming are ready", "Resume both")]
+    public void The_heading_names_the_direction_that_can_resume_and_the_one_act_resumes_it(bool microphoneBack, bool headphonesBack, string heading, string? action)
+    {
+        using var app = new AppRig();
+        var microphone = app.MakeEverythingPresent();
+        var headphones = app.MakeHeadphonesPresent();
+        Assert.True(app.Settings.ChooseCallApp(CallApp).IsSaved);
+        app.Edge.AddProcess(100, 0, 300, CallApp.Path, CallApp.ProductName, CallApp.CompanyName, format: new AudioFormat(CapturedBlock.SampleRate, 1));
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", 1)["accepted"]!);
+        Assert.True((bool)app.PageAsksIncoming("on", 2)["accepted"]!);
+        app.WaitForView(view => (bool)view["incoming"]!["on"]!);
+        microphone.Remove();
+        headphones.Remove();
+        app.Settle();
+        if (microphoneBack) microphone.Return();
+        if (headphonesBack) headphones.Return();
+        app.Settle();
+
+        var page = RunPage([.. app.Sent.Select(Deliver), Expect(Both, alarm: action != "Resume both", heading: heading, action: action)]);
+        // The header still says what the call hears: both directions are off until the act is taken.
+        Assert.Equal("· call hears nothing", page.TextOf("outgoing-now"));
+        if (action is null)
+        {
+            return;
+        }
+
+        var asked = Intents(RunPage([.. app.Sent.Select(Deliver), Inspect(new { banner = Both, click = action })]))
+            .Select(text => JsonNode.Parse(text)!.AsObject()).Select(intent => (string?)intent["name"] + ":" + (string?)intent["arguments"]!["mode"]);
+        Assert.Equal(
+            [.. microphoneBack ? ["outgoing-mode:translating"] : Array.Empty<string>(), .. headphonesBack ? ["incoming-mode:on"] : Array.Empty<string>()],
+            asked);
+    }
+
+    private static PageStep Expect(string banner, bool shown = true, bool? alarm = null, string[]? says = null, string[]? missing = null, string? action = "", string? heading = null)
+        => Inspect(new { banner, shown, alarm, says, missing, action, checkAction = action != "", heading });
 
     private static PageRun RunPage(PageStep[] steps) => RunAtCssViewport(1280, 800, steps, Inspection);
 
     private const string Inspection = """
-        function inspectPage({ banner, shown, alarm, says, missing, action, checkAction, close, click }) {
+        function inspectPage({ banner, shown, alarm, says, missing, action, checkAction, close, click, heading }) {
           const panel = document.getElementById(banner);
           const visible = (node) => Boolean(node?.getClientRects().length && getComputedStyle(node).visibility === 'visible');
           const require = (ok, message) => { if (!ok) throw new Error('#' + banner + ': ' + message); };
@@ -184,6 +222,7 @@ public sealed class BothDirectionsSetbackPageTests
             require(panel.classList.contains('danger') === alarm && (panel.getAttribute('role') === 'alert') === alarm,
               'expected ' + (alarm ? 'an alarm' : 'a calm banner') + ': ' + panel.className + ' ' + panel.getAttribute('role'));
           }
+          if (heading && panel.querySelector('.refusal-title').textContent !== heading) require(false, 'heading ' + panel.querySelector('.refusal-title').textContent);
           const text = panel.innerText.toLowerCase();
           for (const word of says ?? []) require(text.includes(word), 'does not mention ' + word + ': ' + panel.innerText);
           if (missing) {

@@ -44,16 +44,27 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
 
   let settings = null;
   let listeningProblem = null;
+  // Whether Listening's own banner stands, and whether Incoming's setback names every lack Listening has.
+  let listeningBannerShown = false;
+  let listeningCovered = false;
   const getSettings = () => settings;
   const focusIncoming = () => switchButtons.find((button) => button.getAttribute('aria-pressed') === 'true');
+  const incomingBanners = ['incoming-refusal', 'both-directions-setback'].map((id) => document.getElementById(id));
+  // Listening's paused line stands in the header once no banner names its cause: neither its own nor Incoming's.
+  const syncListeningCause = () => showListeningCause(listeningBannerShown
+    || (listeningCovered && incomingBanners.some((banner) => !banner.hidden)));
   const showRefusal = makeSetback('incoming-refusal', 'Incoming message', {
     focusReturn: focusIncoming,
-    onDismiss: syncSetbacks,
+    onDismiss: () => {
+      syncListeningCause();
+      syncSetbacks();
+    },
   });
   const showListeningSetback = makeSetback('listening-missing', 'Listening message', {
     focusReturn: focusIncoming,
     onDismiss: () => {
-      showListeningCause(false);
+      listeningBannerShown = false;
+      syncListeningCause();
       syncSetbacks();
     },
   });
@@ -119,6 +130,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   });
 
   return {
+    syncListeningCause,
     show(view) {
       const incoming = view.incoming;
       if (!incoming) {
@@ -136,7 +148,14 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
           : null,
       });
       listeningProblem = incoming.listeningBlocked;
-      showListeningCause(showListeningSetback(listeningProblem));
+      // A lack Incoming's setback names, in its own banner or the one for both directions, is said there once, and
+      // stays unsaid here after that banner is closed: Listening's banner keeps the lacks that are Listening's alone,
+      // and the header's and Session's Listening lines still say the rest (G21, G25).
+      const named = new Set((incoming.setback?.items ?? []).filter((item) => item.missing !== false).map((item) => item.lack));
+      const ownItems = (listeningProblem?.items ?? []).filter((item) => !named.has(item.lack));
+      listeningCovered = Boolean(listeningProblem) && ownItems.length === 0;
+      listeningBannerShown = showListeningSetback(ownItems.length > 0 ? { ...listeningProblem, items: ownItems } : null);
+      syncListeningCause();
       showDetectionFailure(incoming.speechDetectionFailure
         ? incoming.speechDetectionFailure + (incoming.on ? ' Turn Incoming off and on again to retry capture.' : ' Toggle Listening off and on again to retry capture.')
         : '', { occurrence: incoming.speechDetectionFailure });

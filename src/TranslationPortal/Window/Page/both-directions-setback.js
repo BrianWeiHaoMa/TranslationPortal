@@ -3,7 +3,8 @@
 // One banner when something going missing turned both directions off (G21): a headset that is both the microphone and
 // the headphones takes Outgoing and Incoming down together, for causes that differ by name, so the test is "both
 // directions", never "the same cause". While anything is missing it is one red banner listing what each direction
-// lacks; once both are ready to retry it offers one "Resume both". A turn-off of one direction keeps its own banner.
+// lacks, its heading naming the direction that can resume; once both are ready to retry it offers one "Resume both". A
+// turn-off of one direction keeps its own banner.
 
 // The two turn-offs this banner stands for, or null when the directions' own banners speak.
 function bothDirectionsTurnedOff(view) {
@@ -17,6 +18,16 @@ function bothDirectionsTurnedOff(view) {
     return null;
   }
   return { outgoing, incoming };
+}
+
+// With one direction ready and one not, the heading still says both are off, then which one the banner's act resumes:
+// "ready" alone would read as running again (G21).
+function bothDirectionsHeading(modeName, outgoingReady, incomingReady) {
+  const both = modeName + ' and Incoming';
+  if (outgoingReady && incomingReady) return both + ' are ready';
+  if (outgoingReady) return both + ' turned off · ' + modeName + ' can resume, Incoming cannot yet';
+  if (incomingReady) return both + ' turned off · Incoming can resume, ' + modeName + ' cannot yet';
+  return both + ' turned off · the call hears nothing';
 }
 
 function makeBothDirectionsSetback(postIntent, { focusReturn, onDismiss }) {
@@ -91,8 +102,7 @@ function makeBothDirectionsSetback(postIntent, { focusReturn, onDismiss }) {
     const renew = prior === null || occurrence !== prior.occurrence || [...lacks].some((lack) => !prior.lacks.has(lack));
     prior = { occurrence, lacks };
 
-    const both = modeWord(outgoing.mode) + ' and Incoming';
-    const heading = alarm ? both + ' turned off · the call hears nothing' : both + ' are ready';
+    const heading = bothDirectionsHeading(modeWord(outgoing.mode), outgoingReady, incomingReady);
     if (title.textContent !== heading) {
       title.textContent = heading;
     }

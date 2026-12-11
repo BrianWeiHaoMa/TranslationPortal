@@ -435,7 +435,8 @@ public sealed class SessionPageTests
             ]);
         Assert.False(page.IsHidden("refusal"));
         Assert.False(page.IsHidden("incoming-refusal"));
-        Assert.False(page.IsHidden("listening-missing"));
+        // Listening lacks only what Incoming's refusal names: "a cause that Incoming and Listening share is said once".
+        Assert.True(page.IsHidden("listening-missing"));
         Assert.False(page.IsHidden("headphone-test-refusal"));
         Assert.False(page.IsShown("start-headphone-test"));
     }

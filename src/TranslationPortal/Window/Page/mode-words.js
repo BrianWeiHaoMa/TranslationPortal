@@ -12,6 +12,12 @@ function outgoingModeEffect(mode, carriesOwnVoice) {
   return outgoingModeEffects[mode === 'translating' && carriesOwnVoice ? 'translating-own-voice' : mode];
 }
 
+// The header's Outgoing words: the mode's effect, or while a headphone test is on, which it is only in off (G29), the
+// test, which only the user hears. No longer than the longest effect, so the header's switches never move for it.
+function outgoingHeaderEffect(mode, carriesOwnVoice, testActive) {
+  return mode === 'off' && testActive ? 'headphone test · only you hear' : outgoingModeEffect(mode, carriesOwnVoice);
+}
+
 // The same phrase opening a line of its own.
 function outgoingModeEffectLine(mode, carriesOwnVoice) {
   const words = outgoingModeEffect(mode, carriesOwnVoice);

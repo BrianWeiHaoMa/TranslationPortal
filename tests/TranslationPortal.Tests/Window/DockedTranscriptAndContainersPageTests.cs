@@ -370,7 +370,7 @@ public sealed class DockedTranscriptAndContainersPageTests
     }
 
     [Fact]
-    public void Dock_visibility_tracks_live_states_and_pending_entries_and_hides_when_idle_or_replayed()
+    public void Dock_visibility_tracks_live_states_and_entries_and_hides_only_on_a_run_without_entries()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -391,8 +391,8 @@ public sealed class DockedTranscriptAndContainersPageTests
             ]);
         Assert.True(savedListeningInactive.IsHidden("live-transcript-dock"));
 
-        // Pending entry (outcome === null) keeps the dock visible while all four live states are off;
-        // arriving terminal revision hides the dock immediately.
+        // Pending entry (outcome === null) shows the dock while all four live states are off; its terminal revision
+        // keeps it, since "the docked transcript, once the run has entries, stays through every change of mode".
         var pending = WindowMessages.Entry(new TranscriptEntry(1, 2, Direction.Outgoing, "こんにちは", "Hello there", null, null));
         var terminal = WindowMessages.Entry(new TranscriptEntry(1, 3, Direction.Outgoing, "こんにちは", "Hello there", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(500)));
 
@@ -415,9 +415,9 @@ public sealed class DockedTranscriptAndContainersPageTests
                 Deliver(pending),
                 Deliver(terminal),
             ]);
-        Assert.True(afterTerminal.IsHidden("live-transcript-dock"));
+        Assert.False(afterTerminal.IsHidden("live-transcript-dock"));
 
-        // Crash-recovery replay while idle with terminal entries of every kind: dock stays hidden on non-Session views.
+        // Crash-recovery replay while idle with terminal entries of every kind: the run has entries, so the dock shows.
         string[] replayedTerminal =
         [
             WindowMessages.Entry(new TranscriptEntry(1, 3, Direction.Outgoing, "一", "One", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(400))),
@@ -435,7 +435,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 .. replayedTerminal.Select(Deliver),
                 Click("nav-audio-devices"),
             ]);
-        Assert.True(replayedIdle.IsHidden("live-transcript-dock"));
+        Assert.False(replayedIdle.IsHidden("live-transcript-dock"));
         Assert.Equal([1, 2, 3, 4, 5], replayedIdle.RowNumbers());
 
         // Switching to Session still shows all replayed entries.

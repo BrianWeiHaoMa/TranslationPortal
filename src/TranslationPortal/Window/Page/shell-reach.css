@@ -1,5 +1,6 @@
 /* Reach and glanceability across the shell: the header's direction switches as large targets that stay whole on
-   monitor-clamped clients, the transcript's hidden outcome line, and the outgoing mode's band along the top edge. */
+   monitor-clamped clients, the transcript's hidden outcome line, and the outgoing mode's band along the top edge with
+   its looks for a headphone test and the user's own voice. */
 
 /* From the smallest admitted window up, every direction segment is at least 44 x 32 px and the header keeps its
    height: the segmented frame keeps 1 px inside its border, and the switches stay clear of the confirmation toasts'
@@ -64,4 +65,18 @@
 .mode-band[data-mode="translating"] { background: var(--teal-fill); }
 .mode-band[data-mode="translating"].is-capturing { height: 9px; }
 .mode-band[data-mode="pass-through"] { background: var(--amber-fill); }
+/* Each look is told from the others by its shape as well as its hue, since the two fills can look alike: a headphone
+   test, which only the user hears, is a dashed line (G29); translating with the user's own voice reaching the call adds
+   a dotted row in pass-through's fill under its line, whatever key is held (G26). */
+.mode-band.is-test { background: repeating-linear-gradient(90deg, var(--teal-fill) 0 14px, transparent 14px 24px); }
+.mode-band[data-mode="translating"].is-own-voice {
+  --line: 5px;
+  height: calc(var(--line) + 4px);
+  background:
+    linear-gradient(var(--teal-fill), var(--teal-fill)) 0 0 / 100% var(--line) no-repeat,
+    repeating-linear-gradient(90deg, var(--amber-fill) 0 6px, transparent 6px 12px) 0 100% / 100% 4px no-repeat;
+}
+.mode-band[data-mode="translating"].is-own-voice.is-capturing { --line: 9px; }
+/* The header's words for a running test, in translating's text colour, as the test's prompt is. */
+.status-label .now.is-test { color: var(--teal); }
 .status :is(.listening, #listening-blocked-summary) { position: relative; z-index: 24; }

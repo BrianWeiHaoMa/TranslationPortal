@@ -171,7 +171,7 @@ public sealed class TranscriptScrollHoldPageTests
     }
 
     [Fact]
-    public void The_place_survives_the_dock_hiding_and_showing_again()
+    public void The_place_survives_the_last_outcome_with_nothing_live_and_the_dock_stays()
     {
         RunAtCssViewport(800, 580, [
             .. ReadySession(),
@@ -179,9 +179,10 @@ public sealed class TranscriptScrollHoldPageTests
             Click("nav-profiles"),
             Deliver(WindowMessages.Entry(Arriving(17, 1))),
             Inspect(new { scrollTo = 60 }),
-            // The last pending entry reaches its outcome with nothing live: the dock hides.
+            // The last pending entry reaches its outcome with nothing live: "the docked transcript, once the run has
+            // entries, stays through every change of mode", so the dock and the reader's place stay.
             Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる", Translation, TimeSpan.FromMilliseconds(700), UtteranceOutcome.Voiced))),
-            Inspect(new { dockHidden = true }),
+            Inspect(new { dockShown = true, place = true }),
             Deliver(WindowMessages.Entry(Arriving(18, 1))),
             Inspect(new { place = true, strip = 18, count = 2 }),
         ], InspectHold);
@@ -285,10 +286,7 @@ public sealed class TranscriptScrollHoldPageTests
             window.readerTop = list.scrollTop;
             return;
           }
-          if (step.dockHidden) {
-            if (!document.getElementById('live-transcript-dock').hidden) fail('The dock is shown');
-            return;
-          }
+          if (step.dockShown && document.getElementById('live-transcript-dock').hidden) fail('The dock is hidden');
           if (step.place) {
             const row = firstRow();
             if (row.id !== window.readerRow.id || Math.abs(row.share - window.readerRow.share) > 0.05) fail('The reader was at ' + JSON.stringify(window.readerRow) + ', now ' + JSON.stringify(row));

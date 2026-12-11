@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// Mid-call glanceability: a band in the outgoing mode's colour along the window's top edge, thicker while speech is
-/// captured for translating, absent in off and during a headphone test, moving nothing and taking no click (G6, G29,
+/// captured for translating, absent in off, dashed during a headphone test, moving nothing and taking no click (G6, G29,
 /// G33); and the docked transcript's voiced line leading its recognized text (G18).
 /// </summary>
 public sealed class GlanceBandAndDockPageTests
@@ -26,17 +26,18 @@ public sealed class GlanceBandAndDockPageTests
         Assert.True(rig.Settings.ChooseTheme(theme).IsSaved);
         rig.PageLoaded();
         List<PageStep> steps = [.. rig.Sent.Select(Deliver)];
-        void Observe(string? colour, int thickness = 5)
+        void Observe(string? colour, int thickness = 5, bool dashed = false)
         {
             rig.Settle();
             steps.Add(Deliver(rig.View.ToJsonString()));
-            steps.Add(Inspect(new { colour, thickness }));
+            steps.Add(Inspect(new { colour, thickness, dashed }));
         }
 
         Observe(null);
         rig.PageSays("""{"type":"intent","id":900,"name":"start-headphone-test","arguments":{}}""");
         rig.WaitForView(view => (bool)view["headphoneTest"]!["active"]!);
-        Observe(null);
+        // "the band shows, in a look unlike off, pass-through and translating": a test's band is dashed.
+        Observe("--teal-fill", dashed: true);
         Assert.True((bool)rig.PageAsks("pass-through", 1)["accepted"]!);
         Observe("--amber-fill");
         Assert.True((bool)rig.PageAsks("translating", 2)["accepted"]!);
@@ -56,7 +57,7 @@ public sealed class GlanceBandAndDockPageTests
 
         RunAtCssViewport(width, height, [.. steps], """
             let geometry;
-            function inspectPage({ colour, thickness }) {
+            function inspectPage({ colour, thickness, dashed }) {
               const fail = (message) => { throw new Error(message + ' at ' + innerWidth + 'x' + innerHeight); };
               const band = document.getElementById('mode-band');
               const placed = [document.querySelector('header.status'), ...document.querySelectorAll('.status .seg, .status .chip, .view')]
@@ -78,7 +79,13 @@ public sealed class GlanceBandAndDockPageTests
               document.body.append(probe);
               const expected = getComputedStyle(probe).backgroundColor;
               probe.remove();
-              if (style.backgroundColor !== expected) fail('The band is ' + style.backgroundColor + ', not ' + colour);
+              if (dashed) {
+                if (!style.backgroundImage.startsWith('repeating-linear-gradient(90deg, ' + expected) || !style.backgroundImage.includes('rgba(0, 0, 0, 0)')) {
+                  fail('The band is not dashed in ' + colour + ': ' + style.backgroundImage);
+                }
+              } else if (style.backgroundColor !== expected || style.backgroundImage !== 'none') {
+                fail('The band is ' + style.backgroundColor + ' ' + style.backgroundImage + ', not ' + colour);
+              }
               const segment = document.getElementById('outgoing-off');
               if (document.elementFromPoint(innerWidth / 2, 2) === band) fail('The band takes clicks');
               if (!segment.contains(document.elementFromPoint(segment.getBoundingClientRect().left + 4, segment.getBoundingClientRect().top + 4))) {

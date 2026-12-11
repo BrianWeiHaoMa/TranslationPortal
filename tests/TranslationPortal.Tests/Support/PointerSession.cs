@@ -67,6 +67,20 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
 
     public void Release(double x, double y, string button) => Mouse("mouseReleased", x, y, button, 0);
 
+    /// <summary>
+    /// The mouse wheel turned over (<paramref name="x"/>, <paramref name="y"/>), down by <paramref name="deltaY"/> CSS
+    /// pixels. The scroll it starts can glide over several frames: wait for it to settle before measuring or clicking.
+    /// </summary>
+    public void Wheel(double x, double y, double deltaY) =>
+        page("Input.dispatchMouseEvent", new JsonObject
+        {
+            ["type"] = "mouseWheel",
+            ["x"] = x,
+            ["y"] = y,
+            ["deltaX"] = 0,
+            ["deltaY"] = deltaY,
+        });
+
     /// <summary>A key pressed and released as the keyboard sends it, with Ctrl held when <paramref name="control"/>.</summary>
     public void Key(string key, int virtualKey, bool control = false)
     {

@@ -2,7 +2,8 @@
 
 // Reach and glanceability across the shell, handed each host message by page.js once it has shown it: each header
 // direction switch is one Tab stop whose arrow keys move focus without switching; a finished outcome is said once in
-// a hidden polite region; and a band along the top edge shows the outgoing mode at the edge of vision.
+// a hidden polite region; and a band along the top edge shows the outgoing mode, a headphone test, and the user's own
+// voice reaching the call, at the edge of vision.
 (() => {
   const groups = Array.from(document.querySelectorAll('.status .segmented'));
   const announcer = document.getElementById('transcript-announcer');
@@ -78,10 +79,14 @@
     while (announcer.childElementCount > keptLines) announcer.firstElementChild.remove();
   }
 
+  // A headphone test runs only in off (G29), and the user's own voice is carried by the mode, not by a held key (G26).
   function showBand(view) {
     const mode = view.outgoing.mode;
-    band.hidden = mode !== 'translating' && mode !== 'pass-through';
+    const test = mode === 'off' && Boolean(view.headphoneTest?.active);
+    band.hidden = mode !== 'translating' && mode !== 'pass-through' && !test;
     band.dataset.mode = mode;
+    band.classList.toggle('is-test', test);
+    band.classList.toggle('is-own-voice', mode === 'translating' && Boolean(view.outgoing.carriesOwnVoice));
     band.classList.toggle('is-capturing', mode === 'translating' && Boolean(view.microphoneMeter?.capturing));
   }
 

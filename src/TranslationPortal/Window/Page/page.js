@@ -75,7 +75,10 @@
   });
   const showBothDirections = makeBothDirectionsSetback(postIntent, {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
-    onDismiss: syncSetbacks,
+    onDismiss: () => {
+      incoming.syncListeningCause();
+      syncSetbacks();
+    },
   });
   const showTestSetback = makeSetback('headphone-test-refusal', 'headphone test message', {
     focusReturn: () => (startTest.hidden ? testSwitch.element : startTest),
@@ -97,15 +100,6 @@
     return id;
   }
 
-  function hasPendingEntry() {
-    for (const item of shown.values()) {
-      if (item.entry.outcome === null || item.entry.outcome === undefined) {
-        return true;
-      }
-    }
-    return false;
-  }
-
   // Session's own layout, with the transcript beside its cards; a profile dialog over Session docks the transcript as
   // another view does, beside or below the dialog, so it stays uncovered (G18).
   function sessionLaidOut() {
@@ -125,15 +119,14 @@
         liveDock.append(transcriptPane);
       }
     }
-    // Show the dock on non-Session views whenever speech can be voiced or heard, or an entry still awaits a terminal outcome
-    // (G18, G25); under a dialog over Session, whenever Session showed entries.
+    // Show the dock on non-Session views whenever speech can be voiced or heard (G18, G25), and once the run has entries,
+    // through every change of mode, so a quick remark in pass-through moves nothing under the pointer.
     const needsDock = !onSession && (
       currentMode === 'translating'
       || headphoneTestActive
       || incomingOn
       || listeningActive
-      || hasPendingEntry()
-      || (activeView === 'session-view' && shown.size > 0)
+      || shown.size > 0
     );
     const dockMoves = liveDock.hidden === needsDock;
     liveDock.hidden = !needsDock;
@@ -307,8 +300,9 @@
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     }
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
-    outgoingNow.textContent = '· ' + outgoingModeEffect(mode, outgoing.carriesOwnVoice);
-    outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '');
+    outgoingNow.textContent = '· ' + outgoingHeaderEffect(mode, outgoing.carriesOwnVoice, headphoneTestActive);
+    outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '')
+      + (mode === 'off' && headphoneTestActive ? ' is-test' : '');
     const requestedMode = outgoing.setback?.mode;
     const passThrough = requestedMode === 'pass-through';
     const bothTurnedOff = bothDirectionsTurnedOff(view);
