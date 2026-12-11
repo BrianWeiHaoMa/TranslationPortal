@@ -50,12 +50,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       // A ready virtual microphone still has its step in the call app, which Audio's steps tell (N1: they only instruct).
       else if (id === 'virtual-microphone' && row.classList.contains('is-ready')) {
         openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start');
-      } else openFix(button.dataset.lack);
+      } else openFix(button.dataset.lack, button.dataset.offeredBy || null);
     });
     row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.useGemini] : []));
     readiness.append(row);
     return (line, shown) => {
-      const [view, name] = fixingView(line.lack);
+      const [view, name] = fixingView(line.lack, line.offeredBy);
       address = line.address ?? null;
       state.textContent = line.detail;
       state.classList.toggle('is-caution', Boolean(line.caution));
@@ -64,6 +64,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       button.textContent = address ? 'Get VB-CABLE' : steps ? 'Call app steps' : name;
       button.dataset.destination = address ? '' : view;
       button.dataset.lack = line.lack;
+      button.dataset.offeredBy = line.offeredBy ?? '';
       button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label
         : steps ? 'Call app steps on Audio · ' + label : 'Open ' + name + ' · ' + label);
       engineRow?.update(line.lack, shown, localModels);

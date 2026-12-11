@@ -10,6 +10,7 @@ function setupLines(view, key = null) {
     .filter(lack => !view[lack].present).map(lack => setupLackWords(view, lack));
   const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
   const fixLanguages = view.engine.ready && languageMismatch;
+  const languageLack = fixLanguages ? languageLackOf(view, 'outgoing') : null;
   // A key that could not be checked still readies the engine (G3, G21); the row says so in the engine's own word.
   const caution = view.engine.ready ? engineCaution(view.engine.name, key) : '';
   const engineState = view.engine.ready ? caution || 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
@@ -18,8 +19,10 @@ function setupLines(view, key = null) {
   // The engine leads: its download is the one long wait, and the rest can be set up beside it.
   return [
     { id: 'engine', label: 'Engine', ready: view.engine.ready && !languageMismatch,
-      detail: fixLanguages ? 'Profile language not supported' : engineState, caution: !fixLanguages && Boolean(caution),
-      lack: fixLanguages ? 'engine-language' : 'engine-not-ready' },
+      detail: fixLanguages ? setupLackWords(view, 'engine-language')
+        + (languageLack?.offeredByLabel ? ' · ' + languageLack.offeredByLabel + ' offers it' : '') : engineState,
+      caution: !fixLanguages && Boolean(caution),
+      lack: fixLanguages ? 'engine-language' : 'engine-not-ready', offeredBy: languageLack?.offeredBy ?? null },
     { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
       detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: view.microphone.present ? 'headphones' : 'microphone',
       windowsDefaults: windowsDefaultsOffered(view) },
@@ -94,7 +97,7 @@ function setupLackWords(view, lack, named = true) {
     case 'profile':
       return view.profiles.items.length ? 'No profile chosen' : 'No profile yet';
     case 'engine-language':
-      return 'Profile language not supported';
+      return languageLackOf(view, 'outgoing')?.lacks ?? view.engine.label + ' lacks a profile language';
     case 'engine-not-ready':
       return 'Engine not ready';
     default:

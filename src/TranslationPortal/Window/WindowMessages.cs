@@ -159,6 +159,7 @@ public static class WindowMessages
             },
             ["profiles"] = Profiles(view.Profiles),
             ["engineLanguages"] = LanguageMessages.ByEngine(view.Profiles),
+            ["languageLacks"] = LanguageMessages.Lacks(view),
             ["voices"] = VoiceMessages.Voices(view),
             ["incoming"] = IncomingMessages.Incoming(view),
         };
@@ -426,6 +427,7 @@ public static class WindowMessages
         said["says"] = words.Says;
         said["remedy"] = words.Remedy;
         said["address"] = words.Address;
+        said["offeredBy"] = words.OfferedBy?.Name();
         return said;
     }
 

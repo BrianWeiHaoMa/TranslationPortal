@@ -43,7 +43,9 @@ function incomingFaultWords(view) {
   if (incoming.settings.listening && !incoming.on) {
     const lack = incoming.listeningBlocked ? incoming.listeningLacks[0] : null;
     const words = lack ? incomingLackWords(view, lack) : null;
-    return words ? 'Listening: ' + words.charAt(0).toLowerCase() + words.slice(1) : null;
+    if (!words) return null;
+    // An engine's name keeps its capital.
+    return 'Listening: ' + (lack === 'engine-language' ? words : words.charAt(0).toLowerCase() + words.slice(1));
   }
   if (!incoming.callApp.path) {
     return null;
@@ -65,7 +67,7 @@ function incomingLackWords(view, lack) {
     case 'call-app-capture-failed':
       return 'Call app not captured';
     case 'engine-language':
-      return 'Call language not offered';
+      return languageLackOf(view, 'listening')?.lacks ?? view.engine.label + ' lacks the call language';
     default:
       return setupLackWords(view, lack, false);
   }

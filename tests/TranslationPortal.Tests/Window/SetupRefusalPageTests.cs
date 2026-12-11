@@ -91,7 +91,7 @@ public sealed class SetupRefusalPageTests
         app.Settle();
         Assert.Equal(["engine-language"], app.View["incoming"]!["lacks"]!.AsArray().Select(lack => (string?)lack));
 
-        RunPage(800, 580, [.. app.Sent.Select(Deliver), Whole(Incoming, 1, "language", "Open Profiles")]);
+        RunPage(800, 580, [.. app.Sent.Select(Deliver), Whole(Incoming, 1, "Mandarin Chinese", "Open Engines")]);
     }
 
     [Fact]

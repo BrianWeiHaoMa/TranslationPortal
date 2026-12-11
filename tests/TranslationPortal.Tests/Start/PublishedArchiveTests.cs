@@ -63,6 +63,18 @@ public sealed partial class PublishedArchiveTests
     }
 
     [Fact]
+    public void The_engine_step_says_the_engines_differ_in_languages_and_where_each_engines_are_listed()
+    {
+        var engine = Regex.Replace(Section("To make your first call"), @"\s+", " ");
+        engine = engine[engine.IndexOf("1. Engine.", StringComparison.Ordinal)..engine.IndexOf("2. Microphone & headphones.", StringComparison.Ordinal)];
+
+        // True of this build and of one with more cloud providers (G4): the three every engine offers, more on a cloud one.
+        Assert.Contains("every engine offers English, Japanese and Mandarin Chinese, and a cloud engine", engine, StringComparison.Ordinal);
+        Assert.Contains("offers more", engine, StringComparison.Ordinal);
+        Assert.Contains("Each card in Engines lists the languages its engine offers", engine, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void The_first_call_takes_the_apps_setup_steps_in_order_apart_from_what_is_optional_naming_each_control_one_way()
     {
         var firstCall = Regex.Replace(Section("To make your first call"), @"\s+", " ");

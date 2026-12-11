@@ -167,6 +167,29 @@ public sealed partial class ImportLacksPageTests : IDisposable
         Assert.Contains("Headphones: Windows' default playback device is VB-CABLE", says, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void A_file_bringing_a_Korean_profile_under_the_local_engine_names_Korean_and_the_engine_offering_it()
+    {
+        using var app = ReadyApp();
+        app.Gemini.SetLanguages(Enum.GetValues<Language>());
+        app.Gemini.SetReady(true);
+        var source = SettingsStore.Open(otherPc.Path);
+        var korean = source.CreateProfile("Seoul friends", Language.Korean, Language.English, "");
+        Assert.True(source.SelectProfile(korean.ProfileId!).IsSaved);
+        app.FileNaming.NamedFileToRead = elsewhere.File("korean.tpsettings");
+        Assert.True(source.Export(app.FileNaming.NamedFileToRead).IsSaved);
+
+        var confirmed = Imported(app, out var shown);
+
+        Assert.Equal("engine", Lines(shown)[0]);
+        Assert.Contains("Local engine lacks Korean · Gemini offers it", shown.TextOf("import-lacks"), StringComparison.Ordinal);
+        Assert.Equal("Engines", shown.TextOf("import-lack-engine"));
+        // With Gemini's key stored as the card learns it, the line lands on Gemini's Select.
+        var keyStored = WindowMessages.GeminiKey(GeminiKeyStatus.Saved("synthetic-import-key-H4T8", true), false, null);
+        var landed = RunAtCssViewport(800, 580, [.. confirmed, Deliver(keyStored), Click("import-lack-engine"), WithinViewport("select-gemini")]);
+        Assert.False(landed.IsHidden("engines-view"));
+    }
+
     private static AppRig ReadyApp()
     {
         var app = new AppRig();

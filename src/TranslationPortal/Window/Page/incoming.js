@@ -75,8 +75,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
 
   // The summary opens the view that fixes the first missing thing; Incoming only when none of them has another home.
   function listeningFix() {
-    const lack = listeningProblem?.items.find((item) => fixingView(item.lack))?.lack;
-    return lack ? fixingView(lack) : ['incoming-view', 'Settings → Incoming'];
+    const item = listeningProblem?.items.find((each) => fixingView(each.lack));
+    return item ? fixingView(item.lack, item.offeredBy) : ['incoming-view', 'Settings → Incoming'];
   }
 
   function showListeningCause(bannerVisible) {
@@ -95,8 +95,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   }
 
   listeningSummary.addEventListener('click', () => {
-    const lack = listeningProblem?.items.find((item) => fixingView(item.lack))?.lack;
-    if (lack) openFix(lack);
+    const item = listeningProblem?.items.find((each) => fixingView(each.lack));
+    if (item) openFix(item.lack, item.offeredBy);
     else openMessageView('incoming-view');
   });
 

@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Audio;
 using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 
 namespace TranslationPortal.Window;
@@ -20,7 +21,8 @@ public static class IncomingMessages
         (IncomingLacks.Headphones, "headphones", LackWords.HeadphonesRestored),
         (IncomingLacks.Profile, "profile", "A profile was missing; it is there now."),
         (IncomingLacks.EngineNotReady, "engine-not-ready", "A ready engine was missing; it is there now."),
-        (IncomingLacks.EngineLanguage, "engine-language", "An engine offering both of the profile's languages was missing; it is there now."),
+        // Said from the view: the engine now selected and the languages it offers (LackWords.LanguageRestored).
+        (IncomingLacks.EngineLanguage, "engine-language", null),
     ];
 
     /// <summary>The incoming direction's whole view state as the page is sent it.</summary>
@@ -103,7 +105,7 @@ public static class IncomingMessages
             {
                 yield return (lack, Missing(lack, view), true);
             }
-            else if (restored is null && captureUnconfirmed)
+            else if (lack == IncomingLacks.CallAppCaptureFailed && captureUnconfirmed)
             {
                 // Incoming can reuse a capture that Listening has successfully opened.
                 var failed = Missing(lack, view);
@@ -114,7 +116,9 @@ public static class IncomingMessages
             else
             {
                 yield return (lack, new Words(
-                    restored ?? "Capture of the call app has succeeded since the failed attempt.",
+                    restored ?? (lack == IncomingLacks.EngineLanguage
+                        ? LackWords.LanguageRestored(LanguageRoute.Incoming, view)
+                        : "Capture of the call app has succeeded since the failed attempt."),
                     ready ? "Turn Incoming on again." : "Once nothing else is missing, turn Incoming on again."), false);
             }
         }
@@ -149,7 +153,7 @@ public static class IncomingMessages
                 "No profile is selected for the incoming direction.",
                 "Create a profile, or select one in Profiles."),
             IncomingLacks.EngineNotReady => LackWords.Missing(OutgoingLacks.EngineNotReady, view),
-            IncomingLacks.EngineLanguage => LackWords.Missing(OutgoingLacks.EngineLanguage, view),
+            IncomingLacks.EngineLanguage => LackWords.LanguageMissing(LanguageRoute.Incoming, view),
             _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "Not one lack."),
         };
     }
@@ -162,9 +166,7 @@ public static class IncomingMessages
             IncomingLacks.CallAppCaptureFailed => new Words(
                 $"TranslationPortal could not capture sound from {callAppName}.",
                 "Check that the call app is running and playing sound in shared mode, then turn Listening off and on again."),
-            IncomingLacks.EngineLanguage => new Words(
-                "The selected engine does not offer the incoming profile's call language.",
-                "Select an engine that offers that language in Engines, or change the profile in Profiles."),
+            IncomingLacks.EngineLanguage => LackWords.LanguageMissing(LanguageRoute.Listening, view),
             _ => Missing(lack, view),
         };
     }
@@ -216,6 +218,7 @@ public static class IncomingMessages
             ["says"] = item.Words.Says,
             ["remedy"] = item.Words.Remedy,
             ["address"] = item.Words.Address,
+            ["offeredBy"] = item.Words.OfferedBy?.Name(),
         })]);
 
     private static string SetbackTitle(IncomingSetback setback) => setback.Refused

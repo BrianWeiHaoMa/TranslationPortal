@@ -46,6 +46,9 @@ list closes once all four are ready.
    Check and save key. Saving the key selects Gemini if the selected Local engine is unready; otherwise choose
    Select on the Gemini card. Gemini sends your speech, and the call app's speech while Incoming or Listening is on,
    to Google.
+   The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
+   such as Gemini offers more. Each card in Engines lists the languages its engine offers. A profile in a language
+   the selected engine lacks stays saved; Session then names that language and the engine that offers it.
 2. Microphone & headphones. In Audio, under On this PC, choose your microphone and headphones. Watch the level move
    as you speak, then choose Play test sound.
 3. Profile. In Profiles, choose Create your first profile. Enter a Profile name, set your language and the call's

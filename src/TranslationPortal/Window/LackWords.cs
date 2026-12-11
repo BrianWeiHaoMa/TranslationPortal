@@ -4,8 +4,11 @@ using TranslationPortal.Engines;
 
 namespace TranslationPortal.Window;
 
-/// <summary>What the window says something is, and what the user does about it; <see cref="Address"/> is a web address the words name.</summary>
-public sealed record Words(string Says, string Remedy, string? Address = null);
+/// <summary>
+/// What the window says something is, and what the user does about it; <see cref="Address"/> is a web address the words
+/// name, and <see cref="OfferedBy"/> the engine whose selection the remedy names.
+/// </summary>
+public sealed record Words(string Says, string Remedy, string? Address = null, EngineName? OfferedBy = null);
 
 /// <summary>
 /// The one home of the window's words for what the outgoing direction lacks and for the virtual microphone (G20, G21,
@@ -17,14 +20,15 @@ public static class LackWords
     internal const string HeadphonesRestored = "Your headphones were missing; they are there now.";
 
     // What each setback says about a prerequisite once it is available again.
-    private static readonly (OutgoingLacks Lack, string Restored)[] Restorations =
+    private static readonly (OutgoingLacks Lack, string? Restored)[] Restorations =
     [
         (OutgoingLacks.Microphone, "Your microphone was missing; it is there now."),
         (OutgoingLacks.VirtualMicrophone, "The virtual microphone was missing; it is there now."),
         (OutgoingLacks.Headphones, HeadphonesRestored),
         (OutgoingLacks.Profile, "A profile was missing; it is there now."),
         (OutgoingLacks.EngineNotReady, "A ready engine was missing; it is there now."),
-        (OutgoingLacks.EngineLanguage, "An engine offering both of the profile's languages was missing; it is there now."),
+        // Said from the view: the engine now selected and the languages it offers (LanguageRestored).
+        (OutgoingLacks.EngineLanguage, null),
     ];
 
     /// <summary>
@@ -61,7 +65,7 @@ public static class LackWords
             var missing = now.HasFlag(lack);
             var explanation = lack == OutgoingLacks.Headphones && outputChanged
                 ? "The headphone output became unavailable or changed."
-                : restored;
+                : restored ?? LanguageRestored(LanguageRoute.Outgoing, view);
             yield return (lack, missing
                 ? Missing(lack, view, engine)
                 : new Words(explanation, now == OutgoingLacks.None ? retry : retryWhenReady), missing);
@@ -146,9 +150,52 @@ public static class LackWords
             "Gemini is not ready: no API key is stored.", "Enter an API key from Google AI Studio in the Gemini card in Engines."),
         OutgoingLacks.EngineNotReady => new Words(
             "The local engine is not ready: its models are not downloaded.", "Download the local engine's models in Engines."),
-        OutgoingLacks.EngineLanguage => new Words(
-            $"{WindowMessages.EngineLabel(engine ?? view.Engine)} does not offer both of the profile's languages.",
-            "Choose a profile in Profiles with languages it offers, or select another engine in Engines."),
+        OutgoingLacks.EngineLanguage => LanguageMissing(LanguageRoute.Outgoing, view),
         _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "Not one lack."),
+    };
+
+    /// <summary>
+    /// What a route lacks of its governing profile's languages under the selected engine (G4, G21, G25): each language
+    /// lacked, named, and the engine to select instead, named by the host, or another profile when no engine offers them.
+    /// </summary>
+    internal static Words LanguageMissing(LanguageRoute route, DirectionsView view)
+    {
+        var selected = WindowMessages.EngineLabel(view.Engine);
+        if (LanguageLacks.Of(route, view) is not { } lack)
+        {
+            return new Words($"{selected} does not offer a language of the profile.", "Choose another profile in Profiles.");
+        }
+
+        var names = Listed(lack.Lacking);
+        if (lack.OfferedBy is not { } other)
+        {
+            return new Words($"{selected} does not offer {names}, and no other engine does.", "Choose another profile in Profiles.");
+        }
+
+        var them = lack.Lacking.Length == 1 ? "it" : "them";
+        return new Words(
+            $"{selected} does not offer {names}.",
+            $"Select {WindowMessages.EngineLabel(other)} in Engines, which offers {them}, or choose another profile in Profiles.",
+            OfferedBy: other);
+    }
+
+    /// <summary>What returned once a route no longer lacks a language: the selected engine and the languages it now offers of the governing profile.</summary>
+    internal static string LanguageRestored(LanguageRoute route, DirectionsView view)
+    {
+        var selected = WindowMessages.EngineLabel(view.Engine);
+        if (LanguageLacks.Governing(route, view) is not { } profile)
+        {
+            return $"No profile now needs a language {selected} lacks.";
+        }
+
+        var needed = LanguageLacks.Needed(route, profile);
+        var what = needed.Length == 1 ? "language" : "languages";
+        return $"{selected} offers {Listed(needed)}, the {what} of {profile.Name}.";
+    }
+
+    private static string Listed(IReadOnlyList<Language> languages) => languages.Count switch
+    {
+        1 => languages[0].Words(),
+        _ => string.Join(", ", languages.Take(languages.Count - 1).Select(language => language.Words())) + " and " + languages[^1].Words(),
     };
 }

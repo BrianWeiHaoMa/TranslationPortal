@@ -27,3 +27,16 @@ function lackingLanguagesWords(languages, engineLanguages, selectedEngine, chose
   return [...byEngine].map(([engine, names]) => engine + ' offers ' + names.join(' and ')
     + (selected ? '; ' + selected.label + ' does not.' : '.')).join(' ');
 }
+
+// What a route ('outgoing', 'incoming' or 'listening') lacks of its governing profile's languages under the selected
+// engine, from the host's view: the languages in words, the short form every page surface says ("Local engine lacks
+// Korean"), and the engine offering them by the host's name and label, both null when none does; null while the route
+// lacks none. The page's one home for the lack `engine-language`.
+function languageLackOf(view, route) {
+  const lack = view?.languageLacks?.[route];
+  if (!lack) return null;
+  const names = lack.languages.map((language) => languageWords(lack.languages, language.id));
+  const words = names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
+  const offering = (view.engineLanguages ?? []).find((engine) => engine.name === lack.offeredBy) ?? null;
+  return { words, lacks: view.engine.label + ' lacks ' + words, offeredBy: offering?.name ?? null, offeredByLabel: offering?.label ?? null };
+}

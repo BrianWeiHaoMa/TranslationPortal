@@ -27,7 +27,7 @@ public sealed partial class LanguageNamesPageTests
 
     // Each shown text holding the longest name, judged on its nearest block: [checked, faults...]. A block is whole, or,
     // where `cutAllowed`, cut with an ellipsis and its whole text in its title; neither spills past its parent.
-    private const string Fit = """
+    internal const string Fit = """
         (cutAllowed => {
           const faults = [];
           let checked = 0;

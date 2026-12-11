@@ -22,7 +22,9 @@ function fillRemedy(target, words) {
   target.replaceChildren(remedy.slice(0, at), link, remedy.slice(at + address.length));
 }
 
-function fixingView(lack) {
+// A language the selected engine lacks is fixed on Engines when `offeredBy` names an engine offering it, else by
+// another profile.
+function fixingView(lack, offeredBy = null) {
   switch (lack) {
     // The call app is chosen on Audio, beside the devices and the virtual microphone it is set up with.
     case 'call-app-not-chosen':
@@ -35,8 +37,9 @@ function fixingView(lack) {
     // Capture is retried by switching Incoming or Listening again; Listening's switch is on Settings → Incoming.
     case 'call-app-capture-failed':
       return ['incoming-view', 'Settings → Incoming'];
-    case 'profile':
     case 'engine-language':
+      return offeredBy ? ['engines-view', 'Engines'] : ['profiles-view', 'Profiles'];
+    case 'profile':
       return ['profiles-view', 'Profiles'];
     case 'engine-not-ready':
       return ['engines-view', 'Engines'];
@@ -47,9 +50,10 @@ function fixingView(lack) {
 
 // The controls that fix a lack on its view, in the order worth trying, as the view stands: the first the user can reach
 // is the one. With no VB-CABLE listed, that is the link to VB-CABLE's page in Audio's words; an engine not ready is
-// readied on the selected engine's own card; on Profiles, New profile with none saved, the card's picker with none
-// chosen, and the governing profile's Edit for a language the engine lacks.
-function fixingControlSelectors(lack) {
+// readied on the selected engine's own card; a language the engine lacks, on the Select of the engine offering it, or
+// its key field or download while it is not ready; on Profiles, New profile with none saved, the card's picker with
+// none chosen, and the governing profile's Edit for a language no other engine offers.
+function fixingControlSelectors(lack, offeredBy = null) {
   switch (lack) {
     case 'call-app-not-chosen':
     case 'call-app-not-running':
@@ -66,6 +70,7 @@ function fixingControlSelectors(lack) {
     case 'profile':
       return ['#active-profile-outgoing', '#new-profile'];
     case 'engine-language':
+      if (offeredBy) return ['#select-' + offeredBy, '#' + offeredBy + '-key', '#download-' + offeredBy + '-models', '#engines-view'];
       return ['#profile-list li:has(.governs.out, .governs.both) [id^="edit-profile-"]',
         '#profile-list li:has(.governs.in) [id^="edit-profile-"]', '#new-profile'];
     case 'engine-not-ready':
@@ -100,9 +105,9 @@ function openViewAtControl(view, selectors, block) {
 }
 
 // The press that leads to a lack's fix: its view opened, or kept when it is the one in sight, and its control focused.
-function openFix(lack) {
-  const [view] = fixingView(lack) ?? [];
-  if (view) openViewAtControl(view, fixingControlSelectors(lack));
+function openFix(lack, offeredBy = null) {
+  const [view] = fixingView(lack, offeredBy) ?? [];
+  if (view) openViewAtControl(view, fixingControlSelectors(lack, offeredBy));
 }
 
 // A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the
@@ -120,7 +125,7 @@ function shownViewName() {
 // so it never offers to open the view in sight. Worded again whenever the view changes.
 function wordFixButton(button) {
   const lack = button.dataset.fixLack;
-  const [view, label] = fixingView(lack) ?? [];
+  const [view, label] = fixingView(lack, button.dataset.offeredBy || null) ?? [];
   const says = button.closest('li')?.querySelector('.says')?.textContent ?? '';
   const words = view === shownViewName() ? 'Go to fix' : 'Open ' + label;
   if (button.textContent !== words) button.textContent = words;
@@ -150,7 +155,8 @@ function setbackItem(item, missing) {
   if (missing && fixingView(item.lack)) {
     const fix = messageButton('');
     fix.dataset.fixLack = item.lack;
-    fix.addEventListener('click', () => openFix(item.lack));
+    if (item.offeredBy) fix.dataset.offeredBy = item.offeredBy;
+    fix.addEventListener('click', () => openFix(item.lack, item.offeredBy ?? null));
     row.append(' ', fix);
     wordFixButton(fix);
   }

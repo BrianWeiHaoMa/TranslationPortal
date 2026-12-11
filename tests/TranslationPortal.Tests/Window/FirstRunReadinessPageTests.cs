@@ -145,7 +145,7 @@ public sealed class FirstRunReadinessPageTests
     }
 
     [Fact]
-    public void An_incompatible_profile_language_leads_to_profiles_and_withholds_the_spoken_test()
+    public void An_incompatible_profile_language_leads_to_the_engine_offering_it_and_withholds_the_spoken_test()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -155,7 +155,7 @@ public sealed class FirstRunReadinessPageTests
 
         var page = RunInFrame(800, 580, [
             Deliver(app.View.ToJsonString()),
-            Row("setup-engine", "Engine", "Profile language not supported", "profiles-view"),
+            Row("setup-engine", "Engine", "Local engine lacks Japanese · Gemini offers it", "engines-view"),
         ], InspectRow);
         // The test stays on the page, unavailable, saying what it needs.
         Assert.False(page.IsHidden("start-headphone-test"));

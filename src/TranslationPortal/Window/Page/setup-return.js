@@ -20,11 +20,11 @@
   // Leaving the view, recording the route and focusing the fix (setbacks.js) are one act, held whole for a changed
   // profile draft.
   function follow(line) {
-    const [target] = fixingView(line.lack) ?? [];
+    const [target] = fixingView(line.lack, line.offeredBy) ?? [];
     if (!target) return;
     window.tpShell.leaveView(() => {
       followed = { id: line.id, view: target };
-      openFix(line.lack);
+      openFix(line.lack, line.offeredBy);
       render();
     });
   }
