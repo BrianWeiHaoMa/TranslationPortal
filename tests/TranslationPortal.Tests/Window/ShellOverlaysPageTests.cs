@@ -218,7 +218,8 @@ public sealed class ShellOverlaysPageTests
     }
 
     [Theory]
-    [InlineData("engine", "engine-menu-local", null, "engine-menu-gemini")]
+    // The ready local engine in effect is disabled; the arrows pass over it.
+    [InlineData("engine", "engine-menu-gemini", "engine-menu-local", "engine-menu-manage")]
     [InlineData("profile", "profile-menu-item-0", "profile-menu-item-1", "profile-menu-item-2")]
     public void Chip_menu_arrows_move_focus_between_enabled_items(string chip, string first, string? disabled, string next)
     {

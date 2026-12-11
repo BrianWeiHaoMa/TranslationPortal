@@ -202,7 +202,7 @@ public sealed class MessageBannerPageTests
         steps.Insert(0, HeadlessPageInspection.InstallPageTimers());
         steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
 
-        Send(app, steps, Click("save-gemini-key"), "enter-gemini-key", 0, Click("nav-session"));
+        Send(app, steps, Click("save-gemini-key"), "enter-cloud-key", 0, Click("nav-session"));
         Assert.Equal((stored, checkedKey), (engine.KeyStatus.IsStored, engine.KeyStatus.IsChecked));
         PageStep[] inEngines = stored
             ? [Hidden(KeyNotice)]
@@ -258,7 +258,7 @@ public sealed class MessageBannerPageTests
         });
         var steps = Start(app);
         steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
-        Send(app, steps, Click("save-gemini-key"), "enter-gemini-key", 0);
+        Send(app, steps, Click("save-gemini-key"), "enter-cloud-key", 0);
         RunAtCssViewport(800, 580, [.. steps, Inspect(new { })], """
             function inspectPage() {
               const close = document.querySelector('#key-feedback .message-close');

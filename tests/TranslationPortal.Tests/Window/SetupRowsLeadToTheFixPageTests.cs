@@ -15,9 +15,9 @@ namespace TranslationPortal.Tests.Window;
 /// </summary>
 public sealed class SetupRowsLeadToTheFixPageTests
 {
-    private static readonly string NoKey = WindowMessages.GeminiKey(default, false, null);
-    private static readonly string UncheckedKey = WindowMessages.GeminiKey(new(true, false, "wxyz"), false, null);
-    private static readonly string CheckedKey = WindowMessages.GeminiKey(new(true, true, "wxyz"), false, null);
+    private static readonly string NoKey = EngineMessages.CloudKey(EngineName.Gemini, default, false, null);
+    private static readonly string UncheckedKey = EngineMessages.CloudKey(EngineName.Gemini, new(true, false, "wxyz"), false, null);
+    private static readonly string CheckedKey = EngineMessages.CloudKey(EngineName.Gemini, new(true, true, "wxyz"), false, null);
 
     // A first run: devices chosen, no profile needed for the Engine row, the local models not downloaded.
     private static List<PageStep> FirstRun(AppRig app, string key)

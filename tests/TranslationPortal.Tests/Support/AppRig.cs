@@ -292,8 +292,8 @@ public sealed class AppRig : IDisposable
     {
         ["type"] = WindowMessages.IntentType,
         ["id"] = id,
-        ["name"] = "enter-gemini-key",
-        ["arguments"] = new JsonObject { ["key"] = candidate },
+        ["name"] = CloudKeyIntents.EnterName,
+        ["arguments"] = new JsonObject { ["engine"] = "gemini", ["key"] = candidate },
     }.ToJsonString();
 
     public void PageShowsMicrophoneChooser(int? visit) => PageSays(new JsonObject

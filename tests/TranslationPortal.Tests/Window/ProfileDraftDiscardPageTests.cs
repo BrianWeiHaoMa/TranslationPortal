@@ -143,7 +143,7 @@ public sealed class ProfileDraftDiscardPageTests
         app.Local.SetReady(false);
         app.PageLoaded();
         app.Settle();
-        PageStep[] asked = [.. app.Sent.Select(Deliver), Deliver(WindowMessages.GeminiKey(default, false, null)), Click("profile-chip"),
+        PageStep[] asked = [.. app.Sent.Select(Deliver), Deliver(EngineMessages.CloudKey(EngineName.Gemini, default, false, null)), Click("profile-chip"),
             Click("profile-menu-edit"), FocusId("profile-context"), TypeIn("profile-context", Typed),
             PointerClick("#use-gemini-from-setup"), Asking()];
 

@@ -9,6 +9,11 @@ internal static class GeminiProvider
         NotReady: "Gemini is not ready: no API key is stored.",
         ReadiedBy: "Enter an API key from Google AI Studio in the Gemini card in Engines.",
         SelectRefused: "Save a Gemini API key before selecting Gemini. The change was not saved.",
+        Rows: new(
+            GetReady: "Paste an API key from Google AI Studio",
+            Speed: "Depends on your network and Google’s service",
+            Cost: "Google’s free tier, where it offers one, has rate limits; with billing turned on, Google charges for each use",
+            Privacy: "Utterances go to Google. On the free tier outside the EEA, the UK and Switzerland, people at Google may read them and Google may use them to improve its products; Google’s terms ask that nothing personal or confidential be sent on the free tier"),
         Provider: new(
             Maker: "Google",
             KeySource: "Google AI Studio",

@@ -421,7 +421,7 @@ function makeProfilesView(postIntent, layoutChanged) {
       const prevIncomingId = state?.incomingId ?? null;
       outgoingMode = view.outgoing.mode;
       state = view.profiles;
-      engines = { list: view.engineLanguages ?? [], selected: view.engine?.name ?? null };
+      engines = { list: view.engines ?? [], selected: view.engine?.name ?? null };
       const key = JSON.stringify([state, engines]);
       if (stateKey === key) {
         return;

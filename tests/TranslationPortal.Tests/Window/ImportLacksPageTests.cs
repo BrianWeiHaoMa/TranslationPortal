@@ -185,7 +185,7 @@ public sealed partial class ImportLacksPageTests : IDisposable
         Assert.Contains("Local engine lacks Korean · Gemini offers it", shown.TextOf("import-lacks"), StringComparison.Ordinal);
         Assert.Equal("Engines", shown.TextOf("import-lack-engine"));
         // With Gemini's key stored as the card learns it, the line lands on Gemini's Select.
-        var keyStored = WindowMessages.GeminiKey(GeminiKeyStatus.Saved("synthetic-import-key-H4T8", true), false, null);
+        var keyStored = EngineMessages.CloudKey(EngineName.Gemini, GeminiKeyStatus.Saved("synthetic-import-key-H4T8", true), false, null);
         var landed = RunAtCssViewport(800, 580, [.. confirmed, Deliver(keyStored), Click("import-lack-engine"), WithinViewport("select-gemini")]);
         Assert.False(landed.IsHidden("engines-view"));
     }

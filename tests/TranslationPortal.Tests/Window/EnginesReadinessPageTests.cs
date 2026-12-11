@@ -66,7 +66,7 @@ public sealed class EnginesReadinessPageTests
             Inspect(new { Action = "enter-submits" })], Inspection);
 
         var intent = Assert.Single(Intents(page));
-        Assert.Equal("enter-gemini-key", (string?)intent["name"]);
+        Assert.Equal("enter-cloud-key", (string?)intent["name"]);
     }
 
     [Fact]
@@ -121,7 +121,7 @@ public sealed class EnginesReadinessPageTests
         Assert.Empty(Intents(kept));
 
         var confirmed = Run([.. shown, Click("confirm-remove-gemini-key")]);
-        Assert.Equal("remove-gemini-key", (string?)Assert.Single(Intents(confirmed))["name"]);
+        Assert.Equal("remove-cloud-key", (string?)Assert.Single(Intents(confirmed))["name"]);
     }
 
     [Theory]

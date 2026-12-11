@@ -23,11 +23,11 @@ public sealed class GeminiKeyRecheckTests
         return app;
     }
 
-    private static string Recheck(long id, string arguments = "{}") =>
-        $$"""{"type":"intent","id":{{id}},"name":"check-gemini-key","arguments":{{arguments}}}""";
+    private static string Recheck(long id, string arguments = """{"engine":"gemini"}""") =>
+        $$"""{"type":"intent","id":{{id}},"name":"check-cloud-key","arguments":{{arguments}}}""";
 
     private static JsonObject LastKeyState(AppRig app) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
-        .Last(message => (string?)message["type"] == WindowMessages.GeminiKeyType);
+        .Last(message => (string?)message["type"] == EngineMessages.CloudKeyType);
 
     private static JsonObject Answer(AppRig app, long id) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
         .Single(message => (string?)message["type"] == WindowMessages.AnswerType && (long)message["id"]! == id);
@@ -89,8 +89,8 @@ public sealed class GeminiKeyRecheckTests
     {
         var engine = new ScriptedGeminiEngine();
         using var app = UncheckedKey(engine);
-        app.PageSays(Recheck(41, $$"""{"key":"{{Candidate}}"}"""));
-        Assert.Equal("Checking the Gemini API key again takes no arguments.", (string?)Answer(app, 41)["reason"]);
+        app.PageSays(Recheck(41, $$"""{"engine":"gemini","key":"{{Candidate}}"}"""));
+        Assert.Equal("Checking the Gemini API key again takes nothing but its engine.", (string?)Answer(app, 41)["reason"]);
         Assert.False((bool)LastKeyState(app)["checked"]!);
 
         app.PageSays(Recheck(42));

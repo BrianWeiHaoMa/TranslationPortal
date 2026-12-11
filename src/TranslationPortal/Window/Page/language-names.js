@@ -37,6 +37,6 @@ function languageLackOf(view, route) {
   if (!lack) return null;
   const names = lack.languages.map((language) => languageWords(lack.languages, language.id));
   const words = names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' and ' + names.at(-1);
-  const offering = (view.engineLanguages ?? []).find((engine) => engine.name === lack.offeredBy) ?? null;
+  const offering = (view.engines ?? []).find((engine) => engine.name === lack.offeredBy) ?? null;
   return { words, lacks: view.engine.label + ' lacks ' + words, offeredBy: offering?.name ?? null, offeredByLabel: offering?.label ?? null };
 }

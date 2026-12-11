@@ -11,7 +11,7 @@ namespace TranslationPortal.Window;
 /// The definition of the messages between the host and the page (Composition Window: "The host defines every
 /// message's shape"), beside its sibling families (<see cref="HotkeyMessages"/>). Each is a JSON object with a <c>type</c>. To the page: <c>view</c>, the whole view state;
 /// <c>answer</c>, an intent accepted or refused with its reason; <c>entry</c>, one transcript entry at one revision;
-/// <c>gemini-key</c>, <c>local-models</c> and <c>save-feedback</c>, safe operation state; and <c>microphone-level</c>, a peak for the view's
+/// <c>cloud-key</c> (<see cref="EngineMessages"/>), <c>local-models</c> and <c>save-feedback</c>, safe operation state; and <c>microphone-level</c>, a peak for the view's
 /// meter revision. From the page: <c>loaded</c>, once it listens;
 /// <c>intent</c>, a name with string arguments and a number the answer repeats; <c>acknowledged</c>, an entry's number
 /// and revision once shown; and <c>microphone-chooser</c>, a visit number on opening the chooser or null on leaving.
@@ -27,7 +27,6 @@ public static class WindowMessages
     public const string MicrophoneLevelType = "microphone-level";
     public const string MicrophoneChooserType = "microphone-chooser";
     public const string SaveFeedbackType = "save-feedback";
-    public const string GeminiKeyType = "gemini-key";
     public const string LocalModelsType = "local-models";
 
     // The one table of the names the page is sent for an entry's outcome (G18).
@@ -151,7 +150,7 @@ public static class WindowMessages
                 ["preparingSubject"] = view.SavedEngine != view.Engine ? SelectionConfirmations.Subject(view.SavedEngine) : null,
             },
             ["profiles"] = Profiles(view.Profiles),
-            ["engineLanguages"] = LanguageMessages.ByEngine(view.Profiles),
+            ["engines"] = EngineMessages.Engines(view),
             ["languageLacks"] = LanguageMessages.Lacks(view),
             ["voices"] = VoiceMessages.Voices(view),
             ["incoming"] = IncomingMessages.Incoming(view),
@@ -277,20 +276,6 @@ public static class WindowMessages
             ["confirmationSubject"] = confirmationSubject,
         }.ToJsonString();
     }
-
-    internal static string GeminiKey(CloudKeyStatus status, bool busy, IntentAnswer? feedback) => new JsonObject
-    {
-        ["type"] = GeminiKeyType,
-        ["stored"] = status.IsStored,
-        ["checked"] = status.IsChecked,
-        ["lastFour"] = status.LastFour,
-        ["busy"] = busy,
-        ["feedback"] = feedback is null ? null : new JsonObject
-        {
-            ["accepted"] = feedback.Accepted,
-            ["text"] = feedback.Reason,
-        },
-    }.ToJsonString();
 
     /// <summary>
     /// The local models as their store says (State Models): ready, anything on the disk, the manifest's total, the bytes

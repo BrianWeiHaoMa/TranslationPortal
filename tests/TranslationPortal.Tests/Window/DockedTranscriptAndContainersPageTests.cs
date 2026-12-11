@@ -27,7 +27,7 @@ public sealed class DockedTranscriptAndContainersPageTests
         """{"type":"local-models","ready":true,"onDisk":true,"arrivedBytes":null,"totalBytes":1073741824,"removing":false,"failure":null,"note":null}""";
 
     private const string StoredGeminiKey =
-        """{"type":"gemini-key","stored":true,"checked":true,"lastFour":"1234","canChange":true,"feedback":null}""";
+        """{"type":"cloud-key","engine":"gemini","stored":true,"checked":true,"lastFour":"1234","canChange":true,"feedback":null}""";
 
     [Theory]
     [InlineData(680, 480)]

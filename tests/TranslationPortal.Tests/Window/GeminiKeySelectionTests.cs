@@ -389,7 +389,7 @@ public sealed class GeminiKeySelectionTests
     private static string? EffectiveEngine(JsonObject view) => (string?)view["engine"]!["name"];
 
     private static JsonObject LastKeyState(AppRig app, int from = 0) => app.Sent.Skip(from).Select(text => JsonNode.Parse(text)!.AsObject())
-        .Last(message => (string?)message["type"] == WindowMessages.GeminiKeyType);
+        .Last(message => (string?)message["type"] == EngineMessages.CloudKeyType);
 
     private static JsonObject Answer(AppRig app, long id) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
         .Single(message => (string?)message["type"] == WindowMessages.AnswerType && (long)message["id"]! == id);

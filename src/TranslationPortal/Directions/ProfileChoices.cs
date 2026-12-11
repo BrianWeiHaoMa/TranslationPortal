@@ -22,10 +22,11 @@ internal sealed record ProfilesView(
     public override int GetHashCode() => HashCode.Combine(Items, SelectedId, IncomingId, Engines.Length);
 }
 
-/// <summary>The languages one engine offers, in the languages' order.</summary>
-internal sealed record EngineLanguages(EngineName Engine, ImmutableArray<Language> Languages)
+/// <summary>The languages one engine offers, in the languages' order, and whether it is ready (G21).</summary>
+internal sealed record EngineLanguages(EngineName Engine, ImmutableArray<Language> Languages, bool IsReady)
 {
-    public bool Equals(EngineLanguages? other) => other is not null && Engine == other.Engine && Languages.SequenceEqual(other.Languages);
+    public bool Equals(EngineLanguages? other) =>
+        other is not null && Engine == other.Engine && IsReady == other.IsReady && Languages.SequenceEqual(other.Languages);
 
     public override int GetHashCode() => HashCode.Combine(Engine, Languages.Length);
 }
@@ -47,5 +48,5 @@ public sealed partial class DirectionsPart
 
     private ImmutableArray<EngineLanguages> EnginesLanguages() =>
         [.. Enum.GetValues<EngineName>().Where(engines.ContainsKey).Select(name => new EngineLanguages(
-            name, [.. Enum.GetValues<Language>().Where(engines[name].Languages.Contains)]))];
+            name, [.. Enum.GetValues<Language>().Where(engines[name].Languages.Contains)], engines[name].IsReady))];
 }

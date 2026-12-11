@@ -427,17 +427,20 @@
   webview.addEventListener('message', (event) => {
     const message = event.data;
     if (message.type === 'view') {
+      engineStates.showView(message);
       showView(message);
       voices.show(message);
     } else if (message.type === 'answer') {
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
       showSaveFeedback(message);
-    } else if (message.type === 'gemini-key') {
+    } else if (message.type === 'cloud-key') {
+      engineStates.showKey(message);
       engines.showKey(message);
       session.showKey(message);
       engineFallback.refresh();
     } else if (message.type === 'local-models') {
+      engineStates.showModels(message);
       engines.showModels(message);
       engineFallback.showModels(message);
       session.showModels(message);

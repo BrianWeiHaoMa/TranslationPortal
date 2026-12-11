@@ -9,5 +9,10 @@ internal static class LocalDescription
         NotReady: "The local engine is not ready: its models are not downloaded.",
         ReadiedBy: "Download the local engine's models in Engines.",
         SelectRefused: "Download the local models before selecting the local engine. The change was not saved.",
+        Rows: new(
+            GetReady: "Download the models once",
+            Speed: "Quickest on an NVIDIA graphics card, slower on the processor",
+            Cost: "Free",
+            Privacy: "Nothing said leaves this PC"),
         Provider: null);
 }

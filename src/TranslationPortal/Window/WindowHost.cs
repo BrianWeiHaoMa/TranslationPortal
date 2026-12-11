@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 
 namespace TranslationPortal.Window;
 
@@ -16,7 +17,7 @@ public sealed partial class WindowHost : IDirectionsListener
     private readonly SettingsFileIntents settingsFiles;
     private DirectionsPart? directions;
     private SettingsIntents? saving;
-    private GeminiKeyIntents? keyChanges;
+    private CloudKeyIntents? keyChanges;
     private LocalModelIntents? modelChanges;
     private HotkeyIntents? hotkeyChanges;
     private SettingsImportIntents? imports;
@@ -35,7 +36,6 @@ public sealed partial class WindowHost : IDirectionsListener
     private long pageGeneration;
     private long? loadedGeneration;
     private readonly SaveFeedback saveFeedback = new();
-    private IntentAnswer? keyFeedback;
 
     /// <param name="toWindowThread">
     /// Queues an action to the window's thread and returns at once, whatever that thread is doing: Directions calls the
@@ -79,7 +79,7 @@ public sealed partial class WindowHost : IDirectionsListener
 
     /// <summary>Joins the host to Directions once it has started; a page that loaded before then is handed over now.</summary>
     internal void Attach(
-        DirectionsPart started, SettingsIntents settingsIntents, GeminiKeyIntents? geminiKeyIntents, LocalModelIntents? localModelIntents,
+        DirectionsPart started, SettingsIntents settingsIntents, CloudKeyIntents? cloudKeyIntents, LocalModelIntents? localModelIntents,
         HotkeyIntents hotkeyIntents, WindowTheme windowTheme, SettingsImportIntents importIntents)
     {
         ArgumentNullException.ThrowIfNull(started);
@@ -87,7 +87,7 @@ public sealed partial class WindowHost : IDirectionsListener
         {
             directions = started;
             saving = settingsIntents;
-            keyChanges = geminiKeyIntents;
+            keyChanges = cloudKeyIntents;
             modelChanges = localModelIntents;
             hotkeyChanges = hotkeyIntents;
             imports = importIntents;
@@ -190,7 +190,8 @@ public sealed partial class WindowHost : IDirectionsListener
         // Read on the window thread, so each view carries the theme in effect when it reaches the page (the G32 entry).
         toWindowThread(() =>
         {
-            var previousCallApp = viewSent?.Incoming.CallApp;
+            var previous = viewSent;
+            var previousCallApp = previous?.Incoming.CallApp;
             viewSent = view;
             Quit.ViewShown(view);
             ShowInTray(view);
@@ -199,6 +200,12 @@ public sealed partial class WindowHost : IDirectionsListener
             {
                 // Send save feedback before the view so the page already holds the failure when it observes the view.
                 SendSaveFeedback();
+            }
+
+            // A provider's key state goes before a view whose readiness for it moved: the page never pairs them out of order.
+            foreach (var engine in keyChanges?.ReadinessMoved(previous, view) ?? [])
+            {
+                SendKeyState(keyChanges!, engine);
             }
 
             SendIfLoaded(ViewMessage(view));
@@ -286,14 +293,14 @@ public sealed partial class WindowHost : IDirectionsListener
     {
         DirectionsPart? attached;
         SettingsIntents? settingsIntents;
-        GeminiKeyIntents? gemini;
+        CloudKeyIntents? keys;
         LocalModelIntents? models;
         var generation = pageGeneration;
         lock (gate)
         {
             attached = directions;
             settingsIntents = saving;
-            gemini = keyChanges;
+            keys = keyChanges;
             models = modelChanges;
         }
 
@@ -320,9 +327,9 @@ public sealed partial class WindowHost : IDirectionsListener
             return;
         }
 
-        if (GeminiKeyIntents.Handles(intent.Name))
+        if (CloudKeyIntents.Handles(intent.Name))
         {
-            AskForKeyChange(id, intent, generation, gemini);
+            AskForKeyChange(id, intent, generation, keys);
             return;
         }
 
@@ -378,24 +385,21 @@ public sealed partial class WindowHost : IDirectionsListener
 
     private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));
 
-    private void AskForKeyChange(long id, Intent intent, long generation, GeminiKeyIntents? gemini)
+    private void AskForKeyChange(long id, Intent intent, long generation, CloudKeyIntents? keys)
     {
-        if (gemini is null || gemini.IsBusy)
+        var (engine, refusal) = keys?.Judge(intent) ?? (default, IntentAnswer.No("No cloud provider is available."));
+        if (refusal is not null)
         {
-            SendAnswer(id, IntentAnswer.No(gemini is null
-                ? "Gemini is unavailable."
-                : "Wait for the current Gemini key change to finish."), generation);
+            SendAnswer(id, refusal, generation);
             return;
         }
 
-        keyFeedback = null;
-        var change = gemini.Start(intent);
-        SendKeyState();
+        var change = keys!.Start(engine, intent);
+        SendKeyState(keys, engine);
         WhenAnswered(change, answer =>
         {
-            gemini.Complete();
-            keyFeedback = answer;
-            SendKeyState();
+            keys.Complete(engine, answer);
+            SendKeyState(keys, engine);
             SendAnswer(id, answer, generation);
         });
     }
@@ -460,17 +464,19 @@ public sealed partial class WindowHost : IDirectionsListener
 
     private void SendKeyState()
     {
-        GeminiKeyIntents? gemini;
+        CloudKeyIntents? keys;
         lock (gate)
         {
-            gemini = keyChanges;
+            keys = keyChanges;
         }
 
-        if (gemini is not null)
+        foreach (var engine in keys?.Providers ?? [])
         {
-            SendIfLoaded(WindowMessages.GeminiKey(gemini.Status, gemini.IsBusy, keyFeedback));
+            SendKeyState(keys!, engine);
         }
     }
+
+    private void SendKeyState(CloudKeyIntents keys, EngineName engine) => SendIfLoaded(keys.StateMessage(engine));
 
     private void SendHotkeysState()
     {

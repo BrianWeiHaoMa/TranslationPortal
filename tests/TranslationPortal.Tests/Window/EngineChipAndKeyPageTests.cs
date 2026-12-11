@@ -20,7 +20,7 @@ public sealed class EngineChipAndKeyPageTests
         WindowMessages.LocalModels(new LocalModelsState(ready, onDisk, Total, arrived, failure), removing: false, keptBytes: kept);
 
     private static string Key(bool stored, bool isChecked = true) =>
-        WindowMessages.GeminiKey(stored ? GeminiKeyStatus.Saved(Candidate, isChecked) : default, false, null);
+        EngineMessages.CloudKey(EngineName.Gemini, stored ? GeminiKeyStatus.Saved(Candidate, isChecked) : default, false, null);
 
     private static string View(AppRig rig, string engine, bool ready)
     {
@@ -121,7 +121,7 @@ public sealed class EngineChipAndKeyPageTests
         using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
         rig.PageLoaded();
         var page = Run([.. rig.Sent.Select(Deliver), Deliver(Key(false)), Click("nav-engines"), TypeIn("gemini-key", Candidate), Click("save-gemini-key")]);
-        Assert.Equal("enter-gemini-key", (string?)Assert.Single(Intents(page))["name"]);
+        Assert.Equal("enter-cloud-key", (string?)Assert.Single(Intents(page))["name"]);
         Assert.Equal("Checking with Google…", page.TextOf("save-gemini-key"));
         Assert.True(page.IsDisabled("save-gemini-key"));
         Assert.Equal("No API key stored.", page.TextOf("gemini-key-status"));
@@ -136,8 +136,9 @@ public sealed class EngineChipAndKeyPageTests
 
         var page = Run([.. rig.Sent.Select(Deliver), Deliver(Key(true, isChecked: false)), Click("nav-engines"), Click("check-gemini-key")]);
         var intent = Assert.Single(Intents(page));
-        Assert.Equal("check-gemini-key", (string?)intent["name"]);
-        Assert.Empty(intent["arguments"]!.AsObject());
+        Assert.Equal("check-cloud-key", (string?)intent["name"]);
+        // Only the engine whose key it is: the page never sends a stored key back (G3).
+        Assert.Equal("""{"engine":"gemini"}""", intent["arguments"]!.ToJsonString());
         Assert.Equal("Checking with Google…", page.TextOf("check-gemini-key"));
         Assert.True(page.IsDisabled("check-gemini-key"));
         Assert.True(page.IsHidden("gemini-key-form"));

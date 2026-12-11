@@ -54,7 +54,7 @@ public sealed class GeminiKeyPageTests
         var posted = Run(submit);
         Assert.Empty(posted.FieldValues[KeyField]);
         var intended = Assert.Single(Intents(posted));
-        Assert.Equal("enter-gemini-key", (string?)intended["name"]);
+        Assert.Equal("enter-cloud-key", (string?)intended["name"]);
         Assert.Equal(Replacement, (string?)intended["arguments"]?["key"]);
         rig.PageSays(intended.ToJsonString());
 
@@ -225,8 +225,9 @@ public sealed class GeminiKeyPageTests
         var before = rig.Sent.Count;
         PageStep[] remove = [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var asked = Assert.Single(Intents(Run(remove)));
-        Assert.Equal("remove-gemini-key", (string?)asked["name"]);
-        Assert.Empty(asked["arguments"]!.AsObject());
+        Assert.Equal("remove-cloud-key", (string?)asked["name"]);
+        // Only the engine whose key it is: the page never sends a stored key back (G3).
+        Assert.Equal("""{"engine":"gemini"}""", asked["arguments"]!.ToJsonString());
         var headphonesAtRemoval = headphones.HandedToEveryStream.Length;
         rig.PageSays(asked.ToJsonString());
         Assert.Equal("off", rig.Mode);

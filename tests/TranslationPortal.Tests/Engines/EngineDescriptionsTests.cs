@@ -10,25 +10,8 @@ namespace TranslationPortal.Tests.Engines;
 /// </summary>
 public sealed partial class EngineDescriptionsTests
 {
-    // The wire's files and members that still name Gemini until the wire names engines by their stored names.
-    private static readonly string[] WireFiles =
-    [
-        Path.Combine("Window", "GeminiKeyIntents.cs"),
-        Path.Combine("Window", "WindowHost.cs"),
-        Path.Combine("Window", "WindowMessages.cs"),
-        Path.Combine("Settings", "SettingsStoreEngineChoice.cs"),
-    ];
-
-    private static readonly (string File, string[] Members)[] WireMembers =
-    [
-        (Path.Combine("Window", "SettingsIntents.cs"),
-            ["SelectGeminiForSavedKey", "Selects Gemini for a key just saved", "\"Gemini could not be selected because the engine choice could not be saved.\"",
-                "\"Gemini is now the selected engine.\""]),
-        (Path.Combine("Start", "RunningParts.cs"), ["GeminiKeyIntents"]),
-    ];
-
     [Fact]
-    public void The_hosts_source_names_the_provider_only_in_its_directory_the_name_table_its_registration_and_the_wire()
+    public void The_hosts_source_names_the_provider_only_in_its_directory_the_name_table_and_its_registration()
     {
         var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
         var named = Directory.EnumerateFiles(product, "*.cs", SearchOption.AllDirectories)
@@ -36,10 +19,9 @@ public sealed partial class EngineDescriptionsTests
             .Where(path => !path.StartsWith("bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 && !path.StartsWith("obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
                 && !path.StartsWith(Path.Combine("Engines", "Gemini") + Path.DirectorySeparatorChar, StringComparison.Ordinal)
-                && path != Path.Combine("Engines", "EngineName.cs")
-                && !WireFiles.Contains(path))
+                && path != Path.Combine("Engines", "EngineName.cs"))
             .SelectMany(path => File.ReadLines(Path.Combine(product, path)).Select(line => (Path: path, Line: line)))
-            .Where(entry => ProviderName().IsMatch(Unwired(entry.Path, entry.Line)))
+            .Where(entry => ProviderName().IsMatch(entry.Line))
             .Select(entry => $"{entry.Path}: {entry.Line.Trim()}")
             .ToList();
 
@@ -75,19 +57,6 @@ public sealed partial class EngineDescriptionsTests
 
         // Every provider's owner opens over the one data folder, whose names Windows compares without case.
         Assert.Equal(EngineRegistry.KeyFileNames.Count(), EngineRegistry.KeyFileNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-    }
-
-    private static string Unwired(string path, string line)
-    {
-        foreach (var (file, members) in WireMembers)
-        {
-            if (file == path)
-            {
-                line = members.Aggregate(line, (rest, member) => rest.Replace(member, "", StringComparison.Ordinal));
-            }
-        }
-
-        return line;
     }
 
     [GeneratedRegex("gemini|google", RegexOptions.IgnoreCase)]

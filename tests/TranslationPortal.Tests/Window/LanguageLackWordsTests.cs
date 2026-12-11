@@ -49,7 +49,7 @@ public sealed class LanguageLackWordsTests
     private static void NamesAnEngineOffering(AppRig app, JsonObject item, params string[] lacking)
     {
         var offeredBy = (string?)item["offeredBy"];
-        var engine = app.View["engineLanguages"]!.AsArray().Single(engine => (string?)engine!["name"] == offeredBy)!;
+        var engine = app.View["engines"]!.AsArray().Single(engine => (string?)engine!["name"] == offeredBy)!;
         Assert.NotEqual((string?)app.View["engine"]!["name"], offeredBy);
         Assert.All(lacking, code => Assert.Contains(code, engine["languages"]!.AsArray().Select(language => (string?)language)));
         Assert.Contains($"Select {(string?)engine["label"]} in Engines", (string?)item["remedy"], StringComparison.Ordinal);

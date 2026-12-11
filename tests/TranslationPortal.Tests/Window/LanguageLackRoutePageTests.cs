@@ -18,8 +18,8 @@ public sealed class LanguageLackRoutePageTests
 {
     private const long Total = 4 * 1024 * 1024;
     private static readonly string LocalReady = WindowMessages.LocalModels(new LocalModelsState(true, true, Total, null, null), removing: false);
-    private static readonly string KeyStored = WindowMessages.GeminiKey(GeminiKeyStatus.Saved("synthetic-route-key-R7Q2", true), false, null);
-    private static readonly string NoKey = WindowMessages.GeminiKey(default, false, null);
+    private static readonly string KeyStored = EngineMessages.CloudKey(EngineName.Gemini, GeminiKeyStatus.Saved("synthetic-route-key-R7Q2", true), false, null);
+    private static readonly string NoKey = EngineMessages.CloudKey(EngineName.Gemini, default, false, null);
 
     private const string InSight = """
         (() => { const box = document.activeElement.getBoundingClientRect();

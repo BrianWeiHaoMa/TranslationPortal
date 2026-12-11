@@ -182,7 +182,7 @@ public sealed class FirstRunSetupFlowPageTests
 
         RunInFrame(1280, 800, [
             .. devicesMissing,
-            Deliver(WindowMessages.GeminiKey(default, false, null)),
+            Deliver(EngineMessages.CloudKey(EngineName.Gemini, default, false, null)),
             Click("setup-devices"),
             Deliver(app.View.ToJsonString()),
             Strip("audio-devices-view", "Microphone & headphones ready", "Next: Engine", null),

@@ -256,7 +256,7 @@ public sealed partial class WindowShellPageTests
             800,
             [
                 .. rig.Sent.Select(Deliver),
-                Deliver("""{"type":"gemini-key","stored":false,"checked":false,"lastFour":null,"canChange":true,"feedback":null}"""),
+                Deliver("""{"type":"cloud-key","engine":"gemini","stored":false,"checked":false,"lastFour":null,"canChange":true,"feedback":null}"""),
                 Click("nav-audio-devices"),
                 Click("nav-engines"),
                 TypeIn("gemini-key", "draft-secret-key"),

@@ -22,8 +22,8 @@ public sealed class EngineFallbackPageTests
 
     private static readonly string LocalReady = WindowMessages.LocalModels(new LocalModelsState(true, true, Total, null, null), removing: false);
     private static readonly string LocalNotDownloaded = WindowMessages.LocalModels(new LocalModelsState(false, false, Total, null, null), removing: false);
-    private static readonly string KeyStored = WindowMessages.GeminiKey(GeminiKeyStatus.Saved("synthetic-fallback-key-K2L3", true), false, null);
-    private static readonly string NoKey = WindowMessages.GeminiKey(default, false, null);
+    private static readonly string KeyStored = EngineMessages.CloudKey(EngineName.Gemini, GeminiKeyStatus.Saved("synthetic-fallback-key-K2L3", true), false, null);
+    private static readonly string NoKey = EngineMessages.CloudKey(EngineName.Gemini, default, false, null);
 
     private static string View(AppRig rig, string engine, string? saved = null)
     {

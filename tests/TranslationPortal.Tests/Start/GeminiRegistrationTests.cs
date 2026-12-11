@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 
 namespace TranslationPortal.Tests.Start;
 
@@ -11,7 +12,7 @@ public sealed class GeminiRegistrationTests
 {
     private const string Candidate = "synthetic-registered-key-A1B2";
     private const string Replacement = "synthetic-registered-key-C3D4";
-    private const string RemoveKey = """{"type":"intent","id":75,"name":"remove-gemini-key","arguments":{}}""";
+    private const string RemoveKey = """{"type":"intent","id":75,"name":"remove-cloud-key","arguments":{"engine":"gemini"}}""";
     private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
@@ -167,7 +168,7 @@ public sealed class GeminiRegistrationTests
         (string?)view["engine"]!["name"] == "gemini" && (bool?)view["engine"]!["isLocal"] == false;
 
     private static JsonObject LastKeyState(AppRig rig) => rig.Sent.Select(message => JsonNode.Parse(message)!.AsObject())
-        .Last(message => (string?)message["type"] == "gemini-key");
+        .Last(message => (string?)message["type"] == EngineMessages.CloudKeyType);
 
     private sealed class UnsentGemini
     {

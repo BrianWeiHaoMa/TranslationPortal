@@ -26,7 +26,7 @@ public sealed class RunningParts
     private readonly AudioRouter audio;
     private readonly SettingsIntents saving;
     private readonly HotkeyIntents hotkeyChanges;
-    private readonly GeminiKeyIntents? keyChanges;
+    private readonly CloudKeyIntents? keyChanges;
     private readonly LocalModelIntents? modelChanges;
     private readonly WindowTheme theme;
     private readonly SettingsImportIntents imports;
@@ -36,7 +36,7 @@ public sealed class RunningParts
 
     private RunningParts(
         HotkeysPart hotkeys, DirectionsPart directions, AudioRouter audio, SettingsIntents saving, HotkeyIntents hotkeyChanges,
-        GeminiKeyIntents? keyChanges, LocalModelIntents? modelChanges, WindowTheme theme, SettingsImportIntents imports)
+        CloudKeyIntents? keyChanges, LocalModelIntents? modelChanges, WindowTheme theme, SettingsImportIntents imports)
     {
         this.hotkeys = hotkeys;
         this.directions = directions;
@@ -118,7 +118,7 @@ public sealed class RunningParts
             // The window reaches each provider's key controls by the engine they belong to.
             var keyControls = registered.Where(engine => engine is ICloudKeyControls)
                 .ToDictionary(engine => engine.Name, engine => (ICloudKeyControls)engine);
-            var keyChanges = keyControls.Count == 0 ? null : new GeminiKeyIntents(keyControls, directions, saving);
+            var keyChanges = keyControls.Count == 0 ? null : new CloudKeyIntents(keyControls, directions, saving);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             theme = new WindowTheme(settings, host.ColourMode);
             imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);

@@ -280,10 +280,10 @@
               <div class="divider"></div>
               <dl class="engine-compare" aria-label="Local engine at a glance">
                 <div><dt>Languages</dt><dd id="local-engine-languages"></dd></div>
-                <div><dt>Get ready</dt><dd>Download the models once</dd></div>
-                <div><dt>Speed</dt><dd>Quickest on an NVIDIA graphics card, slower on the processor</dd></div>
-                <div><dt>Cost</dt><dd>Free</dd></div>
-                <div><dt>Privacy</dt><dd>Nothing said leaves this PC</dd></div>
+                <div><dt>Get ready</dt><dd data-engine-row="getReady"></dd></div>
+                <div><dt>Speed</dt><dd data-engine-row="speed"></dd></div>
+                <div><dt>Cost</dt><dd data-engine-row="cost"></dd></div>
+                <div><dt>Privacy</dt><dd data-engine-row="privacy"></dd></div>
               </dl>
               <div class="divider"></div>
               <div class="engine-details"><div class="field">
@@ -314,10 +314,10 @@
               <div class="divider"></div>
               <dl class="engine-compare" aria-label="Gemini at a glance">
                 <div><dt>Languages</dt><dd id="gemini-engine-languages"></dd></div>
-                <div><dt>Get ready</dt><dd>Paste an API key from Google AI Studio</dd></div>
-                <div><dt>Speed</dt><dd>Depends on your network and Google’s service</dd></div>
-                <div><dt>Cost</dt><dd>Google’s free tier, where it offers one, has rate limits; with billing turned on, Google charges for each use</dd></div>
-                <div><dt>Privacy</dt><dd>Utterances go to Google. On the free tier outside the EEA, the UK and Switzerland, people at Google may read them and Google may use them to improve its products; Google’s terms ask that nothing personal or confidential be sent on the free tier</dd></div>
+                <div><dt>Get ready</dt><dd data-engine-row="getReady"></dd></div>
+                <div><dt>Speed</dt><dd data-engine-row="speed"></dd></div>
+                <div><dt>Cost</dt><dd data-engine-row="cost"></dd></div>
+                <div><dt>Privacy</dt><dd data-engine-row="privacy"></dd></div>
               </dl>
               <div class="divider"></div>
               <div class="engine-details">
@@ -510,6 +510,7 @@
 <script src="audio-devices.js"></script>
 <script src="audio-call-app.js"></script>
 <script src="microphone-meter.js"></script>
+<script src="engine-states.js"></script>
 <script src="engine-chip.js"></script>
 <script src="engines.js"></script>
 <script src="engine-fallback.js"></script>

@@ -43,8 +43,9 @@ function makeEnginesView(postIntent) {
   const storedKeyMask = document.getElementById('gemini-key-mask');
   const form = document.getElementById('gemini-key-form');
   const input = document.getElementById('gemini-key');
-  // Each engine that takes a key, by name, with its entry field.
-  const keyFields = { gemini: input };
+  // The engine whose key this card takes, from its field's id (`<name>-key`), and each such engine with its field.
+  const keyEngine = input.id.replace(/-key$/, '');
+  const keyFields = { [keyEngine]: input };
   const inputLabel = document.getElementById('gemini-key-label');
   const save = document.getElementById('save-gemini-key');
   const replace = document.getElementById('replace-gemini-key');
@@ -149,9 +150,7 @@ function makeEnginesView(postIntent) {
     }
   }
 
-  function isReady(name) {
-    return name === 'local' ? Boolean(models?.ready) : Boolean(key?.stored);
-  }
+  const isReady = (name) => engineStates.isReady(name);
 
   function chooseEngine(name) {
     focusOnChosen = document.activeElement === choices[name] ? name : null;
@@ -162,7 +161,7 @@ function makeEnginesView(postIntent) {
   function showChoices() {
     for (const [name, button] of Object.entries(choices)) {
       const selected = name === effective;
-      const label = name === 'local' ? 'Local engine' : 'Gemini';
+      const label = engineStates.label(name);
       const pending = name === saved && !selected;
       const isSelectedBadge = selected && name === saved;
       const action = pending ? 'Preparing…' : selected ? 'Keep selected' : 'Select';
@@ -186,12 +185,7 @@ function makeEnginesView(postIntent) {
       cards[name].classList.toggle('is-selected', selected);
       switchHints[name].hidden = button.hidden || selected || pending;
     }
-    chip.show({
-      engine: engineView, effective, saved, choosing: choosing !== null,
-      ready: { local: isReady('local'), gemini: isReady('gemini') },
-      causes: { local: engineUnreadyCause('local', models, key), gemini: engineUnreadyCause('gemini', models, key) },
-      cautions: { local: engineCaution('local', key), gemini: engineCaution('gemini', key) },
-    });
+    chip.show({ engine: engineView, effective, saved, choosing: choosing !== null });
   }
 
   // The entry form stands open with no key stored; with one stored it opens only when asked for, while a check runs, or
@@ -200,7 +194,7 @@ function makeEnginesView(postIntent) {
     const busy = changingKey !== null || key?.busy === true;
     const stored = Boolean(key?.stored);
     // A re-check of the stored key, like a removal, runs with the form closed.
-    const keyAsked = changingKeyName === 'remove-gemini-key' || changingKeyName === 'check-gemini-key';
+    const keyAsked = changingKeyName === 'remove-cloud-key' || changingKeyName === 'check-cloud-key';
     const formOpen = !stored || replacing || (busy && !keyAsked);
     input.disabled = key === null || busy;
     save.disabled = input.disabled || input.value === '';
@@ -220,13 +214,14 @@ function makeEnginesView(postIntent) {
     }
     recheck.hidden = !stored || key.checked || formOpen;
     recheck.disabled = busy;
-    recheck.textContent = busy && changingKeyName === 'check-gemini-key' ? 'Checking with Google…' : 'Check again';
+    recheck.textContent = busy && changingKeyName === 'check-cloud-key' ? 'Checking with Google…' : 'Check again';
     save.textContent = busy && formOpen ? 'Checking with Google…' : 'Check and save key';
     // Only the last four characters are ever shown, once, and never cut: the stylesheet's bullets give way first (G3).
     storedKeyMask.textContent = stored ? key.lastFour || '' : '';
-    const caution = engineCaution('gemini', key);
-    geminiReadiness.textContent = stored ? caution || 'Ready' : 'Not ready';
-    geminiReadiness.className = 'state ' + (!stored ? 'warn' : caution ? 'caution' : 'ok');
+    const caution = engineStates.caution(keyEngine);
+    const keyReady = isReady(keyEngine);
+    geminiReadiness.textContent = keyReady ? caution || 'Ready' : 'Not ready';
+    geminiReadiness.className = 'state ' + (!keyReady ? 'warn' : caution ? 'caution' : 'ok');
     inputLabel.textContent = stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
     if (key !== null) {
       // The pill above says Unchecked; this line says why, so the card says the word once.
@@ -237,7 +232,7 @@ function makeEnginesView(postIntent) {
   }
 
   function askKey(name, args) {
-    changingKey = postIntent(name, args);
+    changingKey = postIntent(name, { engine: keyEngine, ...args });
     changingKeyName = name;
     showKeyControls();
   }
@@ -253,12 +248,14 @@ function makeEnginesView(postIntent) {
   };
 
   function showModelControls() {
+    // The pill follows readiness from the first view, before the models' own state arrives.
+    const localReady = isReady('local');
+    localReadiness.textContent = localReady ? 'Ready' : 'Not ready';
+    localReadiness.className = 'state ' + (localReady ? 'ok' : 'warn');
     if (models === null) {
       return;
     }
     const downloading = models.arrivedBytes !== null;
-    localReadiness.textContent = models.ready ? 'Ready' : 'Not ready';
-    localReadiness.className = 'state ' + (models.ready ? 'ok' : 'warn');
     localModelStatus.textContent = localModelsStatusWords(models);
     modelMeanwhile.hidden = !downloading;
     downloadWords.textContent = localModelsDownloadWords(models);
@@ -294,7 +291,7 @@ function makeEnginesView(postIntent) {
 
   // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
   function sayRemovalEffects() {
-    keyRemovalQuestion.textContent = keyRemovalWords + stopsClause(engineRunsNow(shownView, 'gemini'));
+    keyRemovalQuestion.textContent = keyRemovalWords + stopsClause(engineRunsNow(shownView, keyEngine));
     if (models === null) {
       return;
     }
@@ -340,17 +337,17 @@ function makeEnginesView(postIntent) {
     const entered = input.value;
     // Keep the typed value out of the document before the host receives it (G3).
     input.value = '';
-    askKey('enter-gemini-key', { key: entered });
+    askKey('enter-cloud-key', { key: entered });
   });
   remove.addEventListener('click', () => {
     replacing = false;
     input.value = '';
     keyRemoval.open(showKeyControls);
   });
-  recheck.addEventListener('click', () => askKey('check-gemini-key', {}));
+  recheck.addEventListener('click', () => askKey('check-cloud-key', {}));
   keyRemoval.onConfirm(() => {
     input.value = '';
-    askKey('remove-gemini-key', {});
+    askKey('remove-cloud-key', {});
   });
 
   return {
@@ -364,12 +361,18 @@ function makeEnginesView(postIntent) {
       effective = view.engine.name;
       saved = view.engine.savedName;
       sayRemovalEffects();
-      showChoices();
-      // Each card lists the languages the host says its engine offers, before a download or a key (G4).
-      for (const engine of view.engineLanguages ?? []) {
+      // Readiness arrives with the view: both cards' states and every Select follow it at once.
+      showModelControls();
+      showKeyControls();
+      // Each card lists the languages the host says its engine offers, before a download or a key (G4), and the
+      // engine's own words at a glance.
+      for (const engine of engineStates.list()) {
         const list = document.getElementById(engine.name + '-engine-languages');
         if (list) {
           list.textContent = engine.languages.map((code) => languageWords(view.profiles.languages, code)).join(', ');
+        }
+        for (const row of cards[engine.name]?.querySelectorAll('[data-engine-row]') ?? []) {
+          row.textContent = engine.rows[row.dataset.engineRow] ?? '';
         }
       }
     },
@@ -387,6 +390,9 @@ function makeEnginesView(postIntent) {
     },
     choose: chooseEngine,
     showKey(state) {
+      if (state.engine !== keyEngine) {
+        return;
+      }
       const newVerdict = Boolean(state.feedback) && !key?.feedback;
       // A page reloaded during a check did not ask for it, but a rejection must still leave the form beside its reason.
       const wasChecking = changingKey === null && key?.busy === true;
@@ -435,7 +441,7 @@ function makeEnginesView(postIntent) {
         return true;
       }
       if (changingKey === answer.id) {
-        const removing = changingKeyName === 'remove-gemini-key';
+        const removing = changingKeyName === 'remove-cloud-key';
         changingKey = null;
         changingKeyName = null;
         if (answer.accepted) {
@@ -447,11 +453,11 @@ function makeEnginesView(postIntent) {
           showKeyFeedback(answer.reason, { error: true, occurrence: answer.id });
         }
         if (answer.accepted) {
-          window.tpToasts.show('gemini-key', answer.reason);
+          window.tpToasts.show('cloud-key', answer.reason);
         }
         // The disabled or folded control that held focus gave it up; hand it to what the card now offers.
         const active = document.activeElement;
-        if (!active || active === document.body || (cards.gemini.contains(active) && (active.disabled || !active.getClientRects().length))) {
+        if (!active || active === document.body || (cards[keyEngine].contains(active) && (active.disabled || !active.getClientRects().length))) {
           (!form.hidden ? input : removing ? remove : replace).focus();
         }
         return true;

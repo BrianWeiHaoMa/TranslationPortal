@@ -160,7 +160,8 @@ public sealed class ChipMenuPageTests
         var menu = $"{chip}-menu";
         var page = RunAtCssViewport(800, 580, [
             .. app.Sent.Select(Deliver), PressKey($"{chip}-chip", "Enter"),
-            chip == "profile" && argument is not null ? Inspect(new { Focus = item, Menu = menu }) : MenuKey(menu, "ArrowDown", item),
+            // The ready local engine in effect is not offered again, so the menu opens on Gemini.
+            argument is not null ? Inspect(new { Focus = item, Menu = menu }) : MenuKey(menu, "ArrowDown", item),
             PressKey(item, argument is null ? " " : "Enter"),
         ], MenuFocusInspection);
 
@@ -212,7 +213,7 @@ public sealed class ChipMenuPageTests
     }
 
     [Theory]
-    [InlineData("engine", "engine-menu-local")]
+    [InlineData("engine", "engine-menu-gemini")]
     [InlineData("profile", "profile-menu-item-1")]
     public void A_translation_leaves_a_menu_clear_of_its_text_open_with_focus_and_the_text_shown_at_acknowledgment(string chip, string item)
     {

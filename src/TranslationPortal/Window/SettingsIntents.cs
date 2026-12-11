@@ -14,13 +14,12 @@ internal sealed class SettingsIntents : IDisposable
     private readonly BlockingCollection<RequestedSave> requests = new();
     private readonly Thread worker;
     private readonly SettingsStore settings;
-    private readonly IEngine? local;
+    private readonly Dictionary<EngineName, IEngine> catalogues;
 
     public SettingsIntents(SettingsStore settings, AudioRouter audio, DirectionsPart directions, IEnumerable<IEngine> engines)
     {
         this.settings = settings;
-        var catalogues = engines.ToDictionary(engine => engine.Name);
-        local = catalogues.GetValueOrDefault(EngineName.Local);
+        catalogues = engines.ToDictionary(engine => engine.Name);
         handlers = new(StringComparer.Ordinal)
         {
             ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
@@ -63,15 +62,20 @@ internal sealed class SettingsIntents : IDisposable
 
     public long EngineChoiceVersion => settings.EngineChoiceVersion;
 
-    /// <summary>Selects Gemini for a key just saved when nothing chose otherwise; the answer's reason says so only when it did.</summary>
-    public Task<IntentAnswer> SelectGeminiForSavedKey(long versionAtSubmission) => QueueInOrder(() =>
+    /// <summary>
+    /// Selects <paramref name="provider"/> for its key just saved when the selected engine is not ready and nothing chose
+    /// otherwise meanwhile; the answer's reason says so only when it did.
+    /// </summary>
+    public Task<IntentAnswer> SelectProviderForSavedKey(EngineName provider, long versionAtSubmission) => QueueInOrder(() =>
     {
-        var result = settings.SelectGeminiForSavedKey(versionAtSubmission, () => local?.IsReady == true);
+        var result = settings.SelectProviderForSavedKey(
+            provider, versionAtSubmission, engine => catalogues.GetValueOrDefault(engine)?.IsReady == true);
+        var label = EngineRegistry.Describe(provider).Label;
         return result switch
         {
             null => IntentAnswer.Yes,
-            { IsSaved: false } => IntentAnswer.No("Gemini could not be selected because the engine choice could not be saved."),
-            _ => new(true, "Gemini is now the selected engine."),
+            { IsSaved: false } => IntentAnswer.No($"{label} could not be selected because the engine choice could not be saved."),
+            _ => new(true, $"{label} is now the selected engine."),
         };
     });
 

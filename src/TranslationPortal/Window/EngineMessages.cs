@@ -1,0 +1,65 @@
+using System.Text.Json.Nodes;
+using TranslationPortal.Directions;
+using TranslationPortal.Engines;
+
+namespace TranslationPortal.Window;
+
+/// <summary>
+/// The engines' part of the wire, beside <see cref="WindowMessages"/>. In the view, <c>engines</c>: every registered
+/// engine by its stored name, with what the window calls it, whether it runs on this PC, whether it is ready, the codes
+/// of the languages it offers (G4, G21), and its description's words, a provider's maker and key help among them. And
+/// <c>cloud-key</c>, one provider's key state by its engine's name: whether a key is stored, its mark, its last four
+/// characters, whether a change is running, and the last change's answer; never more of a key (G3).
+/// </summary>
+internal static class EngineMessages
+{
+    public const string CloudKeyType = "cloud-key";
+
+    /// <summary>Every engine in <paramref name="view"/>, the one in effect as ready as the view's own lacks say.</summary>
+    public static JsonArray Engines(DirectionsView view) => new([.. view.Profiles.Engines.Select(engine => (JsonNode)Engine(
+        // Readiness is read again for the list: one message never says two things of the engine in effect (G21).
+        engine.Engine == view.Engine ? engine with { IsReady = !view.TranslatingLacks.HasFlag(OutgoingLacks.EngineNotReady) } : engine))]);
+
+    private static JsonObject Engine(EngineLanguages engine)
+    {
+        var description = EngineRegistry.Describe(engine.Engine);
+        return new JsonObject
+        {
+            ["name"] = engine.Engine.Name(),
+            ["label"] = description.Label,
+            ["isLocal"] = description.RunsOnThisPc,
+            ["ready"] = engine.IsReady,
+            ["languages"] = new JsonArray([.. engine.Languages.Select(language => (JsonNode)JsonValue.Create(language.Name()))]),
+            ["notReady"] = description.NotReady,
+            ["readiedBy"] = description.ReadiedBy,
+            ["rows"] = new JsonObject
+            {
+                ["getReady"] = description.Rows.GetReady,
+                ["speed"] = description.Rows.Speed,
+                ["cost"] = description.Rows.Cost,
+                ["privacy"] = description.Rows.Privacy,
+            },
+            ["provider"] = description.Provider is not { } provider ? null : new JsonObject
+            {
+                ["maker"] = provider.Maker,
+                ["keySource"] = provider.KeySource,
+                ["rejectedKeyHelp"] = provider.RejectedKeyHelp,
+            },
+        };
+    }
+
+    public static string CloudKey(EngineName engine, CloudKeyStatus status, bool busy, IntentAnswer? feedback) => new JsonObject
+    {
+        ["type"] = CloudKeyType,
+        ["engine"] = engine.Name(),
+        ["stored"] = status.IsStored,
+        ["checked"] = status.IsChecked,
+        ["lastFour"] = status.LastFour,
+        ["busy"] = busy,
+        ["feedback"] = feedback is null ? null : new JsonObject
+        {
+            ["accepted"] = feedback.Accepted,
+            ["text"] = feedback.Reason,
+        },
+    }.ToJsonString();
+}

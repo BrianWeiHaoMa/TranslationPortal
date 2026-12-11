@@ -2,23 +2,25 @@
 
 // What this PC still lacks to translate, as Session's setup list says it, from the view alone (G21). General's lines after
 // an import come from here too, so both lists show the same lacks in the same words. Each line's lack opens its view
-// through setbacks.js fixingView. `key` is the latest Gemini key message, for the word a stored but unchecked key carries.
-function setupLines(view, key = null) {
+// through setbacks.js fixingView; engineStates gives the word a stored but unchecked key carries.
+function setupLines(view) {
   const cable = view.virtualMicrophone;
   const devicesReady = view.microphone.present && view.headphones.present;
   const missingDevices = ['microphone', 'headphones']
     .filter(lack => !view[lack].present).map(lack => setupLackWords(view, lack));
   const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
-  const fixLanguages = view.engine.ready && languageMismatch;
+  const engineReady = engineStates.isReady(view.engine.name);
+  const fixLanguages = engineReady && languageMismatch;
   const languageLack = fixLanguages ? languageLackOf(view, 'outgoing') : null;
   // A key that could not be checked still readies the engine (G3, G21); the row says so in the engine's own word.
-  const caution = view.engine.ready ? engineCaution(view.engine.name, key) : '';
-  const engineState = view.engine.ready ? caution || 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
+  const caution = engineReady ? engineStates.caution(view.engine.name) : '';
+  const engineState = engineReady ? caution || 'Ready'
+    : (view.engine.unreadyReason ?? engineStates.find(view.engine.name)?.notReady ?? 'Not ready');
   const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
   const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
   // The engine leads: its download is the one long wait, and the rest can be set up beside it.
   return [
-    { id: 'engine', label: 'Engine', ready: view.engine.ready && !languageMismatch,
+    { id: 'engine', label: 'Engine', ready: engineReady && !languageMismatch,
       detail: fixLanguages ? setupLackWords(view, 'engine-language')
         + (languageLack?.offeredByLabel ? ' · ' + languageLack.offeredByLabel + ' offers it' : '') : engineState,
       caution: !fixLanguages && Boolean(caution),

@@ -110,10 +110,11 @@ public sealed class ProfilesEnginesAudioPageTests
         Assert.Contains("7Q2f", pending.TextOf("gemini-key-mask"), StringComparison.Ordinal);
         Assert.Contains("GeForce RTX 4080 (16 GB)", pending.TextOf("local-model-hardware"), StringComparison.Ordinal);
 
-        // Header Engine menu: Local is unready in this rig (no LocalModels) so clicking it navigates to Engines;
-        // once preparation ends, Gemini is ready and effective.
+        // Header Engine menu: once preparation ends, Gemini is ready and effective; Local then loses its readiness, so
+        // clicking it navigates to Engines.
         preparingGemini.Finish();
         rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        rig.Local.SetReady(false);
         rig.Settle();
 
         var menuOpen = RunAtSize(width, height, [

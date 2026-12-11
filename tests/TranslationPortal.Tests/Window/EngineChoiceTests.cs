@@ -93,6 +93,8 @@ public sealed class EngineChoiceTests
 
         Assert.False((bool)answer["accepted"]!);
         Assert.Contains("before selecting", (string?)answer["reason"], StringComparison.Ordinal);
+        // The engine's own words, from its description.
+        Assert.Equal(EngineRegistry.Describe(unready).SelectRefused, (string?)answer["reason"]);
         Assert.Equal(ready, SettingsStore.Open(rig.Settings.Folder).Current.Engine);
         Assert.Equal(ready.Name(), (string?)rig.View["engine"]!["name"]);
         Assert.Equal(ready.Name(), (string?)rig.View["engine"]!["savedName"]);

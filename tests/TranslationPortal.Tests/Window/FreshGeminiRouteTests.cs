@@ -116,7 +116,7 @@ public sealed class FreshGeminiRouteTests
             ChooseOption("headphones-choice", headphones.Endpoint.Id),
             Click("nav-engines"), TypeIn("gemini-key", "synthetic-route-key-A9Z2"), Click("save-gemini-key")]);
         var choices = Intents(setup).ToList();
-        Assert.Equal(["choose-headphones", "enter-gemini-key"], choices.Select(intent => (string?)intent["name"]));
+        Assert.Equal(["choose-headphones", "enter-cloud-key"], choices.Select(intent => (string?)intent["name"]));
         Send(app, 2, choices[0]);
         Send(app, 3, choices[1]);
 
@@ -249,7 +249,7 @@ public sealed class FreshGeminiRouteTests
         Assert.Equal("translating", app.Mode);
         app.Advance(Second);
         var since = headphones.HandedToEveryStream.Length;
-        Send(app, 9, "remove-gemini-key", []);
+        Send(app, 9, "remove-cloud-key", new JsonObject { ["engine"] = "gemini" });
         app.WaitForView(view => (string?)view["outgoing"]!["mode"] == "off");
         app.Advance(Second);
         Assert.Contains(headphones.HandedToEveryStream[since..], sample => sample != 0);

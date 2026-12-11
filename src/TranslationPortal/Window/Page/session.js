@@ -78,7 +78,6 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   const readinessRows = {};
   let defaultsPending = null;
   let localModels = null;
-  let geminiKey = null;
 
   // Outgoing card
   const outSpeak = document.getElementById('session-outgoing-speak');
@@ -209,7 +208,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   }
 
   function renderReadiness(view) {
-    const lines = setupLines(view, geminiKey);
+    const lines = setupLines(view);
     readiness.hidden = !setupListShown(view, lines);
     emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
     if (readiness.hidden) {
@@ -478,8 +477,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         renderReadiness(lastView);
       }
     },
-    showKey(key) {
-      geminiKey = key;
+    // A key's state rewords the Engine row's caution (engineStates holds it).
+    showKey() {
       if (lastView) renderReadiness(lastView);
     },
     showHotkeys(message) {

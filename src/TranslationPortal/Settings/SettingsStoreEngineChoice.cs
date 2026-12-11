@@ -12,17 +12,17 @@ public sealed partial class SettingsStore
     public SettingsResult ChooseEngine(EngineName engine) =>
         Change(document => document with { Engine = engine }, explicitEngineChoice: true);
 
-    internal SettingsResult? SelectGeminiForSavedKey(long versionAtSubmission, Func<bool> localIsReady)
+    internal SettingsResult? SelectProviderForSavedKey(EngineName provider, long versionAtSubmission, Func<EngineName, bool> isReady)
     {
         lock (gate)
         {
-            // An explicit selection or import wins even when it saved Local again.
-            if (engineChoiceVersion != versionAtSubmission || current.Engine != EngineName.Local || localIsReady())
+            // An explicit selection or import wins even when it saved the same engine again; a ready engine stays (G1, G23).
+            if (engineChoiceVersion != versionAtSubmission || current.Engine == provider || isReady(current.Engine))
             {
                 return null;
             }
 
-            return Change(document => document with { Engine = EngineName.Gemini });
+            return Change(document => document with { Engine = provider });
         }
     }
 }

@@ -63,7 +63,7 @@ public sealed class LiveCallActsPageTests : IDisposable
             Assert.True(page.Evaluate<bool>("!document.getElementById('gemini-remove-confirm').hidden"));
             Assert.Empty(page.Intents());
             page.ClickId("confirm-remove-gemini-key");
-            Assert.Equal("remove-gemini-key", (string?)JsonNode.Parse(Assert.Single(page.Intents()))!["name"]);
+            Assert.Equal("remove-cloud-key", (string?)JsonNode.Parse(Assert.Single(page.Intents()))!["name"]);
             return true;
         });
     }

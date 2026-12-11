@@ -55,11 +55,11 @@ public sealed class KoreanUnderLocalEngineTests
                 ("ru", "Russian", false), ("it", "Italian", false),
             ],
             languages);
-        var byEngine = app.View["engineLanguages"]!.AsArray()
+        var byEngine = app.View["engines"]!.AsArray()
             .ToDictionary(engine => (string)engine!["name"]!, engine => string.Join(" ", engine!["languages"]!.AsArray().Select(code => (string?)code)));
         Assert.Equal("en ja zh", byEngine["local"]);
         Assert.Equal("en ja zh ko es pt fr de ru it", byEngine["gemini"]);
-        Assert.Equal((string?)app.View["engine"]!["label"], (string?)app.View["engineLanguages"]![0]!["label"]);
+        Assert.Equal((string?)app.View["engine"]!["label"], (string?)app.View["engines"]![0]!["label"]);
     }
 
     [Fact]

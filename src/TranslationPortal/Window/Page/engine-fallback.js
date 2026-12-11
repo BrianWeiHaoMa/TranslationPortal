@@ -133,7 +133,7 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     const offer = streak.count > 0 && saved === effective;
     offered = offer ? streak.latest : 0;
     if (offer) {
-      other = engineChoices.find((choice) => choice.name !== effective && engines.isReady(choice.name)) ?? null;
+      other = engineStates.list().find((choice) => choice.name !== effective && engines.isReady(choice.name)) ?? null;
       keyEntry = streak.cause === 'key rejected' && engines.takesKey(effective);
       say(title, engineFailureTitle(effectiveLabel, streak.cause, streak.count));
       say(note, engineFailureNote(streak.cause, streak.sentence, other !== null));
