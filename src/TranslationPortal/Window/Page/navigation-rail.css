@@ -91,7 +91,7 @@
   .rail { padding: 14px 0 12px 9px; }
   .rail button { justify-content: center; height: 38px; padding: 0; }
   /* Fixed, so a label escapes the rail's scroll clip; navigation-rail.js keeps it beside its item as the rail scrolls,
-     and never higher than just below the header, so it never lies over the header's controls. */
+     clamped below the header and, where the space below the header fits it, above the window's bottom. */
   .rail button > span:last-child {
     position: fixed;
     transform: translateY(-50%);

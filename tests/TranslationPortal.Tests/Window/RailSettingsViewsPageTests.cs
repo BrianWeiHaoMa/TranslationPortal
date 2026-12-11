@@ -298,6 +298,128 @@ public sealed class RailSettingsViewsPageTests
         Assert.True(faults.Count == 0, string.Join(Environment.NewLine, faults));
     }
 
+    [Theory]
+    [InlineData(800, 580)]
+    [InlineData(720, 387)]
+    [InlineData(533, 387)]
+    public void A_bottom_rail_label_stays_inside_the_window_and_below_the_header(int width, int height)
+    {
+        var (idleSteps, idleView, translatingView, missingView) = RailFootStates();
+        var faults = OperateAtCssViewport(width, height, idleSteps, "", page =>
+        {
+            page.ReduceMotion();
+            var faults = new List<string>();
+            var main = page.Evaluate<double[]>("(() => { const box = document.querySelector('main.view').getBoundingClientRect(); return [box.left + box.width / 2, box.bottom - 20]; })()");
+            var rail = page.Evaluate<double[]>("(() => { const box = document.querySelector('.rail').getBoundingClientRect(); return [box.left + 4, box.top + box.height / 2]; })()");
+
+            // Real Tab down the rail to the virtual-microphone foot, then grow its label while it stays focused.
+            StartKeysAtTheRailsTop(page);
+            page.Move(main[0], main[1]);
+            for (var step = 0; step < Items.Length + 1; step++)
+            {
+                page.Key("Tab", 9);
+            }
+
+            page.Evaluate<bool>(Settled);
+            faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('virtual-microphone-rail', 'with Tab on the installed rail foot')"));
+
+            page.Deliver(translatingView);
+            page.Evaluate<bool>(Settled);
+            if (page.Evaluate<bool>("document.getElementById('rail-microphone-use').hidden"))
+                faults.Add("The rail foot did not show its unused line while translating");
+            faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('virtual-microphone-rail', 'once the rail foot adds its unused line')"));
+
+            page.Deliver(missingView);
+            page.Evaluate<bool>(Settled);
+            faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('virtual-microphone-rail', 'once the rail foot switches to Missing')"));
+
+            // Clear rail focus with a real click on main so pointer hover alone opens the label.
+            page.Move(main[0], main[1]);
+            page.Press(main[0], main[1]);
+            page.Release(main[0], main[1]);
+            page.Evaluate<bool>(Settled);
+            if (page.Evaluate<bool>("document.querySelector('.rail button[data-label-open]') !== null"))
+                faults.Add("A rail label stayed open after focus left the rail");
+
+            var footPoint = page.Evaluate<double[]>("(() => { const box = document.getElementById('virtual-microphone-rail').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; })()");
+            page.Move(footPoint[0], footPoint[1]);
+            page.Evaluate<bool>(Settled);
+            faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('virtual-microphone-rail', 'with the pointer resting on the rail foot')"));
+
+            if (height < 580)
+            {
+                page.Move(main[0], main[1]);
+                page.Deliver(idleView);
+                page.Wheel(rail[0], rail[1], -3000);
+                page.Evaluate<bool>(Settled);
+
+                string[] targets = width < 600 ? ["nav-general", "virtual-microphone-rail"] : ["virtual-microphone-rail"];
+                var seen = new HashSet<string>();
+                for (var step = 0; step < 35 && seen.Count < targets.Length; step++)
+                {
+                    page.Wheel(rail[0], rail[1], 12);
+                    page.Evaluate<bool>(Settled);
+                    foreach (var id in targets)
+                    {
+                        if (seen.Contains(id)) continue;
+                        var hover = page.Evaluate<double[]?>(
+                            "(() => { const b = document.getElementById('" + id + "').getBoundingClientRect();"
+                            + " const r = document.querySelector('.rail').getBoundingClientRect();"
+                            + " const c = b.top + b.height / 2;"
+                            + " return c >= r.top && c <= r.bottom && b.bottom > r.bottom + 2 ? [b.left + b.width / 2, b.top + 4] : null; })()");
+                        if (hover is null) continue;
+                        seen.Add(id);
+                        page.Move(hover[0], hover[1]);
+                        page.Evaluate<bool>(Settled);
+                        faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('" + id + "', 'while hovering bottom-scrolled " + id + "')"));
+                        if (id == "virtual-microphone-rail")
+                        {
+                            // Grow the hovered foot label while the pointer stays still at the rail's bottom edge.
+                            page.Deliver(translatingView);
+                            page.Evaluate<bool>(Settled);
+                            faults.AddRange(page.Evaluate<string[]>(LabelsAgainstHeader + "('" + id + "', 'once hovered bottom-scrolled foot adds its unused line')"));
+                        }
+
+                        page.Move(main[0], main[1]);
+                    }
+                }
+
+                foreach (var id in targets)
+                {
+                    if (!seen.Contains(id)) faults.Add($"Wheel never placed {id} straddling the rail bottom at {width}x{height}");
+                }
+            }
+
+            return faults;
+        });
+
+        Assert.True(faults.Count == 0, string.Join(Environment.NewLine, faults));
+    }
+
+    private static (PageStep[] IdleSteps, string IdleView, string TranslatingView, string MissingView) RailFootStates()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Edge.CableRecording!.Sessions = [];
+        Assert.True(app.Settings.CreateProfile("Apex", Language.Japanese, Language.English, "We are playing.").IsSaved);
+        app.PageLoaded();
+        app.Advance(TimeSpan.FromSeconds(1));
+        app.Settle();
+        var idleSteps = app.Sent.Select(Deliver).ToArray();
+        var idleView = app.View.ToJsonString();
+
+        Assert.True((bool)app.PageAsks("translating", 900)["accepted"]!);
+        app.Settle();
+        var translatingView = app.View.ToJsonString();
+
+        app.Edge.CableRecording.Remove();
+        app.Cable!.Remove();
+        app.Settle();
+        var missingView = app.View.ToJsonString();
+        return (idleSteps, idleView, translatingView, missingView);
+    }
+
     [Fact]
     public void An_open_label_moves_below_a_header_that_grows_under_it()
     {
@@ -321,17 +443,21 @@ public sealed class RailSettingsViewsPageTests
         Assert.True(faults.Count == 0, string.Join(Environment.NewLine, faults));
     }
 
-    // Every rail label drawn now: none meets a header control's box, and the one of `owner` is drawn whole in the window.
+    // Every rail label drawn now: none meets a header control's box or the header's bottom, and the one of `owner` is drawn whole in the window.
     private const string LabelsAgainstHeader = """
         ((owner, when) => {
           const faults = [];
+          const headerBottom = document.querySelector('header.status').getBoundingClientRect().bottom;
           const controls = [...document.querySelectorAll('header.status button')].filter((button) => button.getClientRects().length > 0);
           const drawn = [...document.querySelectorAll('.rail button > span:last-child')]
             .filter((label) => Number(getComputedStyle(label).opacity) > 0 && label.getClientRects().length > 0);
           if (owner && !drawn.some((label) => label.parentElement.id === owner)) faults.push(owner + '\'s label is not drawn ' + when);
           for (const label of drawn) {
             const box = label.getBoundingClientRect();
-            if (box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5 || box.top < -0.5) faults.push(label.parentElement.id + '\'s label leaves the window ' + when);
+            if (box.right > innerWidth + 0.5 || box.bottom > innerHeight + 0.5 || box.top < -0.5)
+              faults.push(label.parentElement.id + '\'s label leaves the window (' + Math.round(box.top) + '..' + Math.round(box.bottom) + ' in 0..' + innerHeight + ') ' + when);
+            if (box.top < headerBottom - 0.5)
+              faults.push(label.parentElement.id + '\'s label meets the header (' + Math.round(box.top) + ' < ' + Math.round(headerBottom) + ') ' + when);
             for (const control of controls) {
               const other = control.getBoundingClientRect();
               const meets = box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top;
