@@ -23,7 +23,7 @@ public sealed class GeminiKeyPageTests
     [Theory]
     [InlineData(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged, "Google rejected", true, "Checked with Google", "ABC1")]
     [InlineData(GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed, "could not be saved", true, "Checked with Google", "ABC1")]
-    [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", false, "Unchecked: Google could not confirm it", "DEF2")]
+    [InlineData(GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved, "saved as unchecked", false, "Google could not confirm this key", "DEF2")]
     public void An_explicit_submit_clears_the_input_and_reports_the_verdict_and_the_stored_key_separately(
         GeminiKeyCheckResult check, GeminiKeyChange change, string outcome, bool refused, string mark, string suffix)
     {

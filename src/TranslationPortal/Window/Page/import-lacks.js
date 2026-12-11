@@ -16,7 +16,7 @@ function makeImportLacks(focusReturn) {
   }
 
   function lineRow(line) {
-    const [view, name, targetId] = fixingView(line.lack);
+    const [, name] = fixingView(line.lack);
     const row = document.createElement('li');
     row.dataset.line = line.id;
     const words = document.createElement('span');
@@ -30,7 +30,7 @@ function makeImportLacks(focusReturn) {
     const fix = messageButton(name);
     fix.id = 'import-lack-' + line.id;
     fix.setAttribute('aria-label', 'Open ' + name + ' · ' + line.label);
-    fix.addEventListener('click', () => openMessageView(view, targetId));
+    fix.addEventListener('click', () => openFix(line.lack));
     row.append(words, fix);
     return row;
   }

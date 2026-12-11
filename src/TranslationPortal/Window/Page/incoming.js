@@ -84,8 +84,9 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   }
 
   listeningSummary.addEventListener('click', () => {
-    const [view, , targetId] = listeningFix();
-    openMessageView(view, targetId);
+    const lack = listeningProblem?.items.find((item) => fixingView(item.lack))?.lack;
+    if (lack) openFix(lack);
+    else openMessageView('incoming-view');
   });
 
   const volumeSlider = document.getElementById('slider-incoming-voice-volume');

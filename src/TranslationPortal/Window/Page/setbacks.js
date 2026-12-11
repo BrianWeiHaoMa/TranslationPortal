@@ -9,6 +9,8 @@ function webAddressOf(words) {
 function fillRemedy(target, words) {
   const remedy = words.remedy ?? '';
   const address = webAddressOf(words) ?? '';
+  // Words already shown stay the same nodes, so a focused link keeps focus through the next view message.
+  if (target.textContent === remedy && (target.querySelector('a')?.getAttribute('href') ?? '') === address) return;
   const at = address ? remedy.indexOf(address) : -1;
   if (at < 0) {
     target.textContent = remedy;
@@ -26,7 +28,6 @@ function fixingView(lack) {
     case 'call-app-not-chosen':
     case 'call-app-not-running':
     case 'call-app-started-translation-portal':
-      return ['audio-devices-view', 'Audio', 'call-app-title'];
     case 'microphone':
     case 'virtual-microphone':
     case 'headphones':
@@ -44,20 +45,90 @@ function fixingView(lack) {
   }
 }
 
+// The controls that fix a lack on its view, in the order worth trying, as the view stands: the first the user can reach
+// is the one. With no VB-CABLE listed, that is the link to VB-CABLE's page in Audio's words; an engine not ready is
+// readied on the selected engine's own card; on Profiles, New profile with none saved, the card's picker with none
+// chosen, and the governing profile's Edit for a language the engine lacks.
+function fixingControlSelectors(lack) {
+  switch (lack) {
+    case 'call-app-not-chosen':
+    case 'call-app-not-running':
+    case 'call-app-started-translation-portal':
+      return ['#call-app-choice', '#call-app-title'];
+    case 'microphone':
+      return ['#microphone-choice'];
+    case 'headphones':
+      return ['#headphones-choice'];
+    case 'virtual-microphone':
+      return ['#audio-virtual-mic-remedy a[href]', '#virtual-microphone-heading'];
+    case 'call-app-capture-failed':
+      return ['#listening'];
+    case 'profile':
+      return ['#active-profile-outgoing', '#new-profile'];
+    case 'engine-language':
+      return ['#profile-list li:has(.governs.out, .governs.both) [id^="edit-profile-"]',
+        '#profile-list li:has(.governs.in) [id^="edit-profile-"]', '#new-profile'];
+    case 'engine-not-ready':
+      return ['#gemini-engine-card.is-selected #gemini-key', '#gemini-engine-card.is-selected #replace-gemini-key',
+        // A download under way has nothing to press but its cancel, which no press should land on.
+        '#local-engine-card.is-selected #download-local-models', '#engines-view'];
+    default:
+      return [];
+  }
+}
+
+// The first of `selectors` the user can reach now, brought into sight and focused; false when none can be. Centred, so a
+// field's label above it and a card's control below its heading show with it.
+function focusFirstControl(selectors, block = 'center') {
+  const control = selectors.map(selector => document.querySelector(selector))
+    .find(element => element && !element.disabled && element.getClientRects().length);
+  if (!control) return false;
+  control.focus({ preventScroll: true });
+  control.scrollIntoView({ block });
+  return true;
+}
+
+// Opens `view` and focuses the first reachable of `selectors`, else the view's rail item.
+// Like every press that leaves the view, it waits whole for a changed profile draft to be let go.
+function openViewAtControl(view, selectors, block) {
+  window.tpShell.leaveView(() => {
+    window.tpShell.openView(view, false, true);
+    if (!focusFirstControl(selectors, block)) {
+      document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
+    }
+  });
+}
+
+// The press that leads to a lack's fix: its view opened, or kept when it is the one in sight, and its control focused.
+function openFix(lack) {
+  const [view] = fixingView(lack) ?? [];
+  if (view) openViewAtControl(view, fixingControlSelectors(lack));
+}
+
 // A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the
 // lack and not on what is above it.
-// Like every press that leaves the view, it waits whole for a changed profile draft to be let go.
 function openMessageView(view, targetId) {
-  window.tpShell.leaveView(() => {
-    window.tpShell.openView(view);
-    const target = targetId ? document.getElementById(targetId) : null;
-    if (target) {
-      target.focus({ preventScroll: true });
-      target.scrollIntoView({ block: 'start' });
-      return;
-    }
-    document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
-  });
+  openViewAtControl(view, targetId ? ['#' + targetId] : [], 'start');
+}
+
+// The view in sight, Settings' tabs included (the rail names only Settings).
+function shownViewName() {
+  return document.querySelector('[data-panel]:not([hidden])')?.dataset.panel ?? null;
+}
+
+// A lack's button names its view while another view shows; on the fixing view itself it leads to the control instead,
+// so it never offers to open the view in sight. Worded again whenever the view changes.
+function wordFixButton(button) {
+  const lack = button.dataset.fixLack;
+  const [view, label] = fixingView(lack) ?? [];
+  const says = button.closest('li')?.querySelector('.says')?.textContent ?? '';
+  const words = view === shownViewName() ? 'Go to fix' : 'Open ' + label;
+  if (button.textContent !== words) button.textContent = words;
+  button.setAttribute('aria-label', words + ' · ' + says);
+}
+
+function wordFixButtons() {
+  for (const button of document.querySelectorAll('button[data-fix-lack]')) wordFixButton(button);
 }
 
 function setbackItem(item, missing) {
@@ -76,13 +147,12 @@ function setbackItem(item, missing) {
     fillRemedy(remedy, item);
     row.append(' ', remedy);
   }
-  const destination = missing ? fixingView(item.lack) : null;
-  if (destination) {
-    const [view, label, targetId] = destination;
-    const fix = messageButton('Open ' + label);
-    fix.setAttribute('aria-label', 'Open ' + label + ' · ' + says.textContent);
-    fix.addEventListener('click', () => openMessageView(view, targetId));
+  if (missing && fixingView(item.lack)) {
+    const fix = messageButton('');
+    fix.dataset.fixLack = item.lack;
+    fix.addEventListener('click', () => openFix(item.lack));
     row.append(' ', fix);
+    wordFixButton(fix);
   }
   return row;
 }
@@ -90,6 +160,7 @@ function setbackItem(item, missing) {
 // Each banner that can give way to Session's setup list re-fits when the list, the view, or the transcript changes.
 const setbackRefits = [];
 function refitSetbacks() {
+  wordFixButtons();
   for (const refit of setbackRefits) refit();
 }
 
@@ -225,6 +296,11 @@ function makeSetback(id, label, options) {
           ?? (canRetry ? retry : panel.querySelector('.message-close'));
       }
     }
+    // A capture that failed is retried by the banner's own button; another view's switch would retry something else.
+    for (const fix of list.querySelectorAll('button[data-fix-lack="call-app-capture-failed"]')) fix.hidden = canRetry;
+    // Focus on a button just hidden, kept or newly given, goes to the banner's retry or close instead.
+    const keptFocus = newFocus ?? (list.contains(focused) ? focused : null);
+    if (keptFocus?.hidden) newFocus = canRetry ? retry : panel.querySelector('.message-close');
     fitted = alarm && setupLine ? { lacks, setupLine } : null;
     fitToSetup();
     if (namingRows && list.contains(newFocus)) newFocus = panel.querySelector('.message-close');

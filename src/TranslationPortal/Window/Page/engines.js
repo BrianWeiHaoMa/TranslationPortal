@@ -184,6 +184,7 @@ function makeEnginesView(postIntent) {
       engine: engineView, effective, saved, choosing: choosing !== null,
       ready: { local: isReady('local'), gemini: isReady('gemini') },
       causes: { local: engineUnreadyCause('local', models, key), gemini: engineUnreadyCause('gemini', models, key) },
+      cautions: { local: engineCaution('local', key), gemini: engineCaution('gemini', key) },
     });
   }
 
@@ -217,11 +218,13 @@ function makeEnginesView(postIntent) {
     save.textContent = busy && formOpen ? 'Checking with Google…' : 'Check and save key';
     // Only the last four characters are ever shown, once, and never cut: the stylesheet's bullets give way first (G3).
     storedKeyMask.textContent = stored ? key.lastFour || '' : '';
-    geminiReadiness.textContent = stored ? 'Ready' : 'Not ready';
-    geminiReadiness.className = 'state ' + (stored ? 'ok' : 'warn');
+    const caution = engineCaution('gemini', key);
+    geminiReadiness.textContent = stored ? caution || 'Ready' : 'Not ready';
+    geminiReadiness.className = 'state ' + (!stored ? 'warn' : caution ? 'caution' : 'ok');
     inputLabel.textContent = stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
     if (key !== null) {
-      status.textContent = stored ? (key.checked ? 'Checked with Google' : 'Unchecked: Google could not confirm it') : 'No API key stored.';
+      // The pill above says Unchecked; this line says why, so the card says the word once.
+      status.textContent = stored ? (key.checked ? 'Checked with Google' : 'Google could not confirm this key') : 'No API key stored.';
       status.className = 'gemini-key-status' + (stored ? (key.checked ? ' state ok' : ' state unchecked') : ' dim');
     }
     showChoices();

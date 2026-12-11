@@ -47,18 +47,25 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       if (engineRow?.downloads()) downloadModels();
       // The host's address goes to the user's own browser as a new window; the page itself never leaves (S5).
       else if (address) window.open(address, '_blank', 'noopener');
-      else openMessageView(button.dataset.destination);
+      // A ready virtual microphone still has its step in the call app, which Audio's steps tell (N1: they only instruct).
+      else if (id === 'virtual-microphone' && row.classList.contains('is-ready')) {
+        openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start');
+      } else openFix(button.dataset.lack);
     });
-    row.append(words, ...(defaultsButton ? [defaultsButton] : []), button);
+    row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.useGemini] : []));
     readiness.append(row);
     return (line, shown) => {
       const [view, name] = fixingView(line.lack);
       address = line.address ?? null;
       state.textContent = line.detail;
+      state.classList.toggle('is-caution', Boolean(line.caution));
       row.classList.toggle('is-ready', line.ready);
-      button.textContent = address ? 'Get VB-CABLE' : name;
+      const steps = id === 'virtual-microphone' && line.ready;
+      button.textContent = address ? 'Get VB-CABLE' : steps ? 'Call app steps' : name;
       button.dataset.destination = address ? '' : view;
-      button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label : 'Open ' + name + ' · ' + label);
+      button.dataset.lack = line.lack;
+      button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label
+        : steps ? 'Call app steps on Audio · ' + label : 'Open ' + name + ' · ' + label);
       engineRow?.update(line.lack, shown, localModels);
       if (defaultsButton) {
         defaultsButton.hidden = line.ready || !line.windowsDefaults;
@@ -70,6 +77,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   const readinessRows = {};
   let defaultsPending = null;
   let localModels = null;
+  let geminiKey = null;
 
   // Outgoing card
   const outSpeak = document.getElementById('session-outgoing-speak');
@@ -200,7 +208,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   }
 
   function renderReadiness(view) {
-    const lines = setupLines(view);
+    const lines = setupLines(view, geminiKey);
     readiness.hidden = !setupListShown(view, lines);
     emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
     if (readiness.hidden) {
@@ -462,6 +470,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       if (lastView) {
         renderReadiness(lastView);
       }
+    },
+    showKey(key) {
+      geminiKey = key;
+      if (lastView) renderReadiness(lastView);
     },
     showHotkeys(message) {
       hotkeyWords.clear();

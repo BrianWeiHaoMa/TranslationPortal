@@ -40,11 +40,14 @@
 .transcript-empty-inner:has(#session-readiness:not([hidden])) { width: 100%; min-width: 0; }
 .transcript-empty-inner:has(#session-readiness:not([hidden])) > .empty-icon { display: none; }
 #session-readiness { padding: 0; margin: 6px 0 0; list-style: none; text-align: left; }
-#session-readiness li { display: flex; gap: 8px; align-items: center; justify-content: space-between; padding: 6px 0; border-top: 1px solid var(--border); }
+/* A row's buttons wrap under its words when both do not fit beside them, as the Engine row's two can at large text sizes. */
+#session-readiness li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 6px 0; border-top: 1px solid var(--border); }
+#session-readiness li > div { flex: 1 1 10em; min-width: 0; }
 #session-readiness strong, #session-readiness span { display: block; overflow-wrap: anywhere; }
 #session-readiness strong { color: var(--text); }
 #session-readiness span { font-size: var(--type-sm); }
 #session-readiness .is-ready span { color: var(--teal); }
+#session-readiness .is-ready span.is-caution { color: var(--amber); }
 #session-readiness button { flex: none; }
 /* A refusal that gave way to the list marks the rows it named, briefly. */
 #session-readiness li.is-named { animation: setup-named 1.6s ease-out; }

@@ -97,6 +97,8 @@
   margin: 0;
   font-size: var(--type-md);
 }
+/* A ready engine whose key could not be checked reads Unchecked in the warning amber, not the ready colour. */
+.state.caution { color: var(--amber); }
 /* Unchecked is told by an amber warning shape as well as its words, apart from the Checked dot. */
 .gemini-key-status.state.unchecked {
   color: var(--text);

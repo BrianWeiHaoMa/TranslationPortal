@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using TranslationPortal.Engines;
 using TranslationPortal.Hotkeys;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 using static TranslationPortal.Tests.Support.OutgoingControlsPage;
@@ -127,7 +128,45 @@ public sealed class ProfileDraftDiscardPageTests
         Assert.True(left.IsHidden("profile-editor"));
         Assert.True(left.IsShown("audio-devices-view"));
         Assert.True(Current(left, "nav-audio-devices"));
-        Assert.Equal("nav-audio-devices", left.FocusedId);
+        // The banner's press lands on the control that fixes the lack, once Discard lets the view open.
+        Assert.Equal("microphone-choice", left.FocusedId);
+    }
+
+    [Fact]
+    public void The_setup_lists_Use_Gemini_waits_and_Discard_lands_on_the_key_field()
+    {
+        using var app = new AppRig();
+        var first = app.Settings.CreateProfile("First", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(first).IsSaved);
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Local.SetReady(false);
+        app.PageLoaded();
+        app.Settle();
+        PageStep[] asked = [.. app.Sent.Select(Deliver), Deliver(WindowMessages.GeminiKey(default, false, null)), Click("profile-chip"),
+            Click("profile-menu-edit"), FocusId("profile-context"), TypeIn("profile-context", Typed),
+            PointerClick("#use-gemini-from-setup"), Asking()];
+
+        var kept = RunAtCssViewport(800, 580, [.. asked, Click("keep-profile-draft"), Editing("profile-context", Typed)], Inspection);
+        Assert.True(Current(kept, "nav-session"));
+
+        var left = RunAtCssViewport(800, 580, [.. asked, Click("discard-profile-draft")], Inspection);
+        Assert.True(left.IsHidden("profile-editor"));
+        Assert.True(Current(left, "nav-engines"));
+        Assert.Equal("gemini-key", left.FocusedId);
+    }
+
+    [Fact]
+    public void A_banners_press_on_its_own_view_ends_an_untouched_editor_and_lands_on_the_control()
+    {
+        using var app = OneProfile(out _);
+        app.Tap(KeyboardKey.F9);
+        app.Settle();
+        var page = RunAtCssViewport(800, 580, [.. app.Sent.Select(Deliver), Click("nav-audio-devices"), Click("profile-chip"),
+            Click("profile-menu-edit"), PointerClick("#setbacks .lack button")], Inspection);
+        Assert.True(page.IsHidden("profile-editor"));
+        Assert.True(Current(page, "nav-audio-devices"));
+        Assert.Equal("microphone-choice", page.FocusedId);
     }
 
     [Theory]

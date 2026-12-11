@@ -21,8 +21,14 @@ function engineUnreadyCause(name, models, key) {
   return models.failure !== null ? 'Failed' : 'Not downloaded';
 }
 
+// The one home of the word a ready engine carries as a caution (G3): a stored cloud key that could not be checked.
+// Empty otherwise, and once the key is checked or removed.
+function engineCaution(name, key) {
+  return name === 'gemini' && key?.stored && key.checked === false ? 'Unchecked' : '';
+}
+
 // `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing,
-// ready: { local, gemini }, causes: { local, gemini } }.
+// ready: { local, gemini }, causes: { local, gemini }, cautions: { local, gemini } }.
 function makeEngineChip(choose) {
   const chip = document.getElementById('engine-chip');
   const menu = document.getElementById('engine-menu');
@@ -75,14 +81,15 @@ function makeEngineChip(choose) {
     if (state === null) {
       return;
     }
-    const { effective, saved, choosing, ready, causes } = state;
+    const { effective, saved, choosing, ready, causes, cautions } = state;
+    const detailOf = name => ready[name] ? cautions[name] : causes[name] || 'Not ready';
     // Progress reports must leave a pressed button in place until the user's click or Space release, so a cause alone
     // rewords its row in place; anything else the rows show rebuilds them.
-    const menuState = JSON.stringify([effective, saved, choosing, ready]);
+    const menuState = JSON.stringify([effective, saved, choosing, ready, cautions]);
     if (menuState === renderedMenuState) {
       for (const item of entries) {
         const cause = menu.querySelector('#engine-menu-' + item.name + ' .menu-cause');
-        const words = causes[item.name] || 'Not ready';
+        const words = detailOf(item.name);
         if (cause && cause.textContent !== words) {
           cause.textContent = words;
         }
@@ -104,7 +111,7 @@ function makeEngineChip(choose) {
       const keepSelected = selected && item.name !== saved;
       const tagText = pending ? 'Preparing…' : keepSelected ? 'Keep selected' : item.kind;
       const tagClass = pending ? 'tag-warn' : keepSelected ? 'tag-ready' : item.kindClass;
-      const cause = isReady ? '' : causes[item.name] || 'Not ready';
+      const cause = detailOf(item.name);
       const disabled = effective === null || (isReady && item.name === saved);
       box.append(menuButton(
         'engine-menu-' + item.name,
@@ -153,8 +160,10 @@ function makeEngineChip(choose) {
         name.textContent = engine.label;
         kind.textContent = engine.isLocal ? 'Local' : 'Cloud';
         kind.className = 'tag ' + (engine.isLocal ? 'is-local' : 'is-cloud');
-        readiness.hidden = engine.ready;
-        readiness.textContent = engine.ready ? '' : next.causes[engine.name] || 'Not ready';
+        // The chip says the selected engine's caution only: another engine's unchecked key is not this one's.
+        const words = engine.ready ? next.cautions[engine.name] : next.causes[engine.name] || 'Not ready';
+        readiness.hidden = !words;
+        readiness.textContent = words;
       }
       menuControl.refresh();
     },

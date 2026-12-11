@@ -141,7 +141,7 @@ public sealed class EngineChipAndKeyPageTests
         Assert.Equal("Checking with Google…", page.TextOf("check-gemini-key"));
         Assert.True(page.IsDisabled("check-gemini-key"));
         Assert.True(page.IsHidden("gemini-key-form"));
-        Assert.Equal("Unchecked: Google could not confirm it", page.TextOf("gemini-key-status"));
+        Assert.Equal("Google could not confirm this key", page.TextOf("gemini-key-status"));
     }
 
     [Fact]

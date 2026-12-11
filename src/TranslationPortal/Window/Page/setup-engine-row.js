@@ -2,7 +2,7 @@
 
 // Session's Engine setup row while the local engine is selected and its models are not downloaded: the size and the
 // reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
-// download's progress, beside which setup goes on.
+// download's progress, beside which setup goes on; and beside them the way to the cloud engine instead (G3).
 function makeEngineSetupRow(words, state, button) {
   const progress = document.createElement('progress');
   progress.className = 'local-model-progress';
@@ -16,11 +16,26 @@ function makeEngineSetupRow(words, state, button) {
   note.hidden = true;
   words.append(progress, note);
   let downloads = false;
+  // One click to what comes next for Gemini: the control selecting it once a key is stored (a replacement form left
+  // open is not the next step), else its key field. It
+  // follows the Engine line, so the setup strip leads on from Engines once the line is ready.
+  const useGemini = document.createElement('button');
+  useGemini.type = 'button';
+  useGemini.className = 'btn btn-small';
+  useGemini.id = 'use-gemini-from-setup';
+  useGemini.textContent = 'Use Gemini';
+  useGemini.dataset.line = 'engine';
+  useGemini.dataset.destination = 'engines-view';
+  useGemini.setAttribute('aria-describedby', state.id);
+  useGemini.hidden = true;
+  useGemini.addEventListener('click', () => openViewAtControl('engines-view', ['#select-gemini', '#gemini-key']));
 
   return {
+    useGemini,
     // Whether the row's button starts the download rather than opening Engines.
     downloads: () => downloads,
     update(lack, view, models) {
+      useGemini.hidden = lack !== 'engine-not-ready' || view.engine.name !== 'local';
       const local = lack === 'engine-not-ready' && view.engine.name === 'local' && models !== null && !models.ready;
       const downloading = local && models.arrivedBytes !== null;
       downloads = local && !downloading && !models.removing;

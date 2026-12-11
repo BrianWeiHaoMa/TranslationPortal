@@ -2,29 +2,33 @@
 
 // What this PC still lacks to translate, as Session's setup list says it, from the view alone (G21). General's lines after
 // an import come from here too, so both lists show the same lacks in the same words. Each line's lack opens its view
-// through setbacks.js fixingView.
-function setupLines(view) {
+// through setbacks.js fixingView. `key` is the latest Gemini key message, for the word a stored but unchecked key carries.
+function setupLines(view, key = null) {
   const cable = view.virtualMicrophone;
   const devicesReady = view.microphone.present && view.headphones.present;
   const missingDevices = ['microphone', 'headphones']
     .filter(lack => !view[lack].present).map(lack => setupLackWords(view, lack));
   const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
   const fixLanguages = view.engine.ready && languageMismatch;
-  const engineState = view.engine.ready ? 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
+  // A key that could not be checked still readies the engine (G3, G21); the row says so in the engine's own word.
+  const caution = view.engine.ready ? engineCaution(view.engine.name, key) : '';
+  const engineState = view.engine.ready ? caution || 'Ready' : (view.engine.unreadyReason ?? 'Not ready');
   const profile = view.profiles.items.find(item => item.id === view.profiles.selectedId);
   const profilePrompt = view.profiles.items.length ? 'Choose a profile' : 'Create a profile';
   // The engine leads: its download is the one long wait, and the rest can be set up beside it.
   return [
     { id: 'engine', label: 'Engine', ready: view.engine.ready && !languageMismatch,
-      detail: fixLanguages ? 'Profile language not supported' : engineState,
+      detail: fixLanguages ? 'Profile language not supported' : engineState, caution: !fixLanguages && Boolean(caution),
       lack: fixLanguages ? 'engine-language' : 'engine-not-ready' },
     { id: 'devices', label: 'Microphone & headphones', ready: devicesReady,
-      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: 'microphone',
+      detail: devicesReady ? 'Ready' : missingDevices.join(' · '), lack: view.microphone.present ? 'headphones' : 'microphone',
       windowsDefaults: windowsDefaultsOffered(view) },
     { id: 'profile', label: 'Profile', ready: Boolean(profile),
       detail: profile ? 'Ready · ' + profile.name : profilePrompt, lack: 'profile' },
+    // Installed is not yet set up: the call app still has to record from it, by the name Windows gives it (G20, P1, N1).
     { id: 'virtual-microphone', label: 'Virtual microphone', ready: cable.present,
-      detail: cable.present ? 'Ready' : cable.remedy, lack: 'virtual-microphone', address: virtualCableDownload(cable) },
+      detail: cable.present ? 'Installed · set ' + (cable.name || 'the virtual microphone') + ' in your call app' : cable.remedy,
+      lack: 'virtual-microphone', address: virtualCableDownload(cable) },
   ];
 }
 

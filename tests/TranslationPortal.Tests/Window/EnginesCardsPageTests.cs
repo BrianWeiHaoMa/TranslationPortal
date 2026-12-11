@@ -47,7 +47,7 @@ public sealed class EnginesCardsPageTests
             .. StoredKey(GeminiKeyCheckResult.Unchecked), Click(OpenEngines), Reveal("gemini-key-status"),
             Inspect(new { Action = "unchecked-mark" }),
         ], Inspection);
-        Assert.Equal("Unchecked: Google could not confirm it", page.TextOf("gemini-key-status"));
+        Assert.Equal("Google could not confirm this key", page.TextOf("gemini-key-status"));
         Assert.True(page.IsHidden("key-feedback"));
     }
 

@@ -181,14 +181,13 @@
     testSwitch.transcriptEmpty(empty);
   }
 
-  function openView(requested, focusPanel = false) {
+  // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
+  function openView(requested, focusPanel = false, leadsIn = false) {
     const view = requested === 'settings' ? lastSettingsView : requested;
     const arriving = activeView !== view;
-    if (arriving) {
-      if (activeView === 'general-view') general.leave();
-      // A profile dialog opens over any view and ends with it.
-      profiles.leave();
-    }
+    if (arriving && activeView === 'general-view') general.leave();
+    // A profile dialog opens over any view and ends with it.
+    if (arriving || leadsIn) profiles.leave();
     activeView = view;
     const isSettings = settingsViews.has(view);
     if (isSettings) {
@@ -442,6 +441,7 @@
       showSaveFeedback(message);
     } else if (message.type === 'gemini-key') {
       engines.showKey(message);
+      session.showKey(message);
       engineFallback.refresh();
     } else if (message.type === 'local-models') {
       engines.showModels(message);
