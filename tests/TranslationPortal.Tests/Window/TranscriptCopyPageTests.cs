@@ -255,6 +255,10 @@ public sealed class TranscriptCopyPageTests
         rig.PageLoaded();
         var ready = Deliver(rig.View.ToJsonString());
         Assert.True((bool)rig.PageAsks(1, "start-headphone-test")["accepted"]!);
+        // A test hold being captured: something a cancel can stop (G12).
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        rig.Advance(TimeSpan.FromMilliseconds(200));
         var active = Deliver(rig.View.ToJsonString());
         var entry = Deliver(WindowMessages.Entry(Kinds[7].Entry));
         PageStep[] navigation = dock ? [Click("nav-profiles")] : [];

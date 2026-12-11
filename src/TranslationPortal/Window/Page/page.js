@@ -275,7 +275,6 @@
 
   function showHeadphoneTest(mode, test, settings) {
     const previousPrompt = testStatus.textContent;
-    cancel.disabled = mode !== 'translating' && !test.active;
     testStatus.hidden = !test.active;
     shownTest = [test, settings];
     testStatus.textContent = headphoneTestPrompt(test, settings, session.pushToTalkWords());
@@ -327,9 +326,11 @@
     sessionStart.show(view);
     testSwitch.show(view);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
-    emptyConversation.disabled = false;
+    // Directions decides whether a cancel would act, by the rule the cancel runs on; the page infers nothing (G12).
+    session.offer(cancel, Boolean(outgoing.cancelCanAct));
+    session.offer(emptyConversation, Boolean(view.recentConversation && view.recentConversation.count > 0));
     showDetectorFailure(outgoing.speechDetectionFailure
-      ? outgoing.speechDetectionFailure + ' Use Cancel to retry capture.'
+      ? outgoing.speechDetectionFailure + ' Use Cancel speech to retry capture.'
       : '', { occurrence: outgoing.speechDetectionFailure });
     incoming.show(view);
     session.show(view);

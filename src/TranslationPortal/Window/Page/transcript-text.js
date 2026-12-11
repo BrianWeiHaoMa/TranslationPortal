@@ -22,6 +22,10 @@ function transcriptProgressWords(entry) {
   if (entry.outcome) {
     return transcriptOutcomeWords[entry.outcome];
   }
+  // Directions says whether the sound is still being captured; the page never guesses it from keys or the meter.
+  if (entry.capturing) {
+    return 'Capturing';
+  }
   if (entry.delayMilliseconds !== null) {
     return 'Voicing';
   }
@@ -39,7 +43,8 @@ function transcriptVoicedPart(entry) {
 
 // Shown where the texts will be while an utterance has neither text nor outcome; never copied, since it is not a text.
 function transcriptPlaceholderWords(entry) {
-  return entry.recognized === null && entry.translated === null && !entry.outcome ? 'Recognizing…' : null;
+  if (entry.recognized !== null || entry.translated !== null || entry.outcome) return null;
+  return entry.capturing ? 'Capturing…' : 'Recognizing…';
 }
 
 function transcriptCauseName(failure) {

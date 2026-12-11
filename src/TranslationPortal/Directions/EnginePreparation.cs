@@ -75,6 +75,9 @@ internal sealed class FailedPreparation(StepFailure initialFailure)
 
     public bool Recovered { get; set; }
 
+    /// <summary>Whether the failure still waits for an utterance to meet it.</summary>
+    public bool Pending => failure is not null;
+
     public StepFailure? TakeFailure()
     {
         var taken = failure;

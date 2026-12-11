@@ -22,8 +22,8 @@ public sealed class DirectionsTranscriptTests
 
         rig.Press(HotkeyAction.PushToTalk);
         // The whole entry carries the languages its stamp's profile (Japanese to English) recognizes and translates in (G16),
-        // and the engine it was stamped with.
-        Assert.Equal(new TranscriptEntry(1, 1, Direction.Outgoing, null, null, null, null, RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English, Engine: EngineName.Local), rig.Entry(1));
+        // the engine it was stamped with, and that its sound is still being captured.
+        Assert.Equal(new TranscriptEntry(1, 1, Direction.Outgoing, null, null, null, null, RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English, Engine: EngineName.Local, Capturing: true), rig.Entry(1));
         rig.Advance(0.3 * Second);
         rig.Release(HotkeyAction.PushToTalk);
         rig.Advance(0.05 * Second);

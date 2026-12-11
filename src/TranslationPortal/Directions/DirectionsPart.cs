@@ -363,46 +363,6 @@ public sealed partial class DirectionsPart : IDisposable
         Publish();
     }
 
-    /// <summary>
-    /// A cancel (G12): while translating, does what leaving translating does and stays translating; a hold being
-    /// captured ends at <paramref name="at"/>, the microphone closing from there. While the headphone test is on it
-    /// does the same to test work and leaves the test on; otherwise it does nothing. The cancel sound answers only a
-    /// cancel that stopped voicing or discarded an utterance (G30).
-    /// </summary>
-    private void Cancel(Instant at)
-    {
-        if (mode != OutgoingMode.Translating)
-        {
-            if (HeadphoneTestActive && CancelHeadphoneTestWork(at))
-            {
-                PlayCancelSound();
-            }
-
-            return;
-        }
-
-        failedPreparation?.TakeFailure();
-        var held = outgoing.Held;
-        var gainBefore = MicrophoneGain();
-        // A saved style must not reopen the microphone during the remainder of a cancelled hold (G12).
-        waitingForCancelledHoldRelease |= held is not null;
-        var discarded = outgoing.DiscardUnvoiced();
-        var end = held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held);
-        ResetOutgoingCapture(end);
-        var gainAfter = MicrophoneGain();
-        if (held is not null || gainBefore != gainAfter)
-        {
-            router!.SetMicrophoneGain(gainAfter, end);
-        }
-
-        if (discarded)
-        {
-            PlayCancelSound();
-        }
-
-        Publish();
-    }
-
     private double MicrophoneGain() =>
         OutgoingNeeds.MicrophoneGain(mode, OpenMicEffective || outgoing.Held is not null, document?.OutgoingOriginalVolume ?? 0);
 
@@ -435,8 +395,7 @@ public sealed partial class DirectionsPart : IDisposable
 
         if (intent.Name == Intent.CancelName)
         {
-            Cancel(clock.Now);
-            return IntentAnswer.Yes;
+            return CancelIntent(intent);
         }
 
         if (intent.Name == Intent.EmptyConversationName)
@@ -530,8 +489,8 @@ public sealed partial class DirectionsPart : IDisposable
     private void AfterEvent()
     {
         KeepMicrophoneCaptureToDemand();
-        // Engine and clip reports can change the count without changing the rest of the view.
-        if (lastView is { } view && view.RecentConversationCount != conversation.Count)
+        // Engine and clip reports can change the count, or whether a cancel can act, without changing the rest of the view.
+        if (lastView is { } view && (view.RecentConversationCount != conversation.Count || view.CancelCanAct != CancelCanAct))
         {
             Publish();
         }
@@ -566,6 +525,7 @@ public sealed partial class DirectionsPart : IDisposable
         {
             Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages),
             SpeechDetectionFailure = speechDetectionFailure,
+            CancelCanAct = CancelCanAct,
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversationLength = document.RecentConversationLength,
             RecentConversationCount = conversation.Count,

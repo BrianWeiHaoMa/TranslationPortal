@@ -315,7 +315,8 @@ public sealed class ProfileEditorOverViewPageTests
             }
             case 'dock-controls': {
               check(dockPlace() !== 'none' && dockPlace() !== 'over', 'The transcript is not beside or below the dialog: ' + dockPlace());
-              const controls = [byId('cancel'), byId('headphone-test-switch')].filter(isRenderedVisible);
+              // Cancel speech shows only while the host says a cancel can act; Copy stands in the dock's header either way.
+              const controls = [byId('cancel'), byId('headphone-test-switch'), byId('copy-transcript')].filter(isRenderedVisible);
               check(controls.length > 0, 'The dock shows no control');
               for (const control of controls) {
                 check(hit(control) && !control.closest('[inert]'), '#' + control.id + ' in the dock is covered or inert');

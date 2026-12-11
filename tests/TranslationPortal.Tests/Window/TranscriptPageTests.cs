@@ -178,7 +178,8 @@ public sealed class TranscriptPageTests
     public void The_cancel_control_stops_the_voice_drops_what_waits_and_the_next_hold_is_voiced()
     {
         using var rig = Translating();
-        Assert.False(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("cancel"));
+        // Translating with nothing in flight, a cancel could do nothing, so its control is not offered (G12).
+        Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("cancel"));
 
         // One utterance being voiced (a 2 s clip, started), another waiting behind it.
         rig.Hold();
@@ -192,6 +193,7 @@ public sealed class TranscriptPageTests
         rig.Advance(0.2 * Second);
         Assert.NotNull(rig.Entry(1)["delayMilliseconds"]);
 
+        Assert.False(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("cancel"));
         var clicked = Run([.. rig.Sent.Select(Deliver), Click("cancel")]);
         var cancel = Assert.Single(clicked.Posted, message => message.Contains("\"intent\"", StringComparison.Ordinal));
         Assert.Equal("cancel", (string)JsonNode.Parse(cancel)!["name"]!);

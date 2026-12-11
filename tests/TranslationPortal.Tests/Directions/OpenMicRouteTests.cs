@@ -213,7 +213,8 @@ public sealed class OpenMicRouteTests
         rig.Advance(Ms(1100));
         Assert.False(rig.View.MicrophoneMeter.Capturing);
         Assert.Equal(speech[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
-        Assert.Single(rig.Entries);
+        // One utterance: its entry's revisions mark its opening and the end of its capture.
+        Assert.Equal([1], rig.Entries.Select(entry => entry.Number).Distinct());
     }
 
     [Fact]

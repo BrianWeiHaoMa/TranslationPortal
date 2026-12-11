@@ -37,6 +37,16 @@ internal sealed class OutgoingUtterances(
     /// <summary>The utterance whose hold is on, or null.</summary>
     public OutgoingUtterance? Held { get; private set; }
 
+    /// <summary>
+    /// Whether <see cref="DiscardUnvoiced"/> would stop or discard anything: voicing or an utterance it answers with the
+    /// cancel sound, or a monitor copy still playing.
+    /// </summary>
+    public bool CanStopOrDiscard => StopsVoicingOrDiscards || monitorCopies.Count > 0;
+
+    // A clip not yet being stopped, or an utterance being captured, in its steps, or waiting: what the cancel sound
+    // answers (G30). A monitor copy left alone is no voicing to answer.
+    private bool StopsVoicingOrDiscards => voicing is { Stopping: false } || inOrder.Count > 0;
+
     /// <summary>The engines stamped on the utterances that remain: captured, in steps, waiting, or being voiced.</summary>
     public IEnumerable<EngineName> StampedEngines() =>
         inOrder.Select(utterance => utterance.Stamp.Engine.Name)
@@ -51,7 +61,7 @@ internal sealed class OutgoingUtterances(
 
     private OutgoingUtterance Open(Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
     {
-        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name).Number, begun, stamp, isTest, detected);
+        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name, capturing: true).Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
         return utterance;
     }
@@ -59,6 +69,7 @@ internal sealed class OutgoingUtterances(
     public void CompleteDetection(OutgoingUtterance utterance, SpeechEnded end)
     {
         utterance.CompleteDetection(end);
+        EndCapture(utterance);
         StartNextSteps();
         WakeAtNextLatestStart();
     }
@@ -76,10 +87,14 @@ internal sealed class OutgoingUtterances(
     public void Release(Instant released, Instant end, Instant? capturedThrough)
     {
         Held!.Release(released, end, capturedThrough);
+        EndCapture(Held);
         Held = null;
         StartNextSteps();
         WakeAtNextLatestStart();
     }
+
+    private void EndCapture(OutgoingUtterance utterance) =>
+        transcript.Revise(utterance.Number, entry => entry with { Capturing = false });
 
     /// <summary>A captured block: each utterance still capturing takes its part of it.</summary>
     public void Take(CapturedBlock block)
@@ -100,7 +115,7 @@ internal sealed class OutgoingUtterances(
     /// </summary>
     public bool DiscardUnvoiced()
     {
-        var stopsOrDiscards = voicing is { Stopping: false } || inOrder.Count > 0;
+        var stopsOrDiscards = StopsVoicingOrDiscards;
         if (voicing is { Stopping: false } current)
         {
             current.Stopping = true;

@@ -98,8 +98,13 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
 
   let confirmedOutgoing = null;
   let lastView = null;
-  // The newest outgoing utterance the call could hear: a headphone test's entry never stands for it (G29).
+  // The newest outgoing utterance the call could hear: a headphone test's entry never stands for it (G29). A change of
+  // mode, of the outgoing profile or of the engine clears it, and no utterance begun before that change brings it back;
+  // a recovered page cannot tell which did, so what is replayed to it never stands for it.
   let latestCallEntry = null;
+  let callEntryContext = null;
+  let callEntryFloor = 0;
+  let newestEntryNumber = 0;
   const hotkeyWords = new Map();
 
   function renderSlider(slider, valueLabel, volume, zeroWord, ownVoice) {
@@ -300,9 +305,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeakTitle.textContent = 'Off';
       outSpeakSub.textContent = outgoingModeEffectLine(mode, false);
     }
-    // Outside translating, whose words already say the key in force, the saved push-to-talk key stays
-    // in view on the box's spare line, so Session shows it in every mode (G8, G11).
-    const keyShown = Boolean(pttKey) && !capturing && mode !== 'translating' && settings?.captureStyle === 'push-to-talk';
+    // A headphone test in push-to-talk names its key on the spare line; translating's title already names it, and in
+    // off or pass-through the key captures nothing (G8, G29).
+    const keyShown = Boolean(pttKey) && !capturing && mode === 'off' && testActive
+      && settings?.effectiveCaptureStyle === 'push-to-talk';
     if (keyShown) {
       spareLine = 'Push-to-talk: ' + pttKey;
     }
@@ -316,6 +322,26 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   function callEntryWords(entry) {
     const text = entry[transcriptVoicedPart(entry)] ?? entry.recognized;
     return transcriptProgressWords(entry) + (text ? ' · ' + text : '');
+  }
+
+  function clearCallEntryOnChange(view) {
+    const context = [view.outgoing.mode, view.profiles?.selectedId ?? '', view.engine?.name ?? ''].join('\n');
+    if (callEntryContext !== null && context !== callEntryContext) {
+      latestCallEntry = null;
+      callEntryFloor = newestEntryNumber;
+    }
+    callEntryContext = context;
+  }
+
+  // Focus left on a control as it disables, or hides as Cancel speech does in the dock, moves to the nearest control
+  // still shown beside it, so a keyboard user is never dropped to the page.
+  function focusBeside(control) {
+    const container = control.closest('.side-card, .session-actions') ?? document.body;
+    const shown = Array.from(container.querySelectorAll('button, input, select, [tabindex]:not([tabindex="-1"])'))
+      .filter(el => el === control || (!el.disabled && el.checkVisibility({ checkVisibilityCSS: true, visibilityProperty: true })));
+    const at = shown.indexOf(control);
+    const target = shown[at + 1] ?? shown[at - 1] ?? document.querySelector('.mode .seg[aria-pressed="true"]');
+    if (target) target.focus();
   }
 
   function renderIncomingCard(view) {
@@ -371,6 +397,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   return {
     show(view) {
       lastView = view;
+      clearCallEntryOnChange(view);
       const outgoing = view.outgoing;
       const settings = view.outgoingSettings;
       renderOutgoingSpeak(view);
@@ -389,6 +416,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         monitorSlider.disabled = false;
         renderSlider(monitorSlider, monitorValue, settings.monitorVolume, 'Off', false);
       }
+      // The monitor copy plays only while the headphones are present (G28): its line keeps its place, unseen, without them.
+      monitorSlider.closest('.ctl').classList.toggle('is-unheard', !view.headphones?.present);
 
       const microphoneMissing = outgoing.passThroughLacks.includes('microphone');
       renderDevice(micFoot, micName, view.microphone, microphoneMissing, 'No microphone is chosen.');
@@ -401,8 +430,15 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         recentCount.textContent = count + ' of ' + length;
       }
     },
+    offer(control, offered) {
+      const hadFocus = document.activeElement === control;
+      control.disabled = !offered;
+      if (hadFocus && !offered) focusBeside(control);
+    },
     showEntry(entry) {
-      if (entry.direction !== 'outgoing' || entry.isTest || (latestCallEntry && latestCallEntry.number > entry.number)) {
+      newestEntryNumber = Math.max(newestEntryNumber, entry.number);
+      if (entry.direction !== 'outgoing' || entry.isTest || entry.replayed || entry.number <= callEntryFloor
+        || (latestCallEntry && latestCallEntry.number > entry.number)) {
         return;
       }
       latestCallEntry = entry;

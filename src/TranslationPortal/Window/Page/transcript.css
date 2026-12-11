@@ -18,6 +18,9 @@
 /* Keep #cancel on its themed surface and text colour even when disabled. */
 #cancel, #cancel:disabled { background: var(--surface-2); color: var(--text); border: 1px solid var(--edge); }
 #cancel:disabled { opacity: .5; }
+/* Tinted while a cancel would act; docked, its slot is kept while it cannot, so Copy and Open Session never move. */
+#cancel:enabled { background: var(--red-soft); border-color: var(--red-line); }
+#session-pane-actions #cancel:disabled { visibility: hidden; }
 /* From the smallest admitted window up, a target that can be hit mid-call; the heading's row grows with it in every
    state, so nothing below moves. A monitor-clamped client below it shrinks the button with the cards. */
 @media (width >= 800px) and (height >= 580px) {
@@ -227,6 +230,7 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 /* A fixed width, so a saved value never moves the slider beside it; the exact value is in the title. */
 .ctl .value { flex: none; width: 38px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; font-size: var(--type-sm); }
 .ctl .value.is-own-voice { color: var(--amber); }
+.ctl.is-unheard { visibility: hidden; }
 
 .segmented.small { padding: 2px; border-radius: var(--radius-sm); }
 .segmented.small .seg { height: 22px; padding: 0 7px; font-size: var(--type-sm); }

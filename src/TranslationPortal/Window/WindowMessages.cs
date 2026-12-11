@@ -93,6 +93,7 @@ public static class WindowMessages
                     : null,
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
                 ["speechDetectionFailure"] = view.SpeechDetectionFailure,
+                ["cancelCanAct"] = view.CancelCanAct,
             },
             ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
             ["recentConversation"] = new JsonObject
@@ -231,6 +232,7 @@ public static class WindowMessages
             ["translatedLanguage"] = entry.TranslatedLanguage?.Name(),
             ["engine"] = entry.Engine?.Name(),
             ["steps"] = TranscriptStepMessages.Steps(entry.Steps),
+            ["capturing"] = entry.Capturing,
             ["replayed"] = replayed,
         };
         return message.ToJsonString();

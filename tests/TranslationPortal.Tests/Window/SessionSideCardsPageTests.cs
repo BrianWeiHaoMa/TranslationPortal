@@ -68,7 +68,7 @@ public sealed class SessionSideCardsPageTests
                 steps.Add(Deliver(new JsonObject { ["type"] = WindowMessages.MicrophoneLevelType, ["revision"] = revision, ["peak"] = 0.6 }.ToJsonString()));
             }
 
-            steps.Add(Inspect(new { state, capturing }));
+            steps.Add(Inspect(new { state, capturing, appState }));
         }
 
         foreach (var mode in new[] { "off", "pass-through", "translating" })
@@ -317,8 +317,9 @@ public sealed class SessionSideCardsPageTests
         steps.Add(Deliver(KeyWords(null)));
         Observe("off, no push-to-talk words", "off", "push-to-talk", null);
         steps.Add(Deliver(KeyWords(LongKey)));
-        Observe("off", "off", "push-to-talk", LongKey);
-        Observe("pass-through", "pass-through", "push-to-talk", LongKey);
+        // The key shows only where it captures: in off with no test, and in pass-through, it does nothing (G8, G29).
+        Observe("off", "off", "push-to-talk", null);
+        Observe("pass-through", "pass-through", "push-to-talk", null);
         Observe("a test awaiting a hold", "off", "push-to-talk", LongKey, test: true);
         Observe("translating", "translating", "push-to-talk", null, saidInStatus: 1);
         Observe("capturing", "translating", "push-to-talk", null, capturing: true, saidInStatus: 1);
@@ -327,7 +328,7 @@ public sealed class SessionSideCardsPageTests
         Observe("open mic, off", "off", "open-mic", null);
         Observe("open mic, pass-through", "pass-through", "open-mic", null);
         steps.Add(Deliver(KeyWords("F8")));
-        Observe("off, short key", "off", "push-to-talk", "F8");
+        Observe("a test awaiting a hold, short key", "off", "push-to-talk", "F8", test: true);
         RunAtCssViewport(width, height, [.. steps], """
             const longKey = 'Ctrl + Alt + Shift + Win + Launch Application 2';
             let baseline;
@@ -391,6 +392,8 @@ public sealed class SessionSideCardsPageTests
         using var app = new AppRig();
         Assert.True(app.Settings.SetOutgoingOriginalVolume(0.12).IsSaved);
         Assert.True(app.Settings.SetMonitorVolume(0.22).IsSaved);
+        // The monitor line shows only while the headphones it plays on are present (G28).
+        app.MakeHeadphonesPresent();
         app.PageLoaded();
         List<PageStep> steps = [.. app.Sent.Select(Deliver)];
         void Saved(double ownVoice, double monitor, string ownWords, string monitorWords, string ownExact, string monitorExact)
@@ -451,7 +454,7 @@ public sealed class SessionSideCardsPageTests
         let liveForm;
         let captureMeterPosition;
 
-        function inspectPage({ state, capturing = false, sticky = false }) {
+        function inspectPage({ state, capturing = false, sticky = false, appState = 'present' }) {
           const meter = document.getElementById('session-microphone-level');
           if (sticky) {
             checkMeter(state, meter, document.querySelector('.view'), true);
@@ -513,8 +516,8 @@ public sealed class SessionSideCardsPageTests
                 if (!menu.hidden || words.getAttribute('aria-expanded') !== 'false') throw new Error('Cannot close the call app menu');
               }
             } else if (id === 'incoming-summary-sound' && words.hidden
-                && document.getElementById('incoming-summary-call-app-name').textContent === 'No call app chosen') {
-              // With no call app chosen there is no call app sound to speak of.
+                && (appState === 'not-running' || document.getElementById('incoming-summary-call-app-name').textContent === 'No call app chosen')) {
+              // With no call app chosen, or the chosen one not running, there is no call app sound to speak of.
             } else if (!window.standInTextVisible(words)) {
               const range = document.createRange();
               range.selectNodeContents(words);

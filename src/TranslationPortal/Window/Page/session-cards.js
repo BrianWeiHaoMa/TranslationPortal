@@ -173,7 +173,8 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     callAppButton.title = name + ' · choose the call app';
     callAppButton.setAttribute('aria-label', 'Call app: ' + name + (absent ? ', ' + incomingLackWords(view, 'call-app-' + callApp.state) : ''));
     callAppButton.classList.toggle('is-missing', absent);
-    sound.hidden = callApp.name === null;
+    // The call app's own sound is unchanged only while it runs to make one (G14).
+    sound.hidden = callApp.name === null || callApp.state === 'not-running';
   }
 
   // The running programs as Audio lists them (P2): the chosen one checked, or named with why it cannot serve when it

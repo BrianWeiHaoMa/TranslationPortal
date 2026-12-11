@@ -357,7 +357,8 @@ public sealed partial class WindowShellPageTests
             ]);
         Assert.False(testing.IsHidden("live-transcript-dock"));
         Assert.True(testing.IsShown("headphone-test-status"));
-        Assert.True(testing.IsShown("cancel"));
+        // An idle test holds nothing a cancel could stop: docked, Cancel speech keeps its slot unseen (G12).
+        Assert.False(testing.IsShown("cancel"));
     }
 
     [Fact]

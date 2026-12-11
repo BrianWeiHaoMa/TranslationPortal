@@ -257,7 +257,12 @@ public sealed class SessionPageTests
         startIntent["id"] = 3;
         rig.PageSays(startIntent.ToJsonString());
 
-        // Second test awaiting speech: prompt and #cancel are reachable on Session AND in #live-transcript-dock on Profiles.
+        // Idle, the second test holds nothing a cancel could stop (G12); a test hold being captured can be cancelled, and
+        // its prompt and #cancel are reachable on Session AND in #live-transcript-dock on Profiles.
+        Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("cancel"));
+        rig.Keyboard.Down(KeyboardKey.F8);
+        rig.Settle();
+        rig.Advance(TimeSpan.FromMilliseconds(200));
         var onSession = RunAtSize(
             800,
             560,
@@ -292,6 +297,9 @@ public sealed class SessionPageTests
         rig.PageSays(cancelIntent.ToJsonString());
         // A cancel leaves the test on (G12); losing the headphones ends it (G29).
         Assert.True((bool)rig.View["headphoneTest"]!["active"]!);
+        Assert.False((bool)rig.View["outgoing"]!["cancelCanAct"]!);
+        rig.Keyboard.Up(KeyboardKey.F8);
+        rig.Settle();
 
         headphones.Remove();
         rig.Settle();

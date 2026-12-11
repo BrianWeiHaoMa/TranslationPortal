@@ -28,7 +28,8 @@ public enum UtteranceOutcome
 /// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants), and the
 /// language each text is in, from the profile the utterance was stamped with (G16), and the engine it was stamped with
 /// (the One stamp per utterance entry), so a late failure is told against the engine that ran it, not the selection;
-/// with the delay, where it went (<see cref="StepTimes"/>).
+/// with the delay, where it went (<see cref="StepTimes"/>); and whether its sound is still being captured, which only
+/// Directions knows (R1), so the window never guesses it.
 /// </summary>
 public sealed record TranscriptEntry(
     int Number,
@@ -43,7 +44,8 @@ public sealed record TranscriptEntry(
     Language? RecognizedLanguage = null,
     Language? TranslatedLanguage = null,
     EngineName? Engine = null,
-    StepTimes? Steps = null);
+    StepTimes? Steps = null,
+    bool Capturing = false);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
@@ -59,10 +61,11 @@ internal sealed class Transcript(IDirectionsListener listener)
     /// is recognized in and translated into under its stamp (G16), and the engine it is stamped with.
     /// </summary>
     public TranscriptEntry Open(
-        Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage, EngineName engine)
+        Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage, EngineName engine,
+        bool capturing = false)
     {
         var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest,
-            RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine);
+            RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine, Capturing: capturing);
         entries.Add(entry);
         listener.EntryChanged(entry, replayed: false);
         return entry;
@@ -73,6 +76,12 @@ internal sealed class Transcript(IDirectionsListener listener)
     {
         var latest = entries[number - 1];
         var revised = change(latest) with { Number = number, Revision = latest.Revision + 1 };
+        // An outcome ends capture whatever ended the utterance: a discard, a failure, or its voicing.
+        if (revised.Outcome is not null)
+        {
+            revised = revised with { Capturing = false };
+        }
+
         entries[number - 1] = revised;
         listener.EntryChanged(revised, replayed: false);
         return revised;

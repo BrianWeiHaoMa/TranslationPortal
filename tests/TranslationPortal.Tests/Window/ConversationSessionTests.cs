@@ -196,8 +196,10 @@ public sealed class ConversationSessionTests
         Assert.True(general.TranslationVisibleWhenPosted[acknowledgment]);
         app.PageSays(general.Posted[acknowledgment]);
 
+        // Nothing is remembered yet, so Clear is not offered; the return alone keeps the waiting translation in view.
         var session = RunAtSize(800, 560, [.. generalView, Click("nav-session"), Click(ClearButton), TextInView("entry-1-translated")]);
-        app.PageSays(Assert.Single(Intents(session)));
+        Assert.True(session.IsDisabled("empty-conversation"));
+        Assert.Empty(Intents(session));
         Synthesize(app, First, ScriptedSteps.ShortClip);
         app.Advance(Second);
 

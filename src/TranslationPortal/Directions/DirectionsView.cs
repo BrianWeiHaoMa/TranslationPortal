@@ -90,6 +90,9 @@ public sealed record DirectionsView(
 {
     internal ProfilesView Profiles { get; init; } = new([], null, null, null);
     internal string? SpeechDetectionFailure { get; init; }
+
+    /// <summary>A cancel handled now would stop, discard, end, or retry something (G12); the page enables its control by it.</summary>
+    internal bool CancelCanAct { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
     internal int RecentConversationCount { get; init; }
