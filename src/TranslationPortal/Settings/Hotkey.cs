@@ -27,8 +27,25 @@ public enum HotkeyModifiers
 }
 
 /// <summary>
-/// One key, by scan code and extended-key flag, or by virtual-key code when the keyboard gave no scan code,
-/// with a set of modifiers. Equality is this identity, so the order modifiers were given in never matters.
+/// A mouse button a hotkey can be (G11): the middle one or either side one, never the left or the right, which have no
+/// value here.
+/// </summary>
+public enum MouseButton
+{
+    None,
+    Middle,
+
+    /// <summary>The first side button, Windows' <c>XBUTTON1</c>, said "Mouse 4".</summary>
+    X1,
+
+    /// <summary>The second side button, Windows' <c>XBUTTON2</c>, said "Mouse 5".</summary>
+    X2,
+}
+
+/// <summary>
+/// One key, by scan code and extended-key flag, or by virtual-key code when the keyboard gave no scan code, or one
+/// mouse button, with a set of modifiers. Equality is this identity, so the order modifiers were given in never matters,
+/// and a button never equals a key, even one whose virtual-key code Windows gives that button.
 /// </summary>
 public readonly record struct Hotkey
 {
@@ -36,7 +53,7 @@ public readonly record struct Hotkey
 
     public const HotkeyModifiers AllModifiers = HotkeyModifiers.Ctrl | HotkeyModifiers.Alt | HotkeyModifiers.Shift | HotkeyModifiers.Win;
 
-    private Hotkey(int scanCode, bool extended, int virtualKey, HotkeyModifiers modifiers)
+    private Hotkey(int scanCode, bool extended, int virtualKey, MouseButton button, HotkeyModifiers modifiers)
     {
         if ((modifiers & ~AllModifiers) != 0)
         {
@@ -46,6 +63,7 @@ public readonly record struct Hotkey
         ScanCode = scanCode;
         Extended = extended;
         VirtualKey = virtualKey;
+        Button = button;
         Modifiers = modifiers;
     }
 
@@ -57,12 +75,17 @@ public readonly record struct Hotkey
     /// <summary>The key's virtual-key code when the keyboard gave no scan code; otherwise 0.</summary>
     public int VirtualKey { get; }
 
+    /// <summary>The mouse button, or <see cref="MouseButton.None"/> for a key.</summary>
+    public MouseButton Button { get; }
+
     public HotkeyModifiers Modifiers { get; }
 
     public bool HasScanCode => ScanCode != 0;
 
-    /// <summary>False only for <c>default(Hotkey)</c>, which names no key.</summary>
-    public bool NamesAKey => HasScanCode || VirtualKey != 0;
+    public bool IsButton => Button != MouseButton.None;
+
+    /// <summary>False only for <c>default(Hotkey)</c>, which names no key and no button.</summary>
+    public bool NamesAKey => HasScanCode || VirtualKey != 0 || IsButton;
 
     public static Hotkey FromScanCode(int scanCode, bool extended, HotkeyModifiers modifiers)
     {
@@ -71,7 +94,7 @@ public readonly record struct Hotkey
             throw new ArgumentOutOfRangeException(nameof(scanCode), scanCode, "A scan code is from 1 to 255.");
         }
 
-        return new Hotkey(scanCode, extended, 0, modifiers);
+        return new Hotkey(scanCode, extended, 0, MouseButton.None, modifiers);
     }
 
     public static Hotkey FromVirtualKey(int virtualKey, HotkeyModifiers modifiers)
@@ -81,6 +104,16 @@ public readonly record struct Hotkey
             throw new ArgumentOutOfRangeException(nameof(virtualKey), virtualKey, "A virtual-key code is from 1 to 254.");
         }
 
-        return new Hotkey(0, false, virtualKey, modifiers);
+        return new Hotkey(0, false, virtualKey, MouseButton.None, modifiers);
+    }
+
+    public static Hotkey FromButton(MouseButton button, HotkeyModifiers modifiers)
+    {
+        if (button is not (MouseButton.Middle or MouseButton.X1 or MouseButton.X2))
+        {
+            throw new ArgumentOutOfRangeException(nameof(button), button, "A hotkey's button is the middle or a side button.");
+        }
+
+        return new Hotkey(0, false, 0, button, modifiers);
     }
 }

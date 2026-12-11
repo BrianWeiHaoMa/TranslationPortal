@@ -13,6 +13,7 @@ internal static class RawInputInterop
     public const uint RIDEV_REMOVE = 0x00000001;
     public const uint RIDEV_INPUTSINK = 0x00000100;
     public const ushort GenericDesktopPage = 0x01;
+    public const ushort MouseUsage = 0x02;
     public const ushort KeyboardUsage = 0x06;
     public static readonly IntPtr HWND_MESSAGE = new(-3);
 

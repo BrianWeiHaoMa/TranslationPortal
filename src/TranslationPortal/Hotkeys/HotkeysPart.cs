@@ -9,11 +9,11 @@ namespace TranslationPortal.Hotkeys;
 public delegate void HotkeyReceiver(HotkeyAction hotkey, KeyMotion motion, Instant at);
 
 /// <summary>
-/// The Hotkeys part (Composition Hotkeys): owns the keyboard registration and reports to its receiver one press when
-/// an assigned hotkey becomes held and one release when any of its keys is let go, each with its instant on the one
-/// clock (R7), whichever program has keyboard focus (G11). The assignments are those of the settings document current
-/// at the start and of each one saved after. Asked to assign a hotkey, it reports each combination pressed instead,
-/// until the ask ends.
+/// The Hotkeys part (Composition Hotkeys): owns the keyboard and mouse registration and reports to its receiver one press
+/// when an assigned hotkey becomes held and one release when any of its keys or its button is let go, each with its
+/// instant on the one clock (R7), whichever program has keyboard focus (G11). The assignments are those of the settings
+/// document current at the start and of each one saved after. Asked to assign a hotkey, it reports each combination
+/// pressed instead, until the ask ends.
 /// </summary>
 public sealed class HotkeysPart
 {

@@ -152,4 +152,68 @@ public sealed class HotkeyTests : IDisposable
         Assert.Equal(before, settings.Current.HotkeyFor(action));
         Assert.False(File.Exists(folder.File(SettingsStore.FileName)));
     }
+
+    [Fact]
+    public void A_mouse_button_is_stored_as_that_button_and_is_the_same_hotkey_after_a_new_start()
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var mouse4 = Hotkey.FromButton(MouseButton.X1, HotkeyModifiers.None);
+        Assert.True(settings.AssignHotkey(HotkeyAction.PushToTalk, mouse4).IsSaved);
+        Assert.True(settings.AssignHotkey(HotkeyAction.Cancel, Hotkey.FromButton(MouseButton.Middle, HotkeyModifiers.Ctrl | HotkeyModifiers.Shift)).IsSaved);
+
+        var reopened = SettingsStore.Open(folder.Path);
+
+        Assert.Equal(mouse4, reopened.Current.HotkeyFor(HotkeyAction.PushToTalk));
+        Assert.Equal(Hotkey.FromButton(MouseButton.Middle, HotkeyModifiers.Ctrl | HotkeyModifiers.Shift), reopened.Current.HotkeyFor(HotkeyAction.Cancel));
+        // A shape of its own, never a key's codes: Windows' virtual-key code for this button would make it a key.
+        using var saved = System.Text.Json.JsonDocument.Parse(File.ReadAllBytes(folder.File(SettingsStore.FileName)));
+        var stored = saved.RootElement.GetProperty("hotkeys").GetProperty("pushToTalk");
+        Assert.Equal("x1", stored.GetProperty("button").GetString());
+        Assert.False(stored.TryGetProperty("scanCode", out _));
+        Assert.False(stored.TryGetProperty("virtualKey", out _));
+    }
+
+    [Fact]
+    public void A_button_another_hotkey_has_is_refused_while_the_key_beside_it_is_not()
+    {
+        var settings = SettingsStore.Open(folder.Path);
+        var mouse4 = Hotkey.FromButton(MouseButton.X1, HotkeyModifiers.None);
+        Assert.True(settings.AssignHotkey(HotkeyAction.PushToTalk, mouse4).IsSaved);
+
+        Assert.Equal(SettingsOutcome.Refused, settings.AssignHotkey(HotkeyAction.Off, Hotkey.FromButton(MouseButton.X1, HotkeyModifiers.None)).Outcome);
+        Assert.True(settings.AssignHotkey(HotkeyAction.Off, SettingsDocument.DefaultPushToTalk).IsSaved);
+        // Windows gives Mouse 4 the virtual-key code 05; a key a keyboard reports by it is another hotkey.
+        Assert.True(settings.AssignHotkey(HotkeyAction.Incoming, Hotkey.FromVirtualKey(0x05, HotkeyModifiers.None)).IsSaved);
+        Assert.Equal(mouse4, SettingsStore.Open(folder.Path).Current.HotkeyFor(HotkeyAction.PushToTalk));
+    }
+
+    [Theory]
+    [InlineData("""{"button": "left", "modifiers": []}""")]
+    [InlineData("""{"button": "right", "modifiers": []}""")]
+    [InlineData("""{"button": "x3", "modifiers": []}""")]
+    [InlineData("""{"button": 2, "modifiers": []}""")]
+    [InlineData("""{"button": "x1", "scanCode": 66, "extended": false, "modifiers": []}""")]
+    [InlineData("""{"button": "middle", "virtualKey": 4, "modifiers": []}""")]
+    public void A_settings_file_naming_another_button_or_a_key_and_a_button_is_unreadable_and_left_as_it_is(string hotkey)
+    {
+        var text = $$$"""{"version": "{{{SettingsStore.BuildVersion}}}", "hotkeys": {"pushToTalk": {{{hotkey}}}}}""";
+        File.WriteAllText(folder.File(SettingsStore.FileName), text);
+
+        Assert.Throws<SettingsUnreadableException>(() => SettingsStore.Open(folder.Path));
+        Assert.Equal(text, File.ReadAllText(folder.File(SettingsStore.FileName)));
+    }
+
+    [Fact]
+    public void A_settings_file_of_the_shape_before_buttons_reads_as_before()
+    {
+        File.WriteAllText(folder.File(SettingsStore.FileName), """
+            {"version": "0.3.0", "hotkeys": {"pushToTalk": {"scanCode": 66, "extended": false, "modifiers": []}, "off": {"virtualKey": 179, "modifiers": ["ctrl"]}}}
+            """);
+
+        var current = SettingsStore.Open(folder.Path).Current;
+
+        Assert.Equal(Hotkey.FromScanCode(66, false, HotkeyModifiers.None), current.HotkeyFor(HotkeyAction.PushToTalk));
+        Assert.Equal(Hotkey.FromVirtualKey(179, HotkeyModifiers.Ctrl), current.HotkeyFor(HotkeyAction.Off));
+        Assert.Equal(SettingsDocument.DefaultPassThrough, current.HotkeyFor(HotkeyAction.PassThrough));
+    }
 }

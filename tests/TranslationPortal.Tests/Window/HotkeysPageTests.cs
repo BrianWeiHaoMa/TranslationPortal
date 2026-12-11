@@ -82,7 +82,7 @@ public sealed class HotkeysPageTests
         Assert.DoesNotContain(page.Posted, text => text.Contains("stand-in-key-passed", StringComparison.Ordinal));
         var shownWhileWaiting = page.ShownWhenPosted[page.Posted.ToList().FindLastIndex(text => text.Contains("stop-assigning-hotkey", StringComparison.Ordinal))];
         // The prompt is the waiting row's own, in place of its key: "the waiting prompt ... shown on the row itself".
-        Assert.Contains("Press a key or combination", shownWhileWaiting, StringComparison.Ordinal);
+        Assert.Contains("Press keys or a mouse button", shownWhileWaiting, StringComparison.Ordinal);
         var intents = Intents(page);
         Assert.Equal(["assign-hotkey", "stop-assigning-hotkey"], intents.Select(intent => (string?)intent["name"]));
         Assert.True(page.IsDisabled("assign-push-to-talk-hotkey"));

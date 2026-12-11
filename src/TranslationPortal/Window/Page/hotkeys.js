@@ -65,6 +65,39 @@ function makeHotkeysView(postIntent) {
   document.addEventListener('keydown', swallow, true);
   document.addEventListener('keyup', swallow, true);
 
+  // The mouse's middle and side buttons pressed while a hotkey waits belong to it too: the middle one must not start
+  // the browser's autoscroll, nor a side one go back or forward, which would leave the page. Their release is swallowed
+  // with their press, even once the button has ended the wait, because going back happens on the release. The left
+  // and right buttons are the page's: Stop is pressed with them.
+  const hotkeyButtons = new Set([1, 3, 4]);
+  const swallowedButtons = new Set();
+  let releasedButton = null;
+  function swallowButton(event) {
+    if (!hotkeyButtons.has(event.button)) {
+      return;
+    }
+    if (event.type === 'mousedown') {
+      releasedButton = null;
+      if (waitingFor() === null) {
+        return;
+      }
+      swallowedButtons.add(event.button);
+    } else if (event.type === 'mouseup') {
+      if (!swallowedButtons.delete(event.button) && waitingFor() === null) {
+        return;
+      }
+      releasedButton = event.button;
+    } else if (releasedButton !== event.button && waitingFor() === null) {
+      // The click that follows a release: swallowed only after a swallowed release of the same button.
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  for (const type of ['mousedown', 'mouseup', 'auxclick']) {
+    document.addEventListener(type, swallowButton, true);
+  }
+
   // Keyboard focus stays on what is shown: Stop while its row waits, the row's own button once it no longer does.
   function keepFocus(hotkey, waiting) {
     const box = document.getElementById(hotkey + '-hotkey-box');
@@ -100,7 +133,7 @@ function makeHotkeysView(postIntent) {
       box.classList.toggle('is-recording', waiting === hotkey);
       keepFocus(hotkey, waiting === hotkey);
       const status = document.getElementById(hotkey + '-hotkey-status');
-      const prompt = waiting === hotkey ? 'Press a key or combination for ' + (row?.label ?? button.closest('.hotkey-row').querySelector('.title').textContent) + '.' : '';
+      const prompt = waiting === hotkey ? 'Press keys or a mouse button for ' + (row?.label ?? button.closest('.hotkey-row').querySelector('.title').textContent) + '.' : '';
       if (status.textContent !== prompt) {
         status.textContent = prompt;
       }

@@ -52,9 +52,12 @@ internal static class HotkeyMessages
     }
 
     /// <summary>The line a row carries about what its hotkey still does in other programs, or null.</summary>
-    public static string? Note(Hotkey hotkey) => TypingKeys.Types(hotkey) ? TypingNote : null;
+    public static string? Note(Hotkey hotkey) => hotkey.IsButton ? ButtonNote : TypingKeys.Types(hotkey) ? TypingNote : null;
 
     internal const string TypingNote = "This key still types in other programs.";
+
+    // Hotkeys takes no click from the focused program (S3): a side button still goes back in a browser.
+    internal const string ButtonNote = "This button still does its usual job in other programs.";
 
     public static string Hotkeys(HotkeysState state, Func<Hotkey, string> say, string? confirmation = null)
     {

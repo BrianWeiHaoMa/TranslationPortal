@@ -27,6 +27,14 @@ internal static class SettingsJson
         (HotkeyModifiers.Win, "win"),
     ];
 
+    // A hotkey's mouse button, stored in place of a key's codes.
+    private static readonly (MouseButton Button, string Name)[] ButtonNames =
+    [
+        (MouseButton.Middle, "middle"),
+        (MouseButton.X1, "x1"),
+        (MouseButton.X2, "x2"),
+    ];
+
     private const string WindowsDefaultSuffix = "WindowsDefault";
 
     public static byte[] Write(SettingsDocument document)
@@ -215,7 +223,11 @@ internal static class SettingsJson
         }
 
         json.WriteStartObject();
-        if (hotkey.HasScanCode)
+        if (hotkey.IsButton)
+        {
+            json.WriteString("button", ButtonNames.First(entry => entry.Button == hotkey.Button).Name);
+        }
+        else if (hotkey.HasScanCode)
         {
             json.WriteNumber("scanCode", hotkey.ScanCode);
             json.WriteBoolean("extended", hotkey.Extended);
@@ -286,6 +298,19 @@ internal static class SettingsJson
             }
 
             modifiers |= match.Modifier;
+        }
+
+        if (Optional(element, "button") is { } button)
+        {
+            // A button is no key: a hotkey naming both is one this build cannot read, not one to guess at (G31).
+            if (Optional(element, "scanCode") is not null || Optional(element, "virtualKey") is not null)
+            {
+                throw new FormatException("A hotkey names a key and a button.");
+            }
+
+            var name = Expect(button, JsonValueKind.String).GetString();
+            var known = ButtonNames.FirstOrDefault(entry => entry.Name == name);
+            return known.Name is null ? throw new FormatException("Not a button.") : Hotkey.FromButton(known.Button, modifiers);
         }
 
         if (Optional(element, "scanCode") is { } scanCode)

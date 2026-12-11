@@ -42,6 +42,9 @@ public sealed class HotkeysRig : IDisposable
     public static Hotkey Key(KeyboardKey key, HotkeyModifiers modifiers = HotkeyModifiers.None) =>
         Hotkey.FromScanCode(key.ScanCode, key.Extended, modifiers);
 
+    public static Hotkey Button(MouseButton button, HotkeyModifiers modifiers = HotkeyModifiers.None) =>
+        Hotkey.FromButton(button, modifiers);
+
     public void Assign(HotkeyAction action, Hotkey hotkey) => Assert.True(Settings.AssignHotkey(action, hotkey).IsSaved);
 
     /// <summary>Moves the clock on, so each stroke after it has an instant of its own.</summary>
@@ -63,6 +66,21 @@ public sealed class HotkeysRig : IDisposable
     {
         var at = Tick();
         Edge.Up(key);
+        return at;
+    }
+
+    /// <summary>Moves the clock on and presses the mouse's <paramref name="button"/>, returning the instant it went down at.</summary>
+    public Instant Down(MouseButton button)
+    {
+        var at = Tick();
+        Edge.ButtonDown(button);
+        return at;
+    }
+
+    public Instant Up(MouseButton button)
+    {
+        var at = Tick();
+        Edge.ButtonUp(button);
         return at;
     }
 

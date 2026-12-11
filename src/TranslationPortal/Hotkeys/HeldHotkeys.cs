@@ -6,10 +6,10 @@ using TranslationPortal.Settings;
 namespace TranslationPortal.Hotkeys;
 
 /// <summary>
-/// Which assigned hotkeys are held, from the keys going down and up (Composition Hotkeys): a hotkey is pressed when its
-/// key and all its modifiers come to be down, whichever went down last and whatever else is down, and released when any
-/// of them is let go. A key's own modifier never counts toward its own hotkey. Not thread-safe:
-/// <see cref="HotkeysPart"/> serializes every call.
+/// Which assigned hotkeys are held, from the keys and mouse buttons going down and up (Composition Hotkeys): a hotkey is
+/// pressed when its key or button and all its modifiers come to be down, whichever went down last and whatever else is
+/// down, and released when any of them is let go. A button is matched as a key that is no modifier is. A key's own
+/// modifier never counts toward its own hotkey. Not thread-safe: <see cref="HotkeysPart"/> serializes every call.
 /// </summary>
 internal sealed class HeldHotkeys
 {
@@ -97,7 +97,7 @@ internal sealed class HeldHotkeys
     public Hotkey? Take(KeyStroke stroke, Report report)
     {
         var key = KeyIdentity.Of(stroke);
-        if (key.ScanCode == 0 && key.VirtualKey == 0)
+        if (!key.Names)
         {
             return null;
         }

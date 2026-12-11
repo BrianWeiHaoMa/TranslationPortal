@@ -35,6 +35,14 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
 
     public void Release(double x, double y) => Mouse("mouseReleased", x, y, "left", 0);
 
+    /// <summary>
+    /// <paramref name="button"/> (<c>left</c>, <c>middle</c>, <c>right</c>, <c>back</c> or <c>forward</c>, as DevTools
+    /// names them) going down, alone among the mouse's buttons.
+    /// </summary>
+    public void Press(double x, double y, string button) => Mouse("mousePressed", x, y, button, ButtonMask(button));
+
+    public void Release(double x, double y, string button) => Mouse("mouseReleased", x, y, button, 0);
+
     /// <summary>A key pressed and released as the keyboard sends it, with Ctrl held when <paramref name="control"/>.</summary>
     public void Key(string key, int virtualKey, bool control = false)
     {
@@ -50,6 +58,17 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
             });
         }
     }
+
+    // DevTools' buttons bitmask, as MouseEvent.buttons has it.
+    private static int ButtonMask(string button) => button switch
+    {
+        "left" => 1,
+        "right" => 2,
+        "middle" => 4,
+        "back" => 8,
+        "forward" => 16,
+        _ => throw new ArgumentOutOfRangeException(nameof(button), button, "Not a mouse button."),
+    };
 
     private void Mouse(string type, double x, double y, string button, int buttons) =>
         page("Input.dispatchMouseEvent", new JsonObject

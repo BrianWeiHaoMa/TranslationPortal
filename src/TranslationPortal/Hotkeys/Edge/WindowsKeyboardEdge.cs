@@ -4,10 +4,11 @@ using System.Runtime.InteropServices;
 namespace TranslationPortal.Hotkeys.Edge;
 
 /// <summary>
-/// The keyboard through Windows' Raw Input (S3): a message-only window on a thread of its own, registered for the
-/// keyboard with <c>RIDEV_INPUTSINK</c> so it receives every make and break while another program has focus, and
-/// without <c>RIDEV_NOLEGACY</c>, so the focused program still gets every key. Windows' hotkey registration reports no
-/// release, and Windows can remove a low-level keyboard hook without notice, so neither is used (the G8, G11 entry).
+/// The keyboard and the mouse's buttons through Windows' Raw Input (S3): a message-only window on a thread of its own,
+/// registered for the keyboard and the mouse with <c>RIDEV_INPUTSINK</c> so it receives every make and break and every
+/// button change while another program has focus, and without <c>RIDEV_NOLEGACY</c>, so the focused program still gets
+/// every key and click. Windows' hotkey registration reports no release, and Windows can remove a low-level keyboard
+/// hook without notice, so neither is used (the G8, G11 entry).
 /// Raw Input keeps one registration per process: the app makes one edge.
 /// </summary>
 public sealed class WindowsKeyboardEdge : IKeyboardEdge
@@ -22,6 +23,9 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
     private RawInputInterop.WindowProcedure? procedure;
     private Action<KeyStroke>? strokes;
     private byte[] report = new byte[64];
+
+    // One report's strokes, kept so a mouse's many movement reports allocate nothing.
+    private readonly KeyStroke[] changes = new KeyStroke[RawMouseReport.MostChanges];
     private bool disposed;
 
     public void Start(Action<KeyStroke> strokes)
@@ -132,7 +136,7 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
         }
     }
 
-    /// <summary>Opens the message-only window and registers it for the keyboard; on failure leaves neither.</summary>
+    /// <summary>Opens the message-only window and registers it for the keyboard and the mouse; on failure leaves neither.</summary>
     private KeyboardEdgeException? Open(IntPtr instance)
     {
         window = RawInputInterop.CreateWindowExW(0, WindowClassName, null, 0, 0, 0, 0, 0, RawInputInterop.HWND_MESSAGE, IntPtr.Zero, instance, IntPtr.Zero);
@@ -141,10 +145,10 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
             return Failure("Hotkeys could not open its keyboard window");
         }
 
-        var keyboard = Keyboard(RawInputInterop.RIDEV_INPUTSINK, window);
-        if (!RawInputInterop.RegisterRawInputDevices([keyboard], 1, (uint)Marshal.SizeOf<RawInputInterop.RawInputDevice>()))
+        // Both in one call, so either both are registered or neither is.
+        if (!RawInputInterop.RegisterRawInputDevices(Devices(RawInputInterop.RIDEV_INPUTSINK, window), 2, (uint)Marshal.SizeOf<RawInputInterop.RawInputDevice>()))
         {
-            var failure = Failure("Hotkeys could not register for the keyboard's Raw Input");
+            var failure = Failure("Hotkeys could not register for the keyboard's and the mouse's Raw Input");
             RawInputInterop.DestroyWindow(window);
             return failure;
         }
@@ -157,17 +161,17 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
         switch (message)
         {
             case RawInputInterop.WM_INPUT:
-                if (Read(lParam) is { } stroke)
+                var read = Read(lParam);
+                for (var index = 0; index < read; index++)
                 {
-                    strokes?.Invoke(stroke);
+                    strokes?.Invoke(changes[index]);
                 }
 
                 // Windows frees the report only through the default procedure.
                 return RawInputInterop.DefWindowProcW(hwnd, message, wParam, lParam);
             case RawInputInterop.WM_CLOSE:
                 // Removing names no window.
-                var remove = Keyboard(RawInputInterop.RIDEV_REMOVE, IntPtr.Zero);
-                RawInputInterop.RegisterRawInputDevices([remove], 1, (uint)Marshal.SizeOf<RawInputInterop.RawInputDevice>());
+                RawInputInterop.RegisterRawInputDevices(Devices(RawInputInterop.RIDEV_REMOVE, IntPtr.Zero), 2, (uint)Marshal.SizeOf<RawInputInterop.RawInputDevice>());
                 strokes = null;
                 RawInputInterop.DestroyWindow(hwnd);
                 return IntPtr.Zero;
@@ -179,13 +183,14 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
         }
     }
 
-    private KeyStroke? Read(IntPtr rawInput)
+    /// <summary>Reads the report into <see cref="changes"/>: a key's stroke, or a mouse's button changes; returns how many.</summary>
+    private int Read(IntPtr rawInput)
     {
         var headerSize = (uint)RawKeyboardReport.HeaderSize;
         uint size = 0;
         if (RawInputInterop.GetRawInputData(rawInput, RawInputInterop.RID_INPUT, null, ref size, headerSize) != 0 || size == 0)
         {
-            return null;
+            return 0;
         }
 
         if (report.Length < size)
@@ -193,18 +198,28 @@ public sealed class WindowsKeyboardEdge : IKeyboardEdge
             report = new byte[size];
         }
 
-        // A report Windows could not hand over names no key the edge can act on: it is dropped.
+        // A report Windows could not hand over names no key or button the edge can act on: it is dropped.
         var read = RawInputInterop.GetRawInputData(rawInput, RawInputInterop.RID_INPUT, report, ref size, headerSize);
-        return read != uint.MaxValue && RawKeyboardReport.TryRead(report.AsSpan(0, (int)read), out var stroke) ? stroke : null;
+        if (read == uint.MaxValue)
+        {
+            return 0;
+        }
+
+        var bytes = report.AsSpan(0, (int)read);
+        if (RawKeyboardReport.TryRead(bytes, out var stroke))
+        {
+            changes[0] = stroke;
+            return 1;
+        }
+
+        return RawMouseReport.Read(bytes, changes);
     }
 
-    private static RawInputInterop.RawInputDevice Keyboard(uint flags, IntPtr target) => new()
-    {
-        UsagePage = RawInputInterop.GenericDesktopPage,
-        Usage = RawInputInterop.KeyboardUsage,
-        Flags = flags,
-        Target = target,
-    };
+    private static RawInputInterop.RawInputDevice[] Devices(uint flags, IntPtr target) =>
+    [
+        new() { UsagePage = RawInputInterop.GenericDesktopPage, Usage = RawInputInterop.KeyboardUsage, Flags = flags, Target = target },
+        new() { UsagePage = RawInputInterop.GenericDesktopPage, Usage = RawInputInterop.MouseUsage, Flags = flags, Target = target },
+    ];
 
     private static KeyboardEdgeException Failure(string what) =>
         new($"{what}: {new Win32Exception(Marshal.GetLastWin32Error()).Message}");

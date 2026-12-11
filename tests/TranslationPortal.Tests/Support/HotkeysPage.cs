@@ -44,6 +44,17 @@ internal static class HotkeysPage
         app.Settle();
     }
 
+    /// <summary>The mouse button's change to down and to up at the edge, with no wait for the mode it may switch.</summary>
+    public static void Press(AppRig app, MouseButton button)
+    {
+        app.Settle();
+        app.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        app.Keyboard.ButtonDown(button);
+        app.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        app.Keyboard.ButtonUp(button);
+        app.Settle();
+    }
+
     /// <summary>A combination pressed for the assignment waiting; returns the state once nothing waits any more.</summary>
     public static JsonObject PressForAssignment(AppRig app, KeyboardKey key)
     {
@@ -51,14 +62,26 @@ internal static class HotkeysPage
         return WaitFor(app, state => state["waiting"] is null);
     }
 
+    /// <summary>A mouse button pressed for the assignment waiting; returns the state once nothing waits any more.</summary>
+    public static JsonObject PressForAssignment(AppRig app, MouseButton button)
+    {
+        Press(app, button);
+        return WaitFor(app, state => state["waiting"] is null);
+    }
+
     /// <summary>
     /// A combination another hotkey has, pressed for the assignment waiting; returns the state once it holds a refusal
     /// newer than any before, with the assignment still waiting.
     /// </summary>
-    public static JsonObject PressForRefusal(AppRig app, KeyboardKey key)
+    public static JsonObject PressForRefusal(AppRig app, KeyboardKey key) => RefusedAfter(app, () => Press(app, key));
+
+    /// <summary>A mouse button another hotkey has, pressed for the assignment waiting, as <see cref="PressForRefusal(AppRig, KeyboardKey)"/>.</summary>
+    public static JsonObject PressForRefusal(AppRig app, MouseButton button) => RefusedAfter(app, () => Press(app, button));
+
+    private static JsonObject RefusedAfter(AppRig app, Action press)
     {
         var before = (long?)Latest(app)["refusal"]?["occurrence"];
-        Press(app, key);
+        press();
         return WaitFor(app, state => state["waiting"] is not null && (long?)state["refusal"]?["occurrence"] is { } occurrence && occurrence != before);
     }
 

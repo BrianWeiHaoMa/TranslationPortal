@@ -123,6 +123,18 @@ Names of devices are given as Windows shows them; part of a name is enough when 
 - **Failure:** the window shows no refusal (the key did not reach the app while another program had focus); the game did not get F9 (the app took the key away from it); a test fails, or a line beginning "Not run" on a desktop (the key could not be injected there).
 - **Settles:** G11 ("each acts whichever program has keyboard focus"), S3, the G8, G11 entry.
 
+## A mouse side button as push-to-talk while a full-screen game has focus
+
+- **Needs:** the reference PC with the headphones and microphone chosen in Audio, a profile selected, a ready engine, a mouse with two side buttons, and a game, or any full-screen program, that runs as your own user and does something visible when a side button is pressed (a browser full screen goes back a page).
+- **Do:**
+  1. Open **Settings → Hotkeys & sounds**, select **Change** beside Push-to-talk, and press the mouse's rear side button over TranslationPortal's window.
+  2. Start the game full screen. Press F9 in it to enter translating.
+  3. Hold the side button, say a short sentence, and release it. Then press the side button once without speaking.
+  4. Close and restart TranslationPortal, enter translating again with F9 in the game, and repeat step 3's held sentence.
+- **Pass:** in step 1 the row shows "Mouse 4" (or "Mouse 5" for the other button) with the line that the button still does its usual job in other programs, and TranslationPortal's window neither went back nor scrolled. In step 3 the Session view, looked at afterwards, shows the sentence's entry, captured from the press to the release, and the game reacted to the side button as it does without TranslationPortal. Step 4 gives the same with the hotkey still shown as the side button.
+- **Failure:** the row takes the left click on **Stop**, or no button at all; the window navigated away while assigning; holding the side button in the game captures nothing, or capture does not end at its release; the game no longer gets the side button; after the restart push-to-talk is back on a key. Write down the step, the button pressed and what the view said.
+- **Settles:** G11 ("or a mouse's middle or side buttons … each acts whichever program has keyboard focus"), G8, G23, the G8, G11 entry ("reads the keyboard and the mouse's buttons through Raw Input"), S3's mouse clause.
+
 ## The app's window, a second start, and closing
 
 - **Needs:** a signed-in desktop with fresh TranslationPortal settings, the app built, and, for steps 5 and 7, VB-CABLE and a program recording "CABLE Output"; for step 7, a microphone.

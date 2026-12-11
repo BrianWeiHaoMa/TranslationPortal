@@ -300,6 +300,43 @@ public sealed class SettingsImportTests : IDisposable
         Assert.Same(current, settings.Current);
     }
 
+    [Fact]
+    public void A_mouse_button_exported_is_imported_on_another_pc_as_the_same_hotkey_and_said_in_its_words()
+    {
+        var source = SettingsStore.Open(otherPc.Path);
+        var mouse4 = Hotkey.FromButton(MouseButton.X1, HotkeyModifiers.None);
+        Assert.True(source.AssignHotkey(HotkeyAction.PushToTalk, mouse4).IsSaved);
+        var file = elsewhere.File("mouse.tpsettings");
+        Assert.True(source.Export(file).IsSaved);
+        var settings = SettingsStore.Open(data.Path);
+
+        var reading = settings.ReadImport(file);
+
+        Assert.Null(reading.Refusal);
+        using var hotkeys = new HotkeysRig();
+        var rows = TranslationPortal.Window.SettingsComparison.Differences(reading.Import!.Replaces, reading.Import.Document, hotkeys.Hotkeys.Say);
+        var row = Assert.Single(rows);
+        Assert.Equal(("Push-to-talk hotkey", "F8", "Mouse 4"), (row.Label, row.Before, row.After));
+        Assert.True(settings.Import(reading.Import).IsSaved);
+        Assert.Equal(mouse4, SettingsStore.Open(data.Path).Current.HotkeyFor(HotkeyAction.PushToTalk));
+        Assert.Equal(File.ReadAllBytes(otherPc.File(SettingsStore.FileName)), File.ReadAllBytes(data.File(SettingsStore.FileName)));
+    }
+
+    [Theory]
+    [InlineData("""{"button":"x3","modifiers":[]}""")]
+    [InlineData("""{"button":"left","modifiers":[]}""")]
+    [InlineData("""{"button":"x1","scanCode":66,"extended":false,"modifiers":[]}""")]
+    [InlineData("""{"button":"x2","virtualKey":6,"modifiers":[]}""")]
+    public void An_export_naming_another_button_or_a_key_and_a_button_is_refused_and_changes_nothing(string hotkey)
+    {
+        var source = SettingsStore.Open(otherPc.Path);
+        Assert.True(source.AssignHotkey(HotkeyAction.PushToTalk, Hotkey.FromButton(MouseButton.X1, HotkeyModifiers.None)).IsSaved);
+        var json = JsonNode.Parse(File.ReadAllBytes(otherPc.File(SettingsStore.FileName)))!;
+        json["hotkeys"]!["pushToTalk"] = JsonNode.Parse(hotkey);
+
+        AssertRefused(Seal(json), "cannot read");
+    }
+
     private void AssertRefused(byte[] file, string reasonPart)
     {
         var settings = SettingsStore.Open(data.Path);

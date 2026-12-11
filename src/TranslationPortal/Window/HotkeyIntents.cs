@@ -180,7 +180,7 @@ internal sealed class HotkeyIntents : IDisposable
         var combinations = hotkeys.AskForCombinations(cancel.Token);
         _ = Task.Run(() => TakeEach(action, cancel, combinations), CancellationToken.None);
         Changed?.Invoke();
-        return new IntentAnswer(true, $"Press the key or combination for {HotkeyMessages.Label(action)}.");
+        return new IntentAnswer(true, $"Press the keys or mouse button for {HotkeyMessages.Label(action)}.");
     }
 
     /// <summary>Takes each combination pressed for <paramref name="action"/>, in order, until one ends the wait or the ask ends.</summary>
