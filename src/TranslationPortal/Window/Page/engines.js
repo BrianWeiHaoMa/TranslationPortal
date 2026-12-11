@@ -365,6 +365,13 @@ function makeEnginesView(postIntent) {
       saved = view.engine.savedName;
       sayRemovalEffects();
       showChoices();
+      // Each card lists the languages the host says its engine offers, before a download or a key (G4).
+      for (const engine of view.engineLanguages ?? []) {
+        const list = document.getElementById(engine.name + '-engine-languages');
+        if (list) {
+          list.textContent = engine.languages.map((code) => languageWords(view.profiles.languages, code)).join(', ');
+        }
+      }
     },
     revealKeyVerdict,
     isReady,

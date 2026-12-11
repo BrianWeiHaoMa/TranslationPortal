@@ -9,8 +9,9 @@ function makeProfilesView(postIntent, layoutChanged) {
   const separateToggle = document.getElementById('separate-incoming-toggle');
   const add = document.getElementById('new-profile');
   const profileChip = document.getElementById('profile-chip');
-  const shortLang = { en: 'EN', ja: 'JA', zh: 'ZH' };
   let state = null;
+  // Each engine's languages and which is selected: the editor says which engine offers a language the selected one lacks.
+  let engines = { list: [], selected: null };
   let stateKey = null;
   let pending = null;
   let pendingFromForm = false;
@@ -70,20 +71,12 @@ function makeProfilesView(postIntent, layoutChanged) {
     }
   }
 
-  function langCode(id) {
-    return shortLang[id] || String(id || '').toUpperCase();
-  }
-
-  function langLabel(id) {
-    const found = state?.languages?.find((item) => item.id === id);
-    if (found) {
-      return found.label;
-    }
-    return id === 'ja' ? 'Japanese' : id === 'zh' ? 'Mandarin Chinese' : id === 'en' ? 'English' : id;
-  }
+  const langCode = languageChipCode;
+  const langLabel = (id) => languageWords(state?.languages, id);
 
   const editor = makeProfileEditor({
     getState: () => state,
+    getEngines: () => engines,
     isTranslating: () => outgoingMode === 'translating',
     ask,
     isPending: () => pending !== null,
@@ -428,7 +421,8 @@ function makeProfilesView(postIntent, layoutChanged) {
       const prevIncomingId = state?.incomingId ?? null;
       outgoingMode = view.outgoing.mode;
       state = view.profiles;
-      const key = JSON.stringify(state);
+      engines = { list: view.engineLanguages ?? [], selected: view.engine?.name ?? null };
+      const key = JSON.stringify([state, engines]);
       if (stateKey === key) {
         return;
       }

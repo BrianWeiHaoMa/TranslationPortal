@@ -63,7 +63,8 @@ public sealed class LocalModelsPageTests
         app.PageFails();
         var reloadAt = app.Sent.Count;
         app.PageLoaded();
-        var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("cancel-local-models-download")]);
+        // The card's controls are reached by the view's own scroll.
+        var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), RevealNearest("cancel-local-models-download"), Click("cancel-local-models-download")]);
         Assert.Matches(@"^Downloading · \d\.\d MB of 2\.6 MB · \d{1,2}%$", page.TextOf("local-model-status"));
         Assert.True(page.IsShown("local-model-progress"));
         var progress = double.Parse(

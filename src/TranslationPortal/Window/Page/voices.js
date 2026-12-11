@@ -13,19 +13,11 @@ function makeVoicesView(postIntent, makeEl) {
   const usedOutgoing = document.getElementById('voices-used-outgoing');
   const usedIncoming = document.getElementById('voices-used-incoming');
   const usedEngine = document.getElementById('voices-used-now-engine');
-  const switcher = makeEl('div', 'voice-language-switch');
-  switcher.setAttribute('role', 'group');
-  switcher.setAttribute('aria-label', 'Voice language');
+  const switcher = makeVoiceLanguageSwitch(makeEl, pickLanguage);
   // Messages whose language's card is not shown stand here, between the switcher and the card.
   const aside = makeEl('div', 'voice-switch-messages');
   const cards = makeEl('div', 'voice-language-cards');
-  languages.replaceChildren(switcher, aside, cards);
-  // Map of language code -> its switcher button.
-  const choicesByLanguage = new Map();
-  let shownOrder = '';
-  // The language whose card shows; until the user picks one, the first in the switcher's order.
-  let shownLanguage = null;
-  let picked = false;
+  languages.replaceChildren(switcher.element, aside, cards);
   // The setback occurrence whose language was last opened for it.
   let openedForSetback = null;
 
@@ -113,7 +105,7 @@ function makeVoicesView(postIntent, makeEl) {
     const row = rowOf(target);
     const card = cardOf(target);
     if (!isShown(card)) {
-      return choicesByLanguage.get(target?.language) ?? choicesByLanguage.get(shownLanguage) ?? null;
+      return switcher.control(target?.language) ?? switcher.control(switcher.shown());
     }
     if (row) {
       return row.sample;
@@ -294,54 +286,29 @@ function makeVoicesView(postIntent, makeEl) {
   }
 
   // What every sample in the language says: the latest test voiced whole in it that this engine may say, or a stock sentence.
+  // The test's sentence takes its own direction and language within the hint.
   function sayHint(card, language) {
-    card.hint.textContent = language.testText
-      ? 'Samples say your last test in ' + language.label + ': \u201c' + language.testText + '\u201d'
-      : 'Samples say a short stock sentence until a test in headphones is voiced in ' + language.label + '.';
-  }
-
-  function renderSwitcher(catalogue, profiles) {
-    const order = voiceLanguageOrder(catalogue, profiles);
-    const key = JSON.stringify(order.map(({ language, role }) => [language.language, language.label, role]));
-    if (key !== shownOrder) {
-      shownOrder = key;
-      const focused = [...choicesByLanguage.entries()].find(([, button]) => button === document.activeElement)?.[0];
-      choicesByLanguage.clear();
-      switcher.replaceChildren(...order.map(({ language, role }) => {
-        const button = makeEl('button', 'voice-language-choice');
-        button.type = 'button';
-        button.id = 'voice-language-' + language.language;
-        button.dataset.language = language.language;
-        button.append(makeEl('span', 'voice-language-name', language.label));
-        if (role) {
-          button.append(makeEl('span', 'voice-language-role', '· ' + role));
-        }
-        button.addEventListener('click', () => pickLanguage(language.language));
-        choicesByLanguage.set(language.language, button);
-        return button;
-      }));
-      choicesByLanguage.get(focused)?.focus({ preventScroll: true });
+    if (!language.testText) {
+      card.hint.textContent = 'Samples say a short stock sentence until a test in headphones is voiced in ' + language.label + '.';
+      return;
     }
-    if (!picked || !choicesByLanguage.has(shownLanguage)) {
-      shownLanguage = order[0]?.language.language ?? null;
-    }
+    const sentence = makeEl('bdi', 'voice-sample-sentence', language.testText);
+    sentence.dir = 'auto';
+    sentence.lang = language.language;
+    card.hint.replaceChildren('Samples say your last test in ' + language.label + ': \u201c', sentence, '\u201d');
   }
 
   function showLanguage() {
-    for (const [code, button] of choicesByLanguage) {
-      button.setAttribute('aria-pressed', String(code === shownLanguage));
-    }
+    switcher.show();
     for (const [code, card] of cardsByLanguage) {
-      card.section.hidden = code !== shownLanguage;
+      card.section.hidden = code !== switcher.shown();
     }
   }
 
   function pickLanguage(code) {
-    if (!choicesByLanguage.has(code)) {
+    if (!switcher.set(code)) {
       return;
     }
-    picked = true;
-    shownLanguage = code;
     showLanguage();
     placeMessage('setback');
     placeMessage('refusal');
@@ -350,7 +317,7 @@ function makeVoicesView(postIntent, makeEl) {
   // A message newly arrived about a voice of another language, while the view is out of sight, opens that language, so
   // it is read by its voice; in sight, it stands above the card instead, moving nothing the user is looking at.
   function openForMessage(target) {
-    if (target && target.engine === shownEngine && target.language !== shownLanguage && cardsByLanguage.has(target.language)
+    if (target && target.engine === shownEngine && target.language !== switcher.shown() && cardsByLanguage.has(target.language)
       && languages.closest('[hidden]')) {
       pickLanguage(target.language);
     }
@@ -360,7 +327,7 @@ function makeVoicesView(postIntent, makeEl) {
   const usedLinks = new Map();
 
   // One direction's line: the language and the voice it is voiced in, a button opening that language; or why none.
-  function describeDirectionVoice(line, profile, languageCode, voices, separate, voiced) {
+  function describeDirectionVoice(line, profile, languageCode, voices, profiles, separate, voiced) {
     let words;
     let opens = null;
     const entry = voices.languages.find((language) => language.language === languageCode);
@@ -372,7 +339,7 @@ function makeVoicesView(postIntent, makeEl) {
       words = entry.label + ' · ' + shownName(entry, entry.inUse).name;
       opens = entry.language;
     } else {
-      words = languageCode + ' · not offered by ' + voices.engineLabel;
+      words = languageWords(profiles.languages, languageCode) + ' · not offered by ' + voices.engineLabel;
     }
     if (profile && separate) {
       words += ' (' + profile.name + ')';
@@ -399,8 +366,8 @@ function makeVoicesView(postIntent, makeEl) {
     const { outgoing, incoming, separate } = voiceProfilesGoverning(profiles);
     usedNowTitle.textContent = !outgoing || separate ? 'Used now' : 'Used now, with ' + outgoing.name;
     // Outgoing voices in callLanguage; Incoming voices in userLanguage (G16), except under a same-language profile (G13).
-    describeDirectionVoice(usedOutgoing, outgoing, outgoing?.callLanguage, voices, separate, true);
-    describeDirectionVoice(usedIncoming, incoming, incoming?.userLanguage, voices, separate, !isSameLanguageProfile(incoming));
+    describeDirectionVoice(usedOutgoing, outgoing, outgoing?.callLanguage, voices, profiles, separate, true);
+    describeDirectionVoice(usedIncoming, incoming, incoming?.userLanguage, voices, profiles, separate, !isSameLanguageProfile(incoming));
     usedEngine.textContent = 'These are ' + voices.engineLabel + "'s voices; each engine has its own. Samples play in your headphones only."
       + (headphonesPresent ? '' : ' ' + unreadyDeviceWords(headphones, 'headphones'));
   }
@@ -438,7 +405,7 @@ function makeVoicesView(postIntent, makeEl) {
     for (const language of catalogue) {
       sayHint(cardsByLanguage.get(language.language), language);
     }
-    renderSwitcher(catalogue, view.profiles);
+    switcher.render(catalogue, view.profiles);
     showLanguage();
 
     headphonesPresent = view.headphones?.present !== false;

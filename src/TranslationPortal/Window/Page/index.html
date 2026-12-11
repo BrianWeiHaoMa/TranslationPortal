@@ -279,6 +279,7 @@
               <p class="dim">Works offline after download. Audio, text, and context from utterances started with this engine stay on this PC.</p>
               <div class="divider"></div>
               <dl class="engine-compare" aria-label="Local engine at a glance">
+                <div><dt>Languages</dt><dd id="local-engine-languages"></dd></div>
                 <div><dt>Get ready</dt><dd>Download the models once</dd></div>
                 <div><dt>Speed</dt><dd>Quickest on an NVIDIA graphics card, slower on the processor</dd></div>
                 <div><dt>Cost</dt><dd>Free</dd></div>
@@ -312,6 +313,7 @@
               <p class="dim">Google’s Gemini API, reached with your own key. Anything sent from an utterance goes only to Google, and any charges Google makes are yours.</p>
               <div class="divider"></div>
               <dl class="engine-compare" aria-label="Gemini at a glance">
+                <div><dt>Languages</dt><dd id="gemini-engine-languages"></dd></div>
                 <div><dt>Get ready</dt><dd>Paste an API key from Google AI Studio</dd></div>
                 <div><dt>Speed</dt><dd>Depends on your network and Google’s service</dd></div>
                 <div><dt>Cost</dt><dd>Google’s free tier, where it offers one, has rate limits; with billing turned on, Google charges for each use</dd></div>
@@ -512,6 +514,7 @@
 <script src="engines.js"></script>
 <script src="engine-fallback.js"></script>
 <script src="same-language.js"></script>
+<script src="language-names.js"></script>
 <script src="profile-chip.js"></script>
 <script src="active-profiles-card.js"></script>
 <script src="profile-editor.js"></script>
@@ -529,6 +532,7 @@
 <script src="push-to-talk-taps.js"></script>
 <script src="hotkeys.js"></script>
 <script src="voice-language-order.js"></script>
+<script src="voice-language-switch.js"></script>
 <script src="voices.js"></script>
 <script src="transcript-text.js"></script>
 <script src="transcript-copy.js"></script>

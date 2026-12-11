@@ -169,7 +169,7 @@ public sealed class VoicesSwitcherPageTests
 
         var page = Run([.. app.Sent.Select(Deliver), Click("nav-voices")]);
 
-        Assert.Equal("Samples say your last test in English: “Two enemies on the right.”", page.TextOf("voices-en-sample-hint"));
+        Assert.Equal("Samples say your last test in English: “Two enemies on the right.”", VoicesPage.WordsOf(page, "voices-en-sample-hint"));
         Assert.Equal("Samples say a short stock sentence until a test in headphones is voiced in Japanese.", page.TextOf("voices-ja-sample-hint"));
     }
 

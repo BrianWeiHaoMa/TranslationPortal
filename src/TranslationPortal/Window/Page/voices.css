@@ -40,6 +40,26 @@
   color: var(--text-2);
   font-weight: 500;
 }
+/* With a list for the other languages the switcher stays one row: the buttons give way first, each cut with an
+   ellipsis and whole in its title, and the list keeps room for a language's name. */
+.voice-language-switch:has(> .voice-language-others) {
+  flex-wrap: nowrap;
+  > .voice-language-choice { flex: 0 1 auto; min-width: 0; }
+  .voice-language-name { flex: none; }
+  .voice-language-role { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+.voice-language-others {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 14rem;
+  height: 30px;
+}
+.voice-language-others.is-active {
+  border-color: var(--teal);
+  background: var(--teal-soft);
+  font-weight: 600;
+}
 .voice-switch-messages {
   display: flex;
   flex-direction: column;

@@ -7,7 +7,7 @@
 // before the save's answer. A duplicate opens from its source profile and is saved right after it in the list.
 // A changed draft is never dropped unasked: an act that would end the editor or replace its fields, other than its own
 // Save and Cancel, waits for "Discard changes?" in the editor, Keep editing focused first.
-function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLocked, changed, fallbackFocus }) {
+function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending, isImportLocked, changed, fallbackFocus }) {
   const editorScrim = document.getElementById('profile-editor-scrim');
   const editor = document.getElementById('profile-editor');
   const editorTitle = document.getElementById('profile-editor-title');
@@ -19,6 +19,13 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   const contextLimit = document.getElementById('profile-context-limit');
   const contextHint = document.getElementById('profile-context-hint');
   const languageNote = document.getElementById('profile-language-note');
+  // Under the pickers: which engine offers a chosen language the selected engine lacks (G4). While the selected engine
+  // lacks any language, its line keeps its place empty, so its words coming and going move nothing under the pointer.
+  const engineNote = document.createElement('p');
+  engineNote.className = 'hint profile-engine-note';
+  engineNote.id = 'profile-engine-note';
+  engineNote.setAttribute('aria-live', 'polite');
+  editor.querySelector('.profile-languages').after(engineNote);
   const save = document.getElementById('save-profile');
   const cancelEdit = document.getElementById('cancel-profile-edit');
   const deletionScrim = document.getElementById('profile-delete-scrim');
@@ -79,11 +86,25 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
   });
   const deleteDialog = window.tpOverlays.bindPanelDialog(deletionScrim, deletion, covered, () => close(true));
 
+  // Every language some engine offers can be chosen (G4); those the selected engine lacks stand apart under their own
+  // heading, never disabled.
   function fillLanguages(select, chosen) {
     const state = getState();
     const prompt = new Option('Choose a language', '');
     prompt.disabled = true;
-    select.replaceChildren(prompt, ...state.languages.map((language) => new Option(language.label, language.id)));
+    const options = (offered) => state.languages.filter((language) => (language.offered !== false) === offered)
+      .map((language) => new Option(language.label, language.id));
+    const lacking = options(false);
+    const selected = getEngines().list.find((engine) => engine.name === getEngines().selected);
+    const group = (label, children) => {
+      const element = document.createElement('optgroup');
+      element.label = label;
+      element.append(...children);
+      return element;
+    };
+    select.replaceChildren(prompt, ...(lacking.length === 0 || !selected ? options(true).concat(lacking) : [
+      group('Offered by ' + selected.label, options(true)),
+      group('Not offered by ' + selected.label, lacking)]));
     select.value = state.languages.some((language) => language.id === chosen) ? chosen : '';
     window.tpSelectTitle(select);
   }
@@ -105,11 +126,15 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     // Said as soon as both languages match, before saving (G17); with nothing translated, the context's hint is not true.
     const revoices = isSameLanguageProfile({ userLanguage: userLanguage.value, callLanguage: callLanguage.value });
     languageNote.textContent = revoices ? sameLanguageEditorWords : '';
+    const engines = getEngines();
+    engineNote.textContent = lackingLanguagesWords(state.languages, engines.list, engines.selected, [userLanguage.value, callLanguage.value]);
+    engineNote.hidden = state.languages.every((language) => language.offered !== false);
     contextHint.classList.toggle('is-untrue', revoices);
     context.setAttribute('aria-describedby', (revoices ? '' : contextHint.id + ' ') + contextLimit.id);
+    const describedBy = [revoices ? languageNote.id : '', engineNote.textContent ? engineNote.id : ''].filter(Boolean).join(' ');
     for (const select of [userLanguage, callLanguage]) {
-      if (revoices) {
-        select.setAttribute('aria-describedby', languageNote.id);
+      if (describedBy) {
+        select.setAttribute('aria-describedby', describedBy);
       } else {
         select.removeAttribute('aria-describedby');
       }
@@ -365,7 +390,7 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
           (deleting && JSON.stringify(now(deleting)) !== JSON.stringify(deleting)))) {
         close(false);
       }
-      const nextCatalogue = JSON.stringify(state.languages);
+      const nextCatalogue = JSON.stringify([state.languages, getEngines()]);
       if (catalogueKey !== nextCatalogue) {
         catalogueKey = nextCatalogue;
         fillLanguages(userLanguage, userLanguage.value);

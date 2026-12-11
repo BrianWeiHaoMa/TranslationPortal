@@ -224,6 +224,7 @@ p { margin: 0; }
 /* Latin letters and digits keep the interface's face; CJK text takes the marked language's glyph shapes first. */
 :lang(ja) { font-family: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Meiryo UI", "Microsoft YaHei UI", sans-serif; }
 :lang(zh) { font-family: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", sans-serif; }
+:lang(ko) { font-family: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", "Microsoft YaHei UI", "Yu Gothic UI", sans-serif; }
 [hidden] { display: none !important; }
 a { color: var(--teal); }
 .muted { color: var(--text-3); font-size: var(--type-sm); }

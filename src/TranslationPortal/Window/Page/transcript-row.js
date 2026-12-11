@@ -42,6 +42,8 @@ function buildTranscriptRow(entry, controls, previous, makeEl) {
       // page.js reveals the voiced line before it acknowledges the entry (G18).
       const line = makeEl('p', 'line ' + part + (part === transcriptVoicedPart(entry) ? ' voiced-text' : ''), text);
       line.id = id + '-' + part;
+      // Each line takes its own text's direction.
+      line.dir = 'auto';
       if (language) {
         line.lang = language;
       }
