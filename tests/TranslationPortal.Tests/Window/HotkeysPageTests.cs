@@ -117,7 +117,7 @@ public sealed class HotkeysPageTests
         using var app = new AppRig();
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));
-        PressForAssignment(app, KeyboardKey.F9);
+        RefuseThenStop(app, KeyboardKey.F9);
 
         var page = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
 
@@ -179,7 +179,7 @@ public sealed class HotkeysPageTests
 
         // Duplicate with pass-through (F9) is refused and leaves Incoming unassigned (G11).
         Assert.True(Assign(app, "incoming", id: 1));
-        var conflict = PressForAssignment(app, KeyboardKey.F9);
+        var conflict = RefuseThenStop(app, KeyboardKey.F9);
         Assert.Equal("incoming", Refusal(conflict)?.Hotkey);
         Assert.Null(Words(conflict, "incoming"));
 

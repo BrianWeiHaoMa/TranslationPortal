@@ -125,9 +125,9 @@ public sealed class HotkeysPartTests : IDisposable
     {
         rig.Down(KeyboardKey.F8);
         var heard = rig.Reports.Count;
-        var asked = rig.Hotkeys.AskForCombination(CancellationToken.None);
+        var asked = rig.Hotkeys.AskForCombinations(CancellationToken.None);
         rig.Down(KeyboardKey.F9);
-        var pending = rig.Hotkeys.AskForCombination(CancellationToken.None);
+        var pending = rig.Hotkeys.AskForCombinations(CancellationToken.None);
 
         rig.Hotkeys.Shutdown();
         rig.Assign(HotkeyAction.PushToTalk, HotkeysRig.Key(KeyboardKey.F7));
@@ -135,9 +135,9 @@ public sealed class HotkeysPartTests : IDisposable
         rig.Hotkeys.Shutdown();
 
         Assert.True(rig.Edge.Disposed);
-        Assert.True(asked.IsCompletedSuccessfully);
-        Assert.True(pending.IsCanceled);
-        Assert.True(rig.Hotkeys.AskForCombination(CancellationToken.None).IsCanceled);
+        Assert.True(asked.TryPeek(out _));
+        Assert.True(pending.Completion.IsCompleted);
+        Assert.True(rig.Hotkeys.AskForCombinations(CancellationToken.None).Completion.IsCompleted);
         Assert.Equal(heard + 1, rig.Reports.Count);
     }
 

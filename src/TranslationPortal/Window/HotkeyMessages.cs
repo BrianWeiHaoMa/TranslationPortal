@@ -1,11 +1,13 @@
 using System.Text.Json.Nodes;
+using TranslationPortal.Hotkeys;
 using TranslationPortal.Settings;
 
 namespace TranslationPortal.Window;
 
 /// <summary>
 /// The Hotkeys &amp; sounds view's message to the page, beside <see cref="WindowMessages"/>: <c>hotkeys</c>, with each
-/// hotkey's name, label, words (null while unassigned) and whether it can be cleared; the hotkey waiting for its
+/// hotkey's name, label, words (null while unassigned), whether it can be cleared, and the line its row carries about
+/// what its key still does in other programs (null for none); the hotkey waiting for its
 /// combination; the last assignment if it was refused, with the hotkey it concerns and its occurrence; an accepted
 /// assignment's words, on the one message that confirms it; and whether the mode sounds are silenced (G11, G30).
 /// </summary>
@@ -49,6 +51,11 @@ internal static class HotkeyMessages
         return char.ToUpperInvariant(label[0]) + label[1..];
     }
 
+    /// <summary>The line a row carries about what its hotkey still does in other programs, or null.</summary>
+    public static string? Note(Hotkey hotkey) => TypingKeys.Types(hotkey) ? TypingNote : null;
+
+    internal const string TypingNote = "This key still types in other programs.";
+
     public static string Hotkeys(HotkeysState state, Func<Hotkey, string> say, string? confirmation = null)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -56,12 +63,14 @@ internal static class HotkeyMessages
         var rows = new JsonArray();
         foreach (var row in Rows)
         {
+            var assigned = state.Document.Hotkeys.TryGetValue(row.Action, out var hotkey);
             rows.Add(new JsonObject
             {
                 ["hotkey"] = row.Name,
                 ["label"] = Capitalized(row.Action),
-                ["words"] = state.Document.Hotkeys.TryGetValue(row.Action, out var hotkey) ? say(hotkey) : null,
+                ["words"] = assigned ? say(hotkey) : null,
                 ["clearable"] = SettingsStore.CanClearHotkey(row.Action),
+                ["note"] = assigned ? Note(hotkey) : null,
             });
         }
 

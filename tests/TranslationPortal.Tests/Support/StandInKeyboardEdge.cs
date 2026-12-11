@@ -73,6 +73,10 @@ public readonly record struct KeyboardKey(int ScanCode, bool Extended, int Virtu
     public static readonly KeyboardKey F8 = new(0x42, false, 0x77);
     public static readonly KeyboardKey F9 = new(0x43, false, 0x78);
     public static readonly KeyboardKey W = new(0x11, false, 0x57);
+    public static readonly KeyboardKey A = new(0x1E, false, 0x41);
+    public static readonly KeyboardKey Five = new(0x06, false, 0x35);
+    public static readonly KeyboardKey Space = new(0x39, false, 0x20);
+    public static readonly KeyboardKey Escape = new(0x01, false, 0x1B);
     public static readonly KeyboardKey Enter = new(0x1C, false, 0x0D);
     public static readonly KeyboardKey KeypadEnter = new(0x1C, true, 0x0D);
     public static readonly KeyboardKey LeftCtrl = new(0x1D, false, 0x11);

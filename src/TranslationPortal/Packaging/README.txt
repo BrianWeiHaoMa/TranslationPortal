@@ -87,8 +87,9 @@ Optional
 - In Settings, Outgoing chooses push-to-talk or open mic, voice volumes and a lag limit.
 - In Settings, Hotkeys & sounds changes the default F8 push-to-talk and F9 Translate on/off keys or assigns Off,
   Cancel and Incoming hotkeys: select Assign or Change and press the key or combination while the row shows Stop.
-  A key another hotkey already has is refused, with the reason under that row. Hotkeys work while another program,
-  such as a game, has the keyboard, unless that program runs as administrator.
+  A key another hotkey already has is refused, with the reason under that row, which waits for another key; Escape
+  leaves the hotkey as it was. Hotkeys work while another program, such as a game, has the keyboard, unless that
+  program runs as administrator.
 - In Settings, Hotkeys & sounds' Sounds card sets how loud the short cues in your headphones play (Cue volume) and
   turns them off: Sound effects turns off every one, and three switches each turn off one group: the mode and cancel
   cues, the push-to-talk press outside Translating, and warnings and failures. The transcript still marks every

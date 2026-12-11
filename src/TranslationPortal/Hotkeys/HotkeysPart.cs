@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using TranslationPortal.Clock;
 using TranslationPortal.Hotkeys.Edge;
 using TranslationPortal.Settings;
@@ -11,7 +12,8 @@ public delegate void HotkeyReceiver(HotkeyAction hotkey, KeyMotion motion, Insta
 /// The Hotkeys part (Composition Hotkeys): owns the keyboard registration and reports to its receiver one press when
 /// an assigned hotkey becomes held and one release when any of its keys is let go, each with its instant on the one
 /// clock (R7), whichever program has keyboard focus (G11). The assignments are those of the settings document current
-/// at the start and of each one saved after. Asked to assign a hotkey, it reports the next combination pressed instead.
+/// at the start and of each one saved after. Asked to assign a hotkey, it reports each combination pressed instead,
+/// until the ask ends.
 /// </summary>
 public sealed class HotkeysPart
 {
@@ -23,7 +25,7 @@ public sealed class HotkeysPart
     private readonly IClock clock;
     private readonly HotkeyReceiver receiver;
     private IDisposable? subscription;
-    private TaskCompletionSource<Hotkey>? ask;
+    private ChannelWriter<Hotkey>? ask;
     private CancellationTokenRegistration askCancellation;
     private bool shutDown;
 
@@ -66,40 +68,43 @@ public sealed class HotkeysPart
     public string Say(Hotkey hotkey) => HotkeyWords.Say(hotkey, edge);
 
     /// <summary>
-    /// Reports the next combination pressed, instead of acting on it: a hotkey held now is released first, and the
-    /// keys of the combination start nothing until pressed again. A later ask, a cancellation, or the shutdown cancels
-    /// the task. Its continuations never run on the keyboard's thread.
+    /// Reports each combination pressed, in the order pressed, instead of acting on it, until <paramref name="cancel"/>
+    /// is cancelled, a later ask begins, or the shutdown: then the reader completes and hotkeys act again. A hotkey held
+    /// now is released first, and keys down when the ask ends start nothing until pressed again. Every combination is
+    /// reported, Escape's included: what to make of one is the asker's. The reader's continuations never run on the
+    /// keyboard's thread.
     /// </summary>
-    public Task<Hotkey> AskForCombination(CancellationToken cancel)
+    public ChannelReader<Hotkey> AskForCombinations(CancellationToken cancel)
     {
-        var asked = new TaskCompletionSource<Hotkey>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Kept asking across combinations, so one the asker declines is followed by the next with no hotkey acting between.
+        var asked = Channel.CreateUnbounded<Hotkey>(new UnboundedChannelOptions { SingleWriter = true });
         lock (gate)
         {
             if (shutDown || cancel.IsCancellationRequested)
             {
-                asked.SetCanceled(cancel.IsCancellationRequested ? cancel : CancellationToken.None);
-                return asked.Task;
+                asked.Writer.Complete();
+                return asked.Reader;
             }
 
             EndAsk();
             var at = clock.Now;
             keys.BeginAsking((hotkey, motion) => receiver(hotkey, motion, at));
-            ask = asked;
+            ask = asked.Writer;
         }
 
         // Outside the lock: a token already cancelled runs the callback at once, which takes the lock.
-        var registration = cancel.Register(() => Withdraw(asked));
+        var registration = cancel.Register(() => Withdraw(asked.Writer));
         lock (gate)
         {
-            if (ask == asked)
+            if (ask == asked.Writer)
             {
                 askCancellation = registration;
-                return asked.Task;
+                return asked.Reader;
             }
         }
 
         registration.Dispose();
-        return asked.Task;
+        return asked.Reader;
     }
 
     /// <summary>
@@ -140,11 +145,8 @@ public sealed class HotkeysPart
             var at = clock.Now;
             if (keys.Take(stroke, (hotkey, motion) => receiver(hotkey, motion, at)) is { } combination)
             {
-                var asked = ask!;
-                ask = null;
-                askCancellation.Unregister();
-                askCancellation = default;
-                asked.SetResult(combination);
+                // Unbounded, so this never waits on the keyboard's thread.
+                ask!.TryWrite(combination);
             }
         }
     }
@@ -163,7 +165,7 @@ public sealed class HotkeysPart
         }
     }
 
-    private void Withdraw(TaskCompletionSource<Hotkey> asked)
+    private void Withdraw(ChannelWriter<Hotkey> asked)
     {
         lock (gate)
         {
@@ -182,7 +184,7 @@ public sealed class HotkeysPart
             return;
         }
 
-        ask.SetCanceled();
+        ask.TryComplete();
         ask = null;
         // Not disposed: Dispose waits for a callback in progress, which may be waiting for this lock.
         askCancellation.Unregister();

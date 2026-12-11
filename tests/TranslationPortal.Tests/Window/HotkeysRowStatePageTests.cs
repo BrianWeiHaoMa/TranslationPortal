@@ -115,7 +115,7 @@ public sealed class HotkeysRowStatePageTests
         using var app = new AppRig();
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));
-        PressForAssignment(app, KeyboardKey.F9);
+        RefuseThenStop(app, KeyboardKey.F9);
 
         // A page loaded since, with nothing clicked, shows the host's words on the row that was being assigned.
         var reloaded = app.Sent.Count;
@@ -144,7 +144,7 @@ public sealed class HotkeysRowStatePageTests
         var held = Latest(app).ToJsonString();
         var beforeAgain = app.Sent.Count;
         Assert.True(Assign(app, "off", id: 2));
-        PressForAssignment(app, KeyboardKey.F9);
+        RefuseThenStop(app, KeyboardKey.F9);
         PageStep[] clickedClose = [.. sinceReload, Click(OpenHotkeys), PointerClick("#off-hotkey-refusal .message-close")];
         var closed = Run(clickedClose);
         Assert.True(closed.IsHidden("off-hotkey-refusal"));

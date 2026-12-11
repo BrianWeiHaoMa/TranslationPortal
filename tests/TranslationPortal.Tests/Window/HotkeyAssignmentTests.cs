@@ -50,10 +50,14 @@ public sealed class HotkeyAssignmentTests
         var second = Ask(app, "assign-hotkey", 2, new() { ["hotkey"] = "cancel" });
         Assert.False((bool)second["accepted"]!);
         Assert.Contains("off hotkey is waiting", (string?)second["reason"], StringComparison.Ordinal);
-        var state = PressForAssignment(app, KeyboardKey.F9);
+        var state = PressForRefusal(app, KeyboardKey.F9);
 
         Assert.Equal("off", app.Mode);
         Assert.Equal(("off", "Key 43 is already the Translate on/off hotkey. Off stays unassigned."), Refusal(state));
+        // The refused assignment goes on waiting for another combination until it is stopped.
+        Assert.Equal("off", (string?)state["waiting"]);
+        Assert.True((bool)Ask(app, "stop-assigning-hotkey", 4)["accepted"]!);
+        state = WaitFor(app, latest => latest["waiting"] is null);
         Assert.Empty(Confirmations(app));
         Assert.Null(Words(state, "off"));
         Assert.Equal("Key 43", Words(state, "pass-through"));
@@ -85,7 +89,7 @@ public sealed class HotkeyAssignmentTests
         Assert.Equal(["Volume Up is now the off hotkey."], Confirmations(app));
 
         Assert.True(Assign(app, "cancel", id: 2));
-        state = PressForAssignment(app, KeyboardKey.VolumeUp);
+        state = PressForRefusal(app, KeyboardKey.VolumeUp);
         Assert.Equal(("cancel", "Volume Up is already the off hotkey. Cancel stays unassigned."), Refusal(state));
     }
 
@@ -96,7 +100,7 @@ public sealed class HotkeyAssignmentTests
         app.PageLoaded();
 
         Assert.True(Assign(app, "pass-through", id: 1));
-        var state = PressForAssignment(app, KeyboardKey.F8);
+        var state = PressForRefusal(app, KeyboardKey.F8);
 
         Assert.Equal(("pass-through", "F8 is already the push-to-talk hotkey. Translate on/off still uses Key 43."), Refusal(state));
         Assert.Equal(HotkeysRig.Key(KeyboardKey.F9), app.Settings.Current.Hotkeys[HotkeyAction.PassThrough]);
@@ -352,22 +356,24 @@ public sealed class HotkeyAssignmentTests
         using var app = new AppRig();
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));
-        var first = PressForAssignment(app, KeyboardKey.F9);
+        var first = PressForRefusal(app, KeyboardKey.F9);
         var refused = ("off", "Key 43 is already the Translate on/off hotkey. Off stays unassigned.");
         Assert.Equal(refused, Refusal(first));
         var occurrence = (long)first["refusal"]!["occurrence"]!;
 
-        // A page loaded since is sent the refusal the host still holds, as it was.
+        // A page loaded since ends the wait and is sent the refusal the host still holds, as it was.
         app.PageLoaded();
+        Assert.Null(Latest(app)["waiting"]);
         Assert.Equal(refused, Refusal(Latest(app)));
         Assert.Equal(occurrence, (long)Latest(app)["refusal"]!["occurrence"]!);
 
         // Starting an assignment ends it; the same refusal again is a new occurrence, so a dismissal does not hide it.
         Assert.True(Assign(app, "off", id: 1));
         Assert.Null(Refusal(Latest(app)));
-        var again = PressForAssignment(app, KeyboardKey.F9);
+        var again = PressForRefusal(app, KeyboardKey.F9);
         Assert.Equal(refused, Refusal(again));
         Assert.NotEqual(occurrence, (long)again["refusal"]!["occurrence"]!);
+        Assert.True((bool)Ask(app, "stop-assigning-hotkey", 4)["accepted"]!);
 
         // Another hotkey's assignment starting ends it too, even when that one is stopped.
         Assert.True(Assign(app, "cancel", id: 2));

@@ -89,6 +89,14 @@
   gap: 4px;
   flex: none;
 }
+/* What the row's key still does in other programs, under its key box and spaced as a refusal is: only that row grows. */
+.hotkey-note {
+  grid-column: -2;
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--type-sm);
+  overflow-wrap: break-word;
+}
 /* A refused assignment's reason, under its own row's label and key: only that row grows. */
 .hotkey-refusal {
   grid-column: 1 / -1;

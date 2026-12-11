@@ -1,3 +1,4 @@
+using System.Threading.Channels;
 using TranslationPortal.Directions;
 using TranslationPortal.Hotkeys;
 using TranslationPortal.Settings;
@@ -5,11 +6,13 @@ using TranslationPortal.Settings;
 namespace TranslationPortal.Window;
 
 /// <summary>
-/// The page's hotkey assignment (G11, Composition Hotkeys): asked to assign a hotkey, Hotkeys reports the next
-/// combination pressed instead of acting on it, and Settings saves it, refusing one another hotkey already has. One
-/// assignment waits at a time; until it ends no hotkey acts, so stopping it, or the page going away, lets every hotkey
-/// act again. Its state follows every saved document, whoever saved it. A refused assignment is held, naming its hotkey,
-/// until the next assignment starts; an accepted one is told once, to the page that asked for it.
+/// The page's hotkey assignment (G11, Composition Hotkeys): asked to assign a hotkey, Hotkeys reports each combination
+/// pressed instead of acting on it, and Settings saves it, refusing one another hotkey already has. Escape alone binds
+/// nothing and ends the wait; a combination refused as another hotkey's is held, naming its hotkey, while the wait goes on
+/// for the next; a save failing otherwise ends the wait with its refusal. One assignment waits at a time; until it ends
+/// no hotkey acts, so stopping it, or the page going away, lets every hotkey act again. Its state follows every saved
+/// document, whoever saved it. A refusal is held until the next assignment starts or a combination is saved; an accepted
+/// assignment is told once, to the page that asked for it.
 /// </summary>
 internal sealed class HotkeyIntents : IDisposable
 {
@@ -174,67 +177,106 @@ internal sealed class HotkeyIntents : IDisposable
             refusal = null;
         }
 
-        hotkeys.AskForCombination(cancel.Token).ContinueWith(
-            asked => Finish(action, cancel, asked), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        var combinations = hotkeys.AskForCombinations(cancel.Token);
+        _ = Task.Run(() => TakeEach(action, cancel, combinations), CancellationToken.None);
         Changed?.Invoke();
         return new IntentAnswer(true, $"Press the key or combination for {HotkeyMessages.Label(action)}.");
     }
 
-    private void Finish(HotkeyAction action, CancellationTokenSource cancel, Task<Hotkey> asked)
+    /// <summary>Takes each combination pressed for <paramref name="action"/>, in order, until one ends the wait or the ask ends.</summary>
+    private async Task TakeEach(HotkeyAction action, CancellationTokenSource cancel, ChannelReader<Hotkey> combinations)
     {
-        if (!asked.IsCompletedSuccessfully)
+        await foreach (var combination in combinations.ReadAllAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            // Withdrawn by Hotkeys itself (its shutdown); a stop here has already cleared the slot.
-            if (Release(cancel))
+            if (!Take(action, cancel, combination))
             {
-                Changed?.Invoke();
+                return;
             }
-
-            return;
         }
 
-        var combination = asked.Result;
+        // Withdrawn by Hotkeys itself (its shutdown); a stop here has already cleared the slot.
+        if (Release(cancel))
+        {
+            Changed?.Invoke();
+        }
+    }
+
+    /// <summary>Takes one combination; true while the wait goes on for the next.</summary>
+    private bool Take(HotkeyAction action, CancellationTokenSource cancel, Hotkey combination)
+    {
         long askedBy;
+        bool waitsOn;
         lock (saving)
         {
             lock (gate)
             {
-                // Stopped, or closing, after the combination was pressed: nothing is saved.
+                // Stopped, or closing, after the combination was pressed: nothing is saved, and the stop ended the ask.
                 if (disposed || pendingAsk != cancel)
                 {
-                    return;
+                    return false;
                 }
 
                 askedBy = waitingPage;
             }
 
-            var outcome = Save(action, combination);
-            // Still under the save's lock, so a stop arriving now waits and the outcome is never lost between the two.
-            lock (gate)
+            if (IsEscapeAlone(combination))
             {
+                // Hotkeys reports Escape like any other combination; backing out is the assignment's own reading of it.
                 Release(cancel);
-                if (outcome.Accepted)
+                waitsOn = false;
+            }
+            else
+            {
+                var (outcome, duplicate) = Save(action, combination);
+                // Still under the save's lock, so a stop arriving now waits and the outcome is never lost between the two.
+                lock (gate)
                 {
-                    confirmation = (outcome.Reason!, askedBy);
-                }
-                else
-                {
-                    refusal = new HotkeyRefusal(action, outcome.Reason!, ++refusals);
+                    // Only a combination the user can answer with another keeps the row waiting.
+                    waitsOn = !outcome.Accepted && duplicate;
+                    if (!waitsOn)
+                    {
+                        Release(cancel);
+                    }
+
+                    if (outcome.Accepted)
+                    {
+                        confirmation = (outcome.Reason!, askedBy);
+                        // A refusal of an earlier combination in this wait is answered by this one.
+                        refusal = null;
+                    }
+                    else
+                    {
+                        refusal = new HotkeyRefusal(action, outcome.Reason!, ++refusals);
+                    }
                 }
             }
         }
 
+        if (!waitsOn)
+        {
+            // Outside every lock, as its cancellation takes Hotkeys' lock; before the page hears the wait ended, so by
+            // then every hotkey acts again.
+            cancel.Cancel();
+        }
+
         Changed?.Invoke();
+        return waitsOn;
     }
 
-    private IntentAnswer Save(HotkeyAction action, Hotkey combination)
+    /// <summary>Escape with no modifier: by its scan code, or by its virtual-key code when the keyboard gave none.</summary>
+    private static bool IsEscapeAlone(Hotkey combination) =>
+        combination.Modifiers == HotkeyModifiers.None
+        && (combination.HasScanCode ? combination.ScanCode == 0x01 && !combination.Extended : combination.VirtualKey == 0x1B);
+
+    /// <summary>Saves <paramref name="combination"/> for <paramref name="action"/>; the answer, and whether it was refused as another hotkey's.</summary>
+    private (IntentAnswer Outcome, bool Duplicate) Save(HotkeyAction action, Hotkey combination)
     {
         var before = settings.Current;
         var result = settings.AssignHotkey(action, combination);
         var words = hotkeys.Say(combination);
         if (result.IsSaved)
         {
-            return new IntentAnswer(true, $"{words} is now the {HotkeyMessages.Label(action)} hotkey.");
+            return (new IntentAnswer(true, $"{words} is now the {HotkeyMessages.Label(action)} hotkey."), false);
         }
 
         // Settings refuses a combination another hotkey has (G11); the view names which, and what stays.
@@ -244,10 +286,10 @@ internal sealed class HotkeyIntents : IDisposable
             var kept = before.Hotkeys.TryGetValue(action, out var current)
                 ? $"{HotkeyMessages.Capitalized(action)} still uses {hotkeys.Say(current)}."
                 : $"{HotkeyMessages.Capitalized(action)} stays unassigned.";
-            return IntentAnswer.No($"{words} is already the {HotkeyMessages.Label(holder.Key)} hotkey. {kept}");
+            return (IntentAnswer.No($"{words} is already the {HotkeyMessages.Label(holder.Key)} hotkey. {kept}"), true);
         }
 
-        return IntentAnswer.No($"The {HotkeyMessages.Label(action)} hotkey was not changed. {result.Reason}");
+        return (IntentAnswer.No($"The {HotkeyMessages.Label(action)} hotkey was not changed. {result.Reason}"), false);
     }
 
     private bool Release(CancellationTokenSource cancel)

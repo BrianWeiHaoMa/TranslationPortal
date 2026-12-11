@@ -2,8 +2,9 @@
 
 // The Hotkeys & sounds view: each hotkey in the words the host sends, assignment and clearing; the Sounds card is
 // sounds-card.js's, handed the same view message and answers.
-// The prompt waiting for a combination and a refused assignment's reason sit in the row they concern; an accepted one
-// is a toast.
+// The prompt waiting for a combination, a refused assignment's reason (shown while its row waits on for the next) and
+// the line the host gives about what a row's key still does in other programs sit in the row they concern; an accepted
+// one is a toast.
 function makeHotkeysView(postIntent) {
   const view = document.getElementById('hotkeys-view');
   const assignButtons = Array.from(view.querySelectorAll('[data-hotkey]'));
@@ -19,6 +20,16 @@ function makeHotkeysView(postIntent) {
         onDismiss: () => box.classList.remove('is-error'),
       }),
     ];
+  }));
+  // The host says which line a row carries; the page never guesses it from the key's words.
+  const notes = new Map(assignButtons.map((button) => {
+    const row = button.closest('.hotkey-row');
+    const note = document.createElement('p');
+    note.className = 'hotkey-note';
+    note.id = button.dataset.hotkey + '-hotkey-note';
+    note.hidden = true;
+    row.insertBefore(note, row.querySelector('.hotkey-refusal'));
+    return [button.dataset.hotkey, note];
   }));
   const sounds = makeSoundsCard(postIntent, view.querySelector('.hotkeys-stack'));
   let state = null;
@@ -67,8 +78,11 @@ function makeHotkeysView(postIntent) {
 
   function render() {
     const waiting = waitingFor();
-    // The host names the hotkey a refusal concerns; nothing is guessed from its words or from what was clicked.
-    const shown = waiting === null ? (refusal ?? state?.refusal ?? null) : null;
+    // The host names the hotkey a refusal concerns; nothing is guessed from its words or from what was clicked. A refusal
+    // stays while its row waits on, so the next key pressed is seen to be the answer; until the host's state shows the
+    // assignment just asked waiting, its refusal is an earlier assignment's.
+    const caughtUp = asked === null || state?.waiting === asked.hotkey;
+    const shown = refusal ?? (caughtUp ? state?.refusal : null) ?? null;
     for (const button of assignButtons) {
       const hotkey = button.dataset.hotkey;
       const row = state?.rows.find((item) => item.hotkey === hotkey);
@@ -77,6 +91,9 @@ function makeHotkeysView(postIntent) {
       const unassigned = Boolean(row) && row.words === null;
       words.textContent = row ? (row.words ?? 'Not assigned') : '';
       words.classList.toggle('is-unassigned', unassigned);
+      const note = notes.get(hotkey);
+      note.textContent = row?.note ?? '';
+      note.hidden = !row?.note;
       button.textContent = row && !unassigned ? 'Change' : 'Assign';
       button.disabled = !row || waiting !== null;
       button.setAttribute('aria-pressed', String(waiting === hotkey));
@@ -89,7 +106,8 @@ function makeHotkeysView(postIntent) {
       }
       const mine = shown?.hotkey === hotkey ? shown : null;
       rowRefusals.get(hotkey)(mine?.text, { error: true, occurrence: mine?.occurrence });
-      box.classList.toggle('is-error', !document.getElementById(hotkey + '-hotkey-refusal').hidden);
+      // A row waiting on keeps its recording look; its refusal's words stand under it.
+      box.classList.toggle('is-error', waiting !== hotkey && !document.getElementById(hotkey + '-hotkey-refusal').hidden);
       const clear = document.getElementById('clear-' + hotkey + '-hotkey');
       if (clear) {
         clear.hidden = !row || !row.clearable || row.words === null;

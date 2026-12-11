@@ -52,6 +52,31 @@ internal static class HotkeysPage
     }
 
     /// <summary>
+    /// A combination another hotkey has, pressed for the assignment waiting; returns the state once it holds a refusal
+    /// newer than any before, with the assignment still waiting.
+    /// </summary>
+    public static JsonObject PressForRefusal(AppRig app, KeyboardKey key)
+    {
+        var before = (long?)Latest(app)["refusal"]?["occurrence"];
+        Press(app, key);
+        return WaitFor(app, state => state["waiting"] is not null && (long?)state["refusal"]?["occurrence"] is { } occurrence && occurrence != before);
+    }
+
+    /// <summary>
+    /// A combination another hotkey has, pressed for the assignment waiting, which goes on waiting until it is stopped;
+    /// returns the state at rest, holding the refusal.
+    /// </summary>
+    public static JsonObject RefuseThenStop(AppRig app, KeyboardKey key)
+    {
+        PressForRefusal(app, key);
+        Assert.True((bool)Ask(app, "stop-assigning-hotkey", StopId)["accepted"]!);
+        return WaitFor(app, state => state["waiting"] is null);
+    }
+
+    // An intent number the page and the checks' own intents never use.
+    private const long StopId = 990;
+
+    /// <summary>
     /// The long hotkey fixture: five different combinations, each <c>Ctrl + Alt + Shift + Win +</c> a key the layout names
     /// with at least twenty characters, assigned before the page loads so the host sends their words. With
     /// <paramref name="optionalUnassigned"/>, only push-to-talk and pass-through keep theirs.

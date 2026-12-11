@@ -62,7 +62,7 @@ internal sealed class HeldHotkeys
         assigned = hotkeys;
     }
 
-    /// <summary>Starts reporting the next combination instead of acting: every held hotkey is released.</summary>
+    /// <summary>Starts reporting each combination instead of acting: every held hotkey is released.</summary>
     public void BeginAsking(Report report)
     {
         ReleaseAll(report);
@@ -92,7 +92,7 @@ internal sealed class HeldHotkeys
 
     /// <summary>
     /// Takes one stroke, reporting each hotkey it presses or releases; while asked, returns the combination it
-    /// completes, if any, and stops asking.
+    /// completes, if any, and goes on asking for the next until <see cref="EndAsking"/>.
     /// </summary>
     public Hotkey? Take(KeyStroke stroke, Report report)
     {
@@ -196,7 +196,8 @@ internal sealed class HeldHotkeys
 
     private Hotkey Complete(Hotkey combination)
     {
-        EndAsking();
+        // A modifier still down after the combination makes no combination of its own when it comes up.
+        loneModifier = null;
         return combination;
     }
 

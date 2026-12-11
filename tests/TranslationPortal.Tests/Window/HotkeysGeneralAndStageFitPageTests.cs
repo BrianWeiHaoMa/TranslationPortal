@@ -77,7 +77,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         Assert.True(recording.IsDisabled("assign-cancel-hotkey"));
 
         // Conflict refusal: keeps old key and marks the refused row's box and its own reason with .is-error, "not at the top of the card".
-        PressForAssignment(app, KeyboardKey.F9);
+        RefuseThenStop(app, KeyboardKey.F9);
         var conflict = Run([.. app.Sent.Select(Deliver), Click("nav-hotkeys")]);
         Assert.True(HasClass(conflict.Dom, "off-hotkey-refusal", "is-error"));
         Assert.True(HasClass(conflict.Dom, "off-hotkey-box", "is-error"));
@@ -451,7 +451,7 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
 
         // Trigger a hotkey conflict so Hotkeys & sounds is checked with .is-error visible.
         Assert.True(Assign(app, "off", id: 10));
-        PressForAssignment(app, KeyboardKey.F9);
+        RefuseThenStop(app, KeyboardKey.F9);
 
         // Prepare a multi-difference pending import so General is checked both normally and with #import-pending open.
         app.FileNaming.NamedFileToRead = ExportFrom(settings =>
