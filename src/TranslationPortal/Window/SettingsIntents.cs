@@ -30,11 +30,11 @@ internal sealed class SettingsIntents : IDisposable
             ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
-            ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectProfile, directions, name => $"“{name}” selected."),
-            ["select-outgoing-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectOutgoingProfile, directions, name => $"“{name}” selected for Outgoing."),
-            ["select-incoming-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectIncomingProfile, directions, name => $"“{name}” selected for Incoming."),
+            ["select-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectProfile, directions, name => $"Profile selected: “{name}”"),
+            ["select-outgoing-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectOutgoingProfile, directions, name => $"Outgoing profile selected: “{name}”"),
+            ["select-incoming-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.SelectIncomingProfile, directions, name => $"Incoming profile selected: “{name}”"),
             ["clear-incoming-profile"] = intent => ProfileIntents.ClearIncoming(intent, settings, directions),
-            ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.DeleteProfile, directions, name => $"“{name}” deleted."),
+            ["delete-profile"] = intent => ProfileIntents.ApplyToProfile(intent, settings, settings.DeleteProfile, directions, name => $"Profile deleted: “{name}”"),
             ["clear-hotkey"] = intent => ClearHotkey(intent, settings),
             ["choose-theme"] = intent => ChooseTheme(intent, settings),
             ["choose-text-size"] = intent => ChooseTextSize(intent, settings),
@@ -179,7 +179,7 @@ internal sealed class SettingsIntents : IDisposable
         var result = settings.Export(path);
         // Only the file's name: the page is sent no path (Composition Window).
         return result.IsSaved
-            ? new(true, $"Everything saved was exported to {Path.GetFileName(path)}. It holds no cloud key.")
+            ? new(true, $"Everything saved was exported, with no cloud key, to {Path.GetFileName(path)}")
             : IntentAnswer.No(result.Reason!);
     }
 

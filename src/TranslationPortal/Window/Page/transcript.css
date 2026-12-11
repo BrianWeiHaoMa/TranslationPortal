@@ -248,8 +248,14 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 .mini-range:disabled { cursor: default; opacity: .5; }
 
 /* Hotkey reminders and device footers */
-.keys-line { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--type-sm); color: var(--text-2); }
-.keys-line > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; }
+/* Rows of chips stand 6px apart, so their 24px pointer boxes (control-pointer.css) never overlap. */
+.keys-line { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: var(--type-sm); color: var(--text-2); }
+/* An assigned key: its key and its name as a control that opens the key's Hotkeys & sounds row (G11). */
+.keys-line .key-assigned {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; padding: 0 2px; margin-inline: -2px;
+  border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.keys-line .key-assigned:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .keys-line .kbd { max-width: 100%; padding: 0 5px; font-size: var(--type-xs); line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
 /* An optional key nobody assigned yet: a muted chip that sets it (G11). */
 .keys-line .key-unset {
@@ -258,16 +264,11 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 }
 .keys-line .key-unset:hover { color: var(--text-2); border-color: var(--edge); }
 .keys-line .key-unset:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
-/* Wherever the cards lack room for the full form, each card's reminders keep one row: each chip yields its words, whole
-   in its title, before the row would wrap. Translate on/off always has a key, which the empty transcript names, so the
-   optional keys take the row. */
-.side.is-compact .keys-line { flex-wrap: nowrap; gap: 6px; }
-.side.is-compact .keys-line > * { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.side.is-compact .keys-line > span { flex-wrap: nowrap; }
-.side.is-compact .keys-line :is(.kbd, .key-label) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Wherever the cards lack room for the full form, the reminders sit closer and still wrap: a key is never cut, since
+   its last part is the one that tells keys apart. Translate on/off always has a key, which the empty transcript names,
+   so the optional keys take the room. */
+.side.is-compact .keys-line { gap: 6px; }
 .side.is-compact .keys-line .key-pass-through { display: none; }
-/* What a chip that sets a key says stays whole; an assigned key's long words yield first. */
-.side.is-compact .keys-line > .key-unset { flex: none; }
 .side-foot { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--type-sm); color: var(--text-3); min-width: 0; }
 .side-foot .icon { --icon-size: var(--icon-sm); flex: none; }
 .side-foot .says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

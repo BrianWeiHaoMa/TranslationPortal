@@ -1,9 +1,9 @@
 'use strict';
 
-// Session's direction cards beyond their sliders: the in-call key reminders, each optional key unassigned until the user
-// assigns it and shown as a chip that sets it (G11); Incoming's status box, led by Incoming's state with a fault only for
-// what Incoming or Listening itself lacks (G13, G21, G25); each box's governing language pair (G16, G17); and Incoming's
-// call-app menu of running programs (G13, P2).
+// Session's direction cards beyond their sliders: the in-call key reminders, each a chip that opens its Hotkeys & sounds
+// row waiting for a new key, an optional key unassigned until the user assigns it (G11); Incoming's status box, led by
+// Incoming's state with a fault only for what Incoming or Listening itself lacks (G13, G21, G25); each box's governing
+// language pair (G16, G17); and Incoming's call-app menu of running programs (G13, P2).
 
 // The Hotkeys row's own Assign runs the capture, so Stop, leaving the view and a duplicate's refusal behave as there.
 // One act with leaving Session: held whole while a changed profile draft waits on its question.
@@ -86,26 +86,27 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
   let view = null;
   let choosing = null;
 
-  function keyChip(hotkey, words, label, unsetLabel) {
-    if (words) {
-      const chip = document.createElement('span');
-      const kbd = document.createElement('span');
-      kbd.className = 'kbd';
-      kbd.textContent = words;
-      const name = document.createElement('span');
-      name.className = 'key-label';
-      name.textContent = label;
-      chip.append(kbd, name);
-      chip.title = words + ' · ' + label;
-      return chip;
-    }
+  // A chip names its hotkey as its Hotkeys & sounds row does, and shows the key in the host's words, whole.
+  function keyChip(hotkey, words, label) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'key-unset';
     chip.dataset.assignHotkey = hotkey;
-    chip.textContent = unsetLabel + ' · set a key';
-    chip.title = unsetLabel + ' has no key. Set one in Hotkeys & sounds.';
     chip.addEventListener('click', () => assignHotkeyFromSession(hotkey));
+    if (!words) {
+      chip.className = 'key-unset';
+      chip.textContent = label + ' · set a key';
+      chip.title = label + ' has no key. Set one in Hotkeys & sounds.';
+      return chip;
+    }
+    chip.className = 'key-assigned';
+    const kbd = document.createElement('span');
+    kbd.className = 'kbd';
+    kbd.textContent = words;
+    const name = document.createElement('span');
+    name.className = 'key-label';
+    name.textContent = label;
+    chip.append(kbd, name);
+    chip.title = words + ' · ' + label + '. Change it in Hotkeys & sounds.';
     return chip;
   }
 
@@ -119,10 +120,10 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
       chip.classList.add('key-pass-through');
       outChips.push(chip);
     }
-    outChips.push(keyChip('off', words('off'), 'off', 'Off'), keyChip('cancel', words('cancel'), 'cancel', 'Cancel'));
+    outChips.push(keyChip('off', words('off'), 'Off'), keyChip('cancel', words('cancel'), 'Cancel'));
     outKeys.replaceChildren(...outChips);
     outKeys.hidden = false;
-    inKeys.replaceChildren(keyChip('incoming', words('incoming'), 'Incoming on / off', 'On/off'));
+    inKeys.replaceChildren(keyChip('incoming', words('incoming'), 'Incoming'));
     inKeys.hidden = false;
   }
 

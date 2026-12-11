@@ -69,7 +69,7 @@ public sealed class HotkeysRowStatePageTests
             Click("assign-pass-through-hotkey"), .. app.Sent.Skip(loaded).Select(Deliver),
             Inspect(new { Action = "accepted", Hotkey = "pass-through", Words = "Key 41" }),
         ], Inspection);
-        Assert.Equal(["Key 41 is now the Translate on/off hotkey."], ToastsShown(page));
+        Assert.Equal(["The Translate on/off hotkey is now Key 41"], ToastsShown(page));
 
         // A page loaded afterwards shows the new words and no toast or words of the outcome.
         var reloaded = app.Sent.Count;
@@ -78,7 +78,7 @@ public sealed class HotkeysRowStatePageTests
         var later = Run([InstallPageTimers(), .. app.Sent.Skip(reloaded).Select(Deliver), Click(OpenHotkeys)]);
         Assert.Empty(ToastsShown(later));
         Assert.Equal("Key 41", later.TextOf("pass-through-hotkey-words"));
-        Assert.DoesNotContain("is now the", later.Dom, StringComparison.Ordinal);
+        Assert.DoesNotContain("hotkey is now", later.Dom, StringComparison.Ordinal);
     }
 
     [Theory]

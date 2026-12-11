@@ -170,7 +170,8 @@ internal sealed class SettingsImportIntents : IDisposable
 
         // Answered once Directions has acted on the new document, as each choice made by hand is.
         directions.Drained().GetAwaiter().GetResult();
-        return new IntentAnswer(true, $"Everything saved was replaced with {taken.File}.");
+        // An import that changes a governing profile empties conversation memory: its confirmation joins that clearing.
+        return SelectionConfirmations.Profiles($"Everything saved was replaced with {taken.File}.", settings.Current);
     }
 
     private void OnSaved(SettingsDocument document)

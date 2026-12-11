@@ -19,7 +19,7 @@
 }
 
 :is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, .switch-track, .entry-copy, button.delay, .info-button,
-    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)) {
   /* :where keeps the id from lifting this list above `.choice.is-selected` below.
      Important: controls' own `background` shorthands (a tint, a pressed segment's fill) would otherwise clear the layer. */
@@ -31,13 +31,13 @@
   background-image: linear-gradient(var(--state-layer), var(--state-layer)), linear-gradient(var(--teal-soft), var(--teal-soft)) !important;
 }
 :is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
-    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):hover,
 .switch-input:not(:disabled):hover + .switch-track {
   --state-layer: var(--state-hover);
 }
 :is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
-    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):active,
 .switch-input:not(:disabled):active + .switch-track {
   --state-layer: var(--state-pressed);
@@ -97,6 +97,8 @@ button.delay::after { content: ""; position: absolute; inset: min(0px, (100% - 2
   .segmented.small { padding: 1px; }
   .segmented.small .seg { height: 24px; }
   .keys-line .key-unset { padding-block: 3px; margin-block: -3px; }
+  /* A key's own box is 19px tall; a wrapped key grows its chip past 24px. */
+  .keys-line .key-assigned { min-height: 24px; margin-block: -2.5px; }
   .link-button, #incoming-summary-call-app {
     display: inline-flex;
     align-items: center;

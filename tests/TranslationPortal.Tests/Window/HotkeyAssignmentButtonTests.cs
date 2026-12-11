@@ -28,7 +28,7 @@ public sealed class HotkeyAssignmentButtonTests
 
             Assert.Equal("Mouse 4", Words(state, "push-to-talk"));
             Assert.Equal(HotkeyMessages.ButtonNote, Note(state, "push-to-talk"));
-            Assert.Equal(["Mouse 4 is now the push-to-talk hotkey."], Confirmations(app));
+            Assert.Equal(["The push-to-talk hotkey is now Mouse 4"], Confirmations(app));
             app.Tap(KeyboardKey.F9);
             Assert.Equal("translating", app.Mode);
             HoldFor(app, MouseButton.X1);

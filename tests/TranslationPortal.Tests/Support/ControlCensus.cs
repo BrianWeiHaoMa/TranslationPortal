@@ -66,7 +66,7 @@ internal static class ControlCensus
           const families = [
             ['rail item', '.rail button'], ['segment', '.seg'], ['choice card', '.choice'], ['switch', '.switch-track, .switch-input'],
             ['slider', 'input[type="range"]'], ['chip', '.chip'], ['menu item', '.menu-item'], ['entry button', '.entry-copy, button.delay'],
-            ['tab', '.tab'], ['button', '.btn, .info-button, .btn-step, .key-unset, .link-button'],
+            ['tab', '.tab'], ['button', '.btn, .info-button, .btn-step, .key-unset, .key-assigned, .link-button'],
           ];
           const keys = new Map();
           const familyOf = element => (families.find(([, match]) => element.matches(match)) || [''])[0];

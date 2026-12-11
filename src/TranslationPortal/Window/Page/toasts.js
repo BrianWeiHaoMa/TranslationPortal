@@ -4,17 +4,22 @@
 // check and a close button. It takes no focus and lies in the band between the status header and the view's content,
 // so it moves nothing and covers neither the transcript nor a control. Its lifetime pauses while the pointer or keyboard
 // focus is on it. A refusal, a failure or a missing thing is never only a toast.
+//
+// One toast shows at a time, the newest: a toast beside another would leave each too narrow to say what happened. The
+// newest takes over the card showing, so a pointer or focus on it still holds it and focus on its cross stays there.
 window.tpToasts = (() => {
   const lifetime = 4000;
   const host = document.getElementById('toasts');
-  const showing = new Map();
+  // Holds that belong to the card's place on screen, not to what it says.
+  const placeHolds = ['pointer', 'focus'];
+  let showing = null;
 
-  function end(key) {
-    const toast = showing.get(key);
+  function end() {
+    const toast = showing;
     if (!toast) {
       return;
     }
-    showing.delete(key);
+    showing = null;
     clearTimeout(toast.timer);
     const hadFocus = toast.element.contains(document.activeElement);
     toast.element.remove();
@@ -23,12 +28,12 @@ window.tpToasts = (() => {
     }
   }
 
-  function startLifetime(key, toast) {
+  function startLifetime(toast) {
     clearTimeout(toast.timer);
-    toast.timer = toast.held.size ? null : setTimeout(() => end(key), lifetime);
+    toast.timer = toast.held.size ? null : setTimeout(end, lifetime);
   }
 
-  function holdToast(key, toast, reason, held) {
+  function holdToast(toast, reason, held) {
     if (toast.held.has(reason) === held) {
       return;
     }
@@ -38,15 +43,14 @@ window.tpToasts = (() => {
       toast.held.delete(reason);
     }
     // While held there is no timer; released, the toast gets its whole lifetime again so it can still be read.
-    if (showing.get(key) === toast) {
-      startLifetime(key, toast);
+    if (showing === toast) {
+      startLifetime(toast);
     }
   }
 
-  function make(key) {
+  function make() {
     const element = document.createElement('div');
     element.className = 'toast';
-    element.dataset.key = key;
     const check = document.createElement('i');
     check.className = 'icon i-check';
     check.setAttribute('aria-hidden', 'true');
@@ -61,41 +65,40 @@ window.tpToasts = (() => {
     cross.setAttribute('aria-hidden', 'true');
     close.append(cross);
     element.append(check, words, close);
-    const toast = { element, words, held: new Set(), timer: null };
-    close.addEventListener('click', () => end(key));
-    element.addEventListener('pointerenter', () => holdToast(key, toast, 'pointer', true));
-    element.addEventListener('pointerleave', () => holdToast(key, toast, 'pointer', false));
-    element.addEventListener('focusin', () => holdToast(key, toast, 'focus', true));
-    element.addEventListener('focusout', (event) => holdToast(key, toast, 'focus', element.contains(event.relatedTarget)));
+    const toast = { element, words, key: null, held: new Set(), timer: null };
+    close.addEventListener('click', end);
+    element.addEventListener('pointerenter', () => holdToast(toast, 'pointer', true));
+    element.addEventListener('pointerleave', () => holdToast(toast, 'pointer', false));
+    element.addEventListener('focusin', () => holdToast(toast, 'focus', true));
+    element.addEventListener('focusout', (event) => holdToast(toast, 'focus', element.contains(event.relatedTarget)));
     host.append(element);
     return toast;
   }
 
   return {
-    // The same key replaces the words showing and starts its lifetime again; another key shows beside it.
+    // Shows the words in the one toast, whatever key showed before, and starts its whole lifetime again. A hold asked
+    // for the words showing ends with them; whoever wants the new words held asks again.
     show(key, text) {
       const words = String(text ?? '');
       if (!words) {
         return;
       }
-      let toast = showing.get(key);
-      if (!toast) {
-        toast = make(key);
-        showing.set(key, toast);
-      }
-      toast.words.textContent = words;
-      toast.element.title = words;
-      startLifetime(key, toast);
+      showing ??= make();
+      showing.key = key;
+      showing.element.dataset.key = key;
+      showing.held = new Set([...showing.held].filter(reason => placeHolds.includes(reason)));
+      showing.words.textContent = words;
+      showing.element.title = words;
+      startLifetime(showing);
     },
-    // The words a key's toast shows, or null when none is showing.
+    // The words a key's toast shows, or null when it is not the one showing.
     showing(key) {
-      return showing.get(key)?.words.textContent ?? null;
+      return showing?.key === key ? showing.words.textContent : null;
     },
     // Keeps a key's toast from ending while held for a reason; released, it gets a whole lifetime.
     hold(key, reason, held) {
-      const toast = showing.get(key);
-      if (toast) {
-        holdToast(key, toast, reason, held);
+      if (showing?.key === key) {
+        holdToast(showing, reason, held);
       }
     },
   };

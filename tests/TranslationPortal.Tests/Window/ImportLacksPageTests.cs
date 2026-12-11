@@ -55,8 +55,8 @@ public sealed partial class ImportLacksPageTests : IDisposable
 
         var confirmed = Imported(app, out var shown);
 
-        // The voiced utterance was in the recent conversation, and the file's profile governs now: both are said.
-        Assert.Equal(["Conversation memory cleared for the new profile.", "Everything saved was replaced with moved.tpsettings."], ToastsShown(shown));
+        // The voiced utterance was in the recent conversation, and the file's profile governs now: both are said, in one toast.
+        Assert.Equal(["Conversation memory cleared · Everything saved was replaced with moved.tpsettings."], ToastsShown(shown));
         Assert.False(shown.IsHidden("import-lacks"));
         Assert.Equal(["engine", "devices", "call-app"], Lines(shown));
         var says = shown.TextOf("import-lacks");

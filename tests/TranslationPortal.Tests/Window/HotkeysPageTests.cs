@@ -187,7 +187,7 @@ public sealed class HotkeysPageTests
         Assert.True(Assign(app, "incoming", id: 2));
         var assigned = PressForAssignment(app, KeyboardKey.F7);
         Assert.Null(Refusal(assigned));
-        Assert.Equal(["Key 41 is now the incoming hotkey."], Confirmations(app));
+        Assert.Equal(["The incoming hotkey is now Key 41"], Confirmations(app));
         Assert.Equal("Key 41", Words(assigned, "incoming"));
         var shownAssigned = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys)]);
         Assert.Equal("Key 41", shownAssigned.TextOf("incoming-hotkey-words"));

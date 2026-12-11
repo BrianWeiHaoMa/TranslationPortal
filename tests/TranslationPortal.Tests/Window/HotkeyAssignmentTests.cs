@@ -30,7 +30,7 @@ public sealed class HotkeyAssignmentTests
         Assert.Equal(HotkeysRig.Key(KeyboardKey.F7), app.Settings.Current.Hotkeys[HotkeyAction.PassThrough]);
         Assert.Equal("Key 41", Words(state, "pass-through"));
         // Confirmed once, never as standing words in the view: "not at the top of the card".
-        Assert.Equal(["Key 41 is now the Translate on/off hotkey."], Confirmations(app));
+        Assert.Equal(["The Translate on/off hotkey is now Key 41"], Confirmations(app));
         Assert.Null(Refusal(state));
         Assert.Equal("off", app.Mode);
         app.Tap(KeyboardKey.F7);
@@ -69,7 +69,7 @@ public sealed class HotkeyAssignmentTests
         Assert.True(Assign(app, "pass-through", id: 3));
         state = PressForAssignment(app, KeyboardKey.F9);
         Assert.Null(Refusal(state));
-        Assert.Equal(["Key 43 is now the Translate on/off hotkey."], Confirmations(app));
+        Assert.Equal(["The Translate on/off hotkey is now Key 43"], Confirmations(app));
         Assert.Equal("translating", app.Mode);
         app.Tap(KeyboardKey.F9);
         Assert.Equal("pass-through", app.Mode);
@@ -86,7 +86,7 @@ public sealed class HotkeyAssignmentTests
         var state = PressForAssignment(app, KeyboardKey.VolumeUp);
         Assert.Equal(Hotkey.FromScanCode(0x30, true, HotkeyModifiers.None), app.Settings.Current.Hotkeys[HotkeyAction.Off]);
         Assert.Equal("Volume Up", Words(state, "off"));
-        Assert.Equal(["Volume Up is now the off hotkey."], Confirmations(app));
+        Assert.Equal(["The off hotkey is now Volume Up"], Confirmations(app));
 
         Assert.True(Assign(app, "cancel", id: 2));
         state = PressForRefusal(app, KeyboardKey.VolumeUp);
@@ -410,13 +410,13 @@ public sealed class HotkeyAssignmentTests
         app.PageLoaded();
         Assert.True(Assign(app, "off", id: 1));
         PressForAssignment(app, KeyboardKey.F7);
-        Assert.Equal(["Key 41 is now the off hotkey."], Confirmations(app));
+        Assert.Equal(["The off hotkey is now Key 41"], Confirmations(app));
 
         // A later change of the state, and a page loaded afterwards, are told nothing more of it.
         Assert.True(Silence(app, true, id: 2));
         app.PageLoaded();
         app.Settle();
-        Assert.Single(app.Sent, text => text.Contains("is now the off hotkey", StringComparison.Ordinal));
+        Assert.Single(app.Sent, text => text.Contains("off hotkey is now", StringComparison.Ordinal));
         Assert.Null(Refusal(Latest(app)));
     }
 
@@ -440,6 +440,6 @@ public sealed class HotkeyAssignmentTests
         // A stop from the new page waits for the outcome to be recorded, and the state it sends carries anything left to tell.
         Assert.True((bool)Ask(app, "stop-assigning-hotkey", 1)["accepted"]!);
         Assert.Equal("Key 41", Words(Latest(app), "off"));
-        Assert.DoesNotContain(app.Sent, text => text.Contains("is now the off hotkey", StringComparison.Ordinal));
+        Assert.DoesNotContain(app.Sent, text => text.Contains("off hotkey is now", StringComparison.Ordinal));
     }
 }

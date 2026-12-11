@@ -13,8 +13,8 @@ namespace TranslationPortal.Window;
 /// </summary>
 internal static class SelectionConfirmations
 {
-    /// <summary>What a merged confirmation adds when its selection emptied conversation memory.</summary>
-    public const string ClearedClause = "conversation memory cleared";
+    /// <summary>What a merged confirmation leads with when its selection emptied conversation memory.</summary>
+    public const string ClearedClause = "Conversation memory cleared";
 
     public static IntentAnswer Engine(EngineName engine) =>
         new(true, $"{WindowMessages.EngineLabel(engine)} selected.") { Subject = Subject(engine) };

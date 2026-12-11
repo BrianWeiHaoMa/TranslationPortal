@@ -62,7 +62,7 @@ internal static class ProfileIntents
         var shared = settings.Current.SelectedProfile?.Name;
         return Confirm(settings.SelectIncomingProfile(null), settings, directions, shared is null
             ? "Incoming now uses the same profile as outgoing."
-            : $"Incoming now uses “{shared}”, as outgoing does.");
+            : $"Incoming now uses the outgoing profile: “{shared}”");
     }
 
     private static IntentAnswer Confirm(SettingsResult result, SettingsStore settings, DirectionsPart directions, string confirmation)

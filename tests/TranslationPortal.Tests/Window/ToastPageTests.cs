@@ -86,7 +86,7 @@ public sealed class ToastPageTests
     }
 
     [Fact]
-    public void Ten_saves_leave_one_toast_with_the_latest_words_and_another_message_shows_beside_it()
+    public void Ten_saves_leave_one_toast_with_the_latest_words_and_another_message_replaces_it()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -105,11 +105,36 @@ public sealed class ToastPageTests
                 .. app.Sent.Skip(before).Select(Deliver),
                 Inspect(new { toasts = new[] { EngineSaved } }),
                 AdvancePageTimers(1000),
-                Inspect(new { show = new[] { "conversation", "Conversation memory cleared." }, toasts = new[] { EngineSaved, "Conversation memory cleared." }, clear = true }),
+                Inspect(new { show = new[] { "conversation", "Conversation memory cleared." }, toasts = new[] { "Conversation memory cleared." }, clear = true }),
                 AdvancePageTimers(Lifetime - 1000),
                 Inspect(new { toasts = new[] { "Conversation memory cleared." } }),
                 AdvancePageTimers(1000),
                 Inspect(new { toasts = Array.Empty<string>() }),
+            ], ToastInspection);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_second_confirmation_three_seconds_after_the_first_shows_alone_with_its_own_lifetime_and_keeps_the_focus(bool focusOnCross)
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+        PageStep[] focus = focusOnCross ? [Inspect(new { act = "focus-close" })] : [];
+        string[] second = ["Second confirmation."];
+
+        RunAtCssViewport(800, 580,
+            [
+                .. app.Sent.Select(Deliver),
+                InstallPageTimers(),
+                Inspect(new { show = new[] { "first", "First confirmation." } }),
+                .. focus,
+                AdvancePageTimers(3000),
+                Inspect(new { show = new[] { "second", second[0] }, toasts = second, clear = true, closeFocused = focusOnCross }),
+                AdvancePageTimers(3500),
+                Inspect(new { toasts = second, closeFocused = focusOnCross }),
+                AdvancePageTimers(500),
+                Inspect(new { toasts = focusOnCross ? second : [] }),
             ], ToastInspection);
     }
 
@@ -305,7 +330,7 @@ public sealed class ToastPageTests
             if (hit && hit.closest('#toasts')) throw new Error('The band takes pointer input at ' + x);
           }
         }
-        function inspectPage({ record, same, show, toasts, clear, entry, refusal, cardRefusal, focused, value, live, theme, act }) {
+        function inspectPage({ record, same, show, toasts, clear, entry, refusal, cardRefusal, focused, value, live, theme, act, closeFocused }) {
           if (act) {
             const toast = shownToasts()[0];
             const close = toast.querySelector('.toast-close');
@@ -332,6 +357,9 @@ public sealed class ToastPageTests
             if (JSON.stringify(words) !== JSON.stringify(toasts)) throw new Error('Expected toasts ' + JSON.stringify(toasts) + ', saw ' + JSON.stringify(words));
           }
           if (clear) checkClear();
+          if (closeFocused && !document.activeElement?.matches('#toasts .toast-close')) {
+            throw new Error('Focus is on ' + (document.activeElement ? describe(document.activeElement) : 'nothing') + ', not the toast\'s cross');
+          }
           if (entry) {
             const line = document.getElementById(entry);
             const seen = line && seenBox(line);

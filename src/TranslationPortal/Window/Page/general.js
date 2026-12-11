@@ -182,7 +182,11 @@ function makeGeneralView(postIntent) {
     lastFileButton = button;
     if (answer.accepted) {
       showFileFeedback('');
-      window.tpToasts.show('settings-file', answer.reason);
+      if (answer.subject) {
+        window.tpSelectionConfirmations.confirmed(answer.subject, answer.reason);
+      } else {
+        window.tpToasts.show('settings-file', answer.reason);
+      }
     } else {
       showFileFeedback(answer.coveredBySetback === true ? '' : answer.reason, { error: true, occurrence: answer.id });
     }

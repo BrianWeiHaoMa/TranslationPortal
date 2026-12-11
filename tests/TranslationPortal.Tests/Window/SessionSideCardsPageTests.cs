@@ -380,8 +380,8 @@ public sealed class SessionSideCardsPageTests
                 throw new Error('Listening is set on Session, or Settings says "' + settings + '"');
               }
               const labels = id => [...document.getElementById(id).children].map(chip => chip.lastChild.textContent).join(', ');
-              if (labels('session-incoming-keys') !== 'Incoming on / off') throw new Error('Incoming reminder: ' + labels('session-incoming-keys'));
-              if (labels('session-outgoing-keys') !== 'Translate on/off, off, cancel') throw new Error('Outgoing reminders: ' + labels('session-outgoing-keys'));
+              if (labels('session-incoming-keys') !== 'Incoming') throw new Error('Incoming reminder: ' + labels('session-incoming-keys'));
+              if (labels('session-outgoing-keys') !== 'Translate on/off, Off, Cancel') throw new Error('Outgoing reminders: ' + labels('session-outgoing-keys'));
             }
             """);
     }

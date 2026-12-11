@@ -47,7 +47,7 @@ public sealed class ProfilePairIntentTests
         Assert.Equal(mandarin, app.Settings.Current.IncomingProfileId);
         Assert.Equal(mandarin, (string?)app.View["profiles"]!["incomingId"]);
         Assert.Contains(app.Sent.Select(text => JsonNode.Parse(text)!), message =>
-            (string?)message["type"] == WindowMessages.SaveFeedbackType && (string?)message["confirmation"] == "“Speak English” selected for Outgoing.");
+            (string?)message["type"] == WindowMessages.SaveFeedbackType && (string?)message["confirmation"] == "Outgoing profile selected: “Speak English”");
 
         Assert.True(Ask(app, 6, "choose-call-app", new JsonObject { ["path"] = Discord.Path }));
         Assert.True(Ask(app, 7, "set-incoming-pause", new JsonObject { ["value"] = "200" }));

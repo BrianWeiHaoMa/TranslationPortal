@@ -33,7 +33,7 @@ public sealed partial class SettingsExportPageTests : IDisposable
         Assert.True(File.Exists(elsewhere.File("moved.tpsettings")));
         // "confirmations as short-lived toasts", "status inside the card it belongs to": the written file is confirmed in a
         // toast and leaves no line in the card.
-        Assert.Equal(["Everything saved was exported to moved.tpsettings. It holds no cloud key."], ToastsShown(shown));
+        Assert.Equal(["Everything saved was exported, with no cloud key, to moved.tpsettings"], ToastsShown(shown));
         Assert.True(shown.IsHidden(Feedback));
     }
 

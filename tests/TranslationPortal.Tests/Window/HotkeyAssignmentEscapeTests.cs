@@ -64,7 +64,7 @@ public sealed class HotkeyAssignmentEscapeTests
 
         Assert.Equal(HotkeysRig.Key(KeyboardKey.Escape, HotkeyModifiers.Ctrl), app.Settings.Current.Hotkeys[HotkeyAction.Cancel]);
         Assert.Equal("Strg + Esc", Words(state, "cancel"));
-        Assert.Equal(["Strg + Esc is now the cancel hotkey."], Confirmations(app));
+        Assert.Equal(["The cancel hotkey is now Strg + Esc"], Confirmations(app));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class HotkeyAssignmentEscapeTests
         Assert.Null(Refusal(state));
         Assert.Single(RefusalsShown(app));
         Assert.All(app.ViewsSent, view => Assert.Equal("off", (string?)view["outgoing"]!["mode"]));
-        Assert.Equal(["Key 41 is now the push-to-talk hotkey."], Confirmations(app));
+        Assert.Equal(["The push-to-talk hotkey is now Key 41"], Confirmations(app));
     }
 
     [Fact]

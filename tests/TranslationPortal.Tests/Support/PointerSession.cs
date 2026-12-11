@@ -97,6 +97,22 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
         }
     }
 
+    /// <summary>
+    /// A key going down and up with the character it types, so a focused control acts on it as on a keyboard's Enter.
+    /// </summary>
+    public void KeyWithText(string key, int virtualKey, string text)
+    {
+        page("Input.dispatchKeyEvent", new JsonObject
+        {
+            ["type"] = "keyDown",
+            ["key"] = key,
+            ["code"] = key,
+            ["windowsVirtualKeyCode"] = virtualKey,
+            ["text"] = text,
+        });
+        page("Input.dispatchKeyEvent", new JsonObject { ["type"] = "keyUp", ["key"] = key, ["code"] = key, ["windowsVirtualKeyCode"] = virtualKey });
+    }
+
     // DevTools' buttons bitmask, as MouseEvent.buttons has it.
     private static int ButtonMask(string button) => button switch
     {

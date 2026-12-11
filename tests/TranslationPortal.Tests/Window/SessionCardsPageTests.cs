@@ -32,7 +32,7 @@ public sealed class SessionCardsPageTests
         Assert.DoesNotContain(before.Posted, message => message.Contains("assign-hotkey", StringComparison.Ordinal));
         Assert.Contains("Off · set a key", before.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
         Assert.Contains("Cancel · set a key", before.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
-        Assert.Contains("On/off · set a key", before.TextOf("session-incoming-keys"), StringComparison.Ordinal);
+        Assert.Contains("Incoming · set a key", before.TextOf("session-incoming-keys"), StringComparison.Ordinal);
 
         var clicked = Run([.. rig.Sent.Select(Deliver), PointerClick($"[data-assign-hotkey=\"{hotkey}\"]")]);
         var intent = JsonNode.Parse(Assert.Single(OutgoingControlsPage.Intents(clicked)))!;
@@ -47,7 +47,8 @@ public sealed class SessionCardsPageTests
         var assigned = Run([.. rig.Sent.Select(Deliver), Deliver(hotkeys.ToJsonString())]);
         var line = assigned.TextOf(hotkey == "incoming" ? "session-incoming-keys" : "session-outgoing-keys");
         Assert.Contains("<span class=\"kbd\">Ctrl + F10</span>", line, StringComparison.Ordinal);
-        Assert.DoesNotContain($"data-assign-hotkey=\"{hotkey}\"", line, StringComparison.Ordinal);
+        // Assigned, the chip still opens its row: it changes the key as it set it.
+        Assert.Contains($"data-assign-hotkey=\"{hotkey}\" class=\"key-assigned\"", line, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -62,10 +63,11 @@ public sealed class SessionCardsPageTests
         RunAtCssViewport(width, height, [.. state.Shown(), Inspect(new { fullest })], SessionFitStates.Inspection + """
             function inspectPage({ fullest }) {
               const fit = sideCards();
-              if (fit.scrolls) throw new Error('The side column scrolls');
+              // Chips wrap rather than cut a key: at 800 x 580 the fullest state's column reaches the rest by its scroll.
+              if (fit.scrolls && !(fullest && innerWidth === 800)) throw new Error('The side column scrolls');
               if (innerWidth === 800 && !fit.compact) throw new Error('Not the compact form at 800 x 580');
               const memory = document.getElementById('empty-conversation').getBoundingClientRect();
-              if (memory.bottom > side.getBoundingClientRect().bottom) throw new Error('Conversation memory is cut off');
+              if (!fit.scrolls && memory.bottom > side.getBoundingClientRect().bottom) throw new Error('Conversation memory is cut off');
               for (const id of ['session-outgoing-keys', 'session-incoming-keys']) {
                 const line = document.getElementById(id);
                 const chips = [...line.children].filter(chip => chip.getClientRects().length > 0);
@@ -75,7 +77,9 @@ public sealed class SessionCardsPageTests
                   const box = chip.getBoundingClientRect();
                   if (box.left < card.left || box.right > card.right) throw new Error('A chip leaves its card: ' + chip.textContent);
                   if (!chip.contains(document.elementFromPoint(box.left + 3, box.top + box.height / 2))) throw new Error('A chip is covered: ' + chip.textContent);
-                  if (side.classList.contains('is-compact') && box.top !== chips[0].getBoundingClientRect().top) throw new Error('#' + id + ' takes two rows');
+                  for (const part of [chip, ...chip.children]) {
+                    if (part.scrollWidth > part.clientWidth + 0.5) throw new Error('"' + part.textContent + '" is cut');
+                  }
                 }
                 const unset = line.querySelectorAll('.key-unset').length;
                 if (unset !== (fullest ? 0 : id === 'session-outgoing-keys' ? 2 : 1)) throw new Error('#' + id + ' has ' + unset + ' chips that set a key');

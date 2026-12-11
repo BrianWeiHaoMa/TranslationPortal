@@ -59,7 +59,7 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
 
         // The shipped page shows one toast naming the selection and the clearing, for one lifetime, while the user is on
         // another view; a page given only what came after its reload shows nothing of it.
-        const string merged = "“Other” selected · conversation memory cleared.";
+        const string merged = "Conversation memory cleared · Profile selected: “Other”";
         PageStep[] onProfiles = [InstallPageTimers(), Click("nav-profiles"), .. app.Sent.Take(afterSwitch).Select(Deliver)];
         Assert.Equal([merged], ToastsShown(Run(onProfiles)));
         Assert.Equal([merged], ToastsShown(Run([.. onProfiles, AdvancePageTimers(3999)])));
@@ -131,7 +131,7 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
 
         // The selection's toast stays while Gemini is prepared, however long that takes, and the clearing joins it once
         // Gemini takes effect; it then lasts its own lifetime. Closed meanwhile, the clearing says so on its own.
-        const string merged = "Gemini selected · conversation memory cleared.";
+        const string merged = "Conversation memory cleared · Gemini selected.";
         PageStep[] confirmed = [InstallPageTimers(), .. app.Sent.Take(saved).Select(Deliver)];
         PageStep[] tookEffect = [.. confirmed, AdvancePageTimers(30000), .. app.Sent.Skip(saved).Select(Deliver)];
         Assert.Equal(["Gemini selected."], ToastsShown(Run([.. confirmed, AdvancePageTimers(30000)])));
@@ -177,7 +177,7 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
 
         // Nothing held: the selection is confirmed by name alone.
         Assert.True((bool)app.PageAsks(10, "select-profile", new() { ["id"] = other })["accepted"]!);
-        Assert.Equal(["“Family” selected."], ToastsShown(Run([InstallPageTimers(), .. app.Sent.Select(Deliver)])));
+        Assert.Equal(["Profile selected: “Family”"], ToastsShown(Run([InstallPageTimers(), .. app.Sent.Select(Deliver)])));
 
         // Quick switches: each toast speaks for its own selection; only the one that emptied memory says so.
         Hold(app, 2);
@@ -185,16 +185,16 @@ public sealed class ConversationEmptiedNoticeTests : IDisposable
         Assert.True((bool)app.PageAsks(11, "select-profile", new() { ["id"] = third })["accepted"]!);
         Assert.True((bool)app.PageAsks(12, "select-incoming-profile", new() { ["id"] = other })["accepted"]!);
         PageStep[] quick = [InstallPageTimers(), .. app.Sent.Take(held).Select(Deliver)];
-        var afterFirst = held + app.Sent.Skip(held).TakeWhile(text => (string?)JsonNode.Parse(text)!["confirmation"] != "“Work calls – Mandarin” selected.").Count() + 1;
-        Assert.Equal(["“Work calls – Mandarin” selected · conversation memory cleared."],
+        var afterFirst = held + app.Sent.Skip(held).TakeWhile(text => (string?)JsonNode.Parse(text)!["confirmation"] != "Profile selected: “Work calls – Mandarin”").Count() + 1;
+        Assert.Equal(["Conversation memory cleared · Profile selected: “Work calls – Mandarin”"],
             ToastsShown(Run([.. quick, .. app.Sent.Skip(held).Take(afterFirst - held).Select(Deliver)])));
-        Assert.Equal(["“Family” selected for Incoming."], ToastsShown(Run([.. quick, .. app.Sent.Skip(held).Select(Deliver)])));
+        Assert.Equal(["Incoming profile selected: “Family”"], ToastsShown(Run([.. quick, .. app.Sent.Skip(held).Select(Deliver)])));
 
         // Deleting the profile governing a direction names the deleted profile and the clearing it caused.
         Hold(app, 1);
         var beforeDelete = app.Sent.Count;
         Assert.True((bool)app.PageAsks(13, "delete-profile", new() { ["id"] = third })["accepted"]!);
-        Assert.Equal(["“Work calls – Mandarin” deleted · conversation memory cleared."],
+        Assert.Equal(["Conversation memory cleared · Profile deleted: “Work calls – Mandarin”"],
             ToastsShown(Run([InstallPageTimers(), .. app.Sent.Take(loaded).Select(Deliver), .. app.Sent.Skip(beforeDelete).Select(Deliver)])));
     }
 

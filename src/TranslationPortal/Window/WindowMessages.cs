@@ -254,6 +254,12 @@ public static class WindowMessages
             ["reason"] = answer.Reason,
             ["coveredBySetback"] = answer.CoveredBySetback,
         };
+        if (answer.Subject is { } subject)
+        {
+            // The selection the answer confirms, so the page joins the clearing of conversation memory it caused.
+            message["subject"] = subject;
+        }
+
         return message.ToJsonString();
     }
 

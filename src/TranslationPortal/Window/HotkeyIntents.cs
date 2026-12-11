@@ -276,7 +276,7 @@ internal sealed class HotkeyIntents : IDisposable
         var words = hotkeys.Say(combination);
         if (result.IsSaved)
         {
-            return (new IntentAnswer(true, $"{words} is now the {HotkeyMessages.Label(action)} hotkey."), false);
+            return (new IntentAnswer(true, $"The {HotkeyMessages.Label(action)} hotkey is now {words}"), false);
         }
 
         // Settings refuses a combination another hotkey has (G11); the view names which, and what stays.

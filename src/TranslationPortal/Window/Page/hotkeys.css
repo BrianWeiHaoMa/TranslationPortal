@@ -66,8 +66,9 @@
   font-weight: 600;
   overflow-wrap: anywhere;
 }
+/* A short key keeps Change and Clear beside it in a narrowed view; a long chord wraps inside its own box beside them. */
 .hotkey-row .hotkey .keys {
-  flex: 1 1 10rem;
+  flex: 1 1 4rem;
   min-width: 0;
   flex-wrap: wrap;
 }
