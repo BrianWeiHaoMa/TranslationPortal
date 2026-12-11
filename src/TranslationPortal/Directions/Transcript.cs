@@ -22,14 +22,30 @@ public enum UtteranceOutcome
 }
 
 /// <summary>
+/// Why an utterance was not voiced (G18), which only Directions knows (R1): a fixed word about the outcome, never
+/// anything of the utterance (N3, R4).
+/// </summary>
+public enum NotVoicedReason
+{
+    /// <summary>A cancel discarded or stopped it (G12).</summary>
+    Cancelled,
+
+    /// <summary>It would have started later than its direction's lag limit allows (G15, G27).</summary>
+    PastLagLimit,
+
+    /// <summary>Its direction, or its test, ended or stopped before it was voiced (G12, G13, G21, G29).</summary>
+    Ended,
+}
+
+/// <summary>
 /// One utterance's transcript entry, whole, as the window is sent it (G18, Composition Window): its number for the run,
 /// its revision (a later revision of the same number replaces the earlier), its direction, the recognized and translated
 /// text as far as the engine produced them, its outcome once it has one, when a step failed the engine's failure, and,
 /// once voicing starts, the delay from the utterance's end to that start (the G15/G27 entry's two instants), and the
 /// language each text is in, from the profile the utterance was stamped with (G16), and the engine it was stamped with
 /// (the One stamp per utterance entry), so a late failure is told against the engine that ran it, not the selection;
-/// with the delay, where it went (<see cref="StepTimes"/>); and whether its sound is still being captured, which only
-/// Directions knows (R1), so the window never guesses it.
+/// with the delay, where it went (<see cref="StepTimes"/>); whether its sound is still being captured, which only
+/// Directions knows (R1), so the window never guesses it; and, given in the same revision as a not voiced outcome, why.
 /// </summary>
 public sealed record TranscriptEntry(
     int Number,
@@ -45,7 +61,8 @@ public sealed record TranscriptEntry(
     Language? TranslatedLanguage = null,
     EngineName? Engine = null,
     StepTimes? Steps = null,
-    bool Capturing = false);
+    bool Capturing = false,
+    NotVoicedReason? WhyNotVoiced = null);
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered

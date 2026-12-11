@@ -19,4 +19,13 @@ internal static class UtteranceRules
         end == ClipEnd.PlayedWhole ? UtteranceOutcome.Voiced
         : started ? UtteranceOutcome.CutShort
         : UtteranceOutcome.NotVoiced;
+
+    /// <summary>
+    /// Why a clip that ended unplayed was not voiced: expired, past the lag limit; stopped, for what stopped it; lost
+    /// with its endpoint, its direction or test ended (G21). Null when it was voiced or cut short.
+    /// </summary>
+    public static NotVoicedReason? WhyNotVoicedForClipEnd(ClipEnd end, bool started, NotVoicedReason? stoppedFor) =>
+        OutcomeForClipEnd(end, started) != UtteranceOutcome.NotVoiced ? null
+        : end == ClipEnd.Expired ? NotVoicedReason.PastLagLimit
+        : stoppedFor ?? NotVoicedReason.Ended;
 }

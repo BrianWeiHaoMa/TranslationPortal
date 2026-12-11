@@ -115,20 +115,21 @@ internal sealed class IncomingUtterances(
 
     /// <summary>
     /// Turning incoming off (G13): stops any active incoming headphone clip, abandons queued/in-flight incoming
-    /// utterances, and marks them not voiced. Never touches outgoing.
+    /// utterances, and marks them not voiced, for <paramref name="why"/>. Never touches outgoing.
     /// </summary>
-    public void DiscardUnvoiced()
+    public void DiscardUnvoiced(NotVoicedReason? why = NotVoicedReason.Ended)
     {
         if (voicing is { Stopping: false } current)
         {
             current.Stopping = true;
+            current.StoppedFor = why;
             voice.StopOnHeadphones(current.ClipId);
         }
 
         foreach (var utterance in inOrder)
         {
             _ = utterance.Abandon.CancelAsync();
-            transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+            transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced, WhyNotVoiced = why });
         }
 
         inOrder.Clear();
@@ -182,7 +183,8 @@ internal sealed class IncomingUtterances(
         }
 
         var outcome = UtteranceRules.OutcomeForClipEnd(end, current.Started);
-        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        var why = UtteranceRules.WhyNotVoicedForClipEnd(end, current.Started, current.StoppedFor);
+        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome, WhyNotVoiced = why });
         voicing = null;
         VoiceNext();
         WakeAtNextLatestStart();
@@ -423,7 +425,7 @@ internal sealed class IncomingUtterances(
 
         utterance.Clip = null;
         inOrder.Remove(utterance);
-        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced, WhyNotVoiced = NotVoicedReason.PastLagLimit });
     }
 
     private void WakeAtNextLatestStart()
@@ -461,5 +463,8 @@ internal sealed class IncomingUtterances(
         public bool Started { get; set; }
 
         public bool Stopping { get; set; }
+
+        /// <summary>Why it was stopped, for an outcome of not voiced when Audio reports no start (G18).</summary>
+        public NotVoicedReason? StoppedFor { get; set; }
     }
 }

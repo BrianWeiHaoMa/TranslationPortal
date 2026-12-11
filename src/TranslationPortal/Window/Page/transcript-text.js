@@ -11,6 +11,19 @@ const transcriptOutcomeWords = {
   'failed': 'Failed',
 };
 
+// Why an entry was not voiced, as Directions says it on the entry (G18): its outcome stays "Not voiced", and these
+// words follow it on the row, in the copy as shown and in what a screen reader is told. An entry that gives no reason,
+// or one this page does not know, says "Not voiced" alone.
+function transcriptNotVoicedReasonWords(entry) {
+  if (entry.outcome !== 'not-voiced') return null;
+  switch (entry.notVoicedReason) {
+    case 'cancelled': return 'Cancelled';
+    case 'lag-limit': return 'Past the lag limit';
+    case 'ended': return entry.isTest ? 'Test stopped' : entry.direction === 'outgoing' ? 'Translating stopped' : 'Incoming stopped';
+    default: return null;
+  }
+}
+
 // The mark a headphone test's entry carries (G29).
 const transcriptTestWords = 'Test';
 
@@ -64,14 +77,14 @@ function transcriptDelayWords(entry) {
 }
 
 // One finished outcome as a screen reader says it: direction, a test's mark and the outcome, then what was voiced, cut
-// short or heard, in its own language, or a failure's cause sentence (G17, G18, G19, G29).
+// short or heard, in its own language, a failure's cause sentence, or why it was not voiced (G17, G18, G19, G29).
 function transcriptOutcomeAnnouncement(entry) {
   const opening = transcriptDirectionWords(entry) + (entry.isTest ? ' test ' : ' ') + transcriptOutcomeWords[entry.outcome].toLowerCase();
   if (entry.outcome === 'failed') {
     return { opening, text: entry.failure?.sentence ?? null, language: null };
   }
   if (entry.outcome === 'not-voiced') {
-    return { opening, text: null, language: null };
+    return { opening, text: transcriptNotVoicedReasonWords(entry), language: null };
   }
   const part = entry.outcome === 'heard' ? 'recognized' : transcriptVoicedPart(entry);
   return { opening, text: entry[part], language: entry[part + 'Language'] || null };
@@ -88,7 +101,9 @@ function transcriptEntryText(entry) {
   if (entry.failure) {
     lines.push(transcriptCauseName(entry.failure) + ': ' + entry.failure.sentence);
   }
-  lines.push(transcriptProgressWords(entry) + (entry.delayMilliseconds !== null ? ' · ' + transcriptDelayWords(entry) : ''));
+  const reason = transcriptNotVoicedReasonWords(entry);
+  lines.push(transcriptProgressWords(entry) + (reason ? ' · ' + reason : '')
+    + (entry.delayMilliseconds !== null ? ' · ' + transcriptDelayWords(entry) : ''));
   return lines.join('\n');
 }
 

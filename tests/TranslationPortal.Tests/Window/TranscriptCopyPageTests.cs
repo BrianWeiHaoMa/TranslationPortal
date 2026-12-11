@@ -44,6 +44,9 @@ public sealed class TranscriptCopyPageTests
             "Outgoing\nRecognized: 九つ目\nTranslated: The ninth\nVoicing · 2.0 s delay", "九つ目\nThe ninth"),
         (Stamped(new(10, 3, Direction.Outgoing, "テスト", "A test", UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(900), IsTest: true)),
             "Outgoing · Test\nRecognized: テスト\nTranslated: A test\nVoiced · 0.9 s delay", "テスト\nA test"),
+        // Why it was not voiced follows its outcome as shown, and is no text of the entry's.
+        (Stamped(new(11, 2, Direction.Outgoing, "十一", "The eleventh", UtteranceOutcome.NotVoiced, null, WhyNotVoiced: NotVoicedReason.Cancelled)),
+            "Outgoing\nRecognized: 十一\nTranslated: The eleventh\nNot voiced · Cancelled", "十一\nThe eleventh"),
     ];
 
     [Fact]

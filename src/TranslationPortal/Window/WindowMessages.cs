@@ -40,6 +40,14 @@ public static class WindowMessages
         (UtteranceOutcome.Failed, "failed"),
     ];
 
+    // Why an entry was not voiced, as the page is sent it beside its outcome (G18).
+    private static readonly (NotVoicedReason Value, string Name)[] NotVoicedReasonNames =
+    [
+        (NotVoicedReason.Cancelled, "cancelled"),
+        (NotVoicedReason.PastLagLimit, "lag-limit"),
+        (NotVoicedReason.Ended, "ended"),
+    ];
+
     // A failed step's causes, as the Engines boundary names them.
     private static readonly (FailureCause Value, string Name)[] CauseNames =
     [
@@ -208,7 +216,8 @@ public static class WindowMessages
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its
-    /// outcome once it has one, a failure's cause and sentence, the delay in milliseconds once voicing starts with where
+    /// outcome once it has one, why a not voiced one was not (<c>cancelled</c>, <c>lag-limit</c>, <c>ended</c>, or null),
+    /// a failure's cause and sentence, the delay in milliseconds once voicing starts with where
     /// it went, the language each text is in (<c>en</c>, <c>ja</c>, <c>zh</c>), and whether it is <paramref name="replayed"/>
     /// to a recovered page rather than newly made or revised, so the page announces only what happens now.
     /// </summary>
@@ -225,6 +234,7 @@ public static class WindowMessages
             ["recognized"] = entry.RecognizedText,
             ["translated"] = entry.TranslatedText,
             ["outcome"] = entry.Outcome is { } outcome ? OutcomeNames.First(name => name.Value == outcome).Name : null,
+            ["notVoicedReason"] = entry.WhyNotVoiced is { } why ? NotVoicedReasonNames.First(name => name.Value == why).Name : null,
             ["failure"] = entry.Failure is { } failure
                 ? new JsonObject { ["cause"] = CauseNames.First(name => name.Value == failure.Cause).Name, ["sentence"] = failure.Sentence }
                 : null,

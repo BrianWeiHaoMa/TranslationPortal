@@ -15,7 +15,9 @@ function buildTranscriptRow(entry, controls, previous, makeEl) {
 
   const id = 'entry-' + entry.number;
   const isOut = entry.direction === 'outgoing';
-  const row = makeEl('li', 'entry ' + (isOut ? 'out' : 'in') + (entry.outcome ? '' : ' is-active'));
+  // Text the call never heard (failed, not voiced) is drawn apart from text it did (G18), in every form of the row.
+  const unvoiced = entry.outcome === 'failed' || entry.outcome === 'not-voiced';
+  const row = makeEl('li', 'entry ' + (isOut ? 'out' : 'in') + (entry.outcome ? '' : ' is-active') + (unvoiced ? ' is-unvoiced' : ''));
   row.id = id;
   row.dataset.number = String(entry.number);
   row.dataset.revision = String(entry.revision);
@@ -55,11 +57,18 @@ function buildTranscriptRow(entry, controls, previous, makeEl) {
   if (entry.failure) {
     const causeName = makeEl('p', 'cause-name', transcriptCauseName(entry.failure));
     causeName.id = id + '-cause-name';
+    // The Failed mark carries the row's one alert icon.
     const causeRow = makeEl('p', 'cause-row');
     const cause = makeEl('span', 'cause', entry.failure.sentence);
     cause.id = id + '-cause';
-    causeRow.append(makeIcon('i-alert'), cause);
+    causeRow.append(cause);
     texts.append(causeName, causeRow);
+  }
+  const reason = transcriptNotVoicedReasonWords(entry);
+  if (reason) {
+    const why = makeEl('p', 'not-voiced-reason', reason);
+    why.id = id + '-reason';
+    texts.append(why);
   }
   row.append(texts);
 

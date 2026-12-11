@@ -119,9 +119,11 @@ internal sealed partial class OutgoingUtterances(
     public bool DiscardUnvoiced(bool cancelled = false)
     {
         var stopsOrDiscards = StopsVoicingOrDiscards;
+        var why = cancelled ? NotVoicedReason.Cancelled : NotVoicedReason.Ended;
         if (voicing is { Stopping: false } current)
         {
             current.Stopping = true;
+            current.StoppedFor = why;
             if (current.Utterance.IsTest)
             {
                 voice.StopOnHeadphones(current.ClipId);
@@ -149,7 +151,7 @@ internal sealed partial class OutgoingUtterances(
             }
             else
             {
-                transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+                transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced, WhyNotVoiced = why });
             }
         }
 
@@ -213,7 +215,8 @@ internal sealed partial class OutgoingUtterances(
         }
 
         var outcome = UtteranceRules.OutcomeForClipEnd(end, current.Started);
-        var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome });
+        var why = UtteranceRules.WhyNotVoicedForClipEnd(end, current.Started, current.StoppedFor);
+        var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome, WhyNotVoiced = why });
         if (completed is { Outcome: UtteranceOutcome.Voiced, IsTest: false, RecognizedText: { } recognized })
         {
             conversation.Add(current.Utterance.Stamp.ConversationGeneration, new(completed.Direction, recognized, completed.TranslatedText), completed.Number);
@@ -505,7 +508,7 @@ internal sealed partial class OutgoingUtterances(
 
         utterance.Clip = null;
         inOrder.Remove(utterance);
-        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+        transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced, WhyNotVoiced = NotVoicedReason.PastLagLimit });
     }
 
     /// <summary>The clock wakes Directions just after the earliest latest start of an utterance waiting outside a step.</summary>
@@ -545,6 +548,9 @@ internal sealed partial class OutgoingUtterances(
         public bool Started { get; set; }
 
         public bool Stopping { get; set; }
+
+        /// <summary>Why it was stopped, for an outcome of not voiced when Audio reports no start (G18).</summary>
+        public NotVoicedReason? StoppedFor { get; set; }
     }
 }
 

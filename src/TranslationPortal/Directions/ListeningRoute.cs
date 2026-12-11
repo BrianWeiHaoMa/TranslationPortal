@@ -71,7 +71,7 @@ public sealed partial class DirectionsPart
         {
             if (hadCallAppCapture && callAppCapture is null)
             {
-                incoming.DiscardUnvoiced();
+                incoming.DiscardUnvoiced(why: null);
                 ResetIncomingSpeechDetection();
                 incomingStamps.Reset();
                 var openedAt = clock.Now;
@@ -156,7 +156,8 @@ public sealed partial class DirectionsPart
 
         ResetIncomingSpeechDetection();
         incomingStamps.Reset();
-        incoming.DiscardUnvoiced();
+        // Listening voices nothing, so its utterances were not voiced for no reason a direction gives (G25).
+        incoming.DiscardUnvoiced(why: null);
         if (clearFailedPreparation)
         {
             incomingFailedPreparation = null;
