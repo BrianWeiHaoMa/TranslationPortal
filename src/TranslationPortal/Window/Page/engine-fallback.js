@@ -1,21 +1,21 @@
 'use strict';
 
-// When utterances on the engine in effect keep failing for the engine's own reasons while the other engine is ready, a
-// calm banner offers the other engine; only the user's click selects it (G1, G19). And when a download this page saw
-// running finishes while the user is elsewhere, a toast says the local engine is ready.
+// When utterances on the engine in effect keep failing for the engine's own reasons, a calm banner names that engine and
+// the cause and offers the nearest fix: the key's entry for a rejected key, otherwise Engines, and the switch to another
+// engine when one is ready. Only the user's click acts, and only the switch selects an engine (G1, G19, G21). And when a
+// download this page saw running finishes while the user is elsewhere, a toast says the local engine is ready.
 
-// The failures that switching engines can cure; "no speech" is the speaker's, not the engine's.
+// The failures the engine, not the speaker, caused; "no speech" is the speaker's.
 const engineFailureCauses = new Set(['provider unreachable', 'key rejected', 'engine error']);
-const engineWords = { local: 'Local engine', gemini: 'Gemini' };
 
 // The failed utterances on `engine` since its latest voiced or heard one, counted from the transcript as shown, each
 // entry by its stamped engine (never the current selection) and once whatever its revisions: a page shown the whole
 // transcript again after recovering counts what it counted before (G18). An entry on another engine, or one at or
-// below `after`, ends any earlier streak.
+// below `after`, ends any earlier streak. The latest failure gives the cause and its sentence.
 function engineFailureStreak(shown, engine, after) {
   let count = 0;
   let latest = 0;
-  let cause = null;
+  let failure = null;
   const entries = [...shown.values()].map((item) => item.entry).sort((a, b) => a.number - b.number);
   for (const entry of entries) {
     if (entry.number <= after || entry.engine !== engine) {
@@ -25,23 +25,33 @@ function engineFailureStreak(shown, engine, after) {
     } else if (entry.outcome === 'failed' && engineFailureCauses.has(entry.failure?.cause)) {
       count += 1;
       latest = entry.number;
-      cause = entry.failure.cause;
+      failure = entry.failure;
     }
   }
-  return { count, latest, cause };
+  return { count, latest, cause: failure?.cause ?? null, sentence: failure?.sentence ?? '' };
 }
 
-function engineFailureTitle(engine, cause, count) {
-  const name = engineWords[engine] ?? engine;
+// `name` is what the window calls the engine the failures came from.
+function engineFailureTitle(name, cause, count) {
   const what = cause === 'provider unreachable'
     ? name + ' could not be reached'
-    : cause === 'key rejected' ? 'Google rejected the Gemini key' : name + ' failed';
+    : cause === 'key rejected' ? name + ' rejected the API key' : name + ' failed';
   return what + ' · ' + (count === 1 ? 'the last utterance was' : 'the last ' + count + ' utterances were') + ' not voiced';
 }
 
-// `choose(name)` selects an engine as the Engines cards do; `shown` is the page's map of entries shown; `isReady(name)`
-// the engines' readiness (G21); `activeView()` the view open.
-function makeEngineFallback(choose, shown, isReady, activeView, syncSetbacks) {
+// Under the title: an engine error's own sentence, the one that says its cure (waiting or the provider's quota for a
+// rate limit, an update for a retired model); the title already says the other causes. Beside a switch, what switching
+// costs (G24).
+function engineFailureNote(cause, sentence, switching) {
+  const words = cause === 'engine error' ? [sentence] : [];
+  if (switching) words.push('Switching clears conversation memory.');
+  return words.filter(Boolean).join(' ');
+}
+
+// `engines` is the Engines view: `choose(name)` selects an engine as its cards do, `isReady(name)` the engines'
+// readiness (G21), `takesKey(name)` whether an engine has a key, `openKeyEntry(name)` opens that key's entry. `shown` is
+// the page's map of entries shown; `activeView()` the view open.
+function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   const panel = document.createElement('section');
   panel.className = 'banner engine-fallback';
   panel.id = 'engine-fallback';
@@ -57,48 +67,82 @@ function makeEngineFallback(choose, shown, isReady, activeView, syncSetbacks) {
   title.id = 'engine-fallback-title';
   const note = document.createElement('p');
   note.className = 'banner-text';
-  note.textContent = 'Switching clears conversation memory.';
+  note.id = 'engine-fallback-note';
+  const fix = messageButton('');
+  fix.id = 'engine-fallback-fix';
+  fix.classList.add('message-retry');
   const action = messageButton('');
   action.id = 'engine-fallback-switch';
   action.classList.add('message-retry');
-  body.append(title, note, action);
+  body.append(title, note, fix, action);
   panel.append(icon, body);
   document.getElementById('setbacks').append(panel);
-  const message = makeMessage(panel, 'offer of the other engine', { onDismiss: () => { dismissedAt = offered; syncSetbacks(); } });
+  const message = makeMessage(panel, 'engine failure message', { onDismiss: () => { dismissedAt = offered; syncSetbacks(); } });
   panel.querySelector('.message-close').id = 'engine-fallback-dismiss';
 
   let effective = null;
+  let effectiveLabel = null;
   let saved = null;
   // The highest entry number when the engine last changed: failures before it are another selection's.
   let changedAt = 0;
   let offered = 0;
   let dismissedAt = 0;
   let other = null;
+  let keyEntry = false;
   let downloadSeen = false;
 
-  action.addEventListener('click', () => {
+  // Unchanged words are left alone, so the status region announces only what changed.
+  function say(element, words) {
+    if (element.textContent !== words) element.textContent = words;
+  }
+
+  // Taking an act answers the failures shown: the banner stays away until a later one.
+  function settle() {
     dismissedAt = offered;
     message.show(false);
     syncSetbacks();
-    choose(other);
+  }
+
+  action.addEventListener('click', () => {
+    const chosen = other;
+    settle();
+    engines.choose(chosen.name);
+  });
+
+  fix.addEventListener('click', () => {
+    const engine = effective;
+    const toKey = keyEntry;
+    settle();
+    const [view] = fixingView('engine-not-ready');
+    if (!toKey) {
+      openViewAtControl(view, fixingControlSelectors('engine-not-ready'));
+      return;
+    }
+    // The key's entry opens as its own Replace key opens it, ready for a paste.
+    window.tpShell.leaveView(() => {
+      window.tpShell.openView(view, false, true);
+      const field = engines.openKeyEntry(engine);
+      if (!field || !focusFirstControl(['#' + field.id])) {
+        document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
+      }
+    });
   });
 
   function refresh() {
-    other = effective === 'local' ? 'gemini' : effective === 'gemini' ? 'local' : null;
     const streak = effective === null ? { count: 0 } : engineFailureStreak(shown, effective, changedAt);
-    const offer = other !== null && streak.count > 0 && saved === effective && isReady(other);
+    const offer = streak.count > 0 && saved === effective;
     offered = offer ? streak.latest : 0;
     if (offer) {
-      const words = engineFailureTitle(effective, streak.cause, streak.count);
-      if (title.textContent !== words) {
-        title.textContent = words;
-      }
-      const label = other === 'local' ? 'Switch to Local engine' : 'Switch to Gemini';
-      if (action.textContent !== label) {
-        action.textContent = label;
-      }
+      other = engineChoices.find((choice) => choice.name !== effective && engines.isReady(choice.name)) ?? null;
+      keyEntry = streak.cause === 'key rejected' && engines.takesKey(effective);
+      say(title, engineFailureTitle(effectiveLabel, streak.cause, streak.count));
+      say(note, engineFailureNote(streak.cause, streak.sentence, other !== null));
+      note.hidden = note.textContent === '';
+      say(fix, keyEntry ? 'Replace key' : 'Open ' + fixingView('engine-not-ready')[1]);
+      action.hidden = other === null;
+      if (other !== null) say(action, 'Switch to ' + other.label);
     }
-    // A dismissal holds until a later failure on this engine.
+    // A dismissal, or an act taken, holds until a later failure on this engine.
     message.show(offer && streak.latest > dismissedAt, true);
     syncSetbacks();
   }
@@ -110,6 +154,7 @@ function makeEngineFallback(choose, shown, isReady, activeView, syncSetbacks) {
         changedAt = Math.max(0, ...shown.keys());
       }
       effective = view.engine.name;
+      effectiveLabel = view.engine.label;
       saved = view.engine.savedName;
       refresh();
     },

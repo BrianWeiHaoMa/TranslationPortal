@@ -43,6 +43,8 @@ function makeEnginesView(postIntent) {
   const storedKeyMask = document.getElementById('gemini-key-mask');
   const form = document.getElementById('gemini-key-form');
   const input = document.getElementById('gemini-key');
+  // Each engine that takes a key, by name, with its entry field.
+  const keyFields = { gemini: input };
   const inputLabel = document.getElementById('gemini-key-label');
   const save = document.getElementById('save-gemini-key');
   const replace = document.getElementById('replace-gemini-key');
@@ -366,6 +368,16 @@ function makeEnginesView(postIntent) {
     },
     revealKeyVerdict,
     isReady,
+    takesKey: (name) => name in keyFields,
+    // Opens `name`'s key entry as its Replace key does, and gives its field; null for an engine that takes no key.
+    openKeyEntry(name) {
+      const field = keyFields[name] ?? null;
+      if (field && key?.stored && !replacing) {
+        replacing = true;
+        showKeyControls();
+      }
+      return field;
+    },
     choose: chooseEngine,
     showKey(state) {
       const newVerdict = Boolean(state.feedback) && !key?.feedback;

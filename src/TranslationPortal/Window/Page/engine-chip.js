@@ -27,6 +27,12 @@ function engineCaution(name, key) {
   return name === 'gemini' && key?.stored && key.checked === false ? 'Unchecked' : '';
 }
 
+// The engines the page offers, in the menu's order, each with what the window calls it.
+const engineChoices = [
+  { name: 'local', label: 'Local engine', icon: 'i-engine', kind: 'Local', kindClass: 'tag-local' },
+  { name: 'gemini', label: 'Gemini', icon: 'i-cloud', kind: 'Cloud', kindClass: 'tag-cloud' },
+];
+
 // `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing,
 // ready: { local, gemini }, causes: { local, gemini }, cautions: { local, gemini } }.
 function makeEngineChip(choose) {
@@ -36,10 +42,6 @@ function makeEngineChip(choose) {
   const name = document.getElementById('engine-name');
   const kind = document.getElementById('engine-kind');
   const readiness = document.getElementById('engine-readiness');
-  const entries = [
-    { name: 'local', label: 'Local engine', icon: 'i-engine', kind: 'Local', kindClass: 'tag-local' },
-    { name: 'gemini', label: 'Gemini', icon: 'i-cloud', kind: 'Cloud', kindClass: 'tag-cloud' },
-  ];
   let state = null;
   let renderedMenuState = null;
 
@@ -87,7 +89,7 @@ function makeEngineChip(choose) {
     // rewords its row in place; anything else the rows show rebuilds them.
     const menuState = JSON.stringify([effective, saved, choosing, ready, cautions]);
     if (menuState === renderedMenuState) {
-      for (const item of entries) {
+      for (const item of engineChoices) {
         const cause = menu.querySelector('#engine-menu-' + item.name + ' .menu-cause');
         const words = detailOf(item.name);
         if (cause && cause.textContent !== words) {
@@ -104,7 +106,7 @@ function makeEngineChip(choose) {
     label.textContent = 'Engines';
     box.append(label);
 
-    for (const item of entries) {
+    for (const item of engineChoices) {
       const isReady = ready[item.name];
       const selected = item.name === effective;
       const pending = item.name === saved && !selected;

@@ -178,5 +178,6 @@
 /* An unready engine's cause in the Engine menu; the end tag keeps its kind. */
 .menu-item .menu-cause { margin-inline-start: 8px; color: var(--amber); font-size: var(--type-xs); white-space: nowrap; }
 
-/* The calm offer of the other engine among the direction problems: it keeps its height like they do. */
+/* The calm engine failure banner among the direction problems: it keeps its height like they do; its acts sit side by side. */
 .setbacks .engine-fallback { flex: 0 0 auto; overflow-wrap: anywhere; }
+.engine-fallback .message-action + .message-action { margin-inline-start: 8px; }

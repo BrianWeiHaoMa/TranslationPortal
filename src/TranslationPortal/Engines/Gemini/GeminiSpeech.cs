@@ -20,6 +20,12 @@ internal sealed partial class GeminiSpeech(
     private static readonly StepFailure TranslationError = new(FailureCause.EngineError, "Gemini could not return a complete, speakable translation.");
     private static readonly StepFailure SynthesisError = new(FailureCause.EngineError, "Gemini could not return a complete speech clip.");
     private static readonly StepFailure TooMuchAudio = new(FailureCause.EngineError, "The utterance exceeds Gemini's transcription request limit.");
+    // Both are engine errors (G19): neither is retried, and neither sentence repeats the provider's answer, which can
+    // echo what was sent.
+    internal static readonly StepFailure RateLimited = new(FailureCause.EngineError,
+        "Gemini's rate limit or quota was reached. Wait a minute, or raise the quota in Google AI Studio.");
+    internal static readonly StepFailure ModelRetired = new(FailureCause.EngineError,
+        "Gemini no longer serves a model this version of TranslationPortal uses. Update TranslationPortal.");
 
     private const int InlineRequestLimit = 100_000_000;
     private const int TranscriptionSampleLimit = 60 * 60 * GeminiWave.CaptureRate;
@@ -175,6 +181,16 @@ internal sealed partial class GeminiSpeech(
             HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout)
         {
             return Unreachable;
+        }
+
+        if (response.StatusCode is HttpStatusCode.TooManyRequests)
+        {
+            return RateLimited;
+        }
+
+        if (response.StatusCode is HttpStatusCode.NotFound)
+        {
+            return ModelRetired;
         }
 
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)

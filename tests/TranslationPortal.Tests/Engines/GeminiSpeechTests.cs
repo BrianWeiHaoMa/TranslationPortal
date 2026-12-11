@@ -338,6 +338,7 @@ public sealed class GeminiSpeechTests
     [InlineData(HttpStatusCode.Forbidden, """{"error":{"code":"authentication","message":"Example mismatched status."}}""", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.RequestEntityTooLarge, """{"error":{"message":"Example oversized request."}}""", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.TooManyRequests, "not JSON", FailureCause.EngineError)]
+    [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"Example model missing."}}""", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.ServiceUnavailable, "not JSON", FailureCause.ProviderUnreachable)]
     [InlineData(HttpStatusCode.GatewayTimeout, "not JSON", FailureCause.ProviderUnreachable)]
     [InlineData(HttpStatusCode.TemporaryRedirect, "not JSON", FailureCause.EngineError)]
@@ -358,6 +359,32 @@ public sealed class GeminiSpeechTests
         Assert.DoesNotContain(body, result.Failure!.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Example", result.Failure.Sentence, StringComparison.Ordinal);
         Assert.DoesNotContain("Synthetic utterance", result.Failure.Sentence, StringComparison.Ordinal);
+    }
+
+    // Gemini answers an exhausted rate limit or quota with 429 RESOURCE_EXHAUSTED, and a model it does not serve with 404.
+    [Theory]
+    [InlineData(HttpStatusCode.TooManyRequests, "Gemini's rate limit or quota was reached. Wait a minute, or raise the quota in Google AI Studio.")]
+    [InlineData(HttpStatusCode.NotFound, "Gemini no longer serves a model this version of TranslationPortal uses. Update TranslationPortal.")]
+    public async Task ARateLimitAndARetiredModelAreEngineErrorsWithTheirOwnSentenceAtEveryStep(HttpStatusCode status, string sentence)
+    {
+        const string utterance = "Synthetic utterance about door four";
+        var body = JsonSerializer.Serialize(new { error = new { code = (int)status, message = "Example provider text quoting: " + utterance } });
+        var sends = 0;
+        var speech = ThroughTransport((_, _) =>
+        {
+            sends++;
+            return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
+        });
+
+        StepFailure?[] failures =
+        [
+            (await speech.Recognize([0.2f], Language.English, default)).Failure,
+            (await speech.Translate(utterance, Language.English, Language.Japanese, "", [], default)).Failure,
+            (await speech.Synthesize(utterance, Language.English, "Kore", default)).Failure,
+        ];
+
+        Assert.Equal(3, sends);
+        Assert.All(failures, failure => Assert.Equal(new StepFailure(FailureCause.EngineError, sentence), failure));
     }
 
     [Fact]

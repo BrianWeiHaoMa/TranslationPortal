@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
@@ -9,9 +10,10 @@ using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// The offer of the other engine when utterances on the engine in effect keep failing for the engine's own reasons,
-/// counted by each entry's stamped engine and never acted on without the user's click (G1, G18, G19, G21), and the toast
-/// when a download this page saw running finishes elsewhere.
+/// The banner when utterances on the engine in effect keep failing for the engine's own reasons: counted by each entry's
+/// stamped engine, raised whether or not another engine is ready, naming that engine and the cause, leading to the
+/// nearest fix and offering the other engine when it is ready, never acted on without the user's click (G1, G18, G19,
+/// G21, G24); and the toast when a download this page saw running finishes elsewhere.
 /// </summary>
 public sealed class EngineFallbackPageTests
 {
@@ -38,8 +40,11 @@ public sealed class EngineFallbackPageTests
     }
 
     private static string Failed(int number, EngineName engine, FailureCause cause = FailureCause.ProviderUnreachable, int revision = 3) =>
+        Failed(number, engine, new StepFailure(cause, "The step failed."), revision);
+
+    private static string Failed(int number, EngineName engine, StepFailure failure, int revision = 3) =>
         WindowMessages.Entry(new TranscriptEntry(number, revision, Direction.Outgoing, "こんにちは", null, UtteranceOutcome.Failed,
-            new StepFailure(cause, "The step failed."), Engine: engine));
+            failure, Engine: engine));
 
     private static string Voiced(int number, EngineName engine) =>
         WindowMessages.Entry(new TranscriptEntry(number, 4, Direction.Outgoing, "こんにちは", "Hello", UtteranceOutcome.Voiced, null,
@@ -119,21 +124,25 @@ public sealed class EngineFallbackPageTests
 
         var page = Run([.. GeminiInEffect(rig), Deliver(Failed(1, EngineName.Gemini)), Deliver(Failed(2, EngineName.Gemini, FailureCause.NoSpeech)),
             Deliver(Failed(3, EngineName.Gemini, FailureCause.KeyRejected))]);
-        Assert.Equal("Google rejected the Gemini key · the last 2 utterances were not voiced", page.TextOf("engine-fallback-title"));
+        Assert.Equal("Gemini rejected the API key · the last 2 utterances were not voiced", page.TextOf("engine-fallback-title"));
     }
 
     [Fact]
-    public void The_offer_clears_when_the_other_engine_stops_being_ready_and_a_dismissal_holds_until_a_later_failure()
+    public void The_switch_goes_when_the_other_engine_stops_being_ready_and_a_dismissal_holds_until_a_later_failure()
     {
         using var rig = new AppRig();
         rig.PageLoaded();
         PageStep[] offered = [.. GeminiInEffect(rig), Deliver(Failed(1, EngineName.Gemini))];
 
+        // The banner stays with what is left to do; only the switch, and what it would cost, go.
         var unready = Run([.. offered, Deliver(LocalNotDownloaded)]);
-        Assert.True(unready.IsHidden(Banner));
-        Assert.True(unready.IsHidden("setbacks"));
-        Assert.Equal("Gemini could not be reached · the last utterance was not voiced",
-            Run([.. offered, Deliver(LocalNotDownloaded), Deliver(LocalReady)]).TextOf("engine-fallback-title"));
+        Assert.False(unready.IsHidden(Banner));
+        Assert.True(unready.IsHidden("engine-fallback-switch"));
+        Assert.Equal("Open Engines", unready.TextOf("engine-fallback-fix"));
+        Assert.DoesNotContain("Switching", unready.TextOf(Banner), StringComparison.Ordinal);
+        var readyAgain = Run([.. offered, Deliver(LocalNotDownloaded), Deliver(LocalReady)]);
+        Assert.Equal("Gemini could not be reached · the last utterance was not voiced", readyAgain.TextOf("engine-fallback-title"));
+        Assert.False(readyAgain.IsHidden("engine-fallback-switch"));
 
         PageStep[] dismissed = [.. offered, Click("engine-fallback-dismiss"), Deliver(Failed(1, EngineName.Gemini, revision: 4))];
         Assert.True(Run(dismissed).IsHidden(Banner));
@@ -144,10 +153,142 @@ public sealed class EngineFallbackPageTests
         var recovered = Run([.. offered, Deliver(Voiced(2, EngineName.Gemini))]);
         Assert.True(recovered.IsHidden(Banner));
         Assert.True(Run([.. offered, Deliver(View(rig, "gemini", saved: "local"))]).IsHidden(Banner));
+    }
 
-        // Local failing while no Gemini key is stored offers nothing.
-        Assert.True(Run([.. rig.Sent.Select(Deliver), Deliver(NoKey), Deliver(LocalReady), Deliver(View(rig, "local")),
-            Deliver(Failed(1, EngineName.Local, FailureCause.EngineError))]).IsHidden(Banner));
+    [Fact]
+    public void With_no_other_engine_ready_a_rejected_key_still_raises_the_banner_and_offers_its_replacement()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        var page = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded), Deliver(View(rig, "gemini")),
+            Deliver(Failed(1, EngineName.Gemini, FailureCause.KeyRejected)), Deliver(Failed(2, EngineName.Gemini, FailureCause.KeyRejected))]);
+
+        Assert.False(page.IsHidden(Banner));
+        Assert.Equal("Gemini rejected the API key · the last 2 utterances were not voiced", page.TextOf("engine-fallback-title"));
+        Assert.Equal("Replace key", page.TextOf("engine-fallback-fix"));
+        Assert.True(page.IsHidden("engine-fallback-switch"));
+        Assert.True(page.IsHidden("engine-fallback-note"));
+        Assert.Empty(Intents(page));
+    }
+
+    [Fact]
+    public void The_local_engine_failing_with_no_key_stored_leads_to_Engines_and_selects_nothing()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        PageStep[] failing = [.. rig.Sent.Select(Deliver), Deliver(NoKey), Deliver(LocalReady), Deliver(View(rig, "local")),
+            Deliver(Failed(1, EngineName.Local, new StepFailure(FailureCause.EngineError, "The engine stopped with an error.")))];
+
+        var page = Run(failing);
+        Assert.False(page.IsHidden(Banner));
+        Assert.Equal("Local engine failed · the last utterance was not voiced", page.TextOf("engine-fallback-title"));
+        Assert.Equal("The engine stopped with an error.", page.TextOf("engine-fallback-note"));
+        Assert.Equal("Open Engines", page.TextOf("engine-fallback-fix"));
+        Assert.True(page.IsHidden("engine-fallback-switch"));
+
+        var opened = Run([.. failing, Click("engine-fallback-fix")]);
+        Assert.False(opened.IsHidden("engines-view"));
+        Assert.True(opened.IsHidden(Banner));
+        Assert.Empty(Intents(opened));
+    }
+
+    [Fact]
+    public void A_rate_limit_says_on_its_row_and_on_the_banner_that_waiting_or_the_quota_is_the_cure()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        var page = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded), Deliver(View(rig, "gemini")),
+            Deliver(Failed(1, EngineName.Gemini, GeminiSpeech.RateLimited)), Deliver(Failed(2, EngineName.Gemini, GeminiSpeech.RateLimited))]);
+
+        Assert.Contains("Wait a minute, or raise the quota", GeminiSpeech.RateLimited.Sentence, StringComparison.Ordinal);
+        Assert.Equal(GeminiSpeech.RateLimited.Sentence, page.TextOf("entry-2-cause"));
+        Assert.Equal("Gemini failed · the last 2 utterances were not voiced", page.TextOf("engine-fallback-title"));
+        Assert.Equal(GeminiSpeech.RateLimited.Sentence, page.TextOf("engine-fallback-note"));
+        Assert.Empty(Intents(page));
+
+        // A model the provider no longer serves says what cures it the same way.
+        var retired = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalReady), Deliver(View(rig, "gemini")),
+            Deliver(Failed(1, EngineName.Gemini, GeminiSpeech.ModelRetired))]);
+        Assert.Equal(GeminiSpeech.ModelRetired.Sentence + " Switching clears conversation memory.", retired.TextOf("engine-fallback-note"));
+    }
+
+    [Fact]
+    public void Taking_either_act_removes_the_banner_until_a_later_failure()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        PageStep[] offered = [.. GeminiInEffect(rig), Deliver(Failed(1, EngineName.Gemini))];
+
+        foreach (var act in new[] { "engine-fallback-fix", "engine-fallback-switch" })
+        {
+            PageStep[] taken = [.. offered, Click(act)];
+            Assert.True(Run(taken).IsHidden(Banner));
+            Assert.True(Run([.. taken, Deliver(Failed(1, EngineName.Gemini, revision: 4))]).IsHidden(Banner));
+            Assert.False(Run([.. taken, Deliver(Failed(2, EngineName.Gemini))]).IsHidden(Banner));
+        }
+    }
+
+    [Fact]
+    public void Replace_key_clicked_with_a_real_pointer_leaves_the_key_field_in_sight_and_focused_for_a_paste()
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        PageStep[] steps = [.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded), Deliver(View(rig, "gemini")),
+            Deliver(Failed(1, EngineName.Gemini, FailureCause.KeyRejected))];
+
+        var (focused, inSight, typed, intents) = OperateAtCssViewport(776, 468, steps, "", page =>
+        {
+            page.ClickId("engine-fallback-fix");
+            var focused = page.Evaluate<string>("document.activeElement?.id ?? ''");
+            var inSight = page.Evaluate<bool>("""
+                (() => { const box = document.getElementById('gemini-key').getBoundingClientRect();
+                  return box.width > 0 && box.top >= 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth; })()
+                """);
+            page.TypeText("synthetic-pasted-key");
+            return (focused, inSight, page.Evaluate<string>("document.getElementById('gemini-key').value"), page.Intents());
+        });
+
+        Assert.Equal("gemini-key", focused);
+        Assert.True(inSight);
+        Assert.Equal("synthetic-pasted-key", typed);
+        Assert.Empty(intents);
+    }
+
+    [Theory]
+    [InlineData(776, 468, TextSize.Standard)]
+    [InlineData(819, 512, TextSize.Larger)]
+    public void With_its_longest_words_and_both_acts_the_banner_shows_whole_and_each_act_takes_a_real_click(int width, int height, TextSize size)
+    {
+        using var rig = new AppRig();
+        Assert.True(rig.Settings.ChooseTextSize(size).IsSaved);
+        rig.PageLoaded();
+        PageStep[] unreachable = [.. GeminiInEffect(rig), .. Enumerable.Range(1, 12).Select(number => Deliver(Failed(number, EngineName.Gemini)))];
+        PageStep[] retired = [.. GeminiInEffect(rig), .. Enumerable.Range(1, 12).Select(number => Deliver(Failed(number, EngineName.Gemini, GeminiSpeech.ModelRetired)))];
+
+        foreach (var steps in new[] { unreachable, retired })
+        {
+            RunAtCssViewport(width, height, [.. steps, NoHorizontalOverflow(), FitsWithoutClipping("#engine-fallback"),
+                WithinViewport("engine-fallback-fix"), WithinViewport("engine-fallback-switch"), WithinViewport("engine-fallback-dismiss")]);
+        }
+
+        var opened = OperateAtCssViewport(width, height, unreachable, "", page =>
+        {
+            page.ClickId("engine-fallback-fix");
+            return (Engines: page.Evaluate<bool>("!document.getElementById('engines-view').hidden"),
+                Banner: page.Evaluate<bool>("document.getElementById('engine-fallback').hidden"), Intents: page.Intents());
+        });
+        Assert.True(opened.Engines);
+        Assert.True(opened.Banner);
+        Assert.Empty(opened.Intents);
+
+        var switched = OperateAtCssViewport(width, height, retired, "", page =>
+        {
+            page.ClickId("engine-fallback-switch");
+            return page.Intents();
+        });
+        var intent = JsonNode.Parse(Assert.Single(switched))!;
+        Assert.Equal("choose-engine", (string?)intent["name"]);
+        Assert.Equal("local", (string?)intent["arguments"]!["engine"]);
     }
 
     [Fact]

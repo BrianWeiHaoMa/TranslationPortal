@@ -49,7 +49,7 @@
   const audioDevices = makeAudioDevicesView(postIntent);
   const callAppCard = makeCallAppCard(postIntent, fillRemedy, copyToClipboard);
   const engines = makeEnginesView(postIntent);
-  const engineFallback = makeEngineFallback(engines.choose, shown, engines.isReady, () => activeView, syncSetbacks);
+  const engineFallback = makeEngineFallback(engines, shown, () => activeView, syncSetbacks);
   const profiles = makeProfilesView(postIntent, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
