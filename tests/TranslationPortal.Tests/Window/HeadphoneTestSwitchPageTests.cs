@@ -93,9 +93,9 @@ public sealed class HeadphoneTestSwitchPageTests
         rig.PageLoaded();
         var page = Run(Deliver(rig.View.ToJsonString()));
 
-        var hint = page.TextOf("mode-sounds-hint");
-        Assert.Contains("the cancel sound", hint, StringComparison.Ordinal);
-        Assert.Contains("push-to-talk press outside Translating with no headphone test on", hint, StringComparison.Ordinal);
+        Assert.Contains("Cancel", page.TextOf("mode-sounds-hint"), StringComparison.Ordinal);
+        Assert.Equal("Push-to-talk outside Translating", page.TextOf("press-sound-label"));
+        Assert.Contains("once per hold", page.TextOf("press-sound-hint"), StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Dismiss conversation memory feedback\"", page.Dom, StringComparison.Ordinal);
         Assert.DoesNotContain("recent conversation feedback", page.Dom, StringComparison.Ordinal);
     }

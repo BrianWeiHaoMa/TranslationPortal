@@ -5,7 +5,7 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Settings;
 
 /// <summary>
-/// Keep running when I close the window as a saved setting of this build, 0.4.0 (G23, G31): saved in settings.json and in
+/// Keep running when I close the window as a saved setting since 0.4.0 (G23, G31): saved in settings.json and in
 /// exports, off in every earlier file, and an export holding it refused by the build before.
 /// </summary>
 public sealed class CloseToTraySettingsTests : IDisposable
@@ -27,7 +27,7 @@ public sealed class CloseToTraySettingsTests : IDisposable
         var file = elsewhere.File("keep-running.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 4, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 5, 0), SettingsStore.BuildVersion);
         Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 3, 0)));
 
         using var otherPc = new ScratchFolder();

@@ -23,7 +23,7 @@ internal static class HeardCues
         try
         {
             var headphones = rig.ChooseHeadphones();
-            Assert.True(rig.Router.PlaySound(sound));
+            Assert.True(rig.Router.PlaySound(sound, gain: 1));
             rig.Edge.Advance(Observation);
             var samples = headphones.Handed;
             Assert.True(Signals.FirstAbove(samples, 0.1f) >= 0, $"The {sound} reference cue is too quiet.");

@@ -293,7 +293,12 @@ internal sealed class SettingsIntents : IDisposable
         Register<double>("set-monitor-volume", "Hear the translation", TryVolume, settings.SetMonitorVolume);
         Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);
         Register<int>("set-recent-conversation-length", "Conversation memory length", TryNonNegativeInteger, settings.SetRecentConversationLength);
-        Register<bool>("set-mode-sounds-silenced", "Silencing the mode sounds", TryBoolean, settings.SetModeSoundsSilenced);
+        // Labelled as the Sounds card on Hotkeys & sounds names them.
+        Register<bool>("set-mode-sounds-silenced", "Mode & cancel cues", TryBoolean, settings.SetModeSoundsSilenced);
+        Register<bool>("set-sound-effects-silenced", "Sound effects", TryBoolean, settings.SetSoundEffectsSilenced);
+        Register<bool>("set-press-sound-silenced", "Push-to-talk outside Translating", TryBoolean, settings.SetPressSoundSilenced);
+        Register<bool>("set-warning-sounds-silenced", "Warnings & failures", TryBoolean, settings.SetWarningSoundsSilenced);
+        Register<double>("set-cue-volume", "Cue volume", TryVolume, settings.SetCueVolume);
         Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
         Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);
         Register<int>("set-incoming-maximum", "Incoming maximum utterance length", TryNonNegativeInteger, settings.SetIncomingMaximumMilliseconds);

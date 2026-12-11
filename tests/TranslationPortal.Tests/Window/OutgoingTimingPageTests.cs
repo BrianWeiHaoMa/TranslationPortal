@@ -102,11 +102,14 @@ public sealed class OutgoingTimingPageTests
         var page = Run([.. app.Sent.Select(Deliver)]);
 
         var sounds = page.TextOf("mode-sounds-hint");
-        foreach (var fact in new[] { "Translating", "Pass-through", "Off", "Incoming on", "Incoming off", "the cancel sound",
-            "warning and failure sounds play even with these off", "push-to-talk press outside Translating with no headphone test on", "Headphones only" })
+        foreach (var fact in new[] { "Translating", "Pass-through", "Off", "Incoming on and off", "Cancel" })
         {
             Assert.Contains(fact, sounds, StringComparison.Ordinal);
         }
+
+        Assert.Contains("headphones only", page.TextOf("sound-effects-hint"), StringComparison.Ordinal);
+        Assert.Contains("Off or Pass-through sound once per hold", page.TextOf("press-sound-hint"), StringComparison.Ordinal);
+        Assert.Contains("failed utterances", page.TextOf("warning-sounds-hint"), StringComparison.Ordinal);
         var listening = page.TextOf("listening-hint");
         foreach (var fact in new[] { "Heard", "never voiced", "listening starts after your first direction switch" })
         {

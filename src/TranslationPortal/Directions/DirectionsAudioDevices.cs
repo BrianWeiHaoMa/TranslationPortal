@@ -48,7 +48,7 @@ public sealed partial class DirectionsPart
 
     private IntentAnswer PlayHeadphoneTest()
     {
-        if (router!.PlaySound(ProductSound.HeadphonesTest))
+        if (router!.PlaySound(ProductSound.HeadphonesTest, gain: 1))
         {
             return IntentAnswer.Yes;
         }

@@ -15,6 +15,14 @@ public static class SettingsRules
     /// </summary>
     public const double MinOutgoingVoiceVolume = 0.01;
 
+    /// <summary>
+    /// G30: the sounds' one volume is never silent. The default plays them as loud as builds before this setting did;
+    /// the top plays them twice as loud, still well short of full scale.
+    /// </summary>
+    public const double MinCueVolume = 0.1;
+    public const double DefaultCueVolume = 0.5;
+    public const double MaxCueVolume = 1.0;
+
     public const int MinOpenMicPauseMilliseconds = 100;
     public const int DefaultOpenMicPauseMilliseconds = 800;
     public const int MaxOpenMicPauseMilliseconds = 5000;
@@ -298,6 +306,11 @@ public static class SettingsRules
         if (!(document.MonitorVolume >= 0.0 && document.MonitorVolume <= 1.0))
         {
             return "Hear the translation must be from silent to full.";
+        }
+
+        if (!(document.CueVolume >= MinCueVolume && document.CueVolume <= MaxCueVolume))
+        {
+            return "The cue volume is from 10% to 100%; it is never silent.";
         }
 
         return null;

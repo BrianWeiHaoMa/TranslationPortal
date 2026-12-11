@@ -367,14 +367,6 @@
                 <li class="hotkey-row" data-hotkey-row="off"><div class="text"><div class="title">Off</div><p class="sub">Silences the virtual microphone</p></div><div class="hotkey" id="off-hotkey-box"><span class="hotkey-idle"><span class="keys"><kbd class="kbd" id="off-hotkey-words"></kbd></span><span class="hotkey-actions"><button type="button" class="btn btn-small" id="assign-off-hotkey" data-hotkey="off" aria-label="Assign the off hotkey" disabled>Assign</button><button type="button" class="btn btn-small btn-ghost" id="clear-off-hotkey" aria-label="Clear the off hotkey" hidden disabled>Clear</button></span></span><span class="hotkey-prompt"><span class="hotkey-prompt-words" id="off-hotkey-prompt" aria-hidden="true">Press a key or combination</span><button type="button" class="btn btn-small" id="stop-assigning-off-hotkey" aria-label="Stop assigning the off hotkey">Stop</button></span><span class="hotkey-status" id="off-hotkey-status" role="status"></span></div><p class="hotkey-refusal" id="off-hotkey-refusal" role="status" hidden></p></li>
               </ul>
             </section>
-            <section class="card hotkeys-card" aria-labelledby="mode-sounds-title">
-              <div class="card-head"><i class="icon i-sound" aria-hidden="true"></i><h2 id="mode-sounds-title">Sounds</h2></div>
-              <div class="toggle-row">
-                <div class="text"><div class="title" id="mode-sounds-label">Play a sound when a mode changes</div><p class="sub" id="mode-sounds-hint">Five mode sounds (Translating, Pass-through, Off, Incoming on, Incoming off) and the cancel sound. The warning and failure sounds play even with these off, as does the Off or Pass-through sound at a push-to-talk press outside Translating with no headphone test on. Headphones only.</p></div>
-                <input type="checkbox" id="mode-sounds-silenced" aria-describedby="mode-sounds-hint" tabindex="-1" aria-hidden="true" hidden disabled>
-                <button type="button" class="switch-track" id="mode-sounds-switch" role="switch" aria-checked="true" aria-labelledby="mode-sounds-label" aria-describedby="mode-sounds-hint" disabled></button>
-              </div>
-            </section>
           </div>
         </div>
       </section>
@@ -533,6 +525,7 @@
 <script src="on-this-pc.js"></script>
 <script src="text-size-choice.js"></script>
 <script src="general.js"></script>
+<script src="sounds-card.js"></script>
 <script src="hotkeys.js"></script>
 <script src="voice-language-order.js"></script>
 <script src="voices.js"></script>

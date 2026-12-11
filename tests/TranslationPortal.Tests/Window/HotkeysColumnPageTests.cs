@@ -13,9 +13,6 @@ public sealed class HotkeysColumnPageTests
 {
     private const string OpenHotkeys = "nav-hotkeys";
 
-    // The Sounds card's height at 1280 × 800 while it listed each sound: the switch, five names, an "Always played" block and a closing line.
-    private const double ListedSoundsCardHeight = 508;
-
     [Theory]
     [InlineData(800, 580, false, false)]
     [InlineData(800, 580, true, false)]
@@ -44,11 +41,11 @@ public sealed class HotkeysColumnPageTests
     [Theory]
     [InlineData(800, 580)]
     [InlineData(1280, 800)]
-    public void The_sounds_card_is_its_switch_and_one_line_saying_the_warning_and_failure_sound_keep_playing(int width, int height)
+    public void The_sounds_card_holds_sound_effects_the_cue_volume_and_the_three_groups_each_named(int width, int height)
     {
         RunAtCssViewport(width, height, [
             .. LongHotkeysShown(translating: false, optionalUnassigned: false), Click(OpenHotkeys),
-            Inspect(new { Action = "sounds", MaxHeight = width == 1280 ? ListedSoundsCardHeight / 3 + 8 : 10_000 }),
+            Inspect(new { Action = "sounds" }),
         ], Inspection);
     }
 
@@ -172,25 +169,27 @@ public sealed class HotkeysColumnPageTests
           check(Math.max(...widths) - Math.min(...widths) <= 0.5, 'The key boxes are ' + JSON.stringify(widths) + ' wide');
         }
 
-        function inspectSounds(expected) {
+        function inspectSounds() {
           const toggle = byId('mode-sounds-switch');
           const card = toggle.closest('.card');
           const hint = byId('mode-sounds-hint');
-          check(card.querySelectorAll('ul, ol, .sound-always, .field').length === 0, 'The Sounds card still lists the sounds');
-          check(card.querySelectorAll('.toggle-row').length === 1 && card.querySelectorAll('button, input:not([hidden])').length === 1,
-            'The Sounds card holds more than its one switch');
-          const lines = [...card.querySelectorAll('p')].filter(p => !p.hidden && p.textContent.trim());
-          check(lines.length === 1 && lines[0] === hint, 'The Sounds card has ' + lines.length + ' lines of words');
+          // G30: one volume and four silencing settings: Sound effects, then the three groups.
+          const switches = [...card.querySelectorAll('button[role="switch"]')].map(one => one.id);
+          check(JSON.stringify(switches) === JSON.stringify(['sound-effects-switch', 'mode-sounds-switch', 'press-sound-switch', 'warning-sounds-switch']),
+            'The Sounds card holds the switches ' + JSON.stringify(switches));
+          check(card.querySelectorAll('input[type="range"]').length === 1 && card.querySelectorAll('button, input').length === 5,
+            'The Sounds card holds other controls than its four switches and its volume');
           const text = hint.textContent;
-          for (const sound of ['Translating', 'Pass-through', 'Off', 'Incoming on', 'Incoming off']) {
+          for (const sound of ['Translating', 'Pass-through', 'Off', 'Incoming on and off', 'Cancel']) {
             check(text.includes(sound), 'The line does not name ' + sound);
           }
-          // The switch silences the five, never the warning or the failure sound, and every sound needs the headphones (G30).
-          check(/warning and failure sounds play even with these off/i.test(text), 'The line does not say the warning and failure sound keep playing: ' + text);
-          check(/headphones only/i.test(text), 'The line does not say the sounds play in the headphones only: ' + text);
-          for (const attribute of ['aria-labelledby', 'aria-describedby']) {
-            const target = byId(toggle.getAttribute(attribute) || '');
-            check(target && target.textContent.trim().length > 0, 'The switch\'s ' + attribute + ' names no text');
+          // Every sound needs the headphones (G30).
+          check(/headphones only/i.test(byId('sound-effects-hint').textContent), 'Sound effects does not say the sounds play in the headphones only');
+          for (const one of card.querySelectorAll('button[role="switch"]')) {
+            for (const attribute of ['aria-labelledby', 'aria-describedby']) {
+              const target = byId(one.getAttribute(attribute) || '');
+              check(target && target.textContent.trim().length > 0, one.id + '\'s ' + attribute + ' names no text');
+            }
           }
           const cards = [...document.querySelectorAll('#hotkeys-view .card')];
           for (const one of cards) {
@@ -208,7 +207,6 @@ public sealed class HotkeysColumnPageTests
             const c = box(one);
             check(c.height > pane.height || (c.top >= pane.top - 0.5 && c.bottom <= pane.bottom + 0.5), 'A card is not whole once scrolled to');
           }
-          check(box(card).height <= expected.MaxHeight, 'The Sounds card is ' + box(card).height + ' tall');
         }
 
         function inspectPage(expected) {
@@ -221,7 +219,7 @@ public sealed class HotkeysColumnPageTests
           } else if (Action === 'column') {
             inspectColumn(expected);
           } else if (Action === 'sounds') {
-            inspectSounds(expected);
+            inspectSounds();
           } else {
             throw new Error('Unknown inspection ' + Action);
           }

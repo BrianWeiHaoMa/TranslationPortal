@@ -78,6 +78,12 @@ internal static class HotkeyMessages
             },
             ["confirmation"] = confirmation,
             ["modeSoundsSilenced"] = state.Document.ModeSoundsSilenced,
+            ["soundEffectsSilenced"] = state.Document.SoundEffectsSilenced,
+            ["pressSoundSilenced"] = state.Document.PressSoundSilenced,
+            ["warningSoundsSilenced"] = state.Document.WarningSoundsSilenced,
+            ["cueVolume"] = state.Document.CueVolume,
+            ["cueVolumeMin"] = SettingsRules.MinCueVolume,
+            ["cueVolumeMax"] = SettingsRules.MaxCueVolume,
         }.ToJsonString();
     }
 }

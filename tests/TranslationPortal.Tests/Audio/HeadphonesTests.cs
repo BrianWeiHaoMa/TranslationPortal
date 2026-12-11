@@ -37,7 +37,7 @@ public sealed class HeadphonesTests
         var choice = new DeviceChoice(id, name);
 
         rig.Router.ChooseHeadphones(choice);
-        var tookSound = rig.Router.PlaySound(ProductSound.HeadphonesTest);
+        var tookSound = rig.Router.PlaySound(ProductSound.HeadphonesTest, gain: 1);
         rig.Router.PlayOnHeadphones(new Clip(1, Signals.Constant(0.5f, TimeSpan.FromSeconds(1), Rate), Rate, 1));
         rig.Edge.Advance(TimeSpan.FromSeconds(2));
 
@@ -88,7 +88,7 @@ public sealed class HeadphonesTests
         rig.Edge.Advance(TimeSpan.FromMilliseconds(300));
 
         var handedAtSound = headphones.FramesHanded;
-        Assert.True(rig.Router.PlaySound(ProductSound.Warning));
+        Assert.True(rig.Router.PlaySound(ProductSound.Warning, gain: 1));
         rig.Edge.Advance(TimeSpan.FromMilliseconds(1_700));
 
         // What the sound added is the difference from the clip played alone: it begins with the next fill.
@@ -165,7 +165,7 @@ public sealed class HeadphonesTests
         var headphones = rig.ChooseHeadphones();
         headphones.Remove();
 
-        var tookSound = rig.Router.PlaySound(ProductSound.Warning);
+        var tookSound = rig.Router.PlaySound(ProductSound.Warning, gain: 1);
         rig.Router.PlayOnHeadphones(new Clip(1, Signals.Constant(0.5f, TimeSpan.FromSeconds(1), Rate), Rate, 1));
         headphones.Return();
         rig.Edge.Advance(TimeSpan.FromSeconds(2));
@@ -210,7 +210,7 @@ public sealed class HeadphonesTests
         rig.Router.PlayOnHeadphones(new Clip(1, Signals.Constant(0.5f, TimeSpan.FromMilliseconds(300), Rate), Rate, 1));
         foreach (var sound in Enum.GetValues<ProductSound>())
         {
-            Assert.True(rig.Router.PlaySound(sound));
+            Assert.True(rig.Router.PlaySound(sound, gain: 1));
         }
 
         rig.Edge.Advance(TimeSpan.FromSeconds(2));
@@ -250,7 +250,7 @@ public sealed class HeadphonesTests
         {
             var rig = new AudioRig();
             var headphones = rig.ChooseHeadphones();
-            Assert.True(rig.Router.PlaySound(sound));
+            Assert.True(rig.Router.PlaySound(sound, gain: 1));
             rig.Edge.Advance(TimeSpan.FromSeconds(2));
             var handed = headphones.Handed;
             var first = Signals.FirstAbove(handed, 0);
@@ -283,7 +283,7 @@ public sealed class HeadphonesTests
 
         Assert.True(headphones.Stream!.IsDisposed);
         Assert.Equal(new ClipEvent(1, null, ClipEnd.LostWithEndpoint), rig.ClipEvents.Last());
-        Assert.False(rig.Router.PlaySound(ProductSound.Warning));
+        Assert.False(rig.Router.PlaySound(ProductSound.Warning, gain: 1));
     }
 
     [Theory]
@@ -326,7 +326,7 @@ public sealed class HeadphonesTests
         // Clip 1 starts within its deadline (60 ms == 60 ms) even though its tail plays 300 ms later, well past LatestStart.
         rig.Router.PlayOnHeadphones(new Clip(1, started, Rate, 1) { LatestStart = rig.Clock.Now + TimeSpan.FromMilliseconds(60) });
         rig.Edge.Advance(TimeSpan.FromMilliseconds(40));
-        Assert.True(rig.Router.PlaySound(ProductSound.IncomingTurnedOn));
+        Assert.True(rig.Router.PlaySound(ProductSound.IncomingTurnedOn, gain: 1));
 
         // Clip 2's LatestStart is already passed by the 60 ms render-ahead at fill time, while Clip 1 and the sound play on.
         rig.Router.PlayOnHeadphones(new Clip(2, expired, Rate, 1) { LatestStart = rig.Clock.Now + TimeSpan.FromMilliseconds(20) });

@@ -89,6 +89,10 @@ Optional
   Cancel and Incoming hotkeys: select Assign or Change and press the key or combination while the row shows Stop.
   A key another hotkey already has is refused, with the reason under that row. Hotkeys work while another program,
   such as a game, has the keyboard, unless that program runs as administrator.
+- In Settings, Hotkeys & sounds' Sounds card sets how loud the short cues in your headphones play (Cue volume) and
+  turns them off: Sound effects turns off every one, and three switches each turn off one group: the mode and cancel
+  cues, the push-to-talk press outside Translating, and warnings and failures. The transcript still marks every
+  failure. Play test sound in Audio and voice samples always play.
 - In Settings, Voices lets you listen to the voices and choose one for each language.
 - In Settings, General's On this PC card: Start with Windows starts TranslationPortal in the notification area when
   you sign in, unless Windows' Startup apps settings, Safe Mode or a policy stops it; also in the notification-area

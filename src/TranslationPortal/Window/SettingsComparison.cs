@@ -67,7 +67,12 @@ internal static class SettingsComparison
         AddVolume(rows, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
         Add(rows, SettingsGroup, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
         Add(rows, SettingsGroup, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
-        Add(rows, SettingsGroup, "Mode sounds", ModeSounds(saved.ModeSoundsSilenced), ModeSounds(file.ModeSoundsSilenced));
+        // Named as the Sounds card on Hotkeys & sounds labels them.
+        Add(rows, SettingsGroup, "Sound effects", Sounds(saved.SoundEffectsSilenced), Sounds(file.SoundEffectsSilenced));
+        AddVolume(rows, "Cue volume", saved.CueVolume, file.CueVolume);
+        Add(rows, SettingsGroup, "Mode & cancel cues", Sounds(saved.ModeSoundsSilenced), Sounds(file.ModeSoundsSilenced));
+        Add(rows, SettingsGroup, "Push-to-talk outside Translating", Sounds(saved.PressSoundSilenced), Sounds(file.PressSoundSilenced));
+        Add(rows, SettingsGroup, "Warnings & failures", Sounds(saved.WarningSoundsSilenced), Sounds(file.WarningSoundsSilenced));
         Add(rows, SettingsGroup, "Conversation memory length",
             saved.RecentConversationLength.ToString(CultureInfo.InvariantCulture), file.RecentConversationLength.ToString(CultureInfo.InvariantCulture));
 
@@ -263,5 +268,5 @@ internal static class SettingsComparison
 
     private static string LagLimit(int? milliseconds) => milliseconds is { } limit ? Seconds(limit) : None;
 
-    private static string ModeSounds(bool silenced) => silenced ? "Silenced" : "On";
+    private static string Sounds(bool silenced) => silenced ? "Off" : "On";
 }

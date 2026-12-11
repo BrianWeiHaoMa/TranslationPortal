@@ -7,7 +7,7 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Settings;
 
 /// <summary>
-/// Saved incoming settings, build version 0.4.0, 0.1.2 upgrades, incoming hotkey uniqueness and clearing,
+/// Saved incoming settings, build version 0.5.0, 0.1.2 upgrades, incoming hotkey uniqueness and clearing,
 /// G16 separate incoming profile deletion rules, and atomic conditional call-app relocation (G11, G13, G15, G16, G23, G25, G31, R5).
 /// </summary>
 public sealed class IncomingSettingsTests : IDisposable
@@ -24,7 +24,7 @@ public sealed class IncomingSettingsTests : IDisposable
     [Fact]
     public void Build_version_is_0_4_0_and_defaults_keep_incoming_unassigned_and_listening_off()
     {
-        Assert.Equal(new Version(0, 4, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 5, 0), SettingsStore.BuildVersion);
 
         var document = SettingsStore.Open(folder.Path).Current;
 
@@ -185,7 +185,7 @@ public sealed class IncomingSettingsTests : IDisposable
         Assert.Null(reading.Refusal);
         Assert.True(target.Import(reading.Import!).IsSaved);
         AssertUpgraded(target.Current);
-        Assert.Equal(new Version(0, 4, 0), target.Current.Version);
+        Assert.Equal(new Version(0, 5, 0), target.Current.Version);
 
         static void AssertUpgraded(SettingsDocument doc)
         {

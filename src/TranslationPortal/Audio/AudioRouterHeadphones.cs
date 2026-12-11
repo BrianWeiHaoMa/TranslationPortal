@@ -89,15 +89,25 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
+    /// <summary>The most a sound's samples are scaled by: twice as loud as made, still short of full scale.</summary>
+    public const double MaxSoundGain = 2.0;
+
     /// <summary>
-    /// Plays the sound on the headphones at once, beside whatever plays there. True when the headphones took it; false
-    /// when they are missing, and then it never plays.
+    /// Plays the sound on the headphones at once, beside whatever plays there, its samples scaled by
+    /// <paramref name="gain"/> (1 plays it as made). True when the headphones took it; false when they are missing, and
+    /// then it never plays.
     /// </summary>
-    public bool PlaySound(ProductSound sound)
+    public bool PlaySound(ProductSound sound, double gain)
     {
         if (!Enum.IsDefined(sound))
         {
             throw new ArgumentOutOfRangeException(nameof(sound), sound, "Not a sound this build has.");
+        }
+
+        // Written negated so that NaN is refused too; a sound asked for is never silent.
+        if (!(gain > 0 && gain <= MaxSoundGain))
+        {
+            throw new ArgumentOutOfRangeException(nameof(gain), gain, "A sound's gain is above 0 and at most 2.");
         }
 
         HeadphonesLink? link;
@@ -111,7 +121,7 @@ public sealed partial class AudioRouter
             return false;
         }
 
-        var converted = Convert(new Clip(0, ProductSounds.Samples(sound), ProductSounds.SampleRate, 1), link.Mix!.Format);
+        var converted = Convert(new Clip(0, ProductSounds.Samples(sound), ProductSounds.SampleRate, gain), link.Mix!.Format);
         lock (stateGate)
         {
             if (link != RunningHeadphones())

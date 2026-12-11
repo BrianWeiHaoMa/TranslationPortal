@@ -50,8 +50,23 @@ public sealed record SettingsDocument
     /// <summary>From 0 (silent) to 1 (full); silent until the user changes it (G26).</summary>
     public required double OutgoingOriginalVolume { get; init; }
 
-    /// <summary>Silences mode change sounds. Warnings and failure sounds still play (G30).</summary>
+    /// <summary>Silences the five mode sounds and the cancel's (G30); off until the user chooses it.</summary>
     public bool ModeSoundsSilenced { get; init; }
+
+    /// <summary>Silences every sound G30 and G19 name, whatever the three group choices say (G30); off until the user chooses it.</summary>
+    public bool SoundEffectsSilenced { get; init; }
+
+    /// <summary>Silences the push-to-talk press's sound outside translating (G30); off until the user chooses it.</summary>
+    public bool PressSoundSilenced { get; init; }
+
+    /// <summary>Silences the warning and the failure sound (G30, G19); off until the user chooses it.</summary>
+    public bool WarningSoundsSilenced { get; init; }
+
+    /// <summary>
+    /// How loud every sound G30 and G19 name plays, from <see cref="SettingsRules.MinCueVolume"/> to
+    /// <see cref="SettingsRules.MaxCueVolume"/>; never silent (G30).
+    /// </summary>
+    public double CueVolume { get; init; } = SettingsRules.DefaultCueVolume;
 
     /// <summary>From 0 (silent) to 1 (full), independent of the outgoing voice volume (G28).</summary>
     public double MonitorVolume { get; init; }

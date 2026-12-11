@@ -50,11 +50,11 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
             NoHorizontalOverflow(),
             FullViewWidth("hotkeys-view"),
             IconRendered("#hotkeys-view .icon"),
-            ControlsFit("#hotkeys-view", "button:not(:disabled)"),
+            // The hotkey rows fit unscrolled; the Sounds card below them is reached by scrolling the view (SoundsCardPageTests).
+            ControlsFit(".hotkey-list", "button:not(:disabled)"),
         ]);
         Assert.Contains("runs as administrator", initial.Dom, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("i-play", SectionHtml(initial.Dom, "hotkeys-view"), StringComparison.Ordinal);
-        Assert.Equal("false", initial.FieldValues["mode-sounds-silenced"]);
         Assert.True(HasAttribute(initial.Dom, "mode-sounds-switch", "aria-checked=\"true\""));
         Assert.Equal("Change", initial.TextOf("assign-push-to-talk-hotkey"));
         Assert.Equal("Assign", initial.TextOf("assign-off-hotkey"));
@@ -107,17 +107,15 @@ public sealed partial class HotkeysGeneralAndStageFitPageTests : IDisposable
         }
 
         var refused = Run([.. silenceSteps, .. silenceReplies.Select(message => Deliver(message.ToJsonString()))]);
-        Assert.Equal("false", refused.FieldValues["mode-sounds-silenced"]);
         Assert.True(HasAttribute(refused.Dom, "mode-sounds-switch", "aria-checked=\"true\""));
         Assert.False(refused.IsDisabled("mode-sounds-switch"));
         Assert.Contains("could not be saved", refused.TextOf("save-feedback"), StringComparison.Ordinal);
 
-        // Accepted save flips visual switch to aria-checked="false" and silenced checkbox to "true".
+        // An accepted save flips the switch to aria-checked="false".
         var atAccepted = app.Sent.Count;
         silenceIntent["id"] = 2;
         app.PageSays(silenceIntent.ToJsonString());
         var accepted = Run([.. app.Sent.Select(Deliver), Click("nav-hotkeys")]);
-        Assert.Equal("true", accepted.FieldValues["mode-sounds-silenced"]);
         Assert.True(HasAttribute(accepted.Dom, "mode-sounds-switch", "aria-checked=\"false\""));
         Assert.True(app.Sent.Count > atAccepted);
     }

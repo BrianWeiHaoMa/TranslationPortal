@@ -53,7 +53,7 @@ public sealed class HotkeysPageTests
         Assert.True(page.IsHidden("clear-off-hotkey"));
         Assert.False(page.IsHidden("clear-cancel-hotkey"));
         Assert.False(page.Has("clear-push-to-talk-hotkey"));
-        Assert.Equal("true", page.FieldValues["mode-sounds-silenced"]);
+        Assert.Matches("id=\"mode-sounds-switch\"[^>]*aria-checked=\"false\"", page.Dom);
         Assert.False(page.IsDisabled("assign-off-hotkey"));
         Assert.DoesNotContain("is-recording", page.Dom, StringComparison.Ordinal);
     }
@@ -137,7 +137,7 @@ public sealed class HotkeysPageTests
         app.PageLoaded();
         var loaded = app.Sent.Count;
 
-        var asking = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys), Click("clear-off-hotkey"), Click("mode-sounds-silenced")]);
+        var asking = Run([.. app.Sent.Select(Deliver), Click(OpenHotkeys), Click("clear-off-hotkey"), Click("mode-sounds-switch")]);
         var intents = Intents(asking);
         Assert.Equal(["clear-hotkey", "set-mode-sounds-silenced"], intents.Select(intent => (string?)intent["name"]));
         Assert.Equal("true", (string?)intents[1]["arguments"]!["value"]);
@@ -147,14 +147,14 @@ public sealed class HotkeysPageTests
         }
 
         var page = Run([
-            .. app.Sent.Take(loaded).Select(Deliver), Click(OpenHotkeys), Click("clear-off-hotkey"), Click("mode-sounds-silenced"),
+            .. app.Sent.Take(loaded).Select(Deliver), Click(OpenHotkeys), Click("clear-off-hotkey"), Click("mode-sounds-switch"),
             .. app.Sent.Skip(loaded).Select(Deliver),
         ]);
 
         Assert.Equal("Not assigned", page.TextOf("off-hotkey-words"));
         Assert.True(page.IsHidden("clear-off-hotkey"));
-        Assert.Equal("true", page.FieldValues["mode-sounds-silenced"]);
-        Assert.False(page.IsDisabled("mode-sounds-silenced"));
+        Assert.Matches("id=\"mode-sounds-switch\"[^>]*aria-checked=\"false\"", page.Dom);
+        Assert.False(page.IsDisabled("mode-sounds-switch"));
     }
 
     [Fact]
@@ -172,8 +172,10 @@ public sealed class HotkeysPageTests
         Assert.True(initial.IsHidden("clear-incoming-hotkey"));
         Assert.False(initial.IsDisabled("assign-incoming-hotkey"));
         var hint = initial.TextOf("mode-sounds-hint");
-        Assert.Contains("five", hint, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("incoming", hint, StringComparison.OrdinalIgnoreCase);
+        foreach (var sound in new[] { "Translating", "Pass-through", "Off", "Incoming on and off", "Cancel" })
+        {
+            Assert.Contains(sound, hint, StringComparison.Ordinal);
+        }
 
         // Duplicate with pass-through (F9) is refused and leaves Incoming unassigned (G11).
         Assert.True(Assign(app, "incoming", id: 1));

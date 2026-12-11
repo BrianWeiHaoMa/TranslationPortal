@@ -103,3 +103,49 @@
     row-gap: 8px;
   }
 }
+/* The Sounds card (sounds-card.js): Sound effects, the cue volume, then the three groups, each row ruled from the last. */
+.sounds-card .toggle-row + .toggle-row,
+.sounds-card .sounds-groups,
+.sounds-card .sounds-volume-row {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+.sounds-card .toggle-row .text {
+  overflow-wrap: break-word;
+}
+.sounds-volume-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+.sounds-volume-row .title {
+  flex: 1 1 8rem;
+  font-weight: 600;
+}
+.sounds-volume-row .slider {
+  flex: 1 1 14rem;
+  min-width: 0;
+  max-width: 22rem;
+}
+.sounds-volume-row .slider-readout {
+  justify-content: flex-end;
+  min-width: 4ch;
+}
+/* While Sound effects is off, what it holds keeps its saved values, drawn as not in use. */
+.sounds-off-note {
+  margin: 10px 0 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--text);
+  font-size: var(--type-sm);
+}
+.sounds-card.is-silenced .sounds-volume-row .title,
+.sounds-card.is-silenced .sounds-groups .text {
+  color: var(--text-3);
+}
+.sounds-card.is-silenced .sounds-groups .sub {
+  color: var(--text-3);
+}

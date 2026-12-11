@@ -91,6 +91,10 @@ internal static class SettingsJson
             json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
             json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
             json.WriteBoolean("modeSoundsSilenced", document.ModeSoundsSilenced);
+            json.WriteBoolean("soundEffectsSilenced", document.SoundEffectsSilenced);
+            json.WriteBoolean("pressSoundSilenced", document.PressSoundSilenced);
+            json.WriteBoolean("warningSoundsSilenced", document.WarningSoundsSilenced);
+            json.WriteNumber("cueVolume", document.CueVolume);
             json.WriteNumber("monitorVolume", document.MonitorVolume);
             json.WriteNumber("recentConversationLength", document.RecentConversationLength);
             json.WritePropertyName("outgoingLagLimitMilliseconds");
@@ -163,6 +167,12 @@ internal static class SettingsJson
                     ? Expect(originalVolume, JsonValueKind.Number).GetDouble()
                     : defaults.OutgoingOriginalVolume,
                 ModeSoundsSilenced = Optional(root, "modeSoundsSilenced")?.GetBoolean() ?? defaults.ModeSoundsSilenced,
+                SoundEffectsSilenced = Optional(root, "soundEffectsSilenced")?.GetBoolean() ?? defaults.SoundEffectsSilenced,
+                PressSoundSilenced = Optional(root, "pressSoundSilenced")?.GetBoolean() ?? defaults.PressSoundSilenced,
+                WarningSoundsSilenced = Optional(root, "warningSoundsSilenced")?.GetBoolean() ?? defaults.WarningSoundsSilenced,
+                CueVolume = Optional(root, "cueVolume") is { } cueVolume
+                    ? Expect(cueVolume, JsonValueKind.Number).GetDouble()
+                    : defaults.CueVolume,
                 MonitorVolume = Optional(root, "monitorVolume") is { } monitorVolume
                     ? Expect(monitorVolume, JsonValueKind.Number).GetDouble()
                     : defaults.MonitorVolume,

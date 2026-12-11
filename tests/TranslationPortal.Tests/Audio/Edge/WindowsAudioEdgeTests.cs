@@ -62,7 +62,7 @@ public sealed class WindowsAudioEdgeTests
         var choice = new DeviceChoice(NoSuchEndpoint, "No Such Headphones");
 
         router.ChooseHeadphones(choice);
-        var tookSound = router.PlaySound(ProductSound.HeadphonesTest);
+        var tookSound = router.PlaySound(ProductSound.HeadphonesTest, gain: 1);
         router.PlayOnHeadphones(new Clip(1, [0.5f, 0.5f], 48_000, 1));
         router.Shutdown();
 

@@ -55,6 +55,19 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void Each_sound_choice_is_said_alone_in_the_sounds_cards_words()
+    {
+        var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+
+        Assert.Equal(["Settings | Sound effects | On | Off"], Rows(saved, saved with { SoundEffectsSilenced = true }));
+        Assert.Equal(["Settings | Cue volume | 50 % | 75 %"], Rows(saved, saved with { CueVolume = 0.75 }));
+        Assert.Equal(["Settings | Mode & cancel cues | On | Off"], Rows(saved, saved with { ModeSoundsSilenced = true }));
+        Assert.Equal(["Settings | Push-to-talk outside Translating | On | Off"], Rows(saved, saved with { PressSoundSilenced = true }));
+        Assert.Equal(["Settings | Warnings & failures | Off | On"],
+            Rows(saved with { WarningSoundsSilenced = true }, saved));
+    }
+
+    [Fact]
     public void Profiles_only_reordered_are_still_said_to_differ()
     {
         using var data = new ScratchFolder();

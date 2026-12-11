@@ -1,6 +1,7 @@
 'use strict';
 
-// The Hotkeys & sounds view: each hotkey in the words the host sends, assignment, clearing, and the mode sounds' silencing.
+// The Hotkeys & sounds view: each hotkey in the words the host sends, assignment and clearing; the Sounds card is
+// sounds-card.js's, handed the same view message and answers.
 // The prompt waiting for a combination and a refused assignment's reason sit in the row they concern; an accepted one
 // is a toast.
 function makeHotkeysView(postIntent) {
@@ -19,8 +20,7 @@ function makeHotkeysView(postIntent) {
       }),
     ];
   }));
-  const silenced = document.getElementById('mode-sounds-silenced');
-  const soundsSwitch = document.getElementById('mode-sounds-switch');
+  const sounds = makeSoundsCard(postIntent, view.querySelector('.hotkeys-stack'));
   let state = null;
   // The assignment asked here and not yet answered, by intent number and hotkey.
   let asked = null;
@@ -29,7 +29,6 @@ function makeHotkeysView(postIntent) {
   let refusalOccurrence = 0;
   const clears = new Map();
   const stops = new Set();
-  let silencing = null;
 
   function waitingFor() {
     return state?.waiting ?? asked?.hotkey ?? null;
@@ -97,24 +96,6 @@ function makeHotkeysView(postIntent) {
         clear.disabled = waiting !== null || Array.from(clears.values()).includes(hotkey);
       }
     }
-    // Always the saved value, even while a change asked here awaits its answer (the view follows the saved document).
-    if (state) {
-      silenced.checked = state.modeSoundsSilenced;
-      soundsSwitch.setAttribute('aria-checked', String(!state.modeSoundsSilenced));
-    }
-    const toggleDisabled = !state || silencing !== null;
-    silenced.disabled = toggleDisabled;
-    soundsSwitch.disabled = toggleDisabled;
-  }
-
-  function requestSilenced(proposed) {
-    if (!state || silencing !== null) {
-      return;
-    }
-    // A refused save may send no new state. Keep showing the saved value while waiting.
-    silenced.checked = state.modeSoundsSilenced;
-    silencing = postIntent('set-mode-sounds-silenced', { value: String(proposed) });
-    render();
   }
 
   for (const button of assignButtons) {
@@ -139,13 +120,12 @@ function makeHotkeysView(postIntent) {
   for (const stop of view.querySelectorAll('.hotkey-prompt button')) {
     stop.addEventListener('click', stopAssigning);
   }
-  silenced.addEventListener('change', () => requestSilenced(silenced.checked));
-  soundsSwitch.addEventListener('click', () => requestSilenced(!state.modeSoundsSilenced));
 
   return {
     show(message) {
       state = message;
       render();
+      sounds.show(message);
       // Sent once, and only to the page that asked for the assignment.
       if (message.confirmation) {
         window.tpToasts.show('save', message.confirmation);
@@ -157,10 +137,8 @@ function makeHotkeysView(postIntent) {
         asked = null;
       } else if (clears.has(answer.id)) {
         clears.delete(answer.id);
-      } else if (answer.id === silencing) {
-        silencing = null;
       } else if (!stops.delete(answer.id)) {
-        return false;
+        return sounds.answer(answer);
       }
       render();
       return true;

@@ -455,16 +455,6 @@ public sealed partial class DirectionsPart
         lease?.Dispose();
     }
 
-    private void PlayIncomingModeSound(bool on)
-    {
-        if (document!.ModeSoundsSilenced)
-        {
-            return;
-        }
-
-        router!.PlaySound(on ? ProductSound.IncomingTurnedOn : ProductSound.IncomingTurnedOff);
-    }
-
     private void DisposeIncoming()
     {
         CloseCallAppCapture();
