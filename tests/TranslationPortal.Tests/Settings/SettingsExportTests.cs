@@ -256,6 +256,7 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetPressSoundSilenced(true).IsSaved);
         Assert.True(settings.SetWarningSoundsSilenced(true).IsSaved);
         Assert.True(settings.SetCueVolume(0.8).IsSaved);
+        Assert.True(settings.SetPushToTalkTapsCancel(false).IsSaved);
         Assert.True(settings.SetMonitorVolume(0.75).IsSaved);
         Assert.True(settings.SetRecentConversationLength(3).IsSaved);
         Assert.True(settings.SetOutgoingLagLimitMilliseconds(SettingsRules.MinOutgoingLagLimitMilliseconds).IsSaved);

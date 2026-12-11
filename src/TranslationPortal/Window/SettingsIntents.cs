@@ -299,6 +299,7 @@ internal sealed class SettingsIntents : IDisposable
         Register<bool>("set-press-sound-silenced", "Push-to-talk outside Translating", TryBoolean, settings.SetPressSoundSilenced);
         Register<bool>("set-warning-sounds-silenced", "Warnings & failures", TryBoolean, settings.SetWarningSoundsSilenced);
         Register<double>("set-cue-volume", "Cue volume", TryVolume, settings.SetCueVolume);
+        Register<bool>("set-push-to-talk-taps-cancel", "Tap twice to cancel", TryBoolean, settings.SetPushToTalkTapsCancel);
         Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
         Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);
         Register<int>("set-incoming-maximum", "Incoming maximum utterance length", TryNonNegativeInteger, settings.SetIncomingMaximumMilliseconds);

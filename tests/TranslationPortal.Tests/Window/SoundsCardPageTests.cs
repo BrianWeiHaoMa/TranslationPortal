@@ -212,7 +212,7 @@ public sealed class SoundsCardPageTests
     }
 
     /// <summary>A real click on the control, at its middle or at a fraction of its width.</summary>
-    private static void ClickAt(PointerSession page, string id, double fraction = 0.5)
+    internal static void ClickAt(PointerSession page, string id, double fraction = 0.5)
     {
         var box = page.Evaluate<double[]>($$"""
             (() => {
@@ -229,7 +229,7 @@ public sealed class SoundsCardPageTests
     }
 
     /// <summary>Hands the app the page's newest intent, then hands the page everything the app said back.</summary>
-    private static void Answer(AppRig app, PointerSession page)
+    internal static void Answer(AppRig app, PointerSession page)
     {
         var intents = page.Evaluate<string[]>("window.standInPosted").Select(text => JsonNode.Parse(text)!.AsObject())
             .Where(message => (string?)message["type"] == WindowMessages.IntentType).ToList();

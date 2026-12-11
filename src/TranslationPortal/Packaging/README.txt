@@ -91,6 +91,9 @@ Optional
   buttons are never hotkeys. A key or button another hotkey already has is refused, with the reason under that row,
   which waits for another; Escape leaves the hotkey as it was. Hotkeys work while another program, such as a game,
   has the keyboard, unless that program runs as administrator, and a mouse button still does its usual job there.
+- While Translating or a headphone test, the Cancel hotkey, Cancel speech on Session, or two quick taps of the
+  push-to-talk key drop what you said that is still waiting or being voiced, and the mode stays as it was. Turn the
+  taps off with Tap twice to cancel, under Push-to-talk in Hotkeys & sounds; Cancel and Cancel speech still work.
 - In Settings, Hotkeys & sounds' Sounds card sets how loud the short cues in your headphones play (Cue volume) and
   turns them off: Sound effects turns off every one, and three switches each turn off one group: the mode and cancel
   cues, the push-to-talk press outside Translating, and warnings and failures. The transcript still marks every

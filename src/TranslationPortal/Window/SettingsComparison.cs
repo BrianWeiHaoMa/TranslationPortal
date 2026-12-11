@@ -73,6 +73,7 @@ internal static class SettingsComparison
         Add(rows, SettingsGroup, "Mode & cancel cues", Sounds(saved.ModeSoundsSilenced), Sounds(file.ModeSoundsSilenced));
         Add(rows, SettingsGroup, "Push-to-talk outside Translating", Sounds(saved.PressSoundSilenced), Sounds(file.PressSoundSilenced));
         Add(rows, SettingsGroup, "Warnings & failures", Sounds(saved.WarningSoundsSilenced), Sounds(file.WarningSoundsSilenced));
+        Add(rows, SettingsGroup, "Tap twice to cancel", saved.PushToTalkTapsCancel ? "On" : "Off", file.PushToTalkTapsCancel ? "On" : "Off");
         Add(rows, SettingsGroup, "Conversation memory length",
             saved.RecentConversationLength.ToString(CultureInfo.InvariantCulture), file.RecentConversationLength.ToString(CultureInfo.InvariantCulture));
 

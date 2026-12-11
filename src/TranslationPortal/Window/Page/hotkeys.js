@@ -1,7 +1,7 @@
 'use strict';
 
 // The Hotkeys & sounds view: each hotkey in the words the host sends, assignment and clearing; the Sounds card is
-// sounds-card.js's, handed the same view message and answers.
+// sounds-card.js's and the switch under Push-to-talk push-to-talk-taps.js's, each handed the same view message and answers.
 // The prompt waiting for a combination, a refused assignment's reason (shown while its row waits on for the next) and
 // the line the host gives about what a row's key still does in other programs sit in the row they concern; an accepted
 // one is a toast.
@@ -32,6 +32,7 @@ function makeHotkeysView(postIntent) {
     return [button.dataset.hotkey, note];
   }));
   const sounds = makeSoundsCard(postIntent, view.querySelector('.hotkeys-stack'));
+  const taps = makePushToTalkTapsSwitch(postIntent, view.querySelector('[data-hotkey-row="push-to-talk"]'));
   let state = null;
   // The assignment asked here and not yet answered, by intent number and hotkey.
   let asked = null;
@@ -177,6 +178,7 @@ function makeHotkeysView(postIntent) {
       state = message;
       render();
       sounds.show(message);
+      taps.show(message);
       // Sent once, and only to the page that asked for the assignment.
       if (message.confirmation) {
         window.tpToasts.show('save', message.confirmation);
@@ -189,7 +191,7 @@ function makeHotkeysView(postIntent) {
       } else if (clears.has(answer.id)) {
         clears.delete(answer.id);
       } else if (!stops.delete(answer.id)) {
-        return sounds.answer(answer);
+        return sounds.answer(answer) || taps.answer(answer);
       }
       render();
       return true;

@@ -68,6 +68,14 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void Two_taps_cancelling_is_said_alone_in_the_switchs_words()
+    {
+        var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+
+        Assert.Equal(["Settings | Tap twice to cancel | On | Off"], Rows(saved, saved with { PushToTalkTapsCancel = false }));
+    }
+
+    [Fact]
     public void Profiles_only_reordered_are_still_said_to_differ()
     {
         using var data = new ScratchFolder();

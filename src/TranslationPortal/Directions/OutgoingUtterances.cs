@@ -17,7 +17,7 @@ namespace TranslationPortal.Directions;
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
 /// An utterance with no words leaves the queue and the transcript (<see cref="NoWords"/>), telling <paramref name="noSpeech"/>.
 /// </summary>
-internal sealed class OutgoingUtterances(
+internal sealed partial class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
     IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech) : IClipOwner
 {

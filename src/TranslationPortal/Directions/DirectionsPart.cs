@@ -275,15 +275,7 @@ public sealed partial class DirectionsPart : IDisposable
     {
         if (hotkey == HotkeyAction.PushToTalk)
         {
-            if (motion == KeyMotion.Press)
-            {
-                BeginHold(at);
-            }
-            else
-            {
-                EndHold(at);
-            }
-
+            OnPushToTalk(motion, at);
             return;
         }
 

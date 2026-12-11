@@ -104,6 +104,13 @@
   color: var(--red);
   font-size: var(--type-sm);
 }
+/* Tap twice to cancel (push-to-talk-taps.js) sits under the Push-to-talk row it belongs to, with no rule between them. */
+.hotkey-taps-row {
+  padding: 0 0 10px;
+}
+.hotkey-taps-row .text {
+  overflow-wrap: break-word;
+}
 /* Too narrow for a label beside its key, every row puts its key under its label alike. */
 @container view-content (max-width: 560px) {
   .hotkey-row {

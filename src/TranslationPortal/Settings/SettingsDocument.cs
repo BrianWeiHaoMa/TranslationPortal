@@ -68,6 +68,9 @@ public sealed record SettingsDocument
     /// </summary>
     public double CueVolume { get; init; } = SettingsRules.DefaultCueVolume;
 
+    /// <summary>Whether two short taps of the push-to-talk hotkey cancel (G12); on until the user turns it off.</summary>
+    public bool PushToTalkTapsCancel { get; init; } = true;
+
     /// <summary>From 0 (silent) to 1 (full), independent of the outgoing voice volume (G28).</summary>
     public double MonitorVolume { get; init; }
 

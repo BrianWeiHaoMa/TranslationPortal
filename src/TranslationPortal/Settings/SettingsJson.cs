@@ -103,6 +103,7 @@ internal static class SettingsJson
             json.WriteBoolean("pressSoundSilenced", document.PressSoundSilenced);
             json.WriteBoolean("warningSoundsSilenced", document.WarningSoundsSilenced);
             json.WriteNumber("cueVolume", document.CueVolume);
+            json.WriteBoolean("pushToTalkTapsCancel", document.PushToTalkTapsCancel);
             json.WriteNumber("monitorVolume", document.MonitorVolume);
             json.WriteNumber("recentConversationLength", document.RecentConversationLength);
             json.WritePropertyName("outgoingLagLimitMilliseconds");
@@ -181,6 +182,7 @@ internal static class SettingsJson
                 CueVolume = Optional(root, "cueVolume") is { } cueVolume
                     ? Expect(cueVolume, JsonValueKind.Number).GetDouble()
                     : defaults.CueVolume,
+                PushToTalkTapsCancel = Optional(root, "pushToTalkTapsCancel")?.GetBoolean() ?? defaults.PushToTalkTapsCancel,
                 MonitorVolume = Optional(root, "monitorVolume") is { } monitorVolume
                     ? Expect(monitorVolume, JsonValueKind.Number).GetDouble()
                     : defaults.MonitorVolume,
