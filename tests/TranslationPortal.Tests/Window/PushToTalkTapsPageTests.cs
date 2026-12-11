@@ -109,6 +109,53 @@ public sealed class PushToTalkTapsPageTests
         Assert.Equal(1, placed[3]);
     }
 
+    [Fact]
+    public void Checked_it_shows_the_teal_of_the_sounds_switches_beside_it()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(Hotkeys)], "", page =>
+        {
+            var colours = new List<string> { Colours(page) };
+            ClickAt(page, Switch);
+            Answer(app, page);
+            colours.Add(Colours(page));
+            page.Evaluate<bool>($"(document.getElementById('{Switch}').focus(), true)");
+            page.Key(" ", 0x20);
+            Answer(app, page);
+            colours.Add(Colours(page));
+            return colours;
+        });
+
+        Assert.Equal(["on teal teal", "off other", "on teal teal"], seen);
+    }
+
     private static bool On(PointerSession page) =>
         page.Evaluate<string>($"document.getElementById('{Switch}').getAttribute('aria-checked')") == "true";
+
+    /// <summary>
+    /// The switch's state, and whether its fill and edge are the theme's teal and match the checked Sound effects switch.
+    /// </summary>
+    private static string Colours(PointerSession page) => page.Evaluate<string>($$"""
+        (() => {
+          const own = getComputedStyle(document.getElementById('{{Switch}}'));
+          const sounds = getComputedStyle(document.getElementById('sound-effects-switch'));
+          const probe = document.createElement('span');
+          probe.style.cssText = 'background-color: var(--teal-fill); border: 1px solid var(--teal)';
+          document.body.append(probe);
+          const teal = getComputedStyle(probe);
+          const [tealFill, tealEdge] = [teal.backgroundColor, teal.borderTopColor];
+          probe.remove();
+          if (document.getElementById('sound-effects-switch').getAttribute('aria-checked') !== 'true'
+              || sounds.backgroundColor !== tealFill) {
+            return 'sound effects not checked teal';
+          }
+          const on = document.getElementById('{{Switch}}').getAttribute('aria-checked') === 'true';
+          const fill = own.backgroundColor === tealFill && own.backgroundColor === sounds.backgroundColor;
+          const edge = own.borderTopColor === tealEdge && own.borderTopColor === sounds.borderTopColor;
+          return on ? `on ${fill ? 'teal' : own.backgroundColor} ${edge ? 'teal' : own.borderTopColor}`
+            : `off ${fill || edge ? 'teal' : 'other'}`;
+        })()
+        """);
 }

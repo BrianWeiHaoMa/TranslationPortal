@@ -306,7 +306,9 @@ button.switch-track { cursor: pointer; }
   background: var(--violet-fill);
   border-color: var(--violet);
 }
-.sounds-card .switch-track[aria-checked="true"] { background: var(--teal-fill); border-color: var(--teal); }
+/* Every switch on Hotkeys & sounds (the Sounds card's and the one under Push-to-talk) takes this one fill, so none
+   shows Incoming's fill beside the others. */
+.hotkeys-card .switch-track[aria-checked="true"] { background: var(--teal-fill); border-color: var(--teal); }
 .switch-track[aria-checked="true"]::after, [aria-checked="true"] .switch-track::after, .switch-input:checked + .switch-track::after {
   transform: translateX(calc(var(--switch-width) - var(--switch-height)));
 }
