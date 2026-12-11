@@ -22,7 +22,9 @@ const engineStates = (() => {
 
   return {
     showView(view) {
-      engines = view.engines ?? [];
+      // An engine's stored name becomes its controls' ids (`select-<name>`, `<name>-key`): only names an id selector
+      // takes as written are shown.
+      engines = (view.engines ?? []).filter((engine) => /^[a-z][a-z0-9-]*$/.test(engine.name));
     },
     showModels(state) {
       models = state;

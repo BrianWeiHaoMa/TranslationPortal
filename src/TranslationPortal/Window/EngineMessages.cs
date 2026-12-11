@@ -30,6 +30,7 @@ internal static class EngineMessages
             ["isLocal"] = description.RunsOnThisPc,
             ["ready"] = engine.IsReady,
             ["languages"] = new JsonArray([.. engine.Languages.Select(language => (JsonNode)JsonValue.Create(language.Name()))]),
+            ["about"] = description.About,
             ["notReady"] = description.NotReady,
             ["readiedBy"] = description.ReadiedBy,
             ["rows"] = new JsonObject
@@ -38,12 +39,14 @@ internal static class EngineMessages
                 ["speed"] = description.Rows.Speed,
                 ["cost"] = description.Rows.Cost,
                 ["privacy"] = description.Rows.Privacy,
+                ["costInBrief"] = description.Rows.CostInBrief,
             },
             ["provider"] = description.Provider is not { } provider ? null : new JsonObject
             {
                 ["maker"] = provider.Maker,
                 ["keySource"] = provider.KeySource,
                 ["rejectedKeyHelp"] = provider.RejectedKeyHelp,
+                ["keyHowTo"] = provider.KeyHowTo,
             },
         };
     }

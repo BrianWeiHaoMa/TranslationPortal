@@ -103,7 +103,9 @@ public sealed class ManualChecksTests
         var page = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "Page", "index.html"));
         Assert.Contains(">Open mic pause length<", page, StringComparison.Ordinal);
         Assert.Contains(">Open mic maximum utterance length<", page, StringComparison.Ordinal);
-        Assert.Contains("id=\"remove-gemini-key\" hidden disabled><i class=\"icon i-trash\" aria-hidden=\"true\"></i>Remove</button>", page, StringComparison.Ordinal);
+        // Each provider's key controls are built from one template, named by the engine's stored name.
+        var keyCard = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "Page", "cloud-key-card.js"));
+        Assert.Contains("id=\"remove-${name}-key\" hidden disabled><i class=\"icon i-trash\" aria-hidden=\"true\"></i>Remove</button>", keyCard, StringComparison.Ordinal);
         foreach (var line in List.Split('\n').Where(line => line.Contains("Settings → Outgoing", StringComparison.Ordinal)))
         {
             Assert.DoesNotMatch(@"\*\*(Pause length|Maximum utterance length)\*\*", line);

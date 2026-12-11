@@ -152,8 +152,9 @@ public sealed class InfoPopoverPageTests
             Inspect(new { Action = "inline", Selector = "#general-view p.dim", Words = "never holds your cloud key" }),
             Click("nav-engines"),
             Inspect(new { Action = "inline", Selector = "#local-engine-card > p.dim", Words = "stay on this PC" }),
-            Inspect(new { Action = "inline", Selector = "#gemini-engine-card > p.dim", Words = "only to Google.*charges" }),
             Inspect(new { Action = "inline", Selector = "#local-model-hardware", Words = "RTX 4080.*Ryzen 9 9950X3D.*96 GB" }),
+            Click("gemini-engine-row"),
+            Inspect(new { Action = "inline", Selector = "#gemini-engine-card > p.dim", Words = "only to Google.*charges" }),
         ], Inspection);
     }
 

@@ -50,7 +50,7 @@ function fixingView(lack, offeredBy = null) {
 
 // The controls that fix a lack on its view, in the order worth trying, as the view stands: the first the user can reach
 // is the one. With no VB-CABLE listed, that is the link to VB-CABLE's page in Audio's words; an engine not ready is
-// readied on the selected engine's own card; a language the engine lacks, on the Select of the engine offering it, or
+// readied in the selected engine's own detail; a language the engine lacks, on the Select of the engine offering it, or
 // its key field or download while it is not ready; on Profiles, New profile with none saved, the card's picker with
 // none chosen, and the governing profile's Edit for a language no other engine offers.
 function fixingControlSelectors(lack, offeredBy = null) {
@@ -74,7 +74,7 @@ function fixingControlSelectors(lack, offeredBy = null) {
       return ['#profile-list li:has(.governs.out, .governs.both) [id^="edit-profile-"]',
         '#profile-list li:has(.governs.in) [id^="edit-profile-"]', '#new-profile'];
     case 'engine-not-ready':
-      return ['#gemini-engine-card.is-selected #gemini-key', '#gemini-engine-card.is-selected #replace-gemini-key',
+      return ['.engine-card.is-selected .cloud-key-form input', '.engine-card.is-selected [id^="replace-"][id$="-key"]',
         // A download under way has nothing to press but its cancel, which no press should land on.
         '#local-engine-card.is-selected #download-local-models', '#engines-view'];
     default:
@@ -84,9 +84,16 @@ function fixingControlSelectors(lack, offeredBy = null) {
 
 // The first of `selectors` the user can reach now, brought into sight and focused; false when none can be. Centred, so a
 // field's label above it and a card's control below its heading show with it.
+// A control in an engine's detail that is not shown counts once its detail is shown, as the lead then shows it.
 function focusFirstControl(selectors, block = 'center') {
-  const control = selectors.map(selector => document.querySelector(selector))
-    .find(element => element && !element.disabled && element.getClientRects().length);
+  const reachable = (element) => {
+    if (!element || element.disabled) return false;
+    const restore = window.tpEngineDetails?.reveal(element) ?? (() => {});
+    if (element.getClientRects().length) return true;
+    restore();
+    return false;
+  };
+  const control = selectors.map(selector => document.querySelector(selector)).find(reachable);
   if (!control) return false;
   control.focus({ preventScroll: true });
   control.scrollIntoView({ block });

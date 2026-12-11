@@ -33,7 +33,7 @@ public sealed class EnginesCardsPageTests
         // Translating docks the transcript: a strip under the view below 1080 wide, a column beside it from there.
         var dock = !translating ? "none" : width < 1080 ? "strip" : "beside";
         var page = RunAtCssViewport(width, height, [
-            .. StoredKey(GeminiKeyCheckResult.Accepted, translating), Click(OpenEngines), Reveal("gemini-key-mask"),
+            .. StoredKey(GeminiKeyCheckResult.Accepted, translating), Click(OpenEngines), Click("gemini-engine-row"), Reveal("gemini-key-mask"),
             Inspect(new { Action = "dock", Dock = dock }),
             Inspect(new { Action = "last-four", LastFour, Hidden = Candidate[..^4] }),
         ], Inspection);
@@ -44,11 +44,11 @@ public sealed class EnginesCardsPageTests
     public void An_unchecked_key_is_said_once_and_marked_by_more_than_the_colour_of_its_words()
     {
         var page = RunAtCssViewport(800, 580, [
-            .. StoredKey(GeminiKeyCheckResult.Unchecked), Click(OpenEngines), Reveal("gemini-key-status"),
+            .. StoredKey(GeminiKeyCheckResult.Unchecked), Click(OpenEngines), Click("gemini-engine-row"), Reveal("gemini-key-status"),
             Inspect(new { Action = "unchecked-mark" }),
         ], Inspection);
         Assert.Equal("Google could not confirm this key", page.TextOf("gemini-key-status"));
-        Assert.True(page.IsHidden("key-feedback"));
+        Assert.True(page.IsHidden("gemini-key-feedback"));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public sealed class EnginesCardsPageTests
     {
         using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
         rig.PageLoaded();
-        var page = Run([.. rig.Sent.Select(Deliver), Click(OpenEngines)]);
+        var page = Run([.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
         Assert.False(page.IsHidden("gemini-key-form"));
         Assert.True(page.IsHidden("replace-gemini-key"));
         Assert.True(page.IsHidden("cancel-gemini-key-replacement"));
@@ -73,7 +73,7 @@ public sealed class EnginesCardsPageTests
         rig.PageLoaded();
         rig.PageSays(AppRig.EnterGeminiKey(900, Candidate));
 
-        PageStep[] stored = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines)];
+        PageStep[] stored = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")];
         var collapsed = RunAtCssViewport(1280, 800, stored);
         Assert.True(collapsed.IsHidden("gemini-key-form"));
         Assert.False(collapsed.IsHidden("replace-gemini-key"));
@@ -102,11 +102,11 @@ public sealed class EnginesCardsPageTests
         engine.Check = _ => Task.FromResult(new GeminiKeyEntryResult(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged));
         var beforeRejection = rig.Sent.Count;
         rig.PageSays(intent.ToJsonString());
-        var rejected = Run([.. submit, .. rig.Sent.Skip(beforeRejection).Select(Deliver), Reveal("key-feedback")]);
+        var rejected = Run([.. submit, .. rig.Sent.Skip(beforeRejection).Select(Deliver), Reveal("gemini-key-feedback")]);
         Assert.False(rejected.IsHidden("gemini-key-form"));
         Assert.False(rejected.IsDisabled("gemini-key"));
-        Assert.Contains("Google rejected this key, so it was not saved", rejected.TextOf("key-feedback"), StringComparison.Ordinal);
-        Assert.Contains("is-error", rejected.Dom.Split("id=\"key-feedback\"")[0].Split('<')[^1], StringComparison.Ordinal);
+        Assert.Contains("Google rejected this key, so it was not saved", rejected.TextOf("gemini-key-feedback"), StringComparison.Ordinal);
+        Assert.Contains("is-error", rejected.Dom.Split("id=\"gemini-key-feedback\"")[0].Split('<')[^1], StringComparison.Ordinal);
         Assert.Equal(LastFour, rejected.TextOf("gemini-key-mask"));
         Assert.Equal("Checked with Google", rejected.TextOf("gemini-key-status"));
         Assert.Empty(ToastsShown(rejected));
@@ -115,14 +115,14 @@ public sealed class EnginesCardsPageTests
         var reloadAt = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        var reloaded = Run([InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines)]);
-        Assert.Contains("Google rejected this key, so it was not saved", reloaded.TextOf("key-feedback"), StringComparison.Ordinal);
+        var reloaded = Run([InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
+        Assert.Contains("Google rejected this key, so it was not saved", reloaded.TextOf("gemini-key-feedback"), StringComparison.Ordinal);
         Assert.False(reloaded.IsHidden("replace-gemini-key"));
         Assert.Empty(ToastsShown(reloaded));
 
         engine.Check = _ => Task.FromResult(new GeminiKeyEntryResult(GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved));
         // The reloaded page, which never saw the earlier page's intent ids, asks again.
-        PageStep[] fresh = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines),
+        PageStep[] fresh = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"),
             Click("replace-gemini-key"), TypeIn("gemini-key", Replacement), Click("save-gemini-key")];
         var retry = Assert.Single(Intents(Run(fresh)));
         var beforeAcceptance = rig.Sent.Count;
@@ -132,7 +132,7 @@ public sealed class EnginesCardsPageTests
         var accepted = Run([.. fresh, .. rig.Sent.Skip(beforeAcceptance).Select(Deliver)]);
         Assert.True(accepted.IsHidden("gemini-key-form"));
         Assert.Empty(accepted.FieldValues["gemini-key"]);
-        Assert.True(accepted.IsHidden("key-feedback"));
+        Assert.True(accepted.IsHidden("gemini-key-feedback"));
         Assert.Equal("WMWM", accepted.TextOf("gemini-key-mask"));
         Assert.Equal("replace-gemini-key", accepted.FocusedId);
         Assert.Equal(["Gemini accepted the API key. The key was saved."], ToastsShown(accepted));
@@ -141,9 +141,9 @@ public sealed class EnginesCardsPageTests
         var afterAcceptance = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        var replayed = Run([InstallPageTimers(), .. rig.Sent.Skip(afterAcceptance).Select(Deliver), Click(OpenEngines)]);
+        var replayed = Run([InstallPageTimers(), .. rig.Sent.Skip(afterAcceptance).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
         Assert.Empty(ToastsShown(replayed));
-        Assert.True(replayed.IsHidden("key-feedback"));
+        Assert.True(replayed.IsHidden("gemini-key-feedback"));
         Assert.True(replayed.IsHidden("gemini-key-form"));
     }
 
@@ -155,7 +155,7 @@ public sealed class EnginesCardsPageTests
         rig.PageLoaded();
         rig.PageSays(AppRig.EnterGeminiKey(900, Candidate));
 
-        PageStep[] remove = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
+        PageStep[] remove = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var asked = Run(remove);
         Assert.True(asked.IsHidden("gemini-key-form"));
         var intent = Assert.Single(Intents(asked));
@@ -163,7 +163,7 @@ public sealed class EnginesCardsPageTests
         var beforeFailure = rig.Sent.Count;
         rig.PageSays(intent.ToJsonString());
         var failed = Run([.. remove, .. rig.Sent.Skip(beforeFailure).Select(Deliver)]);
-        Assert.Equal("The Gemini API key could not be removed.", failed.TextOf("key-feedback-text"));
+        Assert.Equal("The Gemini API key could not be removed.", failed.TextOf("gemini-key-feedback-text"));
         Assert.True(failed.IsHidden("gemini-key-form"));
         Assert.Equal("remove-gemini-key", failed.FocusedId);
         Assert.Empty(ToastsShown(failed));
@@ -172,14 +172,14 @@ public sealed class EnginesCardsPageTests
         var reloadAt = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        PageStep[] again = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
+        PageStep[] again = [InstallPageTimers(), .. rig.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var retry = Assert.Single(Intents(Run(again)));
         var beforeRemoval = rig.Sent.Count;
         rig.PageSays(retry.ToJsonString());
         Assert.True(SpinWait.SpinUntil(() => rig.Sent.Skip(beforeRemoval).Any(IsAnswer), EventWait.Limit));
         var removed = Run([.. again, .. rig.Sent.Skip(beforeRemoval).Select(Deliver)]);
         Assert.Equal(["The Gemini API key was removed."], ToastsShown(removed));
-        Assert.True(removed.IsHidden("key-feedback"));
+        Assert.True(removed.IsHidden("gemini-key-feedback"));
         Assert.False(removed.IsHidden("gemini-key-form"));
         Assert.Equal("gemini-key", removed.FocusedId);
         Assert.Equal("No API key stored.", removed.TextOf("gemini-key-status"));
@@ -195,9 +195,11 @@ public sealed class EnginesCardsPageTests
         app.PageSays(AppRig.EnterGeminiKey(900, Candidate));
         Assert.True(Ask(app, "download-local-models", 901));
         WaitFor(app, state => (bool)state["ready"]!);
-        PageStep[] ready = [.. app.Sent.Select(Deliver), Click(OpenEngines)];
+        PageStep[] ready = [.. app.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")];
 
-        var wide = RunAtCssViewport(1280, 800, [.. ready, Inspect(new { Action = "dock", Dock = "none" }), Inspect(new { Action = "fits" })], Inspection);
+        // Each engine's detail fits; the switch hint stands only in the detail of the ready engine not selected.
+        var wide = RunAtCssViewport(1280, 800, [.. ready, Inspect(new { Action = "dock", Dock = "none" }), Inspect(new { Action = "fits", Hints = 0 }),
+            Click("local-engine-row"), Inspect(new { Action = "fits", Hints = 1 })], Inspection);
         Assert.True(wide.IsHidden("local-model-hardware"));
         Assert.True(wide.IsHidden("gemini-key-form"));
         RunAtCssViewport(800, 580, [.. ready, Inspect(new { Action = "scrolls" })], Inspection);
@@ -296,12 +298,13 @@ public sealed class EnginesCardsPageTests
             check(![...pane.querySelectorAll('.banner')].some(item => /Changing engines/.test(item.textContent)), 'The always-on Changing engines banner is back');
             // With both engines ready, the switch hint stands under the one that is not selected, uncut.
             const hints = [...pane.querySelectorAll('.engine-switch-hint')].filter(isRenderedVisible);
-            check(hints.length === 1, 'The switch hint shows ' + hints.length + ' times');
-            const note = hints[0];
-            check(!note.closest('.engine-card').classList.contains('is-selected'), 'The switch hint is under the selected engine');
-            const n = box(note);
-            const p = box(pane);
-            check(n.top >= p.top && n.bottom <= p.bottom + 0.5, 'The switch hint is cut at ' + JSON.stringify(n));
+            check(hints.length === expected.Hints, 'The switch hint shows ' + hints.length + ' times');
+            for (const note of hints) {
+              check(!note.closest('.engine-card').classList.contains('is-selected'), 'The switch hint is under the selected engine');
+              const n = box(note);
+              const p = box(pane);
+              check(n.top >= p.top && n.bottom <= p.bottom + 0.5, 'The switch hint is cut at ' + JSON.stringify(n));
+            }
           } else if (Action === 'scrolls') {
             const pane = document.querySelector('#engines-view > .page');
             check(pane.scrollHeight > pane.clientHeight && /auto|scroll/.test(getComputedStyle(pane).overflowY),

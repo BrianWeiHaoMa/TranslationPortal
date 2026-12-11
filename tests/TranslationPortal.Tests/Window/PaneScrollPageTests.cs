@@ -12,7 +12,7 @@ public sealed class PaneScrollPageTests
     [
         ("session", ["#copy-transcript", "#session-capture-push-to-talk", "#session-monitor-volume", "#empty-conversation"]),
         ("profiles", ["#profiles-title", "#new-profile", "#edit-profile-0", "#separate-profile-label", "#separate-incoming-toggle"]),
-        ("engines", ["#local-engine-card h2", "#select-local-badge", "#gemini-title", "#gemini-key-label", "#save-gemini-key"]),
+        ("engines", ["#local-engine-card h2", "#select-local-badge", "#gemini-engine-row .engine-row-name", "#local-engine-languages", "#local-model-status"]),
         ("audio-devices", ["#microphone-choice", "#headphones-choice", "#headphone-test", "#call-app-choice", "#copy-virtual-mic-name", "#call-app-step-choose-where", "#call-app-check-pass-through"]),
         ("outgoing", ["#capture-title", "#outgoing-capture-push-to-talk", "#outgoing-capture-open-mic", "#monitor-volume", "#outgoing-monitor-hint"]),
         ("incoming", ["#incoming-voice-volume", "#incoming-maximum", "#incoming-lag-limit", "#listening-title", "#listening"]),

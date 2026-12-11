@@ -1,27 +1,26 @@
 'use strict';
 
 function makeEnginesView(postIntent) {
-  const choices = {
-    local: document.getElementById('select-local'),
-    gemini: document.getElementById('select-gemini'),
-  };
-  // The chosen engine shows words in its choice's slot, not a button (one way across Engines, Profiles and Voices).
-  const chosenBadges = Object.fromEntries(Object.entries(choices).map(([name, button]) => {
-    const badge = document.createElement('span');
-    badge.className = 'is-selected-badge';
-    badge.id = button.id + '-badge';
-    badge.textContent = 'Selected';
-    badge.tabIndex = -1;
-    badge.hidden = true;
-    button.after(badge);
-    return [name, badge];
-  }));
-  const cards = {
-    local: document.getElementById('local-engine-card'),
-    gemini: document.getElementById('gemini-engine-card'),
-  };
+  const choices = {};
+  const chosenBadges = {};
+  const cards = {};
+  // Under each detail's head, said only where Select stands: on the ready engine not selected.
+  const switchHints = {};
+  // Each provider's own detail (`cloud-key-card.js`), made from the first view that lists it.
+  const providers = new Map();
+  // Key states that arrived before their provider's detail existed (a reload replays them before the first view).
+  const earlyKeys = new Map();
+  const detail = document.getElementById('engine-detail');
+  // Until a detail is picked (a row chosen, a lead followed, or focus taken inside one), the selected engine's is shown.
+  let detailPicked = false;
+  const list = makeEngineList(document.getElementById('engine-list'), (name) => {
+    detailPicked = true;
+    showDetail(name, true);
+  });
+  document.getElementById('engine-detail').addEventListener('focusin', () => {
+    detailPicked = true;
+  });
   const localReadiness = document.getElementById('local-engine-readiness');
-  const geminiReadiness = document.getElementById('gemini-engine-readiness');
   const localModelStatus = document.getElementById('local-model-status');
   const modelMeanwhile = document.getElementById('local-model-meanwhile');
   const downloadWords = document.getElementById('download-local-models-words');
@@ -39,28 +38,10 @@ function makeEnginesView(postIntent) {
   const hardware = document.getElementById('local-model-hardware');
   const hardwareToggle = document.getElementById('local-model-hardware-toggle');
   hardware.textContent = localModelsReferenceHardware;
-  const storedKeyBox = document.getElementById('gemini-stored-key-box');
-  const storedKeyMask = document.getElementById('gemini-key-mask');
-  const form = document.getElementById('gemini-key-form');
-  const input = document.getElementById('gemini-key');
-  // The engine whose key this card takes, from its field's id (`<name>-key`), and each such engine with its field.
-  const keyEngine = input.id.replace(/-key$/, '');
-  const keyFields = { [keyEngine]: input };
-  const inputLabel = document.getElementById('gemini-key-label');
-  const save = document.getElementById('save-gemini-key');
-  const replace = document.getElementById('replace-gemini-key');
-  const cancelReplacement = document.getElementById('cancel-gemini-key-replacement');
-  const remove = document.getElementById('remove-gemini-key');
-  const status = document.getElementById('gemini-key-status');
   // A removal waits for an inline answer in its card; Keep is focused first and Escape keeps (G2, G3).
-  const modelRemoval = makeRemovalQuestion('local-remove-confirm', 'keep-local-models', 'confirm-remove-local-models', () => modelControls.remove);
-  const keyRemoval = makeRemovalQuestion('gemini-remove-confirm', 'keep-gemini-key', 'confirm-remove-gemini-key', () => remove);
+  const modelRemoval = makeRemovalQuestion(document.getElementById('local-remove-confirm'), document.getElementById('keep-local-models'),
+    document.getElementById('confirm-remove-local-models'), () => modelControls.remove);
   const modelRemovalQuestion = document.getElementById('local-remove-question');
-  const keyRemovalQuestion = document.getElementById('gemini-remove-question');
-  const keyRemovalWords = keyRemovalQuestion.textContent;
-
-  const keyNotice = document.getElementById('key-feedback');
-  const showKeyFeedback = makeFeedback('key-feedback', 'Gemini key feedback', { focusReturn: () => (form.hidden ? replace : input) });
 
   let models = null;
   let changingModels = null;
@@ -69,40 +50,92 @@ function makeEnginesView(postIntent) {
   let choosing = null;
   // The engine whose Select had focus when chosen: its Selected words take the focus once it is in effect.
   let focusOnChosen = null;
-  let changingKey = null;
-  let changingKeyName = null;
-  let key = null;
-  let replacing = false;
   let hardwareShown = false;
-  let unreadVerdict = false;
   let engineView = null;
   // The whole latest view: what runs on the call now.
   let shownView = null;
   const chip = makeEngineChip(chooseEngine);
-  // Under each card's actions, said only where Select stands: on the ready engine not selected.
-  const switchHints = Object.fromEntries(Object.entries(cards).map(([name, card]) => {
+
+  // An engine's detail joins the view with its Select, its Selected words and its switching hint.
+  function addDetail(name, card, button) {
+    cards[name] = card;
+    choices[name] = button;
+    // The chosen engine shows words in its choice's slot, not a button (one way across Engines, Profiles and Voices).
+    const badge = document.createElement('span');
+    badge.className = 'is-selected-badge';
+    badge.id = button.id + '-badge';
+    badge.textContent = 'Selected';
+    badge.tabIndex = -1;
+    badge.hidden = true;
+    button.after(badge);
+    chosenBadges[name] = badge;
     const hint = document.createElement('p');
     hint.className = 'hint engine-switch-hint';
     hint.id = name + '-engine-switch-hint';
     hint.textContent = 'Switching applies from the next utterance and clears conversation memory. Each engine has its own voices.';
     hint.hidden = true;
-    card.querySelector('.engine-actions').after(hint);
-    return [name, hint];
-  }));
-  // A stored key Google could not confirm can be checked again where it is kept; the page never sends it back (G3).
-  const recheck = document.createElement('button');
-  recheck.type = 'button';
-  recheck.className = 'btn';
-  recheck.id = 'check-gemini-key';
-  recheck.hidden = true;
-  replace.before(recheck);
+    card.querySelector('.card-head').after(hint);
+    switchHints[name] = hint;
+    button.addEventListener('click', () => chooseEngine(name));
+  }
+  addDetail('local', document.getElementById('local-engine-card'), document.getElementById('select-local'));
+
+  function addProvider(engine) {
+    const provider = makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange: () => showChoices() });
+    providers.set(engine.name, provider);
+    detail.append(provider.card);
+    addDetail(engine.name, provider.card, provider.select);
+    provider.attach();
+    provider.sayRemovalEffects(shownView);
+    if (earlyKeys.has(engine.name)) {
+      provider.showKey(earlyKeys.get(engine.name));
+      earlyKeys.delete(engine.name);
+    }
+  }
+
+  // Shows `name`'s detail and only it. A user's choice brings the detail's head into sight; a key typed and not saved in
+  // the detail left behind goes with it (G3), except while a lead only tries whether a control there can be reached.
+  function showDetail(name, bringIntoSight, letEntriesGo = true) {
+    if (!cards[name]) {
+      return;
+    }
+    if (letEntriesGo && list.chosen !== name) {
+      for (const [other, provider] of providers) {
+        if (other !== name) {
+          provider.clearEntry();
+        }
+      }
+    }
+    list.choose(name);
+    for (const [cardName, card] of Object.entries(cards)) {
+      card.hidden = cardName !== name;
+    }
+    if (bringIntoSight) {
+      cards[name].querySelector('.card-head').scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // Leads (`setbacks.js`) land on a control inside a detail not shown: show that detail, and give back the one shown
+  // before for when the control still cannot be reached.
+  window.tpEngineDetails = {
+    reveal(element) {
+      const card = element.closest('.engine-card[data-engine]');
+      if (!card || !card.hidden || !cards[card.dataset.engine]) {
+        return () => {};
+      }
+      const before = list.chosen;
+      const pickedBefore = detailPicked;
+      showDetail(card.dataset.engine, false, false);
+      return () => {
+        showDetail(before, false, false);
+        detailPicked = pickedBefore;
+      };
+    },
+  };
 
   // An inline question in a card before a removal: Keep is focused first, Keep or Escape closes it with nothing sent,
   // and only its confirming button sends the removal. Focus returns to the control that asked.
-  function makeRemovalQuestion(boxId, keepId, confirmId, trigger) {
-    const box = document.getElementById(boxId);
-    const keep = document.getElementById(keepId);
-    const confirm = document.getElementById(confirmId);
+  function makeRemovalQuestion(box, keep, confirm, trigger) {
     let confirmed = () => {};
     let refresh = () => {};
     const question = {
@@ -143,13 +176,6 @@ function makeEnginesView(postIntent) {
     return question;
   }
 
-  function revealKeyVerdict() {
-    if (unreadVerdict && keyNotice.getClientRects().length) {
-      keyNotice.scrollIntoView({ block: 'nearest' });
-      unreadVerdict = false;
-    }
-  }
-
   const isReady = (name) => engineStates.isReady(name);
 
   function chooseEngine(name) {
@@ -185,60 +211,8 @@ function makeEnginesView(postIntent) {
       cards[name].classList.toggle('is-selected', selected);
       switchHints[name].hidden = button.hidden || selected || pending;
     }
+    list.show(effective);
     chip.show({ engine: engineView, effective, saved, choosing: choosing !== null });
-  }
-
-  // The entry form stands open with no key stored; with one stored it opens only when asked for, while a check runs, or
-  // after a rejection, so the replacement and its reason stay in front of the user.
-  function showKeyControls() {
-    const busy = changingKey !== null || key?.busy === true;
-    const stored = Boolean(key?.stored);
-    // A re-check of the stored key, like a removal, runs with the form closed.
-    const keyAsked = changingKeyName === 'remove-cloud-key' || changingKeyName === 'check-cloud-key';
-    const formOpen = !stored || replacing || (busy && !keyAsked);
-    input.disabled = key === null || busy;
-    save.disabled = input.disabled || input.value === '';
-    storedKeyBox.hidden = !stored;
-    form.hidden = !formOpen;
-    replace.hidden = !stored || formOpen;
-    replace.disabled = busy;
-    // Both sit in the card's action row; the save button stays the key form's own submit button, so Enter submits.
-    save.hidden = !formOpen;
-    cancelReplacement.hidden = !stored || !formOpen;
-    cancelReplacement.disabled = busy;
-    remove.hidden = !stored || keyRemoval.isOpen();
-    remove.disabled = busy;
-    // Replacing and removing are two answers to one key: the open form ends the removal question.
-    if (!stored || busy || formOpen) {
-      keyRemoval.close(false);
-    }
-    recheck.hidden = !stored || key.checked || formOpen;
-    recheck.disabled = busy;
-    recheck.textContent = busy && changingKeyName === 'check-cloud-key' ? 'Checking with Google…' : 'Check again';
-    save.textContent = busy && formOpen ? 'Checking with Google…' : 'Check and save key';
-    // Only the last four characters are ever shown, once, and never cut: the stylesheet's bullets give way first (G3).
-    storedKeyMask.textContent = stored ? key.lastFour || '' : '';
-    const caution = engineStates.caution(keyEngine);
-    const keyReady = isReady(keyEngine);
-    geminiReadiness.textContent = keyReady ? caution || 'Ready' : 'Not ready';
-    geminiReadiness.className = 'state ' + (!keyReady ? 'warn' : caution ? 'caution' : 'ok');
-    inputLabel.textContent = stored ? 'Replacement Google AI Studio API key' : 'Google AI Studio API key';
-    if (key !== null) {
-      // The pill above says Unchecked; this line says why, so the card says the word once.
-      status.textContent = stored ? (key.checked ? 'Checked with Google' : 'Google could not confirm this key') : 'No API key stored.';
-      status.className = 'gemini-key-status' + (stored ? (key.checked ? ' state ok' : ' state unchecked') : ' dim');
-    }
-    showChoices();
-  }
-
-  function askKey(name, args) {
-    changingKey = postIntent(name, { engine: keyEngine, ...args });
-    changingKeyName = name;
-    showKeyControls();
-  }
-
-  for (const [name, button] of Object.entries(choices)) {
-    button.addEventListener('click', () => chooseEngine(name));
   }
 
   const runningOnWords = {
@@ -291,7 +265,9 @@ function makeEnginesView(postIntent) {
 
   // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
   function sayRemovalEffects() {
-    keyRemovalQuestion.textContent = keyRemovalWords + stopsClause(engineRunsNow(shownView, keyEngine));
+    for (const provider of providers.values()) {
+      provider.sayRemovalEffects(shownView);
+    }
     if (models === null) {
       return;
     }
@@ -317,96 +293,80 @@ function makeEnginesView(postIntent) {
     showModelControls();
   });
 
-  input.addEventListener('input', showKeyControls);
-  replace.addEventListener('click', () => {
-    replacing = true;
-    showKeyControls();
-    input.focus();
-  });
-  cancelReplacement.addEventListener('click', () => {
-    replacing = false;
-    input.value = '';
-    showKeyControls();
-    replace.focus();
-  });
-  form.addEventListener('submit', (event) => {
-    event.preventDefault();
-    if (save.disabled) {
-      return;
+  function showProviders() {
+    for (const provider of providers.values()) {
+      provider.refresh();
     }
-    const entered = input.value;
-    // Keep the typed value out of the document before the host receives it (G3).
-    input.value = '';
-    askKey('enter-cloud-key', { key: entered });
-  });
-  remove.addEventListener('click', () => {
-    replacing = false;
-    input.value = '';
-    keyRemoval.open(showKeyControls);
-  });
-  recheck.addEventListener('click', () => askKey('check-cloud-key', {}));
-  keyRemoval.onConfirm(() => {
-    input.value = '';
-    askKey('remove-cloud-key', {});
-  });
+    showChoices();
+  }
 
   return {
     clearEntry() {
-      input.value = '';
-      showKeyControls();
+      for (const provider of providers.values()) {
+        provider.clearEntry();
+      }
     },
     show(view) {
       shownView = view;
       engineView = view.engine;
       effective = view.engine.name;
       saved = view.engine.savedName;
+      for (const engine of engineStates.list()) {
+        if (!engine.isLocal && !providers.has(engine.name)) {
+          addProvider(engine);
+        }
+      }
+      // The engine selected, or else the one in effect, is the detail shown first.
+      if (!detailPicked || list.chosen === null || !cards[list.chosen]) {
+        showDetail(cards[saved] ? saved : cards[effective] ? effective : 'local', false);
+      }
       sayRemovalEffects();
-      // Readiness arrives with the view: both cards' states and every Select follow it at once.
+      // Readiness arrives with the view: every detail's state and every Select follow it at once.
       showModelControls();
-      showKeyControls();
-      // Each card lists the languages the host says its engine offers, before a download or a key (G4), and the
+      showProviders();
+      // Each detail lists the languages the host says its engine offers, before a download or a key (G4), and the
       // engine's own words at a glance.
       for (const engine of engineStates.list()) {
-        const list = document.getElementById(engine.name + '-engine-languages');
-        if (list) {
-          list.textContent = engine.languages.map((code) => languageWords(view.profiles.languages, code)).join(', ');
+        const card = cards[engine.name];
+        if (!card) {
+          continue;
         }
-        for (const row of cards[engine.name]?.querySelectorAll('[data-engine-row]') ?? []) {
-          row.textContent = engine.rows[row.dataset.engineRow] ?? '';
+        const languages = document.getElementById(engine.name + '-engine-languages');
+        languages.textContent = engine.languages.map((code) => languageWords(view.profiles.languages, code)).join(', ');
+        for (const row of card.querySelectorAll('[data-engine-row]')) {
+          row.textContent = engine.rows?.[row.dataset.engineRow] ?? '';
         }
+        card.querySelector('.engine-about').textContent = engine.about ?? '';
       }
     },
-    revealKeyVerdict,
-    isReady,
-    takesKey: (name) => name in keyFields,
-    // Opens `name`'s key entry as its Replace key does, and gives its field; null for an engine that takes no key.
-    openKeyEntry(name) {
-      const field = keyFields[name] ?? null;
-      if (field && key?.stored && !replacing) {
-        replacing = true;
-        showKeyControls();
+    revealKeyVerdict() {
+      for (const provider of providers.values()) {
+        provider.revealVerdict();
       }
-      return field;
+    },
+    isReady,
+    takesKey: (name) => providers.has(name),
+    // Opens `name`'s detail and its key entry as its Replace key does, and gives its field; null for an engine that takes
+    // no key.
+    openKeyEntry(name) {
+      const provider = providers.get(name);
+      if (!provider) {
+        return null;
+      }
+      detailPicked = true;
+      showDetail(name, false);
+      return provider.openEntry();
     },
     choose: chooseEngine,
     showKey(state) {
-      if (state.engine !== keyEngine) {
-        return;
+      const provider = providers.get(state.engine);
+      if (provider) {
+        provider.showKey(state);
+      } else {
+        earlyKeys.set(state.engine, state);
       }
-      const newVerdict = Boolean(state.feedback) && !key?.feedback;
-      // A page reloaded during a check did not ask for it, but a rejection must still leave the form beside its reason.
-      const wasChecking = changingKey === null && key?.busy === true;
-      key = state;
-      // A refusal stays in the card; a confirmation is a toast for the page that asked, so a replayed one leaves nothing
-      // behind. An unchecked key is told by the card's status line.
-      const inCard = key.feedback?.accepted === false ? key.feedback.text : '';
-      unreadVerdict = Boolean(inCard) && (unreadVerdict || newVerdict);
-      if (newVerdict && wasChecking && key.feedback.accepted === false && key.stored) {
-        replacing = true;
-      }
-      showKeyControls();
-      showKeyFeedback(inCard, { error: true });
-      revealKeyVerdict();
+      list.show(effective);
+      showChoices();
     },
     showModels(state) {
       models = state;
@@ -440,27 +400,10 @@ function makeEnginesView(postIntent) {
         showChoices();
         return true;
       }
-      if (changingKey === answer.id) {
-        const removing = changingKeyName === 'remove-cloud-key';
-        changingKey = null;
-        changingKeyName = null;
-        if (answer.accepted) {
-          replacing = false;
-          input.value = '';
+      for (const provider of providers.values()) {
+        if (provider.answer(answer)) {
+          return true;
         }
-        showKeyControls();
-        if (!key?.feedback && !answer.accepted) {
-          showKeyFeedback(answer.reason, { error: true, occurrence: answer.id });
-        }
-        if (answer.accepted) {
-          window.tpToasts.show('cloud-key', answer.reason);
-        }
-        // The disabled or folded control that held focus gave it up; hand it to what the card now offers.
-        const active = document.activeElement;
-        if (!active || active === document.body || (cards[keyEngine].contains(active) && (active.disabled || !active.getClientRects().length))) {
-          (!form.hidden ? input : removing ? remove : replace).focus();
-        }
-        return true;
       }
       return false;
     },

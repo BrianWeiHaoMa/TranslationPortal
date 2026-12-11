@@ -98,7 +98,9 @@ public sealed class ProfilesEnginesAudioPageTests
             NoHorizontalOverflow(),
             FullViewWidth("engines-view"),
             IconRendered("#engines-view .icon"),
+            Click("local-engine-row"),
             Reveal("select-local"),
+            Click("gemini-engine-row"),
             Reveal("gemini-key-mask"),
         ]);
         Assert.Equal("Local engine", pending.TextOf("engine-name"));

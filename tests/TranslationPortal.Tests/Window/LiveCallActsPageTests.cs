@@ -104,7 +104,7 @@ public sealed class LiveCallActsPageTests : IDisposable
         using var gemini = LiveRig(chooseGemini: true);
         gemini.Tap(KeyboardKey.F9);
         Assert.Equal("translating", gemini.Mode);
-        var shown = Run([.. gemini.Sent.Select(Deliver), Deliver(Models()), Click("nav-engines"), Click("remove-local-models")]);
+        var shown = Run([.. gemini.Sent.Select(Deliver), Deliver(Models()), Click("nav-engines"), Click("local-engine-row"), Click("remove-local-models")]);
         Assert.Equal("Remove the 4.0 MB of local models? Getting them back is a new download.", shown.TextOf(ModelsQuestion));
     }
 
@@ -177,14 +177,14 @@ public sealed class LiveCallActsPageTests : IDisposable
         PageStep[] shown = [.. rig.Sent.Select(Deliver), Deliver(Models())];
 
         var key = RunAtCssViewport(width, height, [
-            .. shown, Click("nav-engines"), Click("remove-gemini-key"), Reveal("confirm-remove-gemini-key"),
+            .. shown, Click("nav-engines"), Click("gemini-engine-row"), Click("remove-gemini-key"), Reveal("confirm-remove-gemini-key"),
             NoHorizontalOverflow(), FitsWithoutClipping("#gemini-remove-question"),
             WithinViewport("keep-gemini-key"), WithinViewport("confirm-remove-gemini-key"),
         ]);
         Assert.EndsWith("Translating and Incoming will stop.", key.TextOf(KeyQuestion), StringComparison.Ordinal);
 
         RunAtCssViewport(width, height, [
-            .. shown, Click("nav-engines"), Click("remove-local-models"), Reveal("confirm-remove-local-models"),
+            .. shown, Click("nav-engines"), Click("local-engine-row"), Click("remove-local-models"), Reveal("confirm-remove-local-models"),
             NoHorizontalOverflow(), FitsWithoutClipping("#local-remove-question"),
             WithinViewport("keep-local-models"), WithinViewport("confirm-remove-local-models"),
         ]);
@@ -263,7 +263,7 @@ public sealed class LiveCallActsPageTests : IDisposable
     }
 
     private static string KeyQuestionShown(AppRig rig) =>
-        Run([.. rig.Sent.Select(Deliver), Click("nav-engines"), Click("remove-gemini-key")]).TextOf(KeyQuestion);
+        Run([.. rig.Sent.Select(Deliver), Click("nav-engines"), Click("gemini-engine-row"), Click("remove-gemini-key")]).TextOf(KeyQuestion);
 
     private static string DeletionShown(AppRig rig, int row) =>
         Run([.. rig.Sent.Select(Deliver), Click("nav-profiles"), Click("delete-profile-" + row)]).TextOf("delete-profile-name");

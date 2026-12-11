@@ -68,16 +68,22 @@ public sealed class DockedTranscriptAndContainersPageTests
                 WithinViewport("session-view"),
                 Click("nav-engines"),
                 NoHorizontalOverflow(),
-                ReadStyle(".engine-columns", "grid-template-columns"),
-                FitsWithoutClipping(".engine-card"),
-                FitsWithoutClipping(".engine-card .card-head"),
-                FitsWithoutClipping("#gemini-stored-key-box .stored-key-row"),
-                FitsWithoutClipping(".engine-actions .btn"),
+                ReadStyle(".engine-browser", "grid-template-columns"),
+                Click("local-engine-row"),
+                FitsWithoutClipping("#local-engine-card"),
+                FitsWithoutClipping("#local-engine-card .card-head"),
+                FitsWithoutClipping("#local-engine-card .engine-actions .btn"),
                 Reveal("remove-local-models"),
+                // One engine's detail is shown at a time: Gemini's is chosen in the list before its controls are read.
+                Click("gemini-engine-row"),
+                FitsWithoutClipping("#gemini-engine-card"),
+                FitsWithoutClipping("#gemini-engine-card .card-head"),
+                FitsWithoutClipping("#gemini-stored-key-box .stored-key-row"),
                 Reveal("remove-gemini-key"),
                 Reveal("replace-gemini-key"),
                 Click("replace-gemini-key"),
                 Reveal("save-gemini-key"),
+                FitsWithoutClipping("#gemini-engine-card .engine-actions"),
                 Click("nav-profiles"),
                 NoHorizontalOverflow(),
                 Click("edit-profile-0"),
@@ -160,7 +166,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 Click("nav-audio-devices"),
                 ReadStyle(".audio-columns", "grid-template-columns"),
                 Click("nav-engines"),
-                ReadStyle(".engine-columns", "grid-template-columns"),
+                ReadStyle(".engine-browser", "grid-template-columns"),
                 Click("nav-settings"),
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
@@ -169,7 +175,7 @@ public sealed class DockedTranscriptAndContainersPageTests
             ]);
         Assert.True(idle.IsHidden("live-transcript-dock"));
         Assert.Equal(2, TrackCount(idle.Styles[".audio-columns grid-template-columns"]));
-        Assert.Equal(2, TrackCount(idle.Styles[".engine-columns grid-template-columns"]));
+        Assert.Equal(2, TrackCount(idle.Styles[".engine-browser grid-template-columns"]));
         Assert.Equal(2, TrackCount(idle.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(2, TrackCount(idle.Styles[".general-columns grid-template-columns"]));
 
@@ -184,7 +190,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 Click("nav-audio-devices"),
                 ReadStyle(".audio-columns", "grid-template-columns"),
                 Click("nav-engines"),
-                ReadStyle(".engine-columns", "grid-template-columns"),
+                ReadStyle(".engine-browser", "grid-template-columns"),
                 Click("nav-settings"),
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
@@ -193,7 +199,7 @@ public sealed class DockedTranscriptAndContainersPageTests
             ]);
         Assert.False(docked.IsHidden("live-transcript-dock"));
         Assert.Equal(1, TrackCount(docked.Styles[".audio-columns grid-template-columns"]));
-        Assert.Equal(1, TrackCount(docked.Styles[".engine-columns grid-template-columns"]));
+        Assert.Equal(1, TrackCount(docked.Styles[".engine-browser grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".general-columns grid-template-columns"]));
     }
@@ -537,7 +543,8 @@ public sealed class DockedTranscriptAndContainersPageTests
 
         var expectedColumns = expectTwoColumns ? 2 : 1;
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".audio-columns grid-template-columns"]));
-        Assert.Equal(expectedColumns, TrackCount(run.Styles[".engine-columns grid-template-columns"]));
+        // Engines' narrow list stays beside its detail down to 600 px of pane, which the 800 px window's docked pane exceeds.
+        Assert.Equal(expectTwoColumns || cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".engine-browser grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".incoming-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".voices-columns grid-template-columns"]));

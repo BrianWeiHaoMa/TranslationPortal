@@ -23,9 +23,12 @@ public sealed class ProfileRowsPageTests
         function visibleActions(row) { return [...row.querySelectorAll('.end > *')].filter(shown); }
         function inspectPage(expected) {
           switch (expected.Action) {
-            case 'engines': {
+            case 'gemini-detail': {
               const select = byId('select-gemini');
               check(shown(select) && select.classList.contains('btn') && !select.classList.contains('btn-primary'), 'Gemini Select: ' + select.outerHTML);
+              break;
+            }
+            case 'local-detail': {
               check(!shown(byId('select-local')), 'The selected engine still shows a button');
               const badge = byId('select-local-badge');
               check(shown(badge) && badge.tagName === 'SPAN' && !badge.closest('button') && badge.textContent === 'Selected', 'Local badge: ' + badge?.outerHTML);
@@ -121,7 +124,8 @@ public sealed class ProfileRowsPageTests
         app.Settle();
 
         var page = RunAtCssViewport(1280, 800, [
-            .. app.Sent.Select(Deliver), Click("nav-engines"), Inspect(new { Action = "engines" }),
+            .. app.Sent.Select(Deliver), Click("nav-engines"), Inspect(new { Action = "local-detail" }),
+            Click("gemini-engine-row"), Inspect(new { Action = "gemini-detail" }),
             Click(OpenProfiles), Inspect(new { Action = "rows", Select = "Select" }),
             Click("separate-incoming-toggle"), Inspect(new { Action = "rows", Select = "" })], Inspection);
 
@@ -137,12 +141,12 @@ public sealed class ProfileRowsPageTests
         app.PageSays(AppRig.EnterGeminiKey(900, "synthetic-key-only-for-tests-R5z1"));
         app.Settle();
         var before = app.Sent.Take(app.Sent.Count).ToList();
-        var choose = Run([.. before.Select(Deliver), Click("nav-engines"), PressKey("select-gemini", "Enter")]);
+        var choose = Run([.. before.Select(Deliver), Click("nav-engines"), Click("gemini-engine-row"), PressKey("select-gemini", "Enter")]);
         app.PageSays(Assert.Single(Posts(choose, "intent")).ToJsonString());
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         app.Settle();
 
-        var chosen = Run([.. before.Select(Deliver), Click("nav-engines"), PressKey("select-gemini", "Enter"), .. app.Sent.Skip(before.Count).Select(Deliver)]);
+        var chosen = Run([.. before.Select(Deliver), Click("nav-engines"), Click("gemini-engine-row"), PressKey("select-gemini", "Enter"), .. app.Sent.Skip(before.Count).Select(Deliver)]);
 
         Assert.True(chosen.IsHidden("select-gemini"));
         Assert.Equal("Selected", chosen.TextOf("select-gemini-badge"));
@@ -158,7 +162,7 @@ public sealed class ProfileRowsPageTests
         app.PageSays(AppRig.EnterGeminiKey(900, "synthetic-key-only-for-tests-R5z1"));
         app.Settle();
         var before = app.Sent.ToList();
-        PageStep[] choose = [.. before.Select(Deliver), Click("nav-engines"), PressKey("select-gemini", "Enter")];
+        PageStep[] choose = [.. before.Select(Deliver), Click("nav-engines"), Click("gemini-engine-row"), PressKey("select-gemini", "Enter")];
         var intent = Assert.Single(Posts(Run(choose), "intent"));
         using (app.DenyCreatingSettingsFiles())
         {

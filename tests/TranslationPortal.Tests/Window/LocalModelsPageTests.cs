@@ -27,7 +27,7 @@ public sealed class LocalModelsPageTests
         using var app = new AppRig(openLocalModels: path => Open(path, source));
         app.PageLoaded();
 
-        var page = Run([.. app.Sent.Select(Deliver), Click(OpenEngines), Click("download-local-models")]);
+        var page = Run([.. app.Sent.Select(Deliver), Click(OpenEngines), Click("local-engine-row"), RevealNearest("download-local-models"), Click("download-local-models")]);
         var intent = Assert.Single(page.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
         // Read as the download intent left the page: the size and hardware were shown before it.
         var shownThen = page.ShownWhenPosted[page.Posted.ToList().FindIndex(text => text.Contains("\"intent\"", StringComparison.Ordinal))];
@@ -64,7 +64,7 @@ public sealed class LocalModelsPageTests
         var reloadAt = app.Sent.Count;
         app.PageLoaded();
         // The card's controls are reached by the view's own scroll.
-        var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), RevealNearest("cancel-local-models-download"), Click("cancel-local-models-download")]);
+        var page = Run([.. app.Sent.Skip(reloadAt).Select(Deliver), Click(OpenEngines), Click("local-engine-row"), RevealNearest("cancel-local-models-download"), Click("cancel-local-models-download")]);
         Assert.Matches(@"^Downloading · \d\.\d MB of 2\.6 MB · \d{1,2}%$", page.TextOf("local-model-status"));
         Assert.True(page.IsShown("local-model-progress"));
         var progress = double.Parse(
@@ -85,7 +85,7 @@ public sealed class LocalModelsPageTests
         Assert.True(page.IsHidden("remove-local-models"));
         var ready = WaitFor(app, state => (bool)state["ready"]!);
 
-        var downloaded = Run([Deliver(ready.ToJsonString()), Click(OpenEngines)]);
+        var downloaded = Run([Deliver(ready.ToJsonString()), Click(OpenEngines), RevealNearest("remove-local-models")]);
         Assert.Equal("Downloaded · 2.6 MB", downloaded.TextOf("local-model-status"));
         Assert.True(downloaded.IsShown("remove-local-models"));
         Assert.True(downloaded.IsHidden("download-local-models"));

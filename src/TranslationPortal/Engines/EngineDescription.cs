@@ -6,13 +6,14 @@ namespace TranslationPortal.Engines;
 /// </summary>
 /// <param name="Label">What the window calls the engine.</param>
 /// <param name="SentenceSubject">The engine named at the start of a sentence, as Voices says it.</param>
+/// <param name="About">What the engine is and where what is said goes, as its detail in Engines opens.</param>
 /// <param name="NotReady">That the engine is not ready, and why (G21).</param>
 /// <param name="ReadiedBy">What the user does to ready it (G21).</param>
 /// <param name="SelectRefused">The refusal to select it while it is not ready (G21).</param>
 /// <param name="Rows">What the Engines view says of it at a glance.</param>
 /// <param name="Provider">For a cloud engine, its provider; null for the engine that runs on this PC (G1).</param>
 public sealed record EngineDescription(
-    string Label, string SentenceSubject, string NotReady, string ReadiedBy, string SelectRefused, EngineRows Rows, ProviderDescription? Provider)
+    string Label, string SentenceSubject, string About, string NotReady, string ReadiedBy, string SelectRefused, EngineRows Rows, ProviderDescription? Provider)
 {
     /// <summary>Whether the engine runs on this PC rather than at a provider (G1).</summary>
     public bool RunsOnThisPc => Provider is null;
@@ -22,7 +23,8 @@ public sealed record EngineDescription(
 /// <param name="Maker">Who makes the provider's service.</param>
 /// <param name="KeySource">Where the user gets the provider's API key.</param>
 /// <param name="RejectedKeyHelp">How the user replaces a key the provider rejected.</param>
-public sealed record ProviderDescription(string Maker, string KeySource, string RejectedKeyHelp);
+/// <param name="KeyHowTo">How the user gets a key at <paramref name="KeySource"/>, beside its field.</param>
+public sealed record ProviderDescription(string Maker, string KeySource, string RejectedKeyHelp, string KeyHowTo);
 
-/// <summary>What the Engines view says of an engine at a glance, row by row.</summary>
-public sealed record EngineRows(string GetReady, string Speed, string Cost, string Privacy);
+/// <summary>What the Engines view says of an engine at a glance, row by row, and its cost in a word or two for the list.</summary>
+public sealed record EngineRows(string GetReady, string Speed, string Cost, string Privacy, string CostInBrief);

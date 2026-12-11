@@ -150,7 +150,7 @@ public sealed class OutgoingTimingPageTests
         ]);
 
         Assert.Equal("Your language, the call’s language, and what the call is about.", page.TextOf("profiles-lede"));
-        Assert.Equal("What recognizes, translates and voices speech: Local on this PC, or Gemini through your own key.", page.TextOf("engines-lede"));
+        Assert.Equal("What recognizes, translates and voices speech: on this PC, or at a cloud provider through your own key.", page.TextOf("engines-lede"));
     }
 
     private const string Inspection = """

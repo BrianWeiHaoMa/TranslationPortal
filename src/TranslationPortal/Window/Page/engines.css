@@ -1,5 +1,73 @@
-.engine-columns {
+/* The list beside the chosen engine's detail; under it where the view is narrow (A view of two engines or of five). */
+.engine-browser {
+  display: grid;
+  grid-template-columns: minmax(180px, min(30%, 260px)) minmax(0, 1fr);
+  gap: var(--gap-cards);
+  align-items: start;
+}
+.engine-list,
+.engine-group,
+.engine-group-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.engine-list { gap: 14px; }
+.engine-group-title {
+  margin: 0;
+  font-size: var(--type-xs);
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+.engine-row {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
   align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  text-align: start;
+}
+.engine-row[aria-current="true"] { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+.engine-row-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+/* A word the row's width cuts ends in an ellipsis; its whole text is the row's hover title. */
+.engine-row-name,
+.engine-row-readiness,
+.engine-row-summary {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.engine-row-name { flex: 1 1 auto; font-weight: 600; }
+.engine-row-readiness { display: block; font-size: var(--type-sm); }
+.engine-row-readiness::before { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+.engine-row-summary { display: block; color: var(--text-2); font-size: var(--type-sm); }
+.engine-row .engine-row-mark { flex: none; height: auto; }
+.engine-detail { min-width: 0; }
+.engine-detail > .card { width: 100%; }
+.engine-card > .card-head {
+  margin: -6px 0 8px;
+  padding: 6px 0;
+  background: var(--surface);
+}
+/* The detail's head, with its Select, stays in sight while the view scrolls through the rest of the detail; a control
+   scrolled into view stops below it. A pane too short to spare the head's height keeps it in the flow. */
+@container view-content (min-height: 280px) {
+  .engines-view > .page { scroll-padding-top: 72px; }
+  .engine-card > .card-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
 }
 .engine-card {
   display: flex;
@@ -16,6 +84,7 @@
   margin-top: 16px;
   flex-wrap: wrap;
 }
+.engine-card .engine-actions[hidden] { display: none; }
 .engine-card .is-selected-badge { height: 32px; }
 /* Four rows that tell the engines apart, label beside words; the words wrap, never the label. */
 .engine-compare {
@@ -93,17 +162,17 @@
   min-width: 0;
   overflow: hidden;
 }
-.gemini-key-status {
+.cloud-key-status {
   margin: 0;
   font-size: var(--type-md);
 }
 /* A ready engine whose key could not be checked reads Unchecked in the warning amber, not the ready colour. */
 .state.caution { color: var(--amber); }
 /* Unchecked is told by an amber warning shape as well as its words, apart from the Checked dot. */
-.gemini-key-status.state.unchecked {
+.cloud-key-status.state.unchecked {
   color: var(--text);
 }
-.gemini-key-status.state.unchecked::before {
+.cloud-key-status.state.unchecked::before {
   flex: none;
   width: 14px;
   height: 14px;
@@ -136,20 +205,27 @@
 .hardware-disclosure[aria-expanded="true"] .icon {
   transform: rotate(180deg);
 }
-.gemini-key-form {
+.cloud-key-form {
   display: flex;
   flex-direction: column;
   gap: 10px;
   min-width: 0;
 }
-.gemini-key-form input.input {
+.cloud-key-form input.input {
   width: 100%;
   min-width: 0;
 }
-@container view-content (max-width: 720px) {
-  .engine-columns {
-    grid-template-columns: minmax(0, 1fr);
+/* The list is narrow, so it stays beside the detail down to 600 px, below the 720 px where two cards stack: at the
+   smallest window the detail's controls stay in sight. */
+@container view-content (max-width: 600px) {
+  .engine-browser { grid-template-columns: minmax(0, 1fr); }
+  .engine-group-rows {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr));
   }
+  .engine-row { padding: 8px 10px; gap: 2px; }
+}
+@container view-content (max-width: 720px) {
   .engine-card .card-head {
     margin-bottom: 4px;
   }
@@ -172,7 +248,7 @@
   }
 }
 
-/* Under the ready engine that is not selected, beside its Select. */
+/* Under the head of the ready engine not selected, beside its Select. */
 .engine-card .engine-switch-hint { margin: 0; }
 
 /* An unready engine's cause in the Engine menu; the end tag keeps its kind. */

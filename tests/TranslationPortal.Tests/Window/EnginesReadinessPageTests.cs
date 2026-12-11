@@ -27,12 +27,12 @@ public sealed class EnginesReadinessPageTests
         app.MakeEverythingPresent();
         app.PageLoaded();
 
-        var neither = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(OpenEngines),
-            Inspect(new { Action = "action-row", Card = "gemini-engine-card", Lead = "save-gemini-key" }),
-            Inspect(new { Action = "action-row", Card = "local-engine-card", Lead = "download-local-models" }),
-            Inspect(new { Action = "rows-aligned" })], Inspection);
+        // One engine's detail is shown at a time: each is chosen in the list before its row is read.
+        var neither = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"),
+            Inspect(new { Action = "action-row", Card = "gemini-engine-card", Lead = "save-gemini-key" }), Click("local-engine-row"),
+            Inspect(new { Action = "action-row", Card = "local-engine-card", Lead = "download-local-models" })], Inspection);
         Assert.True(neither.IsHidden("select-gemini"));
-        Assert.True(neither.IsShown("save-gemini-key"));
+        Assert.False(neither.IsHidden("save-gemini-key"));
         Assert.True(neither.IsShown("download-local-models"));
         // The saved choice keeps its Selected words, not a button, though it cannot serve yet.
         Assert.True(neither.IsHidden("select-local"));
@@ -105,7 +105,7 @@ public sealed class EnginesReadinessPageTests
         app.PageLoaded();
         app.PageSays(AppRig.EnterGeminiKey(900, Candidate));
         app.Settle();
-        PageStep[] shown = [.. app.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key")];
+        PageStep[] shown = [.. app.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click("remove-gemini-key")];
 
         var asked = Run(shown);
         Assert.Empty(Intents(asked));
@@ -197,9 +197,6 @@ public sealed class EnginesReadinessPageTests
             const shown = [...row.querySelectorAll('button')].filter(isRenderedVisible);
             check(shown.length > 0 && shown[0].id === expected.Lead, expected.Card + ' leads its action row with ' + (shown[0]?.id || 'nothing'));
             check(shown[0].classList.contains('btn-primary'), expected.Lead + ' is not the primary action');
-          } else if (Action === 'rows-aligned') {
-            const [local, gemini] = ['local-engine-card', 'gemini-engine-card'].map(id => box(byId(id).querySelector('.engine-actions')));
-            check(Math.abs(local.bottom - gemini.bottom) <= 1, 'The action rows sit at ' + local.bottom + ' and ' + gemini.bottom);
           } else if (Action === 'enter-submits') {
             const form = byId('gemini-key-form');
             const save = byId('save-gemini-key');

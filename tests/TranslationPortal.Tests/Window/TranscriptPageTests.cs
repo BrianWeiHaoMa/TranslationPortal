@@ -107,14 +107,14 @@ public sealed class TranscriptPageTests
         rig.Advance(Second);
         Assert.Empty(rig.ClipFrames());
 
-        PageStep[] revealKey = openView == "nav-engines" && withNotices ? [Reveal("key-feedback")] : [];
+        PageStep[] revealKey = openView == "nav-engines" && withNotices ? [Click("gemini-engine-row"), Reveal("gemini-key-feedback")] : [];
         var page = RunAtSize(800, 560, [.. rig.Sent.Take(openedAt).Select(Deliver), Click(openView), .. rig.Sent.Skip(openedAt).Select(Deliver), .. revealKey]);
         Assert.Equal(capturingOnOutgoing ? [1, 2, 3, 4, 5, 6] : [1, 2, 3, 4, 5], page.RowNumbers());
         if (withNotices)
         {
             Assert.True(page.IsShown("outgoing-now"));
             Assert.Contains("your own voice", page.TextOf("outgoing-now"), StringComparison.Ordinal);
-            Assert.Equal(openView == "nav-engines", page.IsShown("key-feedback"));
+            Assert.Equal(openView == "nav-engines", page.IsShown("gemini-key-feedback"));
             // "confirmations as short-lived toasts that push nothing": the profile's confirmation is a toast, clear of the line.
             Assert.True(page.IsHidden("save-feedback"));
             Assert.Contains("Profile created.", ToastsShown(page));

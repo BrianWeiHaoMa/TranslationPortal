@@ -33,7 +33,7 @@ public sealed class GeminiKeyPageTests
         rig.PageLoaded();
         var settingsBefore = File.ReadAllBytes(Path.Combine(rig.Settings.Folder, SettingsStore.FileName));
         rig.PageSays(AppRig.EnterGeminiKey(40, Candidate));
-        var checkedKey = Run([.. rig.Sent.Select(Deliver), Click(OpenEngines)]);
+        var checkedKey = Run([.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
         Assert.Equal("Checked with Google", checkedKey.TextOf("gemini-key-status"));
         Assert.Equal("ABC1", checkedKey.TextOf("gemini-key-mask"));
 
@@ -45,8 +45,8 @@ public sealed class GeminiKeyPageTests
         };
 
         var before = rig.Sent.Count;
-        PageStep[] open = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("replace-gemini-key")];
-        var abandoned = Run([.. open, TypeIn(KeyField, Replacement), Click("nav-session"), Click(OpenEngines), Click(Submit)]);
+        PageStep[] open = [InstallPageTimers(), .. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click("replace-gemini-key")];
+        var abandoned = Run([.. open, TypeIn(KeyField, Replacement), Click("nav-session"), Click(OpenEngines), Click("gemini-engine-row"), Click(Submit)]);
         Assert.Empty(Intents(abandoned));
         Assert.Empty(abandoned.FieldValues[KeyField]);
 
@@ -58,16 +58,16 @@ public sealed class GeminiKeyPageTests
         Assert.Equal(Replacement, (string?)intended["arguments"]?["key"]);
         rig.PageSays(intended.ToJsonString());
 
-        var page = Run([.. submit, Click("nav-session"), .. rig.Sent.Skip(before).Select(Deliver), Click(OpenEngines)]);
+        var page = Run([.. submit, Click("nav-session"), .. rig.Sent.Skip(before).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
         if (refused)
         {
-            Assert.True(page.IsShown("key-feedback"));
-            Assert.Contains(outcome, page.TextOf("key-feedback"), StringComparison.Ordinal);
+            Assert.True(page.IsShown("gemini-key-feedback"));
+            Assert.Contains(outcome, page.TextOf("gemini-key-feedback"), StringComparison.Ordinal);
             Assert.Empty(ToastsShown(page));
         }
         else
         {
-            Assert.True(page.IsHidden("key-feedback"));
+            Assert.True(page.IsHidden("gemini-key-feedback"));
             Assert.Contains(outcome, Assert.Single(ToastsShown(page)), StringComparison.Ordinal);
         }
 
@@ -81,14 +81,14 @@ public sealed class GeminiKeyPageTests
         var after = rig.Sent.Count;
         rig.PageFails();
         rig.PageLoaded();
-        var recovered = Run([InstallPageTimers(), .. rig.Sent.Skip(after).Select(Deliver), Click(OpenEngines), Click(Submit)]);
+        var recovered = Run([InstallPageTimers(), .. rig.Sent.Skip(after).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click(Submit)]);
         if (refused)
         {
-            Assert.Contains(outcome, recovered.TextOf("key-feedback"), StringComparison.Ordinal);
+            Assert.Contains(outcome, recovered.TextOf("gemini-key-feedback"), StringComparison.Ordinal);
         }
         else
         {
-            Assert.True(recovered.IsHidden("key-feedback"));
+            Assert.True(recovered.IsHidden("gemini-key-feedback"));
         }
 
         Assert.Empty(ToastsShown(recovered));
@@ -138,7 +138,7 @@ public sealed class GeminiKeyPageTests
             rig.Advance(Second);
             Assert.Empty(rig.ClipFrames());
 
-            var engines = Run([.. rig.Sent.Where(IsNotEntry).Select(Deliver), Click(OpenEngines), Deliver(rig.EntriesSent.Last().ToJsonString())]);
+            var engines = Run([.. rig.Sent.Where(IsNotEntry).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Deliver(rig.EntriesSent.Last().ToJsonString())]);
             Assert.True(engines.IsShown("engines-view"));
             Assert.True(engines.IsShown("outgoing-now"));
             Assert.Contains("your own voice", engines.TextOf("outgoing-now"), StringComparison.Ordinal);
@@ -160,7 +160,7 @@ public sealed class GeminiKeyPageTests
             rig.PageFails();
             var replayAt = rig.Sent.Count;
             rig.PageLoaded();
-            var pending = Run([.. rig.Sent.Skip(replayAt).Select(Deliver), Click(OpenEngines), Click(Submit)]);
+            var pending = Run([.. rig.Sent.Skip(replayAt).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click(Submit)]);
             Assert.True(pending.IsDisabled(KeyField));
             Assert.Empty(Intents(pending));
 
@@ -169,8 +169,8 @@ public sealed class GeminiKeyPageTests
             Assert.True(SpinWait.SpinUntil(
                 () => rig.Sent.Skip(replayAt).Any(text => text.Contains("Google rejected", StringComparison.Ordinal)), WaitLimit));
             rig.Settle();
-            var page = Run([.. rig.Sent.Skip(replayAt).Select(Deliver), Click(OpenEngines)]);
-            Assert.Contains("Google rejected", page.TextOf("key-feedback"), StringComparison.Ordinal);
+            var page = Run([.. rig.Sent.Skip(replayAt).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
+            Assert.Contains("Google rejected", page.TextOf("gemini-key-feedback"), StringComparison.Ordinal);
             Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
             Assert.False(page.IsDisabled(KeyField));
             // The reloaded page saw the check running, so the rejection leaves the form open beside its reason.
@@ -223,7 +223,7 @@ public sealed class GeminiKeyPageTests
         var abandoned = (ScriptedStep<string>)rig.Steps.OpenStep<RecognizeGiven>();
 
         var before = rig.Sent.Count;
-        PageStep[] remove = [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
+        PageStep[] remove = [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Click("remove-gemini-key"), Click("confirm-remove-gemini-key")];
         var asked = Assert.Single(Intents(Run(remove)));
         Assert.Equal("remove-cloud-key", (string?)asked["name"]);
         // Only the engine whose key it is: the page never sends a stored key back (G3).
@@ -274,7 +274,7 @@ public sealed class GeminiKeyPageTests
         }
         Assert.False((bool)rig.PageAsks("translating", 43)["accepted"]!);
 
-        var page = RunAtSize(800, 320, [.. rig.Sent.Select(Deliver), Click(OpenEngines), Reveal(KeyField)]);
+        var page = RunAtSize(800, 320, [.. rig.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"), Reveal(KeyField)]);
         Assert.False(page.IsDisabled(KeyField));
     }
 

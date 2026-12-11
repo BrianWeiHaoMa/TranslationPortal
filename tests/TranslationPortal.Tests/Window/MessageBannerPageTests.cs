@@ -15,7 +15,7 @@ public sealed class MessageBannerPageTests
     private const string IncomingNotice = "incoming-refusal";
     private const string ListeningNotice = "listening-missing";
     private const string TestNotice = "headphone-test-refusal";
-    private const string KeyNotice = "key-feedback";
+    private const string KeyNotice = "gemini-key-feedback";
     private static readonly CallAppChoice CallApp = new(@"C:\Apps\ExampleCall\ExampleCall.exe", "Example Call", "Example");
 
     [Fact]
@@ -200,7 +200,7 @@ public sealed class MessageBannerPageTests
         using var app = new AppRig(gemini: engine);
         var steps = Start(app);
         steps.Insert(0, HeadlessPageInspection.InstallPageTimers());
-        steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
+        steps.AddRange([Click("nav-engines"), Click("gemini-engine-row"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
 
         Send(app, steps, Click("save-gemini-key"), "enter-cloud-key", 0, Click("nav-session"));
         Assert.Equal((stored, checkedKey), (engine.KeyStatus.IsStored, engine.KeyStatus.IsChecked));
@@ -257,11 +257,11 @@ public sealed class MessageBannerPageTests
             Check = _ => Task.FromResult(new GeminiKeyEntryResult(GeminiKeyCheckResult.Rejected, GeminiKeyChange.Unchanged)),
         });
         var steps = Start(app);
-        steps.AddRange([Click("nav-engines"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
+        steps.AddRange([Click("nav-engines"), Click("gemini-engine-row"), TypeIn("gemini-key", "synthetic-key-for-tests-ABCD")]);
         Send(app, steps, Click("save-gemini-key"), "enter-cloud-key", 0);
         RunAtCssViewport(800, 580, [.. steps, Inspect(new { })], """
             function inspectPage() {
-              const close = document.querySelector('#key-feedback .message-close');
+              const close = document.querySelector('#gemini-key-feedback .message-close');
               close.scrollIntoView({ block: 'end' });
               close.focus({ preventScroll: true });
               close.click();

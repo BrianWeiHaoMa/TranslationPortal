@@ -187,6 +187,8 @@ public sealed partial class LanguageNamesPageTests
                 """);
             foreach (var id in new[] { "download-local-models", "gemini-key", "save-gemini-key" })
             {
+                // Each engine's controls are in its own detail, opened from the list.
+                page.ClickId(id.Contains("gemini", StringComparison.Ordinal) ? "gemini-engine-row" : "local-engine-row");
                 var hit = page.Evaluate<bool>("(() => { const element = document.getElementById('" + id + "'); element.scrollIntoView({ block: 'nearest' });"
                     + " const box = element.getBoundingClientRect(); const at = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);"
                     + " return element.checkVisibility() && (at === element || element.contains(at)); })()");
