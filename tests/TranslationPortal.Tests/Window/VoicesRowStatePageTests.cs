@@ -95,15 +95,19 @@ public sealed class VoicesRowStatePageTests
     [Fact]
     public void Trying_the_sample_again_by_keyboard_keeps_focus_on_that_voice()
     {
+        // Without headphones Sample takes no click, so the refusal comes from an engine that is not ready.
         using var app = new AppRig();
         app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Local.SetReady(false);
         app.PageLoaded();
         app.Settle();
         PageStep[] shown = [.. app.Sent.Select(Deliver), Click(OpenVoices)];
         var intent = Assert.Single(Run([.. shown, Click(SampleEnglishSecond)]).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");
         var before = app.Sent.Count;
         app.PageSays(intent);
-        app.MakeHeadphonesPresent();
+        app.Local.SetReady(true);
+        app.Settle();
         PageStep[] restored = [.. shown, Click(SampleEnglishSecond), .. app.Sent.Skip(before).Select(Deliver)];
 
         var retried = RunAtCssViewport(800, 580, [.. restored, Inspect(new { check = "retry" })], RetryInspection);
@@ -128,8 +132,12 @@ public sealed class VoicesRowStatePageTests
         using var app = new AppRig(gemini: gemini);
         Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
         app.PageLoaded();
         VoicesPage.WaitForVoices(app, voices => (string?)voices["engine"] == "gemini");
+        // Without headphones Sample takes no click, so the refusal comes from an engine that is no longer ready.
+        gemini.SetReady(false);
+        app.Settle();
         const string sampled = "sample-voice-en-en-voice-11";
         PageStep[] shown = [.. app.Sent.Select(Deliver), Click("nav-settings"), Click(OpenVoices)];
         var intent = Assert.Single(Run([.. shown, Click(sampled)]).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");

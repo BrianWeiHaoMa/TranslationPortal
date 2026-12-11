@@ -124,6 +124,8 @@
 .active-profiles-card { display: flex; flex-direction: column; gap: 10px; container: active-profiles / inline-size; }
 .active-profiles-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
 .active-profiles-head h2 { flex: 1 1 auto; margin: 0; font-size: var(--type-base); font-weight: 600; }
+.separate-off-note { flex: 1 0 100%; margin: 0; text-align: end; font-size: var(--type-sm); color: var(--text-2); }
+.separate-off-note.is-unsaid { visibility: hidden; }
 .active-profiles-switch { display: inline-flex; align-items: center; gap: 10px; min-width: 0; font-size: var(--type-md); color: var(--text-2); }
 .active-profiles-pickers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 14px; }
 .active-profiles-card.is-separate .active-profiles-pickers { grid-template-columns: repeat(2, minmax(0, 1fr)); }

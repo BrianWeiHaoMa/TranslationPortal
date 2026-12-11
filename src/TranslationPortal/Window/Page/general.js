@@ -25,6 +25,9 @@ function makeGeneralView(postIntent) {
   let pendingImportName = null;
   let abandonedRead = false;
   let fileWaiting = false;
+  // What the waiting import would replace, counted, and the latest view: whether the call runs now.
+  let importChanges = 0;
+  let shownView = null;
   let confirmInFlight = false;
   let minLength = null;
   let maxLength = null;
@@ -218,6 +221,14 @@ function makeGeneralView(postIntent) {
   confirmImport.addEventListener('click', () => answerImport('confirm-import'));
   cancelImport.addEventListener('click', () => abandonImport(true));
 
+  // The cloud key and downloaded models are no part of a settings file (G31), and stay. Mid-call the import takes effect
+  // as the same choices made by hand would (G16, G21, G24), so the question says so while anything runs.
+  function sayImportLede() {
+    importLede.textContent = 'Importing replaces your profiles and settings with the file\'s. '
+      + (callIsLive(shownView) ? 'The call\'s translation may stop or change, and conversation memory may be cleared. ' : '')
+      + importChangeCount(importChanges) + ':';
+  }
+
   return {
     leave: () => abandonImport(false),
     // The import's state: the file waiting for an answer with what it would replace, or none, and why one ended unanswered.
@@ -233,9 +244,8 @@ function makeGeneralView(postIntent) {
         const wasClosed = importPending.hidden;
         importFilename.textContent = waiting.file;
         renderImportTable(importDifferences, waiting.differences);
-        // The cloud key and downloaded models are no part of a settings file (G31), and stay.
-        importLede.textContent = 'Importing replaces your profiles and settings with the file\'s. '
-          + importChangeCount(waiting.differences.length) + ':';
+        importChanges = waiting.differences.length;
+        sayImportLede();
         const hasDifferences = waiting.differences.length > 0;
         importLede.hidden = !hasDifferences;
         importDifferences.hidden = !hasDifferences;
@@ -293,6 +303,10 @@ function makeGeneralView(postIntent) {
       return true;
     },
     show(view) {
+      shownView = view;
+      if (fileWaiting) {
+        sayImportLede();
+      }
       importLacks.show(view);
       about.show(view);
       onThisPc.show(view);

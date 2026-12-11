@@ -8,6 +8,9 @@
 // button that was used. The menus are shell-overlays.js popovers, which any arriving entry closes (page.js).
 function makeTranscriptCopy({ element, copyToClipboard, languageName, entries }) {
   const transcriptButton = document.getElementById('copy-transcript');
+  // Until the run's first entry there is nothing to copy; the button says so by hover and to a screen reader (G18).
+  const nothingYet = 'Nothing to copy: the transcript holds nothing yet.';
+  transcriptButton.title = nothingYet;
   const latestCopies = new WeakMap();
   // Each entry's Copy, by button: the entry revision it copies and its menu's control.
   const rows = new WeakMap();
@@ -210,6 +213,13 @@ function makeTranscriptCopy({ element, copyToClipboard, languageName, entries })
     rowGone,
     show(view) {
       profiles = view.profiles;
+    },
+    // The run's first entry arrived: the transcript's Copy is offered, without the words saying why it was not.
+    offer() {
+      if (transcriptButton.disabled) {
+        transcriptButton.disabled = false;
+        transcriptButton.removeAttribute('title');
+      }
     },
   };
 }

@@ -150,6 +150,13 @@
 .voice-sample[data-state="playing"] {
   color: var(--teal);
 }
+/* Waiting for the headphones it plays in: dimmed like a disabled button, yet focusable. One being prepared keeps its face. */
+.voice-sample[aria-disabled="true"] {
+  cursor: default;
+}
+.voice-sample[aria-disabled="true"]:not([data-state="preparing"]) {
+  opacity: .5;
+}
 .voice-sample-message-slot {
   grid-column: 1 / -1;
   min-width: 0;

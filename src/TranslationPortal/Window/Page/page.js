@@ -19,7 +19,6 @@
   const testStatus = document.getElementById('headphone-test-status');
   const transcript = document.getElementById('transcript');
   const transcriptEmpty = document.getElementById('transcript-empty');
-  const copyTranscript = document.getElementById('copy-transcript');
   const transcriptPane = document.getElementById('session-view');
   const viewContent = transcriptPane.parentElement;
   const viewMain = document.getElementById('view-main');
@@ -415,7 +414,7 @@
       engineFallback.refresh();
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
-      copyTranscript.disabled = false;
+      transcriptCopy.offer();
       syncLiveDock();
       // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
       transcriptScroll.reveal(row, entry, current, previousScroll);

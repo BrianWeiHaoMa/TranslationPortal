@@ -123,7 +123,14 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     // A name longer than its row is cut; its title holds it whole.
     name.title = name.value;
     userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
-    save.disabled = saving || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit;
+    // An edit with nothing changed would save what is already saved: Save waits for a change, and says so.
+    const unchanged = editing !== null && !draftDiffers();
+    save.disabled = saving || unchanged || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit;
+    if (unchanged) {
+      save.title = 'Nothing changed yet.';
+    } else {
+      save.removeAttribute('title');
+    }
     cancelEdit.disabled = isPending();
     confirmDeletion.disabled = saving;
     cancelDeletion.disabled = isPending();
@@ -155,8 +162,13 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     return JSON.stringify([name.value, context.value, userLanguage.value, callLanguage.value]);
   }
 
+  // Whether the fields differ from what the editor opened with: the one comparison for Save and the discard question.
+  function draftDiffers() {
+    return opened !== null && draftFields() !== opened;
+  }
+
   function draftChanged() {
-    return !editor.hidden && opened !== null && !submitted && draftFields() !== opened;
+    return !editor.hidden && !submitted && draftDiffers();
   }
 
   // Runs `act` now, or with a changed draft open, once the user answers Discard (after the editor ends) and never on
@@ -245,21 +257,23 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     update();
   }
 
-  // What deleting a profile in use leaves each direction it governs (G16).
+  // What deleting a profile in use leaves each direction it governs (G16): a direction's governing profile changes, which
+  // empties the recent conversation (G24). A profile governing nothing changes neither.
   function inUseWarning(profile) {
     const state = getState();
     const incomingId = state.incomingId;
+    const memory = ', and conversation memory is cleared.';
     if (profile.id === state.selectedId && !incomingId) {
-      return ' It is selected for both directions: neither can translate until you select another profile.';
+      return ' It is selected for both directions: neither can translate until you select another profile' + memory;
     }
     if (profile.id === state.selectedId) {
-      return ' It is selected for Outgoing: Outgoing cannot translate until you select another profile.';
+      return ' It is selected for Outgoing: Outgoing cannot translate until you select another profile' + memory;
     }
     if (profile.id === incomingId) {
       const outgoing = state.items.find((item) => item.id === state.selectedId);
       return outgoing
-        ? ' It is selected for Incoming: Incoming goes back to “' + outgoing.name + '”, the Outgoing profile.'
-        : ' It is selected for Incoming: Incoming cannot translate until you select another profile.';
+        ? ' It is selected for Incoming: Incoming goes back to “' + outgoing.name + '”, the Outgoing profile' + memory
+        : ' It is selected for Incoming: Incoming cannot translate until you select another profile' + memory;
     }
     return '';
   }

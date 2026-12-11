@@ -53,6 +53,8 @@ function makeEnginesView(postIntent) {
   const modelRemoval = makeRemovalQuestion('local-remove-confirm', 'keep-local-models', 'confirm-remove-local-models', () => modelControls.remove);
   const keyRemoval = makeRemovalQuestion('gemini-remove-confirm', 'keep-gemini-key', 'confirm-remove-gemini-key', () => remove);
   const modelRemovalQuestion = document.getElementById('local-remove-question');
+  const keyRemovalQuestion = document.getElementById('gemini-remove-question');
+  const keyRemovalWords = keyRemovalQuestion.textContent;
 
   const keyNotice = document.getElementById('key-feedback');
   const showKeyFeedback = makeFeedback('key-feedback', 'Gemini key feedback', { focusReturn: () => (form.hidden ? replace : input) });
@@ -71,6 +73,8 @@ function makeEnginesView(postIntent) {
   let hardwareShown = false;
   let unreadVerdict = false;
   let engineView = null;
+  // The whole latest view: what runs on the call now.
+  let shownView = null;
   const chip = makeEngineChip(chooseEngine);
   // Under each card's actions, said only where Select stands: on the ready engine not selected.
   const switchHints = Object.fromEntries(Object.entries(cards).map(([name, card]) => {
@@ -261,10 +265,7 @@ function makeEnginesView(postIntent) {
     runningOnField.hidden = !placed;
     runningOn.textContent = placed ? runningOnWords[models.runningOn] : '';
     runningOnHint.hidden = !placed || models.runningOn !== 'processor-card-failed';
-    // Files on disk with none of them verified yet are a partial download, never "0.0 MB".
-    modelRemovalQuestion.textContent = models.keptBytes === 0
-      ? 'Remove the partly downloaded local models? Getting them back is a new download.'
-      : 'Remove the ' + localModelsSize(models.keptBytes ?? models.totalBytes) + ' of local models? Getting them back is a new download.';
+    sayRemovalEffects();
     modelProgress.hidden = !downloading;
     modelProgress.value = localModelsPercentValue(models);
     // The reference hardware stands beside the size whenever the models are not downloaded (P5); once they are, it
@@ -287,6 +288,19 @@ function makeEnginesView(postIntent) {
       modelRemoval.close(false);
     }
     showChoices();
+  }
+
+  // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
+  function sayRemovalEffects() {
+    keyRemovalQuestion.textContent = keyRemovalWords + stopsClause(engineRunsNow(shownView, 'gemini'));
+    if (models === null) {
+      return;
+    }
+    // Files on disk with none of them verified yet are a partial download, never "0.0 MB".
+    modelRemovalQuestion.textContent = (models.keptBytes === 0
+      ? 'Remove the partly downloaded local models? Getting them back is a new download.'
+      : 'Remove the ' + localModelsSize(models.keptBytes ?? models.totalBytes) + ' of local models? Getting them back is a new download.')
+      + stopsClause(engineRunsNow(shownView, 'local'));
   }
 
   function askModels(name) {
@@ -343,9 +357,11 @@ function makeEnginesView(postIntent) {
       showKeyControls();
     },
     show(view) {
+      shownView = view;
       engineView = view.engine;
       effective = view.engine.name;
       saved = view.engine.savedName;
+      sayRemovalEffects();
       showChoices();
     },
     revealKeyVerdict,

@@ -17,3 +17,32 @@ function outgoingModeEffectLine(mode, carriesOwnVoice) {
   const words = outgoingModeEffect(mode, carriesOwnVoice);
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+// What runs on the selected engine now, named as the act that would stop it says it (G21): an engine's key or models
+// removed take away only what runs on that engine. Pass-through translates nothing, so it never stops.
+function engineRunsNow(view, engineName) {
+  if (!view || view.engine?.name !== engineName) {
+    return [];
+  }
+  return [
+    view.outgoing?.mode === 'translating' && 'Translating',
+    view.incoming?.on && 'Incoming',
+    view.incoming?.listeningActive && 'Listening',
+    view.headphoneTest?.active && 'the headphone test',
+  ].filter(Boolean);
+}
+
+// Whether anything of the call runs now: a mode other than off, Incoming, Listening or a headphone test.
+function callIsLive(view) {
+  return Boolean(view) && ((view.outgoing?.mode ?? 'off') !== 'off' || Boolean(view.incoming?.on)
+    || Boolean(view.incoming?.listeningActive) || Boolean(view.headphoneTest?.active));
+}
+
+// " Translating and Incoming will stop.", or nothing when nothing would.
+function stopsClause(names) {
+  if (names.length === 0) {
+    return '';
+  }
+  const list = names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+  return ' ' + list.charAt(0).toUpperCase() + list.slice(1) + ' will stop.';
+}

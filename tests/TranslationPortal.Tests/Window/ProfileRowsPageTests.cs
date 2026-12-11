@@ -306,9 +306,9 @@ public sealed class ProfileRowsPageTests
     }
 
     [Theory]
-    [InlineData("both", "It is selected for both directions: neither can translate until you select another profile.")]
-    [InlineData("outgoing", "It is selected for Outgoing: Outgoing cannot translate until you select another profile.")]
-    [InlineData("incoming", "It is selected for Incoming: Incoming goes back to “Apex – Japanese”, the Outgoing profile.")]
+    [InlineData("both", "It is selected for both directions: neither can translate until you select another profile, and conversation memory is cleared.")]
+    [InlineData("outgoing", "It is selected for Outgoing: Outgoing cannot translate until you select another profile, and conversation memory is cleared.")]
+    [InlineData("incoming", "It is selected for Incoming: Incoming goes back to “Apex – Japanese”, the Outgoing profile, and conversation memory is cleared.")]
     [InlineData("unused", "")]
     public void Deleting_a_profile_in_use_says_what_each_direction_it_governs_is_left_with(string target, string warning)
     {
@@ -345,7 +345,7 @@ public sealed class ProfileRowsPageTests
         var page = Run(Deliver(before), Click(OpenProfiles), Click("profile-more-1"), Click("delete-profile-1"), Deliver(app.View.ToJsonString()));
 
         Assert.False(page.IsHidden("profile-delete"));
-        Assert.EndsWith("It is selected for both directions: neither can translate until you select another profile.", page.TextOf("delete-profile-name"), StringComparison.Ordinal);
+        Assert.EndsWith("It is selected for both directions: neither can translate until you select another profile, and conversation memory is cleared.", page.TextOf("delete-profile-name"), StringComparison.Ordinal);
     }
 
     [Fact]

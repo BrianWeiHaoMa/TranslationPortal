@@ -92,6 +92,14 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const stepCheck = document.getElementById('call-app-step-check');
   const check = document.getElementById('call-app-check-pass-through');
   const checkLabel = document.getElementById('call-app-check-label');
+  // Beside the check: why it waits for the microphone (G21), or, while translating, that it puts your own voice on the
+  // call. Its slot keeps its space, so nothing moves when the words come and go.
+  const checkWords = document.createElement('p');
+  checkWords.className = 'action-feedback';
+  checkWords.id = 'call-app-check-feedback';
+  checkWords.setAttribute('role', 'status');
+  check.after(checkWords);
+  const checkFeedback = makeActionFeedback(checkWords.id);
   const vmName = document.createElement('b');
   vmName.id = 'audio-virtual-mic-name';
 
@@ -125,7 +133,8 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     renderCallAppStatus(callApp, callAppStatus);
   }
 
-  function showSteps(callApp, mode) {
+  function showSteps(callApp, view) {
+    const mode = view.outgoing?.mode;
     const words = callAppStepWords(callApp);
     const app = words.app;
     const signature = JSON.stringify([words, currentVirtualMicName]);
@@ -140,8 +149,14 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       renderedSteps = signature;
     }
     const passing = mode === 'pass-through';
-    check.disabled = passing;
-    checkLabel.textContent = passing ? 'In Pass-through · speak now' : 'Pass-through';
+    const translating = mode === 'translating';
+    // Pass-through without its microphone can only be refused: the check waits for it, as the test sound waits for the
+    // headphones, by Directions' own account of what pass-through lacks.
+    const noMicrophone = !passing && Boolean(view.outgoing?.passThroughLacks?.includes('microphone'));
+    check.disabled = passing || noMicrophone;
+    checkLabel.textContent = passing ? 'In Pass-through · speak now' : translating ? 'Switch to Pass-through' : 'Pass-through';
+    checkFeedback.noted(noMicrophone ? unreadyDeviceWords(view.microphone, 'microphone')
+      : translating ? 'The call will hear your own voice.' : '');
   }
 
   function showVirtualMicrophone(vm) {
@@ -210,7 +225,7 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       if (callApp) {
         showCallApp(callApp);
       }
-      showSteps(callApp, view.outgoing?.mode);
+      showSteps(callApp, view);
     },
     answer(answer) {
       if (choosingCallApp !== answer.id) {

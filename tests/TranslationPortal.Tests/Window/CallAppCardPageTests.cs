@@ -81,20 +81,17 @@ public sealed class CallAppCardPageTests
     }
 
     [Fact]
-    public void Step_three_asks_for_pass_through_which_a_missing_microphone_refuses_and_otherwise_ends_the_test()
+    public void Step_three_asks_for_pass_through_which_waits_for_a_missing_microphone_and_otherwise_ends_the_test()
     {
+        // A switch that lacks the microphone could only be refused (G21): the check takes no click and says why.
         using (var refused = new AppRig())
         {
             refused.MakeHeadphonesPresent();
             refused.PageLoaded();
             var page = Run([.. refused.Sent.Select(Deliver), Click(OpenAudio), Click(Check)]);
-            var ask = JsonNode.Parse(Assert.Single(Intents(page)))!.AsObject();
-            Assert.Equal("outgoing-mode", (string?)ask["name"]);
-            Assert.Equal("pass-through", (string?)ask["arguments"]!["mode"]);
-            ask["id"] = 900;
-            refused.PageSays(ask.ToJsonString());
-            Assert.False((bool)Answer(refused, 900)["accepted"]!);
-            refused.Settle();
+            Assert.Empty(Intents(page));
+            Assert.True(page.IsDisabled(Check));
+            Assert.Equal("Choose a microphone first.", page.TextOf("call-app-check-feedback"));
             Assert.Equal("off", refused.Mode);
         }
 

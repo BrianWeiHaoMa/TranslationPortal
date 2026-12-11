@@ -31,6 +31,30 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
 
     public void Move(double x, double y) => Mouse("mouseMoved", x, y, "none", 0);
 
+    /// <summary>The element with <paramref name="id"/> scrolled into view, then clicked at its middle with the left button.</summary>
+    public void ClickId(string id)
+    {
+        var middle = Evaluate<double[]>(
+            "(() => { const element = document.getElementById(" + JsonSerializer.Serialize(id) + "); element.scrollIntoView({ block: 'nearest' });"
+            + " const box = element.getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; })()");
+        Move(middle[0], middle[1]);
+        Press(middle[0], middle[1]);
+        Release(middle[0], middle[1]);
+    }
+
+    /// <summary>A message from the host arriving now, as the page's WebView would hand it over.</summary>
+    public void Deliver(string hostMessage) =>
+        Evaluate<bool>("(window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: " + hostMessage + " })), true)");
+
+    /// <summary>The text of the element with <paramref name="id"/> as it stands now.</summary>
+    public string TextOf(string id) => Evaluate<string>("document.getElementById(" + JsonSerializer.Serialize(id) + ").textContent");
+
+    /// <summary>Every intent the page has posted so far, in order.</summary>
+    public string[] Intents() => Evaluate<string[]>("window.standInPosted.filter((message) => JSON.parse(message).type === 'intent')");
+
+    /// <summary>Text typed into the focused field, as the keyboard's characters would enter it.</summary>
+    public void TypeText(string text) => page("Input.insertText", new JsonObject { ["text"] = text });
+
     public void Press(double x, double y) => Mouse("mousePressed", x, y, "left", 1);
 
     public void Release(double x, double y) => Mouse("mouseReleased", x, y, "left", 0);

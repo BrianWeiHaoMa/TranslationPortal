@@ -33,6 +33,7 @@ function makeVoicesView(postIntent, makeEl) {
   let shownEngine = null;
   let latestSample = null;
   let latestSampleArgs = null;
+  let headphonesPresent = true;
   // The row whose Sample control shows the sample in progress; the view's voices.sample alone decides it.
   let sampledEntry = null;
   // Map of language code -> Map of voice name -> { row, use, sample, label } for in-place updates.
@@ -69,6 +70,7 @@ function makeVoicesView(postIntent, makeEl) {
     if (name === 'sample-voice') {
       latestSample = id;
       latestSampleArgs = args;
+      offerSamples();
     }
   }
 
@@ -157,9 +159,25 @@ function makeVoicesView(postIntent, makeEl) {
 
   function setSampleState(entry, state) {
     entry.sample.dataset.state = state;
+    offerSample(entry);
     entry.sample.setAttribute('aria-label', state === 'playing'
       ? 'Playing a sample of ' + entry.name + ' in ' + entry.label + ' in your headphones'
       : state === 'preparing' ? 'Preparing a sample of ' + entry.name + ' in ' + entry.label : 'Sample ' + entry.name + ' in ' + entry.label);
+  }
+
+  // A Sample takes no click without the headphones it plays in, nor while its own sample is being prepared. It stays
+  // focusable, so a press that changes this keeps the focus where it was.
+  function offerSample(entry) {
+    const preparing = entry.sample.dataset.state === 'preparing' || (asked.has(latestSample) && sameVoice(latestSampleArgs, entry.target));
+    entry.sample.setAttribute('aria-disabled', String(!headphonesPresent || preparing));
+  }
+
+  function offerSamples() {
+    for (const voiceMap of rowsByLanguage.values()) {
+      for (const entry of voiceMap.values()) {
+        offerSample(entry);
+      }
+    }
   }
 
   function showSampleState(sample) {
@@ -232,9 +250,15 @@ function makeVoicesView(postIntent, makeEl) {
       faces.append(face);
     }
     sample.append(faces);
-    sample.addEventListener('click', () => ask('sample-voice', args));
+    sample.addEventListener('click', () => {
+      // Without headphones a sample can only be refused, and one being prepared is already asked for (G29).
+      if (sample.getAttribute('aria-disabled') === 'true') {
+        return;
+      }
+      ask('sample-voice', args);
+    });
 
-    const entry = { row, use, inUse, sample, voice, name, label: language.label };
+    const entry = { row, use, inUse, sample, voice, name, label: language.label, target: args };
     setSampleState(entry, '');
     voiceMap.set(voice, entry);
     applyRowState(entry, voice === language.inUse);
@@ -371,13 +395,14 @@ function makeVoicesView(postIntent, makeEl) {
     }
   }
 
-  function renderUsedNow(voices, profiles) {
+  function renderUsedNow(voices, profiles, headphones) {
     const { outgoing, incoming, separate } = voiceProfilesGoverning(profiles);
     usedNowTitle.textContent = !outgoing || separate ? 'Used now' : 'Used now, with ' + outgoing.name;
     // Outgoing voices in callLanguage; Incoming voices in userLanguage (G16), except under a same-language profile (G13).
     describeDirectionVoice(usedOutgoing, outgoing, outgoing?.callLanguage, voices, separate, true);
     describeDirectionVoice(usedIncoming, incoming, incoming?.userLanguage, voices, separate, !isSameLanguageProfile(incoming));
-    usedEngine.textContent = 'These are ' + voices.engineLabel + "'s voices; each engine has its own. Samples play in your headphones only.";
+    usedEngine.textContent = 'These are ' + voices.engineLabel + "'s voices; each engine has its own. Samples play in your headphones only."
+      + (headphonesPresent ? '' : ' ' + unreadyDeviceWords(headphones, 'headphones'));
   }
 
   function show(view) {
@@ -416,9 +441,11 @@ function makeVoicesView(postIntent, makeEl) {
     renderSwitcher(catalogue, view.profiles);
     showLanguage();
 
-    renderUsedNow(voices, view.profiles);
+    headphonesPresent = view.headphones?.present !== false;
+    renderUsedNow(voices, view.profiles, view.headphones);
 
     showSampleState(sample ?? null);
+    offerSamples();
     if (sample && sameVoice(sample, revealing)) {
       revealing = null;
     }
@@ -450,6 +477,7 @@ function makeVoicesView(postIntent, makeEl) {
         return false;
       }
       if (answer.id === latestSample) {
+        offerSamples();
         const words = answer.coveredBySetback === true ? '' : answer.reason;
         if (words) {
           targets.refusal = latestSampleArgs;

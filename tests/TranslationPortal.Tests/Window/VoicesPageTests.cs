@@ -28,7 +28,7 @@ public sealed class VoicesPageTests
         var page = Run([.. app.Sent.Select(Deliver), Click(OpenVoices)]);
 
         Assert.True(page.IsShown("voices-view"));
-        Assert.Equal($"These are {label}'s voices; each engine has its own. Samples play in your headphones only.",
+        Assert.Equal($"These are {label}'s voices; each engine has its own. Samples play in your headphones only. Choose headphones first.",
             page.TextOf("voices-used-now-engine"));
         foreach (var (code, languageLabel, inUse) in new[]
         {
@@ -112,11 +112,15 @@ public sealed class VoicesPageTests
         using var app = new AppRig();
         Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         app.Gemini.SetReady(true);
+        var chosen = app.MakeHeadphonesPresent();
         app.PageLoaded();
         // The selection takes effect once Gemini's preparation ends; until then the view lists the local engine's voices.
         app.WaitForView(view => (string?)view["voices"]!["engine"] == "gemini");
         var initial = app.Sent.Select(Deliver).ToArray();
         var asking = Run([.. initial, Click(OpenVoices), Click(SampleEnglishSecond)]);
+        // Without headphones Sample takes no click: these go between the click and the host's answer.
+        chosen.Remove();
+        app.Settle();
         app.PageSays(VoiceIntent(asking, "sample-voice", "gemini"));
         var updates = app.Sent.Skip(initial.Length).ToArray();
         var answer = Assert.Single(updates.Select(text => JsonNode.Parse(text)!), message => (string?)message["type"] == "answer");
@@ -130,15 +134,17 @@ public sealed class VoicesPageTests
         Assert.False(page.IsHidden("voice-sample-setback"));
         Assert.Equal("The sample of en-voice-2 could not play", page.TextOf("voice-sample-setback-title"));
         var items = page.TextOf("voice-sample-setback-items");
-        Assert.Contains("No headphones are chosen.", items, StringComparison.Ordinal);
-        Assert.Contains("Choose your headphones in Audio.", items, StringComparison.Ordinal);
+        Assert.Contains("are not connected or are turned off.", items, StringComparison.Ordinal);
+        Assert.Contains("Connect them or turn them on", items, StringComparison.Ordinal);
         Assert.True(page.IsHidden("voice-sample-refusal"));
         Assert.True(page.IsHidden("note"));
 
         var fix = Run([.. refused, PointerClick("#voice-sample-setback-items button")]);
         Assert.True(fix.IsShown("audio-devices-view"));
 
-        var headphones = app.MakeHeadphonesPresent();
+        chosen.Return();
+        app.Settle();
+        var headphones = chosen;
         var restoredView = Deliver(app.View.ToJsonString());
         var restored = Run([.. refused, restoredView]);
         var restoredItems = restored.TextOf("voice-sample-setback-items");
@@ -160,8 +166,9 @@ public sealed class VoicesPageTests
     [Fact]
     public void Closing_a_refused_sample_returns_visible_focus_to_the_original_voice()
     {
+        // Without headphones Sample takes no click, so the refusal comes from an engine that is not ready.
         using var app = new AppRig();
-        app.Local.SetReady(true);
+        app.MakeHeadphonesPresent();
         app.PageLoaded();
         PageStep[] request = [.. app.Sent.Select(Deliver), Click(OpenVoices), Click("voice-language-zh"), Click("sample-voice-zh-zh-voice-2")];
         var intent = Assert.Single(Run(request).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");

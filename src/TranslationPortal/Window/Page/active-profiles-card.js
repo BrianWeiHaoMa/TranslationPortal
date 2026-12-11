@@ -10,6 +10,13 @@ function makeActiveProfilesCard({ getState, isPending, isLocked, canUseSeparate,
   const outgoingPicker = document.getElementById('active-profile-outgoing');
   const incomingField = document.getElementById('active-incoming-field');
   const incomingPicker = document.getElementById('active-profile-incoming');
+  // Said at the switch while turning it off would change Incoming's governing profile, which empties the recent
+  // conversation (G24). Its line stays reserved while the switch is on, so picking the Incoming profile moves nothing.
+  const offNote = document.createElement('p');
+  offNote.className = 'separate-off-note';
+  offNote.id = 'separate-profile-off-note';
+  offNote.textContent = 'Turning this off clears conversation memory.';
+  separateSwitch.parentElement.append(offNote);
   // Picks made while another save runs wait for its answer, the latest per direction, in the order made. Each becomes
   // its intent only when sent, so a switch turned off meanwhile is respected.
   const waiting = new Map();
@@ -38,6 +45,14 @@ function makeActiveProfilesCard({ getState, isPending, isLocked, canUseSeparate,
     separateSwitch.hidden = !offered;
     separateToggle.disabled = busy || !offered;
     separateToggle.setAttribute('aria-checked', String(separateActive));
+    offNote.hidden = !offered || !separateActive;
+    const memoryCleared = !offNote.hidden && Boolean(incoming);
+    offNote.classList.toggle('is-unsaid', !memoryCleared);
+    if (memoryCleared) {
+      separateToggle.setAttribute('aria-describedby', offNote.id);
+    } else {
+      separateToggle.removeAttribute('aria-describedby');
+    }
     card.classList.toggle('is-separate', separateActive);
     outgoingLabel.textContent = separateActive ? 'Outgoing · you speak with' : 'Both directions';
     incomingField.hidden = !separateActive;

@@ -1,5 +1,18 @@
 'use strict';
 
+// What the user does to bring back a chosen device that is not there, said wherever a control waits for it.
+const UNREADY_DEVICE_WORDS = {
+  headphones: ['Choose headphones first.', 'Your headphones are listed but not working.', 'Connect your headphones first.'],
+  microphone: ['Choose a microphone first.', 'Your microphone is listed but not working.', 'Connect your microphone first.'],
+};
+
+function unreadyDeviceWords(device, kind) {
+  const [choose, notWorking, connect] = UNREADY_DEVICE_WORDS[kind];
+  return !device || device.name === null ? choose
+    : device.windowsDefault?.says ? device.windowsDefault.says
+      : device.endpointId ? notWorking : connect;
+}
+
 // Audio's "On this PC" column: the microphone and headphones pickers and the test sound (G21, G31, G33). The call app's
 // card is audio-call-app.js.
 function makeAudioDevicesView(postIntent) {
@@ -137,10 +150,7 @@ function makeAudioDevicesView(postIntent) {
     show(view) {
       microphone.show(view.microphone);
       headphones.show(view.headphones);
-      headphonesUnready = view.headphones.present ? ''
-        : view.headphones.name === null ? 'Choose headphones first.'
-          : view.headphones.windowsDefault?.says ? view.headphones.windowsDefault.says
-          : view.headphones.endpointId ? 'Your headphones are listed but not working.' : 'Connect your headphones first.';
+      headphonesUnready = view.headphones.present ? '' : unreadyDeviceWords(view.headphones, 'headphones');
       disableWhilePending();
     },
     answer(answer) {
