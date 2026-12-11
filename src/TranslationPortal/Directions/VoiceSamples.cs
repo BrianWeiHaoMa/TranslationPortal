@@ -249,7 +249,7 @@ public sealed partial class DirectionsPart
         Publish();
     }
 
-    private static string EngineWords(EngineName engine) => engine.IsLocal() ? "The local engine" : "Gemini";
+    private static string EngineWords(EngineName engine) => EngineRegistry.Describe(engine).SentenceSubject;
 
     private sealed class VoiceSample(IEngine engine, Language language, string voice)
     {

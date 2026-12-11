@@ -195,9 +195,7 @@ internal sealed class SettingsIntents : IDisposable
 
         if (engine != settings.Current.Engine && engine != directions.EffectiveEngine && catalogues.GetValueOrDefault(engine) is not { IsReady: true })
         {
-            return IntentAnswer.No(engine == EngineName.Local
-                ? "Download the local models before selecting the local engine. The change was not saved."
-                : "Save a Gemini API key before selecting Gemini. The change was not saved.");
+            return IntentAnswer.No(EngineRegistry.Describe(engine).SelectRefused);
         }
 
         var result = settings.ChooseEngine(engine);

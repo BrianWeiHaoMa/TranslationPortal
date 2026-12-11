@@ -315,7 +315,7 @@ public sealed partial class SettingsStore
 
     private bool IsOwnFile(string fullPath) =>
         string.Equals(Path.GetDirectoryName(fullPath), Path.TrimEndingDirectorySeparator(Path.GetFullPath(Folder)), StringComparison.OrdinalIgnoreCase)
-        && ((string[])[FileName, ReplacementFileName, .. GeminiKeyFile.Names, WindowPlacementNames.FileName, WindowPlacementNames.Replacement,
+        && ((string[])[FileName, ReplacementFileName, .. EngineRegistry.KeyFileNames, WindowPlacementNames.FileName, WindowPlacementNames.Replacement,
                 StartupFileNames.FileName, StartupFileNames.Replacement])
             .Contains(Path.GetFileName(fullPath), StringComparer.OrdinalIgnoreCase);
 

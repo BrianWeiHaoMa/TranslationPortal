@@ -87,7 +87,7 @@ public static class Program
         {
             parts = RunningParts.StartWithEngines(
                 new SystemClock(), settings, AudioRouter.StartOnWindows, HotkeysPart.StartOnWindows, LocalModels.Open(folder),
-                Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName), GeminiKeys.Open(folder), host);
+                Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName), EngineRegistry.OpenProviders(provider => CloudKeys.Open(folder, provider)), host);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

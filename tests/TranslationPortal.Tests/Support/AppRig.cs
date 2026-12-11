@@ -46,7 +46,7 @@ public sealed class AppRig : IDisposable
     /// <param name="local">The local engine's stand-in, for one offering voices by the catalogue's names.</param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
-        ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, GeminiKeys>? openProductionKeys = null,
+        ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, CloudKeys>? openProductionKeys = null,
         bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null,
         ScratchRunKey? runKey = null)
     {
@@ -90,10 +90,13 @@ public sealed class AppRig : IDisposable
             Parts = openProductionKeys is null && openLocalModels is null
                 ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host)
                 : scriptedCloud && openLocalModels is not null
-                    ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, openLocalModels(folder.Path), RealLocalEngine.HostPath, Gemini, Host)
+                    ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, openLocalModels(folder.Path), RealLocalEngine.HostPath, [Gemini], Host)
                     : RunningParts.StartWithEngines(
                         Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
-                        (openProductionKeys ?? OfflineKeys)(folder.Path), Host);
+                        EngineRegistry.OpenProviders(provider => openProductionKeys is not null && provider == GeminiProvider.Keys
+                            ? openProductionKeys(folder.Path)
+                            : CloudKeys.Open(folder.Path, provider, SendsNothing)),
+                        Host);
         }
         catch
         {
@@ -111,8 +114,8 @@ public sealed class AppRig : IDisposable
 
     public StandInClock Clock { get; } = new();
 
-    private static GeminiKeys OfflineKeys(string path) =>
-        GeminiKeys.Open(path, (_, _) => throw new InvalidOperationException("The checks send nothing to Gemini."));
+    private static Task<HttpResponseMessage> SendsNothing(HttpRequestMessage request, CancellationToken cancel) =>
+        throw new InvalidOperationException("The checks send nothing to a provider.");
 
     public StandInAudioEdge Edge { get; }
 

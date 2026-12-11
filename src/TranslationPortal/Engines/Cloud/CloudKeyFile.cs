@@ -1,13 +1,10 @@
 namespace TranslationPortal.Engines;
 
-/// <summary>Stores the protected key as a whole file in the app's data directory.</summary>
-internal sealed class GeminiKeyFile(string folder)
+/// <summary>Stores one provider's protected key as a whole file, under that provider's own name, in the app's data directory.</summary>
+internal sealed class CloudKeyFile(string folder, CloudProvider provider)
 {
-    /// <summary>The key file's name in the data folder, and the name of the file about to replace it.</summary>
-    internal static readonly string[] Names = ["gemini.key", "gemini.key.new"];
-
-    private readonly string path = Path.Combine(folder, Names[0]);
-    private readonly string replacementPath = Path.Combine(folder, Names[1]);
+    private readonly string path = Path.Combine(folder, provider.KeyFileName);
+    private readonly string replacementPath = Path.Combine(folder, provider.ReplacementFileName);
 
     internal byte[]? Read()
     {

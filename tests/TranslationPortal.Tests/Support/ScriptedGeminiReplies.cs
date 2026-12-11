@@ -40,9 +40,9 @@ internal static class ScriptedGeminiReplies
     internal static GeminiSpeech ThroughTransport(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) =>
         new(async (method, resource, content, cancel) =>
         {
-            using var request = GeminiTransport.CreateRequest(method, resource, "synthetic-key");
+            using var request = CloudTransport.CreateRequest(GeminiProvider.Keys, method, resource, "synthetic-key");
             request.Content = content();
-            return await GeminiTransport.SendAsync(request, cancel, reply);
+            return await CloudTransport.SendAsync(GeminiProvider.Keys, request, cancel, reply);
         });
 
     internal static GeminiSpeech AProviderThatMustNotBeCalled() =>

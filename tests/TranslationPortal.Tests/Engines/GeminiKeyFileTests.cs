@@ -14,7 +14,7 @@ public sealed class GeminiKeyFileTests
     public void RealCreateDenialLeavesOnlyThePreviousFile(bool hadFile)
     {
         using var folder = new ScratchFolder();
-        var file = new GeminiKeyFile(folder.Path);
+        var file = new CloudKeyFile(folder.Path, GeminiProvider.Keys);
         if (hadFile)
         {
             Assert.True(file.TryReplace(Before));
@@ -25,14 +25,14 @@ public sealed class GeminiKeyFileTests
             Assert.False(file.TryReplace(After));
         }
 
-        Assert.Equal(hadFile ? Before : null, new GeminiKeyFile(folder.Path).Read());
+        Assert.Equal(hadFile ? Before : null, new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
     }
 
     [Fact]
     public void ARealOpenHandleCanRefuseReplacementAndRemovalWithoutChangingTheFile()
     {
         using var folder = new ScratchFolder();
-        var file = new GeminiKeyFile(folder.Path);
+        var file = new CloudKeyFile(folder.Path, GeminiProvider.Keys);
         Assert.True(file.TryReplace(Before));
 
         // Windows allows deleting this open file but refuses an overwrite move over it.
@@ -51,9 +51,9 @@ public sealed class GeminiKeyFileTests
         }
 
         Assert.True(file.TryReplace(After));
-        Assert.Equal(After, new GeminiKeyFile(folder.Path).Read());
+        Assert.Equal(After, new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
         Assert.True(file.TryRemove());
-        Assert.Null(new GeminiKeyFile(folder.Path).Read());
+        Assert.Null(new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
     }
 
     [Theory]
@@ -62,7 +62,7 @@ public sealed class GeminiKeyFileTests
     public void StartingDiscardsAReplacementLeftByAnInterruption(bool hadFile)
     {
         using var folder = new ScratchFolder();
-        var file = new GeminiKeyFile(folder.Path);
+        var file = new CloudKeyFile(folder.Path, GeminiProvider.Keys);
         if (hadFile)
         {
             Assert.True(file.TryReplace(Before));
@@ -70,7 +70,7 @@ public sealed class GeminiKeyFileTests
 
         File.WriteAllBytes(folder.File("gemini.key.new"), After);
 
-        Assert.Equal(hadFile ? Before : null, new GeminiKeyFile(folder.Path).Read());
+        Assert.Equal(hadFile ? Before : null, new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
         Assert.False(File.Exists(folder.File("gemini.key.new")));
     }
 
@@ -78,7 +78,7 @@ public sealed class GeminiKeyFileTests
     public void RemovalRequiresDeletingAnyAbandonedReplacement()
     {
         using var folder = new ScratchFolder();
-        var file = new GeminiKeyFile(folder.Path);
+        var file = new CloudKeyFile(folder.Path, GeminiProvider.Keys);
         Assert.True(file.TryReplace(Before));
         File.WriteAllBytes(folder.File("gemini.key.new"), After);
 
@@ -97,17 +97,17 @@ public sealed class GeminiKeyFileTests
     public void ATemporarilyLockedAbandonedReplacementDoesNotHideTheCommittedKey()
     {
         using var folder = new ScratchFolder();
-        var file = new GeminiKeyFile(folder.Path);
+        var file = new CloudKeyFile(folder.Path, GeminiProvider.Keys);
         Assert.True(file.TryReplace(Before));
         var replacement = folder.File("gemini.key.new");
         File.WriteAllBytes(replacement, After);
 
         using (File.Open(replacement, FileMode.Open, FileAccess.Read, FileShare.Read))
         {
-            Assert.Equal(Before, new GeminiKeyFile(folder.Path).Read());
+            Assert.Equal(Before, new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
         }
 
-        Assert.Equal(Before, new GeminiKeyFile(folder.Path).Read());
+        Assert.Equal(Before, new CloudKeyFile(folder.Path, GeminiProvider.Keys).Read());
         Assert.False(File.Exists(replacement));
     }
 }

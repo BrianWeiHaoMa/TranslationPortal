@@ -8,7 +8,7 @@ namespace TranslationPortal.Engines;
 /// </summary>
 public interface IEngine
 {
-    /// <summary><c>local</c> or <c>gemini</c>.</summary>
+    /// <summary>Its stored name (<see cref="EngineNames"/>).</summary>
     EngineName Name { get; }
 
     /// <summary>Ready to serve: the local models downloaded, or a cloud key stored. Decides G21 alone, never <see cref="Prepare"/>.</summary>

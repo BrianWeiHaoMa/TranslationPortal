@@ -146,13 +146,12 @@ public static class LackWords
         OutgoingLacks.Headphones => new Words("No headphones are chosen.", "Choose your headphones in Audio."),
         OutgoingLacks.VirtualMicrophone => VirtualMicrophone(view.VirtualMicrophone),
         OutgoingLacks.Profile => new Words("No profile is selected for the outgoing direction.", "Create a profile, or select one in Profiles."),
-        OutgoingLacks.EngineNotReady when (engine ?? view.Engine) == EngineName.Gemini => new Words(
-            "Gemini is not ready: no API key is stored.", "Enter an API key from Google AI Studio in the Gemini card in Engines."),
-        OutgoingLacks.EngineNotReady => new Words(
-            "The local engine is not ready: its models are not downloaded.", "Download the local engine's models in Engines."),
+        OutgoingLacks.EngineNotReady => EngineNotReady(EngineRegistry.Describe(engine ?? view.Engine)),
         OutgoingLacks.EngineLanguage => LanguageMissing(LanguageRoute.Outgoing, view),
         _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "Not one lack."),
     };
+
+    private static Words EngineNotReady(EngineDescription engine) => new(engine.NotReady, engine.ReadiedBy);
 
     /// <summary>
     /// What a route lacks of its governing profile's languages under the selected engine (G4, G21, G25): each language

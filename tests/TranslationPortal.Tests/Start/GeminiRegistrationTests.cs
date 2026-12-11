@@ -19,7 +19,7 @@ public sealed class GeminiRegistrationTests
     {
         using var folder = new ScratchFolder();
         var checks = 0;
-        GeminiKeys Open(string path) => GeminiKeys.Open(path, async (request, cancel) =>
+        CloudKeys Open(string path) => GeminiKeys.Open(path, async (request, cancel) =>
         {
             Assert.Equal(HttpMethod.Get, request.Method);
             Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models", request.RequestUri!.AbsoluteUri);
@@ -177,7 +177,7 @@ public sealed class GeminiRegistrationTests
         public int Checks => Volatile.Read(ref checks);
         public string[] Speech => speech.ToArray();
 
-        public GeminiKeys Open(string folder) => GeminiKeys.Open(folder, Reply);
+        public CloudKeys Open(string folder) => GeminiKeys.Open(folder, Reply);
 
         private async Task<HttpResponseMessage> Reply(HttpRequestMessage request, CancellationToken cancel)
         {

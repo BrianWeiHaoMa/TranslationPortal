@@ -144,6 +144,22 @@ public sealed class SettingsExportTests : IDisposable
         Assert.Equal("Kept", Assert.Single(SettingsStore.Open(data.Path).Current.Profiles).Name);
     }
 
+    public static TheoryData<string> RegisteredKeyFiles => [.. EngineRegistry.KeyFileNames];
+
+    // The data folder's own files are every registered provider's key file and its replacement (R4), not one provider's.
+    [Theory]
+    [MemberData(nameof(RegisteredKeyFiles))]
+    public void An_export_onto_any_registered_providers_key_file_or_its_replacement_is_refused(string name)
+    {
+        var settings = SettingsStore.Open(data.Path);
+        File.WriteAllBytes(data.File(name), [7, 8, 9]);
+
+        var result = settings.Export(Path.Combine(data.Path, name));
+
+        Assert.Equal(SettingsOutcome.Refused, result.Outcome);
+        Assert.Equal([7, 8, 9], File.ReadAllBytes(data.File(name)));
+    }
+
     [Fact]
     public void An_export_onto_settings_json_named_by_a_relative_path_is_refused()
     {

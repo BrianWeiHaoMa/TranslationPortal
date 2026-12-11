@@ -52,24 +52,19 @@ public sealed class RunningParts
     public DirectionsPart Directions => directions;
 
     /// <summary>
-    /// Starts the parts with both engines: the local engine over the one store of the models, its host started from
-    /// <paramref name="hostPath"/>, and the cloud engine over the key owner. <see cref="Shutdown"/> ends the engine host
-    /// and closes <paramref name="localModels"/>.
+    /// Starts the parts with every engine: the local engine over the one store of the models, its host started from
+    /// <paramref name="hostPath"/>, and the <paramref name="cloud"/> engines beside it, the app's being each registered
+    /// provider's over its key owner (<see cref="EngineRegistry.OpenProviders"/>). <see cref="Shutdown"/> ends the engine
+    /// host and closes <paramref name="localModels"/>.
     /// </summary>
     internal static RunningParts StartWithEngines(
         IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
-        GeminiKeys keys, WindowHost host) =>
-        StartWithEngines(clock, settings, startAudio, startHotkeys, localModels, hostPath, new GeminiEngine(keys), host);
-
-    /// <summary>As the other overload, with <paramref name="cloud"/> as the cloud engine beside the local one.</summary>
-    internal static RunningParts StartWithEngines(
-        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
-        IEngine cloud, WindowHost host)
+        IReadOnlyList<IEngine> cloud, WindowHost host)
     {
         var local = new LocalEngine(localModels, hostPath, EngineHostContainment.Contain);
         try
         {
-            var parts = Start(clock, settings, startAudio, startHotkeys, [local, cloud], host);
+            var parts = Start(clock, settings, startAudio, startHotkeys, [local, .. cloud], host);
             parts.local = local;
             parts.models = localModels;
             return parts;
@@ -120,8 +115,10 @@ public sealed class RunningParts
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!, directions, registered);
             hotkeyChanges = new HotkeyIntents(hotkeys, settings);
-            var keyControls = registered.OfType<IGeminiKeyControls>().SingleOrDefault();
-            var keyChanges = keyControls is null ? null : new GeminiKeyIntents(keyControls, directions, saving);
+            // The window reaches each provider's key controls by the engine they belong to.
+            var keyControls = registered.Where(engine => engine is ICloudKeyControls)
+                .ToDictionary(engine => engine.Name, engine => (ICloudKeyControls)engine);
+            var keyChanges = keyControls.Count == 0 ? null : new GeminiKeyIntents(keyControls, directions, saving);
             var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
             theme = new WindowTheme(settings, host.ColourMode);
             imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);

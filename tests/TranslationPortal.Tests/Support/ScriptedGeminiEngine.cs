@@ -3,7 +3,7 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Tests.Support;
 
 /// <summary>Controls Gemini's key operations at the same engine boundary as its speech steps.</summary>
-internal sealed class ScriptedGeminiEngine : ScriptedEngine, IGeminiKeyControls
+internal sealed class ScriptedGeminiEngine : ScriptedEngine, ICloudKeyControls
 {
     private readonly object gate = new();
     private GeminiKeyStatus status;

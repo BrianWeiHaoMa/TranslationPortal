@@ -4,18 +4,19 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Window;
 
 /// <summary>Runs one Gemini credential change at a time, away from the window and Directions threads.</summary>
-internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart directions, SettingsIntents saves)
+internal sealed class GeminiKeyIntents(
+    IReadOnlyDictionary<EngineName, ICloudKeyControls> controls, DirectionsPart directions, SettingsIntents saves)
 {
+    private readonly ICloudKeyControls keys = controls[EngineName.Gemini];
     private Task<IntentAnswer>? pending;
 
-    public GeminiKeyStatus Status => keys.KeyStatus;
+    public CloudKeyStatus Status => keys.KeyStatus;
     public bool IsBusy => pending is not null;
 
     public static bool Handles(string name) => name is "enter-gemini-key" or "remove-gemini-key" or "check-gemini-key";
 
     // How a rejected key is replaced, said wherever Google rejects one (G3).
-    private const string KeyHelp =
-        "In Google AI Studio, open Get API key, copy the whole key, and paste it here.";
+    private static readonly string KeyHelp = EngineRegistry.Describe(EngineName.Gemini).Provider!.RejectedKeyHelp;
 
     // The window owns the pending slot until it delivers the result, including across page recovery.
     public Task<IntentAnswer> Start(Intent intent)
@@ -60,17 +61,17 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
         var result = await keys.EnterKeyAsync(candidate).ConfigureAwait(false);
         IntentAnswer answer = (result.Check, result.Change) switch
         {
-            (GeminiKeyCheckResult.Accepted, GeminiKeyChange.Saved) => new(true, "Gemini accepted the API key. The key was saved."),
-            (GeminiKeyCheckResult.Accepted, GeminiKeyChange.SaveFailed) => IntentAnswer.No("Gemini accepted the API key, but the key could not be saved."),
-            (GeminiKeyCheckResult.Unchecked, GeminiKeyChange.Saved) => new(true, "The API key was saved as unchecked. Gemini could not confirm it."),
-            (GeminiKeyCheckResult.Unchecked, GeminiKeyChange.SaveFailed) => IntentAnswer.No("Gemini could not check the API key, and the key could not be saved."),
-            (GeminiKeyCheckResult.Rejected, GeminiKeyChange.Removed) => IntentAnswer.No("Gemini rejected the saved API key. The key was removed."),
-            (GeminiKeyCheckResult.Rejected, GeminiKeyChange.RemovalFailed) => IntentAnswer.No("Gemini rejected the saved API key, but the key could not be removed."),
-            (GeminiKeyCheckResult.Rejected, _) => IntentAnswer.No($"Google rejected this key, so it was not saved. {KeyHelp}"),
+            (CloudKeyCheckResult.Accepted, CloudKeyChange.Saved) => new(true, "Gemini accepted the API key. The key was saved."),
+            (CloudKeyCheckResult.Accepted, CloudKeyChange.SaveFailed) => IntentAnswer.No("Gemini accepted the API key, but the key could not be saved."),
+            (CloudKeyCheckResult.Unchecked, CloudKeyChange.Saved) => new(true, "The API key was saved as unchecked. Gemini could not confirm it."),
+            (CloudKeyCheckResult.Unchecked, CloudKeyChange.SaveFailed) => IntentAnswer.No("Gemini could not check the API key, and the key could not be saved."),
+            (CloudKeyCheckResult.Rejected, CloudKeyChange.Removed) => IntentAnswer.No("Gemini rejected the saved API key. The key was removed."),
+            (CloudKeyCheckResult.Rejected, CloudKeyChange.RemovalFailed) => IntentAnswer.No("Gemini rejected the saved API key, but the key could not be removed."),
+            (CloudKeyCheckResult.Rejected, _) => IntentAnswer.No($"Google rejected this key, so it was not saved. {KeyHelp}"),
             _ => IntentAnswer.No("Enter a Gemini API key without spaces."),
         };
 
-        if (result.Change == GeminiKeyChange.Saved)
+        if (result.Change == CloudKeyChange.Saved)
         {
             var selection = await saves.SelectGeminiForSavedKey(engineChoiceVersion).ConfigureAwait(false);
             if (!selection.Accepted)
@@ -100,9 +101,9 @@ internal sealed class GeminiKeyIntents(IGeminiKeyControls keys, DirectionsPart d
         return result switch
         {
             null => IntentAnswer.No("No unchecked Gemini API key is stored."),
-            { Check: GeminiKeyCheckResult.Accepted, Change: GeminiKeyChange.Saved } => new(true, "Google accepted the API key. It is now checked."),
-            { Check: GeminiKeyCheckResult.Accepted } => IntentAnswer.No("Google accepted the API key, but its checked mark could not be saved. The key stays stored as unchecked."),
-            { Check: GeminiKeyCheckResult.Rejected } => IntentAnswer.No($"Google rejected the stored key. It stays stored as unchecked until you replace or remove it. {KeyHelp}"),
+            { Check: CloudKeyCheckResult.Accepted, Change: CloudKeyChange.Saved } => new(true, "Google accepted the API key. It is now checked."),
+            { Check: CloudKeyCheckResult.Accepted } => IntentAnswer.No("Google accepted the API key, but its checked mark could not be saved. The key stays stored as unchecked."),
+            { Check: CloudKeyCheckResult.Rejected } => IntentAnswer.No($"Google rejected the stored key. It stays stored as unchecked until you replace or remove it. {KeyHelp}"),
             _ => IntentAnswer.No("Google could not confirm the key. It stays stored as unchecked."),
         };
     }

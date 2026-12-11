@@ -36,7 +36,7 @@ public sealed class CrashReportExclusionTests
 
         var excluded = program.IndexOf("CrashReportExclusion.ExcludeThisExecutable()", StringComparison.Ordinal);
         var started = program.IndexOf("RunningParts.StartWithEngines(", StringComparison.Ordinal);
-        var openedKey = program.IndexOf("GeminiKeys.Open(", StringComparison.Ordinal);
+        var openedKey = program.IndexOf("CloudKeys.Open(", StringComparison.Ordinal);
 
         Assert.True(excluded > 0 && started > excluded, "The exclusion is not made before the parts start.");
         Assert.True(openedKey > excluded, "The exclusion is not made before the key owner opens.");

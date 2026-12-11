@@ -37,7 +37,7 @@ public sealed class DirectionsOwnershipTests
         // R4 lets the key file owner write the protected key; Composition Engines gives the local engine the models folder.
         var fileOwners = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            Path.Combine(product, "Engines", "Gemini", "GeminiKeyFile.cs"),
+            Path.Combine(product, "Engines", "Cloud", "CloudKeyFile.cs"),
             Path.Combine(product, "Engines", "Local", "LocalModels.cs"),
             Path.Combine(product, "Engines", "Local", "LocalModelDownload.cs"),
         };
@@ -85,7 +85,7 @@ public sealed class DirectionsOwnershipTests
         var product = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal");
         string[] transports =
         [
-            Path.Combine(product, "Engines", "Gemini", "GeminiTransport.cs"),
+            Path.Combine(product, "Engines", "Cloud", "CloudTransport.cs"),
             Path.Combine(product, "Engines", "Local", "LocalModelTransport.cs"),
         ];
         string[] clients = ["HttpClient", "HttpMessageHandler", "SocketsHttpHandler", "TcpClient", "UdpClient", "Socket(", "WebSocket", "WebRequest"];

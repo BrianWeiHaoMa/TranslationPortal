@@ -172,7 +172,7 @@ public sealed class SettingsExportIntentTests : IDisposable
     public void Exported_while_a_cloud_key_is_stored_under_Windows_protection_the_file_holds_the_key_nowhere()
     {
         using var data = new ScratchFolder();
-        static GeminiKeys Open(string path) => GeminiKeys.Open(path, (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        static CloudKeys Open(string path) => GeminiKeys.Open(path, (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
         using var app = new AppRig(storage: data, openProductionKeys: Open);
         app.PageLoaded();
         app.PageSays(AppRig.EnterGeminiKey(1, Key));

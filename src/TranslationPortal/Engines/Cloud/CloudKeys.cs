@@ -7,13 +7,13 @@ using System.Text;
 namespace TranslationPortal.Engines;
 
 /// <summary>The stored-key information that can be shown in the window.</summary>
-public readonly record struct GeminiKeyStatus(bool IsStored, bool IsChecked, string? LastFour)
+public readonly record struct CloudKeyStatus(bool IsStored, bool IsChecked, string? LastFour)
 {
-    internal static GeminiKeyStatus Saved(string key, bool isChecked) =>
+    internal static CloudKeyStatus Saved(string key, bool isChecked) =>
         new(true, isChecked, key.Length > 4 ? key[^4..] : null);
 }
 
-public enum GeminiKeyCheckResult
+public enum CloudKeyCheckResult
 {
     InvalidEntry,
     Accepted,
@@ -21,7 +21,7 @@ public enum GeminiKeyCheckResult
     Rejected,
 }
 
-public enum GeminiKeyChange
+public enum CloudKeyChange
 {
     Unchanged,
     Saved,
@@ -31,21 +31,27 @@ public enum GeminiKeyChange
 }
 
 /// <summary>The provider verdict and the result of applying it to the saved key.</summary>
-public readonly record struct GeminiKeyEntryResult(GeminiKeyCheckResult Check, GeminiKeyChange Change);
+public readonly record struct CloudKeyEntryResult(CloudKeyCheckResult Check, CloudKeyChange Change);
 
-/// <summary>Owns the Gemini key and its check mark. The app opens one owner for its data folder.</summary>
-public sealed class GeminiKeys
+/// <summary>
+/// Owns one cloud provider's key and its check mark: protection for the Windows user, the key file, entering, checking
+/// again, removing, and sending with the stored key, for every provider alike. The app opens one owner per registered
+/// provider over its data folder; each keeps only its own provider's file and sends only to its provider.
+/// </summary>
+public sealed class CloudKeys
 {
     private const byte FormatVersion = 1;
     private const int KeyOffset = 2;
-    private readonly GeminiKeyFile file;
+    private readonly CloudProvider provider;
+    private readonly CloudKeyFile file;
     private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send;
     private readonly SemaphoreSlim changes = new(1);
     private StoredKey? current;
 
-    private GeminiKeys(string folder, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
+    private CloudKeys(string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
     {
-        file = new GeminiKeyFile(folder);
+        this.provider = provider;
+        file = new CloudKeyFile(folder, provider);
         this.send = send;
 
         try
@@ -57,17 +63,21 @@ public sealed class GeminiKeys
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            throw new IOException("The saved Gemini key could not be opened.");
+            throw new IOException($"The saved {provider.Label} key could not be opened.");
         }
     }
 
-    public static GeminiKeys Open(string folder) => Open(folder, null);
+    public static CloudKeys Open(string folder, CloudProvider provider) => Open(folder, provider, null);
 
     // Offline checks inspect the unsent request and supply only the provider's reply.
-    internal static GeminiKeys Open(string folder, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send) =>
-        new(Path.GetFullPath(folder), send);
+    internal static CloudKeys Open(
+        string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send) =>
+        new(Path.GetFullPath(folder), provider, send);
 
-    public GeminiKeyStatus Status => Volatile.Read(ref current)?.Status ?? default;
+    public CloudKeyStatus Status => Volatile.Read(ref current)?.Status ?? default;
+
+    /// <summary>Whether this owner keeps <paramref name="provider"/>'s key, and so sends only to its destination.</summary>
+    internal bool IsFor(CloudProvider provider) => ReferenceEquals(this.provider, provider);
 
     // Publish inline so listeners can observe this transition before another key change begins.
     internal event Action? PresenceChanged;
@@ -81,45 +91,46 @@ public sealed class GeminiKeys
             return null;
         }
 
-        using var request = GeminiTransport.CreateRequest(method, resource, key.Value);
+        // The request is made and sent for this owner's own provider: a key reaches no other destination (G3).
+        using var request = CloudTransport.CreateRequest(provider, method, resource, key.Value);
         request.Content = createContent();
-        var response = await GeminiTransport.SendAsync(request, cancel, send).ConfigureAwait(false);
+        var response = await CloudTransport.SendAsync(provider, request, cancel, send).ConfigureAwait(false);
         response.RequestMessage = null;
         return response;
     }
 
-    public async Task<GeminiKeyEntryResult> EnterAsync(string candidate)
+    public async Task<CloudKeyEntryResult> EnterAsync(string candidate)
     {
         if (!IsHeaderValue(candidate))
         {
-            return new(GeminiKeyCheckResult.InvalidEntry, GeminiKeyChange.Unchanged);
+            return new(CloudKeyCheckResult.InvalidEntry, CloudKeyChange.Unchanged);
         }
 
         // A removal requested during a check must also remove what that check saves.
         await changes.WaitAsync().ConfigureAwait(false);
         try
         {
-            var check = await GeminiKeyCheck.CheckAsync(candidate, send).ConfigureAwait(false);
-            if (check == GeminiKeyCheckResult.Rejected)
+            var check = await CloudKeyCheck.CheckAsync(provider, candidate, send).ConfigureAwait(false);
+            if (check == CloudKeyCheckResult.Rejected)
             {
                 // Re-entering the same key can establish that the saved credential is invalid.
-                var change = GeminiKeyChange.Unchanged;
+                var change = CloudKeyChange.Unchanged;
                 if (current?.Value == candidate)
                 {
-                    change = TryRemove() ? GeminiKeyChange.Removed : GeminiKeyChange.RemovalFailed;
+                    change = TryRemove() ? CloudKeyChange.Removed : CloudKeyChange.RemovalFailed;
                 }
 
                 return new(check, change);
             }
 
-            var next = new StoredKey(candidate, check == GeminiKeyCheckResult.Accepted);
+            var next = new StoredKey(candidate, check == CloudKeyCheckResult.Accepted);
             if (!TryReplace(next))
             {
-                return new(check, GeminiKeyChange.SaveFailed);
+                return new(check, CloudKeyChange.SaveFailed);
             }
 
             Publish(next);
-            return new(check, GeminiKeyChange.Saved);
+            return new(check, CloudKeyChange.Saved);
         }
         finally
         {
@@ -132,7 +143,7 @@ public sealed class GeminiKeys
     /// it checked; any other answer, a rejection included, keeps it stored and unchecked, because only the user removes a
     /// stored key. Null when no unchecked key is stored.
     /// </summary>
-    public async Task<GeminiKeyEntryResult?> RecheckAsync()
+    public async Task<CloudKeyEntryResult?> RecheckAsync()
     {
         await changes.WaitAsync().ConfigureAwait(false);
         try
@@ -142,20 +153,20 @@ public sealed class GeminiKeys
                 return null;
             }
 
-            var check = await GeminiKeyCheck.CheckAsync(stored.Value, send).ConfigureAwait(false);
-            if (check != GeminiKeyCheckResult.Accepted)
+            var check = await CloudKeyCheck.CheckAsync(provider, stored.Value, send).ConfigureAwait(false);
+            if (check != CloudKeyCheckResult.Accepted)
             {
-                return new(check, GeminiKeyChange.Unchanged);
+                return new(check, CloudKeyChange.Unchanged);
             }
 
             var next = new StoredKey(stored.Value, isChecked: true);
             if (!TryReplace(next))
             {
-                return new(check, GeminiKeyChange.SaveFailed);
+                return new(check, CloudKeyChange.SaveFailed);
             }
 
             Publish(next);
-            return new(check, GeminiKeyChange.Saved);
+            return new(check, CloudKeyChange.Saved);
         }
         finally
         {
@@ -209,20 +220,20 @@ public sealed class GeminiKeys
         }
     }
 
-    private static StoredKey Unprotect(byte[] protectedKey)
+    private StoredKey Unprotect(byte[] protectedKey)
     {
         var plaintext = ProtectedData.Unprotect(protectedKey, null, DataProtectionScope.CurrentUser);
         try
         {
             if (plaintext.Length <= KeyOffset || plaintext[0] != FormatVersion || plaintext[1] > 1)
             {
-                throw new IOException("The saved Gemini key has an invalid format.");
+                throw new IOException($"The saved {provider.Label} key has an invalid format.");
             }
 
             var key = Encoding.UTF8.GetString(plaintext.AsSpan(KeyOffset));
             if (!IsHeaderValue(key))
             {
-                throw new IOException("The saved Gemini key has an invalid format.");
+                throw new IOException($"The saved {provider.Label} key has an invalid format.");
             }
 
             return new StoredKey(key, plaintext[1] == 1);
@@ -254,6 +265,6 @@ public sealed class GeminiKeys
     private sealed class StoredKey(string value, bool isChecked)
     {
         public string Value { get; } = value;
-        public GeminiKeyStatus Status { get; } = GeminiKeyStatus.Saved(value, isChecked);
+        public CloudKeyStatus Status { get; } = CloudKeyStatus.Saved(value, isChecked);
     }
 }

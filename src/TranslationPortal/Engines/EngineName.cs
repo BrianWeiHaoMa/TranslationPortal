@@ -21,7 +21,7 @@ public static class EngineNames
         ?? throw new ArgumentOutOfRangeException(nameof(engine), engine, "Not a known value.");
 
     /// <summary>Whether it is the local engine, running on the PC, rather than a cloud engine (G1, P3, P4).</summary>
-    public static bool IsLocal(this EngineName engine) => engine == EngineName.Local;
+    public static bool IsLocal(this EngineName engine) => EngineRegistry.Describe(engine).RunsOnThisPc;
 
     public static bool TryParse(string? name, out EngineName engine)
     {

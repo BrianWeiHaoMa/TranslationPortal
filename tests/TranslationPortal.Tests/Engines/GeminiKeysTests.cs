@@ -306,10 +306,25 @@ public sealed class GeminiKeysTests
         AssertEntry(keys, OldKey, isChecked: true);
     }
 
-    private static GeminiKeys Open(ScratchFolder folder, HttpStatusCode status = HttpStatusCode.OK, string body = "") =>
+    [CurrentUserDpapiTheory]
+    [InlineData(1, true)]
+    [InlineData(0, false)]
+    public void A_key_file_an_earlier_build_wrote_opens_as_stored_with_its_mark_and_last_four(byte mark, bool isChecked)
+    {
+        using var folder = new ScratchFolder();
+        // The earlier build's frame, written here byte by byte: format 1, the checked mark, the key's UTF-8, protected for this user.
+        File.WriteAllBytes(folder.File("gemini.key"),
+            ProtectedData.Protect([1, mark, .. Encoding.UTF8.GetBytes(OldKey)], null, DataProtectionScope.CurrentUser));
+
+        var keys = GeminiKeys.Open(folder.Path, (_, _) => throw new InvalidOperationException("Unexpected request."));
+
+        AssertEntry(keys, OldKey, isChecked);
+    }
+
+    private static CloudKeys Open(ScratchFolder folder, HttpStatusCode status = HttpStatusCode.OK, string body = "") =>
         GeminiKeys.Open(folder.Path, GeminiKeyCheckTests.Reply(status, body));
 
-    private static void AssertEntry(GeminiKeys keys, string key, bool isChecked)
+    private static void AssertEntry(CloudKeys keys, string key, bool isChecked)
     {
         Assert.True(keys.Status.IsStored);
         Assert.Equal(isChecked, keys.Status.IsChecked);

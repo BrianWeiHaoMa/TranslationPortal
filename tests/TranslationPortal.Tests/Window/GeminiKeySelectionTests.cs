@@ -280,7 +280,7 @@ public sealed class GeminiKeySelectionTests
     public void The_protected_key_reopens_after_the_automatic_settings_replacement_fails()
     {
         using var storage = new ScratchFolder();
-        GeminiKeys OpenKeys(string path) => GeminiKeys.Open(path, (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
+        CloudKeys OpenKeys(string path) => GeminiKeys.Open(path, (_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)));
 
         using (var app = new AppRig(storage: storage, openProductionKeys: OpenKeys))
         {

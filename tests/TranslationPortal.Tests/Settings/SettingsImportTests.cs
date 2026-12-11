@@ -300,6 +300,24 @@ public sealed class SettingsImportTests : IDisposable
         Assert.Same(current, settings.Current);
     }
 
+    public static TheoryData<string> RegisteredKeyFiles => [.. EngineRegistry.KeyFileNames];
+
+    // Every registered provider's key file and its replacement are Settings' own folder's files (R4), not one provider's.
+    [Theory]
+    [MemberData(nameof(RegisteredKeyFiles))]
+    public void Any_registered_providers_key_file_or_its_replacement_is_not_read_as_an_import(string name)
+    {
+        var settings = SettingsStore.Open(data.Path);
+        File.WriteAllBytes(data.File(name), ExportWithContext("Planted."));
+        var current = settings.Current;
+
+        var reading = settings.ReadImport(data.File(name));
+
+        Assert.Null(reading.Import);
+        Assert.Contains("own files", reading.Refusal, StringComparison.Ordinal);
+        Assert.Same(current, settings.Current);
+    }
+
     [Fact]
     public void A_mouse_button_exported_is_imported_on_another_pc_as_the_same_hotkey_and_said_in_its_words()
     {

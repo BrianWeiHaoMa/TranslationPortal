@@ -45,7 +45,7 @@ public sealed class GeminiKeyCheckTests
 
     [Fact]
     public async Task ASuccessfulProviderResponseIsAccepted() => Assert.Equal(
-        GeminiKeyCheckResult.Accepted, await GeminiKeyCheck.CheckAsync("example-key", Reply(HttpStatusCode.OK, "")));
+        GeminiKeyCheckResult.Accepted, await CloudKeyCheck.CheckAsync(GeminiProvider.Keys, "example-key", Reply(HttpStatusCode.OK, "")));
 
     [Fact]
     public async Task OpeningReadingAndRemovingDoNotCheckAKey()
@@ -86,7 +86,7 @@ public sealed class GeminiKeyCheckTests
     [InlineData(HttpStatusCode.Redirect, "")]
     public async Task OtherResponsesAreUnchecked(HttpStatusCode status, string body)
     {
-        var result = await GeminiKeyCheck.CheckAsync("example-key", Reply(status, body));
+        var result = await CloudKeyCheck.CheckAsync(GeminiProvider.Keys, "example-key", Reply(status, body));
         Assert.Equal(GeminiKeyCheckResult.Unchecked, result);
     }
 
@@ -96,7 +96,7 @@ public sealed class GeminiKeyCheckTests
     public async Task NoProviderAnswerIsUncheckedWithoutRetry(bool timeout)
     {
         var requests = 0;
-        var result = await GeminiKeyCheck.CheckAsync("example-key", (_, _) =>
+        var result = await CloudKeyCheck.CheckAsync(GeminiProvider.Keys, "example-key", (_, _) =>
         {
             requests++;
             return Task.FromException<HttpResponseMessage>(timeout
@@ -111,7 +111,7 @@ public sealed class GeminiKeyCheckTests
     [Fact]
     public void TheProviderTransportDoesNotFollowRedirectsOrUseProxiesOrCookies()
     {
-        Assert.Equal((false, false, false, false), GeminiTransport.ConnectionOptions);
+        Assert.Equal((false, false, false, false), CloudTransport.ConnectionOptions);
     }
 
     [Theory]
@@ -122,7 +122,7 @@ public sealed class GeminiKeyCheckTests
     [InlineData("https://somebody@generativelanguage.googleapis.com/v1beta/models")]
     public void ARequestCannotCarryTheKeyToAnotherAuthority(string resource)
     {
-        Assert.Throws<ArgumentException>(() => GeminiTransport.CreateRequest(HttpMethod.Get, resource, "example-key"));
+        Assert.Throws<ArgumentException>(() => CloudTransport.CreateRequest(GeminiProvider.Keys, HttpMethod.Get, resource, "example-key"));
     }
 
     [Theory]
@@ -130,11 +130,11 @@ public sealed class GeminiKeyCheckTests
     [InlineData("https://generativelanguage.googleapis.com/v1beta/models", "elsewhere.invalid")]
     public async Task SendChecksTheFinalAuthorityBeforeDispatch(string url, string? hostOverride)
     {
-        using var request = GeminiTransport.CreateRequest(HttpMethod.Get, "models", "example-key");
+        using var request = CloudTransport.CreateRequest(GeminiProvider.Keys, HttpMethod.Get, "models", "example-key");
         request.RequestUri = new Uri(url);
         request.Headers.Host = hostOverride;
 
-        await Assert.ThrowsAsync<ArgumentException>(() => GeminiTransport.SendAsync(request, default,
+        await Assert.ThrowsAsync<ArgumentException>(() => CloudTransport.SendAsync(GeminiProvider.Keys, request, default,
             (_, _) => throw new InvalidOperationException("Unexpected dispatch.")));
     }
 

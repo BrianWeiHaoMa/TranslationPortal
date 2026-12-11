@@ -68,13 +68,6 @@ public static class WindowMessages
         (OutgoingLacks.EngineLanguage, "engine-language"),
     ];
 
-    // What the window calls each engine (P3, P4).
-    private static readonly (EngineName Value, string Label)[] EngineLabels =
-    [
-        (EngineName.Local, "Local engine"),
-        (EngineName.Gemini, "Gemini"),
-    ];
-
     /// <summary>The whole view state, as the page is sent it.</summary>
     public static string View(DirectionsView view)
     {
@@ -244,7 +237,8 @@ public static class WindowMessages
     }
 
     /// <summary>What the window calls <paramref name="engine"/>.</summary>
-    public static string EngineLabel(EngineName engine) => EngineLabels.First(entry => entry.Value == engine).Label;
+    // What the window calls each engine is its description's (P3, P4).
+    public static string EngineLabel(EngineName engine) => EngineRegistry.Describe(engine).Label;
 
     /// <summary>The answer to the page's intent numbered <paramref name="id"/>.</summary>
     public static string Answer(long id, IntentAnswer answer)
@@ -284,7 +278,7 @@ public static class WindowMessages
         }.ToJsonString();
     }
 
-    internal static string GeminiKey(GeminiKeyStatus status, bool busy, IntentAnswer? feedback) => new JsonObject
+    internal static string GeminiKey(CloudKeyStatus status, bool busy, IntentAnswer? feedback) => new JsonObject
     {
         ["type"] = GeminiKeyType,
         ["stored"] = status.IsStored,

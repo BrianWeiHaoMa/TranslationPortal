@@ -1,21 +1,24 @@
 namespace TranslationPortal.Engines;
 
-/// <summary>The Gemini engine uses the credential owner for every provider request.</summary>
-public sealed class GeminiEngine(GeminiKeys keys) : IEngine, IGeminiKeyControls
+/// <summary>The Gemini engine uses the key owner for every provider request.</summary>
+public sealed class GeminiEngine(CloudKeys keys) : IEngine, ICloudKeyControls
 {
-    private readonly GeminiSpeech speech = new(keys.SendAsync);
+    // Speech goes wherever the owner sends, so only Gemini's own owner may serve it (G3).
+    private readonly GeminiSpeech speech = new(keys.IsFor(GeminiProvider.Keys)
+        ? keys.SendAsync
+        : throw new ArgumentException("Gemini's engine needs Gemini's key owner.", nameof(keys)));
 
     public EngineName Name => EngineName.Gemini;
 
     public bool IsReady => keys.Status.IsStored;
 
-    GeminiKeyStatus IGeminiKeyControls.KeyStatus => keys.Status;
+    CloudKeyStatus ICloudKeyControls.KeyStatus => keys.Status;
 
-    Task<GeminiKeyEntryResult> IGeminiKeyControls.EnterKeyAsync(string candidate) => keys.EnterAsync(candidate);
+    Task<CloudKeyEntryResult> ICloudKeyControls.EnterKeyAsync(string candidate) => keys.EnterAsync(candidate);
 
-    Task<bool> IGeminiKeyControls.RemoveKeyAsync() => keys.RemoveAsync();
+    Task<bool> ICloudKeyControls.RemoveKeyAsync() => keys.RemoveAsync();
 
-    Task<GeminiKeyEntryResult?> IGeminiKeyControls.RecheckKeyAsync() => keys.RecheckAsync();
+    Task<CloudKeyEntryResult?> ICloudKeyControls.RecheckKeyAsync() => keys.RecheckAsync();
 
     public event Action? ReadinessChanged
     {

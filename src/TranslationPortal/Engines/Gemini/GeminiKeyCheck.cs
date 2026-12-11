@@ -3,44 +3,9 @@ using System.Text.Json;
 
 namespace TranslationPortal.Engines;
 
+/// <summary>How Gemini's answer to the key check names the key invalid.</summary>
 internal static class GeminiKeyCheck
 {
-    internal static async Task<GeminiKeyCheckResult> CheckAsync(
-        string key, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
-    {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-        using var request = GeminiTransport.CreateRequest(HttpMethod.Get, "models", key);
-        // With no content object, .NET's HTTP/1.1 handler may replay a GET after an empty reply.
-        request.Version = HttpVersion.Version11;
-        request.VersionPolicy = HttpVersionPolicy.RequestVersionExact;
-        request.Content = new ByteArrayContent([]);
-        try
-        {
-            using var response = await GeminiTransport.SendAsync(request, deadline.Token, send).ConfigureAwait(false);
-            if (response.IsSuccessStatusCode)
-            {
-                return GeminiKeyCheckResult.Accepted;
-            }
-
-            using var body = await response.Content.ReadAsStreamAsync(deadline.Token).ConfigureAwait(false);
-            using var json = await JsonDocument.ParseAsync(body, cancellationToken: deadline.Token).ConfigureAwait(false);
-            try
-            {
-                return IsRejected(json.RootElement, response.StatusCode) ? GeminiKeyCheckResult.Rejected : GeminiKeyCheckResult.Unchecked;
-            }
-            catch (InvalidOperationException)
-            {
-                // An incomplete surrogate can fail during string decoding after JSON parsing succeeds.
-                return GeminiKeyCheckResult.Unchecked;
-            }
-        }
-        catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException or JsonException)
-        {
-            // Provider response text and transport exceptions are never returned to the caller.
-            return GeminiKeyCheckResult.Unchecked;
-        }
-    }
-
     internal static bool IsRejected(JsonElement root, HttpStatusCode status)
     {
         if (!TryProperty(root, "error", out var error))
