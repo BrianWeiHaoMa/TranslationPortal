@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Net;
 using System.Text.Json;
 using TranslationPortal.Engines;
+using static TranslationPortal.Tests.Support.ScriptedGeminiReplies;
 
 namespace TranslationPortal.Tests.Engines;
 
@@ -431,84 +432,5 @@ public sealed class GeminiSpeechTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => active);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => speech.Translate("Two doors.", Language.English, Language.Japanese, "", [], abandon.Token));
-    }
-
-    internal static string TextReply(string text, string status = "completed") =>
-        JsonSerializer.Serialize(new
-        {
-            status,
-            steps = new[] { new { type = "model_output", content = new[] { new { type = "text", text } } } },
-        });
-
-    private static string AudioReply(byte[] wave, string status = "completed", string mime = "audio/wav") =>
-        JsonSerializer.Serialize(new
-        {
-            status,
-            steps = new[] { new { type = "model_output", content = new[] { new { type = "audio", mime_type = mime, data = wave } } } },
-        });
-
-    private static HttpResponseMessage Reply(string body) =>
-        new(HttpStatusCode.OK) { Content = new StringContent(body) };
-
-    private static GeminiSpeech SpeechWith(string body, Action<JsonElement>? inspect = null) =>
-        ThroughTransport(async (request, cancel) =>
-        {
-            Assert.Equal(HttpMethod.Post, request.Method);
-            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/interactions", request.RequestUri!.AbsoluteUri);
-            Assert.Equal("application/json", request.Content!.Headers.ContentType?.MediaType);
-            using var json = JsonDocument.Parse(await request.Content.ReadAsByteArrayAsync(cancel));
-            Assert.False(json.RootElement.GetProperty("store").GetBoolean());
-            Assert.False(json.RootElement.TryGetProperty("previous_interaction_id", out _));
-            inspect?.Invoke(json.RootElement);
-            return Reply(body);
-        });
-
-    private static GeminiSpeech ThroughTransport(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) =>
-        new(async (method, resource, content, cancel) =>
-        {
-            using var request = GeminiTransport.CreateRequest(method, resource, "synthetic-key");
-            request.Content = content();
-            return await GeminiTransport.SendAsync(request, cancel, reply);
-        });
-
-    private static GeminiSpeech AProviderThatMustNotBeCalled() =>
-        new((_, _, _, _) => throw new Xunit.Sdk.XunitException("Unexpected provider request."));
-
-    private static void AssertTurn(JsonElement turn, string direction, string recognized, string? translated)
-    {
-        Assert.Equal(direction, turn.GetProperty("direction").GetString());
-        Assert.Equal(recognized, turn.GetProperty("recognized_text").GetString());
-        Assert.Equal(translated, turn.GetProperty("translated_text").GetString());
-    }
-
-    private static byte[] Wave(int sampleRate, short[] samples, bool ancillaryChunk = false, short channels = 1)
-    {
-        using var bytes = new MemoryStream();
-        using var writer = new BinaryWriter(bytes);
-        writer.Write("RIFF"u8);
-        writer.Write(36 + (ancillaryChunk ? 10 : 0) + 2 * samples.Length);
-        writer.Write("WAVEfmt "u8);
-        writer.Write(16);
-        writer.Write((short)1);
-        writer.Write(channels);
-        writer.Write(sampleRate);
-        writer.Write(sampleRate * channels * 2);
-        writer.Write((short)(channels * 2));
-        writer.Write((short)16);
-        if (ancillaryChunk)
-        {
-            writer.Write("JUNK"u8);
-            writer.Write(1);
-            writer.Write((short)0);
-        }
-
-        writer.Write("data"u8);
-        writer.Write(samples.Length * 2);
-        foreach (var sample in samples)
-        {
-            writer.Write(sample);
-        }
-
-        return bytes.ToArray();
     }
 }

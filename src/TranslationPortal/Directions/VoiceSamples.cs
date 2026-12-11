@@ -80,6 +80,13 @@ public sealed partial class DirectionsPart
         Language.English => "Hello, this is how I sound when I speak for you.",
         Language.Japanese => "こんにちは、この声で話します。",
         Language.MandarinChinese => "你好，我会用这个声音说话。",
+        Language.Korean => "안녕하세요, 이 목소리로 당신 대신 말할게요.",
+        Language.Spanish => "Hola, así sueno cuando hablo por ti.",
+        Language.BrazilianPortuguese => "Olá, é assim que eu soo quando falo por você.",
+        Language.French => "Bonjour, voici ma voix quand je parle pour vous.",
+        Language.German => "Hallo, so klinge ich, wenn ich für dich spreche.",
+        Language.Russian => "Здравствуйте, так звучит мой голос, когда я говорю за вас.",
+        Language.Italian => "Ciao, ecco come suono quando parlo per te.",
         _ => throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value."),
     };
 

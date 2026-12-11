@@ -105,7 +105,7 @@ public static class SettingsRules
 
             if (!Enum.IsDefined(profile.UserLanguage) || !Enum.IsDefined(profile.CallLanguage))
             {
-                return "A profile's languages are English, Japanese, or Mandarin Chinese.";
+                return "A profile's languages are languages TranslationPortal offers.";
             }
 
             // Length counts UTF-16 code units, as P6 does; the text is never cut to fit.

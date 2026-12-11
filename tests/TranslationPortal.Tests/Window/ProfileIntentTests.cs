@@ -154,7 +154,9 @@ public sealed class ProfileIntentTests
     public void The_host_counts_utf16_and_refuses_bad_pairs_and_malformed_arguments()
     {
         using var app = new AppRig();
+        // No engine offers Mandarin Chinese here, so neither side of a profile may hold it (G4).
         app.Local.SetLanguages(Language.English, Language.Japanese);
+        app.Gemini.SetLanguages(Language.English, Language.Japanese);
         app.PageLoaded();
         var context = new string('x', 1998) + "🎧";
         Assert.True(Ask(app, 1, "create-profile", Fields("At limit", "ja", "en", context)));
@@ -233,7 +235,7 @@ public sealed class ProfileIntentTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_queued_edit_validates_against_the_engine_effective_when_it_reaches_the_save(bool stillOffered)
+    public async Task A_queued_edit_is_saved_whichever_engine_is_effective_when_it_reaches_the_save(bool stillOffered)
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -272,13 +274,63 @@ public sealed class ProfileIntentTests
         }
 
         Assert.True(SpinWait.SpinUntil(() => Answer(app, 4) is not null, WaitLimit), "No answer to the queued edit.");
-        Assert.Equal(stillOffered, (bool)Answer(app, 4)!["accepted"]!);
-        Assert.Equal(stillOffered ? "Queued edit" : "While Local is effective", app.Settings.Current.SelectedProfile?.Context);
+        // A profile with a language the selected engine does not offer stays saved; its direction lacks that language (G4, G21).
+        Assert.True((bool)Answer(app, 4)!["accepted"]!);
+        Assert.Equal("Queued edit", app.Settings.Current.SelectedProfile?.Context);
         if (!stillOffered)
         {
             Assert.False((bool)app.PageAsks("translating", 5)["accepted"]!);
             Assert.Contains("engine-language", app.View["outgoing"]!["setback"]!["items"]!.AsArray().Select(item => (string?)item!["lack"]));
         }
+    }
+
+    [Fact]
+    public void Under_the_local_engine_a_profile_in_a_language_only_another_engine_offers_is_created_edited_and_shown()
+    {
+        using var app = new AppRig();
+        app.Gemini.SetLanguages(Language.English, Language.Japanese, Language.MandarinChinese, Language.Korean);
+        app.PageLoaded();
+        Assert.Equal("local", (string?)app.View["engine"]!["name"]);
+
+        Assert.True(Ask(app, 1, "create-profile", Fields("Seoul friends", "ko", "en", "")));
+        var created = Assert.Single(app.Settings.Current.Profiles);
+        Assert.Equal((Language.Korean, Language.English), (created.UserLanguage, created.CallLanguage));
+        Assert.True(Ask(app, 2, "edit-profile", Fields("Seoul friends", "en", "ko", "Friends from Seoul.", created.Id)));
+        var edited = Assert.Single(app.Settings.Current.Profiles);
+        Assert.Equal((Language.English, Language.Korean, "Friends from Seoul."), (edited.UserLanguage, edited.CallLanguage, edited.Context));
+        var shown = Assert.Single(app.View["profiles"]!["items"]!.AsArray())!;
+        Assert.Equal(("en", "ko", "English → Korean"), ((string?)shown["userLanguage"], (string?)shown["callLanguage"], (string?)shown["languagePair"]));
+    }
+
+    [Theory]
+    [InlineData("pt-BR")]
+    [InlineData("KO")]
+    [InlineData("Korean")]
+    [InlineData("nl")]
+    public void A_language_name_outside_those_translationportal_offers_is_refused_and_nothing_is_saved(string language)
+    {
+        using var app = new AppRig();
+        app.Gemini.SetLanguages(Enum.GetValues<Language>());
+        app.PageLoaded();
+
+        Assert.False(Ask(app, 1, "create-profile", Fields("Odd", language, "en", "")));
+        Assert.False(Ask(app, 2, "create-profile", Fields("Odd", "en", language, "")));
+        Assert.Empty(app.Settings.Current.Profiles);
+    }
+
+    [Fact]
+    public void A_language_no_registered_engine_offers_is_neither_offered_nor_saved()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        Assert.DoesNotContain("ko", app.View["profiles"]!["languages"]!.AsArray().Select(language => (string?)language!["id"]));
+        Assert.False(Ask(app, 1, "create-profile", Fields("Seoul friends", "ko", "en", "")));
+        Assert.Empty(app.Settings.Current.Profiles);
+
+        app.Gemini.SetLanguages(Language.English, Language.Japanese, Language.MandarinChinese, Language.Korean);
+        app.WaitForView(view => view["profiles"]!["languages"]!.AsArray().Any(language => (string?)language!["id"] == "ko"));
+        Assert.True(Ask(app, 2, "create-profile", Fields("Seoul friends", "ko", "en", "")));
     }
 
     [Fact]

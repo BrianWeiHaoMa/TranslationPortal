@@ -24,7 +24,7 @@ public sealed class IncomingSettingsTests : IDisposable
     [Fact]
     public void Build_version_is_0_4_0_and_defaults_keep_incoming_unassigned_and_listening_off()
     {
-        Assert.Equal(new Version(0, 5, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 6, 0), SettingsStore.BuildVersion);
 
         var document = SettingsStore.Open(folder.Path).Current;
 
@@ -185,7 +185,7 @@ public sealed class IncomingSettingsTests : IDisposable
         Assert.Null(reading.Refusal);
         Assert.True(target.Import(reading.Import!).IsSaved);
         AssertUpgraded(target.Current);
-        Assert.Equal(new Version(0, 5, 0), target.Current.Version);
+        Assert.Equal(new Version(0, 6, 0), target.Current.Version);
 
         static void AssertUpgraded(SettingsDocument doc)
         {

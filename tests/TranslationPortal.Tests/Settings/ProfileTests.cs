@@ -95,11 +95,11 @@ public sealed class ProfileTests : IDisposable
     }
 
     [Fact]
-    public void A_language_outside_english_japanese_and_mandarin_is_refused()
+    public void A_language_outside_those_translationportal_offers_is_refused()
     {
         var settings = SettingsStore.Open(folder.Path);
 
-        var result = settings.CreateProfile("Odd", (Language)7, Language.English, "");
+        var result = settings.CreateProfile("Odd", (Language)99, Language.English, "");
 
         Assert.Equal(SettingsOutcome.Refused, result.Outcome);
         Assert.Empty(settings.Current.Profiles);

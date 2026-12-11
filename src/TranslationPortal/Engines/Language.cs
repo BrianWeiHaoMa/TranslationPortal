@@ -1,26 +1,45 @@
 namespace TranslationPortal.Engines;
 
-/// <summary>A language an engine can offer, named <c>en</c>, <c>ja</c>, or <c>zh</c> wherever it is stored.</summary>
+/// <summary>
+/// A language an engine can offer, named by its short code wherever it is stored. Declared in the order every list of
+/// languages shows them.
+/// </summary>
 public enum Language
 {
     English,
     Japanese,
     MandarinChinese,
+    Korean,
+    Spanish,
+    BrazilianPortuguese,
+    French,
+    German,
+    Russian,
+    Italian,
 }
 
 public static class LanguageNames
 {
-    // The one table of stored names; both directions read it.
-    private static readonly (Language Value, string Name)[] Table =
+    // The one table of stored names and of the name said in words; both directions read it.
+    private static readonly (Language Value, string Name, string Words)[] Table =
     [
-        (Language.English, "en"),
-        (Language.Japanese, "ja"),
-        (Language.MandarinChinese, "zh"),
+        (Language.English, "en", "English"),
+        (Language.Japanese, "ja", "Japanese"),
+        (Language.MandarinChinese, "zh", "Mandarin Chinese"),
+        (Language.Korean, "ko", "Korean"),
+        (Language.Spanish, "es", "Spanish"),
+        // `pt` is Brazilian Portuguese, as `zh` is Mandarin Chinese.
+        (Language.BrazilianPortuguese, "pt", "Brazilian Portuguese"),
+        (Language.French, "fr", "French"),
+        (Language.German, "de", "German"),
+        (Language.Russian, "ru", "Russian"),
+        (Language.Italian, "it", "Italian"),
     ];
 
-    public static string Name(this Language language) =>
-        Table.FirstOrDefault(entry => entry.Value == language).Name
-        ?? throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value.");
+    public static string Name(this Language language) => Entry(language).Name;
+
+    /// <summary>The language's name as the window says it.</summary>
+    public static string Words(this Language language) => Entry(language).Words;
 
     public static bool TryParse(string? name, out Language language)
     {
@@ -35,5 +54,18 @@ public static class LanguageNames
 
         language = default;
         return false;
+    }
+
+    private static (Language Value, string Name, string Words) Entry(Language language)
+    {
+        foreach (var entry in Table)
+        {
+            if (entry.Value == language)
+            {
+                return entry;
+            }
+        }
+
+        throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value.");
     }
 }

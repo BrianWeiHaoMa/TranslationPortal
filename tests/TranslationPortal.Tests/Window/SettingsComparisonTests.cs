@@ -310,6 +310,17 @@ public sealed class SettingsComparisonTests
         Assert.Equal(order, groups.Distinct());
     }
 
+    [Fact]
+    public void An_import_changing_Geminis_voice_for_Korean_shows_one_row_naming_Korean_and_none_for_the_local_engine()
+    {
+        var defaults = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+        var saved = defaults with { Voices = defaults.Voices.Add(new VoiceSlot(EngineName.Gemini, Language.BrazilianPortuguese), "Puck") };
+        var file = saved with { Voices = saved.Voices.Add(new VoiceSlot(EngineName.Gemini, Language.Korean), "Leda") };
+
+        Assert.Equal(["Voices | Gemini voice for Korean | The engine's default | Leda"], Rows(saved, file));
+        Assert.Equal(["Voices | Gemini voice for Brazilian Portuguese | Puck | The engine's default"], Rows(saved, defaults));
+    }
+
     private const string ProfileOrder = "Profiles | Order of the profiles | This PC's order | The file's order";
 
     private static List<string> Rows(SettingsDocument saved, SettingsDocument file, Func<Hotkey, string>? say = null) =>

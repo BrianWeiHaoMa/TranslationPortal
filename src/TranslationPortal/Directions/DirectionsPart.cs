@@ -516,7 +516,7 @@ public sealed partial class DirectionsPart : IDisposable
             new VirtualMicrophoneView(virtualMicrophonePresent, cableListing.Listed, cableListing.MicrophoneName, cableListing.RecordingPrograms),
             UpdateMicrophoneMeter(microphoneView.Present ? reportedMicrophoneStream : null))
         {
-            Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages),
+            Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages, EnginesLanguages()),
             SpeechDetectionFailure = speechDetectionFailure,
             CancelCanAct = CancelCanAct,
             NoSpeechHeard = noSpeechHeard.Shown,

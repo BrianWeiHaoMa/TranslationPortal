@@ -105,7 +105,10 @@ public sealed class FreshGeminiRouteTests
         app.PageLoaded();
         Assert.Empty(app.Settings.Current.Profiles);
         Assert.Null(app.Settings.Current.Microphone);
-        Assert.Empty(app.View["profiles"]!["languages"]!.AsArray());
+        // Languages come from every engine there is (G4): Gemini's, though the selected engine is missing and offers none.
+        Assert.Equal(["en", "ja", "zh", "ko", "es", "pt", "fr", "de", "ru", "it"],
+            app.View["profiles"]!["languages"]!.AsArray().Select(language => (string?)language!["id"]));
+        Assert.All(app.View["profiles"]!["languages"]!.AsArray(), language => Assert.False((bool)language!["offered"]!));
         var chooseMic = Run(Deliver(app.View.ToJsonString()), Click("nav-audio-devices"),
             ChooseOption("microphone-choice", microphone.Endpoint.Id));
         Send(app, 1, Assert.Single(Intents(chooseMic)));

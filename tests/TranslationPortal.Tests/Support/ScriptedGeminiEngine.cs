@@ -3,10 +3,14 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Tests.Support;
 
 /// <summary>Controls Gemini's key operations at the same engine boundary as its speech steps.</summary>
-internal sealed class ScriptedGeminiEngine() : ScriptedEngine(EngineName.Gemini), IGeminiKeyControls
+internal sealed class ScriptedGeminiEngine : ScriptedEngine, IGeminiKeyControls
 {
     private readonly object gate = new();
     private GeminiKeyStatus status;
+
+    /// <summary>Offers what the real Gemini catalogue offers until a check calls <see cref="ScriptedEngine.SetLanguages"/>.</summary>
+    public ScriptedGeminiEngine()
+        : base(EngineName.Gemini) => SetLanguages([.. GeminiCatalogue.Languages]);
 
     public GeminiKeyStatus KeyStatus
     {

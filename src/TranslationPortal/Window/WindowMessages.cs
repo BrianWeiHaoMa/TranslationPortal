@@ -158,6 +158,7 @@ public static class WindowMessages
                 ["preparingSubject"] = view.SavedEngine != view.Engine ? SelectionConfirmations.Subject(view.SavedEngine) : null,
             },
             ["profiles"] = Profiles(view.Profiles),
+            ["engineLanguages"] = LanguageMessages.ByEngine(view.Profiles),
             ["voices"] = VoiceMessages.Voices(view),
             ["incoming"] = IncomingMessages.Incoming(view),
         };
@@ -194,25 +195,17 @@ public static class WindowMessages
         ["selectedId"] = profiles.SelectedId,
         ["incomingId"] = profiles.IncomingId,
         ["contextLimit"] = SettingsRules.MaxContextLength,
-        ["languages"] = new JsonArray([.. (profiles.Languages?.AsEnumerable() ?? []).Order().Select(language => (JsonNode)new JsonObject
-        {
-            ["id"] = language.Name(),
-            ["label"] = LanguageLabel(language),
-        })]),
+        ["languages"] = LanguageMessages.Offered(profiles),
         ["items"] = new JsonArray([.. profiles.Items.Select(profile => (JsonNode)new JsonObject
         {
             ["id"] = profile.Id,
             ["name"] = profile.Name,
             ["userLanguage"] = profile.UserLanguage.Name(),
             ["callLanguage"] = profile.CallLanguage.Name(),
-            ["languagePair"] = $"{LanguageLabel(profile.UserLanguage)} → {LanguageLabel(profile.CallLanguage)}",
+            ["languagePair"] = $"{profile.UserLanguage.Words()} → {profile.CallLanguage.Words()}",
             ["context"] = profile.Context,
         })]),
     };
-
-    internal static string LanguageLabel(Language language) => language == Language.MandarinChinese
-        ? "Mandarin Chinese"
-        : language.ToString();
 
     /// <summary>
     /// One transcript entry, whole, at one revision (Composition Window): its texts exactly as Directions holds them, its

@@ -24,7 +24,7 @@ internal static class VoiceMessages
             ["languages"] = new JsonArray([.. voices.Languages.Select(language => (JsonNode)new JsonObject
             {
                 ["language"] = language.Language.Name(),
-                ["label"] = WindowMessages.LanguageLabel(language.Language),
+                ["label"] = language.Language.Words(),
                 ["voices"] = new JsonArray([.. language.Voices.Select(voice => (JsonNode)JsonValue.Create(voice))]),
                 ["names"] = new JsonObject(language.Voices.Distinct().Select(voice => KeyValuePair.Create(voice, (JsonNode?)Name(voices.Engine, voice)))),
                 ["inUse"] = language.InUse,

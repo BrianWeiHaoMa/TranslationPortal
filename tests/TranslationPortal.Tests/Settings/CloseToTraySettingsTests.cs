@@ -27,7 +27,7 @@ public sealed class CloseToTraySettingsTests : IDisposable
         var file = elsewhere.File("keep-running.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 5, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 6, 0), SettingsStore.BuildVersion);
         Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 3, 0)));
 
         using var otherPc = new ScratchFolder();

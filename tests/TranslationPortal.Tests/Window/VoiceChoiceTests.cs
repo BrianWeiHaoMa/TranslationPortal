@@ -44,6 +44,36 @@ public sealed class VoiceChoiceTests
     }
 
     [Fact]
+    public void Under_Gemini_a_voice_chosen_for_Korean_is_stored_shown_in_use_and_stamped_on_the_next_utterance_voiced_in_Korean()
+    {
+        using var app = new AppRig(gemini: new ScriptedGeminiEngine());
+        var microphone = app.MakeEverythingPresent(new(CaptureRate, 1));
+        var created = app.Settings.CreateProfile("Seoul friends", Language.Japanese, Language.Korean, "");
+        Assert.True(app.Settings.SelectProfile(created.ProfileId!).IsSaved);
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        app.AcknowledgeEachEntry = true;
+        app.PageChoosesEngine(EngineName.Gemini, id: 1);
+        WaitForVoices(app, voices => (string?)voices["engine"] == "gemini");
+        Assert.Contains("ko", Voices(app)["languages"]!.AsArray().Select(entry => (string?)entry!["language"]));
+        Assert.Equal("Korean", (string?)Voices(app)["languages"]!.AsArray().Single(entry => (string?)entry!["language"] == "ko")!["label"]);
+        Assert.Equal("ko-voice-1", InUse(app, Language.Korean));
+
+        Assert.True(Accepted(Choose(app, "gemini", "ko", "ko-voice-2", id: 2)));
+        Assert.Equal("ko-voice-2", app.Settings.Current.VoiceFor(EngineName.Gemini, Language.Korean));
+        Assert.Equal("ko-voice-2", InUse(app, Language.Korean));
+
+        microphone.Sound = _ => 0.25f;
+        Assert.True((bool)app.PageAsks("translating", id: 3)["accepted"]!);
+        app.Hold();
+        Assert.Equal(Language.Japanese, app.Steps.EndRecognize("右に敵が二人").Language);
+        var translation = app.Steps.EndTranslate("오른쪽에 적이 두 명 있어요.");
+        Assert.Equal((Language.Japanese, Language.Korean), (translation.From, translation.To));
+        var synthesis = app.Steps.EndSynthesize();
+        Assert.Equal(("오른쪽에 적이 두 명 있어요.", Language.Korean, "ko-voice-2"), (synthesis.Text, synthesis.Language, synthesis.Voice));
+    }
+
+    [Fact]
     public void An_utterance_whose_hold_began_before_a_choice_keeps_the_earlier_voice_and_the_next_takes_the_new_one()
     {
         using var app = new AppRig();

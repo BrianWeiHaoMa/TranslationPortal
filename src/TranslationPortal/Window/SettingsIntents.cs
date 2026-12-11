@@ -218,7 +218,7 @@ internal sealed class SettingsIntents : IDisposable
         // The slot is the engine whose list the page showed; only a voice that engine offers for the language is saved (G7).
         if (!catalogues.TryGetValue(engineName, out var engine) || !engine.Languages.Contains(language) || !engine.Voices(language).Contains(voice))
         {
-            return IntentAnswer.No($"That engine offers no voice named \"{voice}\" for {WindowMessages.LanguageLabel(language)}. The change was not saved.");
+            return IntentAnswer.No($"That engine offers no voice named \"{voice}\" for {language.Words()}. The change was not saved.");
         }
 
         var result = settings.ChooseVoice(engineName, language, voice);

@@ -35,6 +35,24 @@ public sealed partial class VoiceSampleSentenceTests
     public void Each_sentence_passes_its_languages_front_end(Language language) =>
         Assert.True(FrontEnds.CanSay(DirectionsPart.SampleSentence(language), language.Name()));
 
+    [Theory]
+    [InlineData(Language.Korean, @"^[\uAC00-\uD7A3 ,.]+$")]
+    [InlineData(Language.Spanish, @"\bhablo\b")]
+    [InlineData(Language.BrazilianPortuguese, @"\bvocê\b")]
+    [InlineData(Language.French, @"\bvoix\b")]
+    [InlineData(Language.German, @"\bspreche\b")]
+    [InlineData(Language.Russian, @"^[\u0400-\u04FF ,.]+$")]
+    [InlineData(Language.Italian, @"\bparlo\b")]
+    public void A_cloud_only_language_has_its_own_sentence_in_plain_words(Language language, string ownWords)
+    {
+        var sentence = DirectionsPart.SampleSentence(language);
+
+        Assert.Matches(ownWords, sentence);
+        // Plain words: letters and ordinary punctuation, nothing a voice model reads as a control (Composition Engines).
+        Assert.Matches(@"^[\p{L}\p{M} ,.']+$", sentence);
+        Assert.All(Enum.GetValues<Language>().Where(other => other != language), other => Assert.NotEqual(DirectionsPart.SampleSentence(other), sentence));
+    }
+
     // The gold section's words, as the host's English front end reads them from its embedded lexicon.
     private static HashSet<string> Lexicon(string dialect)
     {

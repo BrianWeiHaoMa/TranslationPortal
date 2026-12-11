@@ -20,15 +20,12 @@ internal static class ProfileIntents
             return IntentAnswer.No("Use the profile editor to name the profile and choose both languages. The profile was not saved.");
         }
 
+        // Any language some engine offers is kept, whichever engine is selected (G4); a direction under an engine
+        // lacking it is refused or turned off as G21 says.
         var languages = directions.ReadProfileLanguages();
-        if (languages is null || languages.Count == 0)
-        {
-            return IntentAnswer.No("Choose an available engine before saving a profile. The profile was not saved.");
-        }
-
         if (!languages.Contains(userLanguage) || !languages.Contains(callLanguage))
         {
-            return IntentAnswer.No("The selected engine does not offer both languages. Choose from its languages and save again.");
+            return IntentAnswer.No("No engine offers that language. Choose both languages from the list and save again. The profile was not saved.");
         }
 
         var result = editing

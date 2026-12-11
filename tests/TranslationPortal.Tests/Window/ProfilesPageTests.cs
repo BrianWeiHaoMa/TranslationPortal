@@ -44,10 +44,34 @@ public sealed class ProfilesPageTests
     }
 
     [Fact]
+    public void A_profile_in_a_language_only_the_cloud_engine_offers_is_listed_edited_and_saved_from_the_page_without_an_error()
+    {
+        using var app = new AppRig();
+        app.Gemini.SetLanguages(Enum.GetValues<Language>());
+        var created = app.Settings.CreateProfile("Seoul friends", Language.Korean, Language.English, "");
+        Assert.True(app.Settings.SelectProfile(created.ProfileId!).IsSaved);
+        app.PageLoaded();
+
+        var page = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("edit-profile-0"), TypeIn(Context, "Friends."), Click(Save));
+
+        Assert.Contains("Korean", page.TextOf("active-profile") + page.Dom, StringComparison.Ordinal);
+        Assert.Equal("ko", page.SelectedValues[UserLanguage]);
+        Assert.Equal("en", page.SelectedValues[CallLanguage]);
+        var intent = Assert.Single(Posts(page, "intent"));
+        Assert.Equal(("edit-profile", "ko", "en"),
+            ((string?)intent["name"], (string?)intent["arguments"]!["userLanguage"], (string?)intent["arguments"]!["callLanguage"]));
+        app.PageSays(intent.ToJsonString());
+        Assert.Equal("Friends.", app.Settings.Current.SelectedProfile!.Context);
+        Assert.Equal(Language.Korean, app.Settings.Current.SelectedProfile.UserLanguage);
+    }
+
+    [Fact]
     public void The_page_creates_a_draft_from_effective_engine_choices_and_counts_the_context()
     {
         using var app = new AppRig();
+        // A language no engine offers is not offered for a profile (G4).
         app.Local.SetLanguages(Language.Japanese, Language.English);
+        app.Gemini.SetLanguages(Language.Japanese, Language.English);
         app.PageLoaded();
         Assert.Contains("engine-not-ready", app.View["outgoing"]!["translatingLacks"]!.ToJsonString(), StringComparison.Ordinal);
         var context = new string('x', 1998) + "🎧";
@@ -82,6 +106,8 @@ public sealed class ProfilesPageTests
     {
         // The production registration now always offers the local engine (G1); the saved engine missing is the scripted rig without it.
         using var app = new AppRig(withLocal: false);
+        // Until the one registered engine offers a language, no language can be chosen for a profile (G4).
+        app.Gemini.SetLanguages();
         var previous = app.Settings.CreateProfile("Previous", Language.Japanese, Language.English, "");
         var profile = app.Settings.CreateProfile("Saved <profile>", Language.MandarinChinese, Language.English, "Saved context");
         Assert.True(app.Settings.DeleteProfile(previous.ProfileId!).IsSaved);
@@ -100,6 +126,7 @@ public sealed class ProfilesPageTests
         Assert.Equal(profile.ProfileId, app.Settings.Current.SelectedProfileId);
         Assert.False((bool)app.PageAsks("translating", 2)["accepted"]!);
         // Gemini chosen without a key, as an imported file leaves it: the page cannot choose it unready.
+        app.Gemini.SetLanguages(Language.English, Language.Japanese, Language.MandarinChinese);
         Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         var gemini = Run(Deliver(app.View.ToJsonString()), Click(OpenProfiles), Click("edit-profile-0"));

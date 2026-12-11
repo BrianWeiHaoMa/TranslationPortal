@@ -40,13 +40,11 @@ internal static class SettingsComparison
         AddDevice(rows, "Microphone", saved.Microphone, file.Microphone);
         AddDevice(rows, "Headphones", saved.Headphones, file.Headphones);
         AddCallApp(rows, saved.CallApp, file.CallApp);
-        foreach (var engine in Enum.GetValues<EngineName>())
+        // Only a voice chosen on one side can differ, and a voice is chosen only for a language its engine offers.
+        foreach (var (engine, language) in saved.Voices.Keys.Union(file.Voices.Keys).OrderBy(slot => slot.Engine).ThenBy(slot => slot.Language))
         {
-            foreach (var language in Enum.GetValues<Language>())
-            {
-                Add(rows, VoicesGroup, $"{WindowMessages.EngineLabel(engine)} voice for {WindowMessages.LanguageLabel(language)}",
-                    saved.VoiceFor(engine, language) ?? "The engine's default", file.VoiceFor(engine, language) ?? "The engine's default");
-            }
+            Add(rows, VoicesGroup, $"{WindowMessages.EngineLabel(engine)} voice for {language.Words()}",
+                saved.VoiceFor(engine, language) ?? "The engine's default", file.VoiceFor(engine, language) ?? "The engine's default");
         }
 
         Add(rows, SettingsGroup, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
@@ -247,7 +245,7 @@ internal static class SettingsComparison
 
     // In words, so a pair never reads like the arrow between this PC and the file.
     private static string LanguagePair(Profile profile) =>
-        $"{WindowMessages.LanguageLabel(profile.UserLanguage)} to {WindowMessages.LanguageLabel(profile.CallLanguage)}";
+        $"{profile.UserLanguage.Words()} to {profile.CallLanguage.Words()}";
 
     private static string Say(Hotkey? hotkey, Func<Hotkey, string> say) => hotkey is { } assigned ? say(assigned) : "Not assigned";
 
