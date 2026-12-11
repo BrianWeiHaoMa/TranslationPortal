@@ -169,7 +169,7 @@ public sealed class EnginesListPageTests
     }
 
     // The composition's two engines: Gemini in effect with a key; the local engine as the rig gives it.
-    private static (PageStep[] Steps, string Selected) Composition(bool docked)
+    internal static (PageStep[] Steps, string Selected) Composition(bool docked)
     {
         using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
         rig.MakeEverythingPresent();
@@ -185,7 +185,7 @@ public sealed class EnginesListPageTests
     }
 
     // The stand-in catalogue of five around the composition's local engine, which is in effect.
-    private static (PageStep[] Steps, string Selected) Catalogue(bool docked)
+    internal static (PageStep[] Steps, string Selected) Catalogue(bool docked)
     {
         using var rig = new AppRig();
         rig.MakeEverythingPresent();

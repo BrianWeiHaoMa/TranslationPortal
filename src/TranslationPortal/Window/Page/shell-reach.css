@@ -14,13 +14,29 @@
   .status { padding-block: 5px 6px; row-gap: 2px; }
 }
 /* From 1080 px up the Incoming column holds the larger switch with Listening paused whole beside it. Up to 1124 px the
-   wide rail leaves too little room for that and a 208 px Profile chip, so the Engine chip's icon gives way there. */
+   wide rail leaves too little room for that and a 208 px Profile chip, so the Engine chip narrows there. */
 @media (width >= 1080px) {
   .status { grid-template-columns: var(--outgoing-width) minmax(200px, 1fr) var(--engine-width) minmax(0, 400px); }
 }
 @media (1080px <= width < 1124px) {
   .status { --engine-width: 171px; grid-template-columns: var(--outgoing-width) minmax(196px, 1fr) var(--engine-width) minmax(0, 400px); }
   .status .incoming-controls { gap: 3px; }
+}
+/* The Engine chip widens where the header has room, up to its name, kind and longest cause on one line, leaving the
+   Profile column its 208 px, and from 1124 px the 311 px the Profile chip takes to show two profiles' names whole.
+   From 280 px wide it holds its icon, "Local engine", the kind and the longest cause whole, and a long name gives way
+   to the cause; narrower, the icon gives way, then the cause down to its dot. */
+@media (800px <= width < 1080px) {
+  .status { --engine-width: clamp(192px, 100vw - 678px, 288px); }
+}
+@media (width >= 1124px) {
+  .status { --engine-width: clamp(192px, 100vw - 1035px, 288px); }
+}
+@media (958px <= width < 1080px), (width >= 1315px) {
+  .status .engine-cause { min-width: max-content; }
+  .status .chip.engine > .name { flex: 0 1 auto; max-width: none; }
+}
+@media (width < 958px), (1080px <= width < 1315px) {
   .status #engine-icon { display: none; }
 }
 
@@ -34,6 +50,9 @@
 }
 @media (width < 440px) {
   .status { grid-template-columns: max-content minmax(0, 1fr); }
+  /* Here the chip holds its name and kind alone; the cause stays in its text, read aloud, and on hover. */
+  .status .engine-cause { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .status .chip.engine > .name { max-width: calc(100% - 70px); }
 }
 @media (width < 300px) {
   .status > .status-group:nth-child(-n + 2) { grid-column: 1 / -1; }

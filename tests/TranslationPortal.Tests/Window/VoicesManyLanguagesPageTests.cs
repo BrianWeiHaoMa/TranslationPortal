@@ -40,6 +40,8 @@ public sealed class VoicesManyLanguagesPageTests
         Assert.True(app.Settings.SelectProfile(created.ProfileId!).IsSaved);
         app.PageLoaded();
         Assert.True((bool)app.PageAsks(950, "choose-engine", new JsonObject { ["engine"] = "gemini" })["accepted"]!);
+        // Gemini is in effect only once its preparation, off the page's thread, is done.
+        app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         return app;
     }
 

@@ -140,6 +140,8 @@ public sealed class LanguagesInEditorPageTests
             page.TypeText("Draft words. ");
             var at = app.Sent.Count;
             Assert.True((bool)app.PageAsks(950, "choose-engine", new JsonObject { ["engine"] = "gemini" })["accepted"]!);
+            // Gemini is in effect only once its preparation, off the page's thread, is done.
+            app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
             foreach (var message in app.Sent.Skip(at))
             {
                 page.Deliver(message);

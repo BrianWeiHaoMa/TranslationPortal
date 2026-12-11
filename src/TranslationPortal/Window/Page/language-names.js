@@ -7,6 +7,11 @@ function languageWords(languages, code) {
 }
 
 // A language's short form on chips: its stored name in capitals.
+// The languages an engine offers, by name in its own order: one list wherever an engine's languages are shown.
+function engineLanguageList(languages, codes) {
+  return codes.map((code) => languageWords(languages, code)).join(', ');
+}
+
 function languageChipCode(code) {
   return String(code || '').toUpperCase();
 }

@@ -62,7 +62,7 @@
     </div>
     <div class="status-group has-menu">
       <span class="status-label">Engine</span>
-      <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="engine-detail"><span class="tag" id="engine-kind"></span><span id="engine-readiness" hidden>Not ready</span></span><i class="icon i-chevron" aria-hidden="true"></i></button>
+      <button type="button" class="chip engine" id="engine-chip" aria-haspopup="menu" aria-expanded="false" aria-controls="engine-menu"><i class="icon i-engine" id="engine-icon" aria-hidden="true"></i><span class="name" id="engine-name"></span><span class="tag" id="engine-kind"></span><span class="engine-cause"><span id="engine-readiness" hidden>Not ready</span></span><i class="icon i-chevron" aria-hidden="true"></i></button>
       <div class="chip-menu" id="engine-menu" role="menu" aria-label="Engine menu" hidden></div>
     </div>
     <div class="status-group profile-summary has-menu">
@@ -272,8 +272,9 @@
       </section>
       <section class="engines-view" id="engines-view" data-panel="engines-view" tabindex="-1" aria-labelledby="engines-title" hidden>
         <div class="page">
-          <div class="page-head"><div class="page-title"><h1 id="engines-title">Engines</h1><p class="page-lede" id="engines-lede">What recognizes, translates and voices speech: on this PC, or at a cloud provider through your own key.</p></div></div>
-          <div class="engine-browser">
+          <div class="page-head"><div class="page-title"><h1 id="engines-title">Engines</h1><p class="page-lede" id="engines-lede">What recognizes, translates and voices speech: on this PC, or at a cloud provider through your own key.</p></div><div class="actions"><button type="button" class="btn" id="compare-engines" aria-pressed="false" aria-controls="engine-comparison">Compare all</button></div></div>
+          <div class="engine-comparison" id="engine-comparison" role="region" aria-label="Every engine compared" tabindex="0" hidden></div>
+          <div class="engine-browser" id="engine-browser">
             <nav class="engine-list" id="engine-list" aria-label="Engines"></nav>
             <div class="engine-detail" id="engine-detail">
             <section class="card engine-card" id="local-engine-card" data-engine="local" aria-labelledby="local-title">
@@ -483,6 +484,7 @@
 <script src="engine-chip.js"></script>
 <script src="engine-list.js"></script>
 <script src="cloud-key-card.js"></script>
+<script src="engine-compare.js"></script>
 <script src="engines.js"></script>
 <script src="engine-fallback.js"></script>
 <script src="same-language.js"></script>

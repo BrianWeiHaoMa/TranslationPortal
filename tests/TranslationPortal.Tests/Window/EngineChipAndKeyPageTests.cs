@@ -44,15 +44,19 @@ public sealed class EngineChipAndKeyPageTests
           const kind = document.getElementById('engine-kind');
           const cause = document.getElementById('engine-readiness');
           const rect = chip.getBoundingClientRect();
-          if (rect.width > 192.5) throw new Error('The chip is ' + rect.width + ' px wide');
+          const header = document.querySelector('.status').getBoundingClientRect();
+          if (rect.left < header.left || rect.right > header.right) throw new Error('The chip leaves the header');
           if (chip.scrollWidth > chip.clientWidth + 1) throw new Error('The chip overflows: ' + chip.scrollWidth + ' > ' + chip.clientWidth);
           for (const part of [kind, cause]) {
             const box = part.getBoundingClientRect();
             if (!isRenderedVisible(part)) throw new Error('#' + part.id + ' is not shown');
             if (box.left < rect.left - 0.5 || box.right > rect.right + 0.5 || box.top < rect.top - 0.5 || box.bottom > rect.bottom + 0.5)
               throw new Error('#' + part.id + ' leaves the chip');
-            if (part.scrollWidth > part.clientWidth + 1) throw new Error('#' + part.id + ' is cut');
           }
+          if (kind.scrollWidth > kind.clientWidth + 1) throw new Error('#engine-kind is cut');
+          // On one line beside the name and kind, a cause the chip cannot hold is cut with a sign and whole on hover.
+          if (cause.scrollWidth > cause.clientWidth + 1 && (getComputedStyle(cause).textOverflow !== 'ellipsis' || !chip.title.includes(Cause)))
+            throw new Error('#engine-readiness is cut without its whole words on hover');
           if (kind.textContent !== Kind || cause.textContent !== Cause)
             throw new Error('The chip says ' + kind.textContent + ' / ' + cause.textContent + ', not ' + Kind + ' / ' + Cause);
         }

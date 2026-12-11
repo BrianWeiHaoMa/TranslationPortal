@@ -81,6 +81,17 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
             ["deltaY"] = deltaY,
         });
 
+    /// <summary>The wheel tilted over (<paramref name="x"/>, <paramref name="y"/>), right by <paramref name="deltaX"/> CSS pixels.</summary>
+    public void WheelSideways(double x, double y, double deltaX) =>
+        page("Input.dispatchMouseEvent", new JsonObject
+        {
+            ["type"] = "mouseWheel",
+            ["x"] = x,
+            ["y"] = y,
+            ["deltaX"] = deltaX,
+            ["deltaY"] = 0,
+        });
+
     /// <summary>A key pressed and released as the keyboard sends it, with Ctrl held when <paramref name="control"/>.</summary>
     public void Key(string key, int virtualKey, bool control = false)
     {

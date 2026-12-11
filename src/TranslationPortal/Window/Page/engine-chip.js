@@ -1,7 +1,7 @@
 'use strict';
 
 // The header's Engine chip and its menu (G1): the selected engine and whether it is local or cloud are always shown, and
-// an engine that is not ready says its short cause beside that kind, so the kind tag means only the kind.
+// an engine that is not ready says its short cause after that kind on the same line, so the kind tag means only the kind.
 
 // `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing }. Each
 // engine's readiness, cause and caution come from engineStates, in the host's order.
@@ -97,13 +97,15 @@ function makeEngineChip(choose) {
         selected,
         disabled,
         () => {
-          // A choice keeps the menu open; an unready engine goes to Engines, where it is readied.
+          // A choice keeps the menu open; an unready engine goes to what readies it in its detail in Engines, the
+          // comparison closed if it shows.
           if (isReady || keepSelected) {
             choose(item.name);
             return;
           }
           menuControl.close(false);
-          window.tpShell.leaveView(() => window.tpShell.openView('engines-view', true));
+          openViewAtControl('engines-view', ['#' + item.name + '-key', '#check-' + item.name + '-key',
+            '#replace-' + item.name + '-key', '#download-' + item.name + '-models', '#' + item.name + '-engine-row']);
         },
         choosing && !disabled,
       ));
@@ -138,6 +140,8 @@ function makeEngineChip(choose) {
         const words = engineStates.isReady(engine.name) ? engineStates.caution(engine.name) : engineStates.cause(engine.name) || 'Not ready';
         readiness.hidden = !words;
         readiness.textContent = words;
+        // A narrow header cuts the cause, then a long name, with a sign: the words stay whole on hover and in the text read.
+        chip.title = [engine.label, kind.textContent, words].filter(Boolean).join(' · ');
       }
       menuControl.refresh();
     },

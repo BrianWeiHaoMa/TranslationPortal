@@ -308,10 +308,17 @@ a { color: var(--teal); }
 .chip .i-chevron { --icon-size: var(--icon-sm); }
 .chip .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chip .pair { flex: none; max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; font-size: var(--type-sm); color: var(--text-2); }
-.chip.engine { width: var(--engine-width); }
-.engine-detail { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.engine-detail:has(#engine-readiness:not([hidden])) .tag { padding-block: 0; line-height: 14px; }
-#engine-readiness { color: var(--amber); font-size: var(--type-xs); line-height: 14px; }
+/* One line: the name, the kind, then the cause, which gives way first, down to its dot, so "Local engine" stays whole;
+   where the chip is wide enough for all of them (shell-reach.css) a long name gives way to the whole cause instead. */
+.chip.engine { width: var(--engine-width); gap: 4px; padding-inline: 6px; }
+.chip.engine > :is(.icon, .tag) { flex: none; }
+/* The name takes no share of the shrinking: it is cut only past the kind, the chevron and the cause's dot. */
+.chip.engine > .name { flex: none; max-width: calc(100% - 80px); }
+.chip.engine > .i-chevron { margin-inline-start: auto; }
+.engine-cause { display: flex; align-items: center; gap: 4px; flex: 0 1 auto; min-width: 6px; overflow: hidden; color: var(--amber); font-size: var(--type-xs); }
+.engine-cause::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.engine-cause:has(> [hidden]) { display: none; }
+#engine-readiness { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* The Profile chip grows with its names up to 400px, and never below the width it had before they fit. */
 .chip.profile { width: auto; min-width: min(var(--profile-width), 100%); max-width: min(400px, 100%); }
 .chip-menu { position: fixed; z-index: 25; width: min(312px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto; }

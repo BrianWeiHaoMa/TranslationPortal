@@ -71,7 +71,10 @@ public sealed partial class PublishedArchiveTests
         // True of this build and of one with more cloud providers (G4): the three every engine offers, more on a cloud one.
         Assert.Contains("every engine offers English, Japanese and Mandarin Chinese, and a cloud engine", engine, StringComparison.Ordinal);
         Assert.Contains("offers more", engine, StringComparison.Ordinal);
-        Assert.Contains("Each card in Engines lists the languages its engine offers", engine, StringComparison.Ordinal);
+        // Engines shows one engine's detail beside its list, and every engine in Compare all.
+        Assert.Contains("Each engine's detail lists the languages it offers", engine, StringComparison.Ordinal);
+        Assert.Contains("Compare all", engine, StringComparison.Ordinal);
+        Assert.DoesNotContain("card", engine, StringComparison.Ordinal);
     }
 
     [Fact]

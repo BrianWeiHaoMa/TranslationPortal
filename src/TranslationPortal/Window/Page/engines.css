@@ -52,7 +52,7 @@
 .engine-row-readiness::before { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
 .engine-row-summary { display: block; color: var(--text-2); font-size: var(--type-sm); }
 .engine-row .engine-row-mark { flex: none; height: auto; }
-.engine-detail { min-width: 0; }
+.engine-detail { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
 .engine-detail > .card { width: 100%; }
 .engine-card > .card-head {
   margin: -6px 0 8px;
@@ -257,3 +257,36 @@
 /* The calm engine failure banner among the direction problems: it keeps its height like they do; its acts sit side by side. */
 .setbacks .engine-fallback { flex: 0 0 auto; overflow-wrap: anywhere; }
 .engine-fallback .message-action + .message-action { margin-inline-start: 8px; }
+
+.engine-browser[hidden] { display: none; }
+/* Compare all: one table of every engine. Its words wrap; below the width its columns read at, it scrolls inside its
+   own region, which takes the focus so the keys scroll it too. */
+.engine-comparison {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+#compare-engines[aria-pressed="true"] { background: var(--surface-3); box-shadow: inset 0 0 0 1px var(--edge); }
+.engine-comparison:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+/* Fixed columns, so a readiness changing its words moves no other column. */
+.engine-compare-table { width: 100%; min-width: 720px; table-layout: fixed; border-collapse: collapse; font-size: var(--type-sm); }
+.engine-compare-table :is(th, td) {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+.engine-compare-table tbody tr:last-child > * { border-bottom: 0; }
+.engine-compare-table thead th { color: var(--text-3); font-size: var(--type-xs); font-weight: 600; letter-spacing: .07em; text-transform: uppercase; white-space: nowrap; }
+.engine-compare-table th[scope="col"]:nth-child(1) { width: 16%; }
+.engine-compare-table th[scope="col"]:nth-child(2) { width: 17%; }
+.engine-compare-table th[scope="col"]:nth-child(3) { width: 26%; }
+.engine-compare-table th[scope="col"]:nth-child(4) { width: 14%; }
+.engine-compare-table th[scope="col"]:nth-child(5) { width: 15%; }
+.engine-compare-table th[scope="col"]:nth-child(6) { width: 12%; }
+.engine-compare-name { font-weight: 600; }
+.engine-compare-name > .tag { display: table; margin-top: 4px; }
+.engine-compare-table .state { font-size: var(--type-sm); }

@@ -180,7 +180,8 @@ public sealed class ChipMenuPageTests
     }
 
     [Theory]
-    [InlineData("engine", "engine-menu-local", "Home", "engines-view", "engines-view")]
+    // An unready engine leads to what readies it in Engines; here nothing of its own is offered, so to its row.
+    [InlineData("engine", "engine-menu-local", "Home", "engines-view", "local-engine-row")]
     [InlineData("engine", "engine-menu-manage", "End", "engines-view", "engines-view")]
     [InlineData("profile", "profile-menu-manage", "End", "profiles-view", "profiles-view")]
     [InlineData("profile", "profile-menu-edit", "ArrowUp", "profile-editor", "profile-name")]

@@ -52,7 +52,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start');
       } else openFix(button.dataset.lack, button.dataset.offeredBy || null);
     });
-    row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.useGemini] : []));
+    row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.useProvider] : []));
     readiness.append(row);
     return (line, shown) => {
       const [view, name] = fixingView(line.lack, line.offeredBy);

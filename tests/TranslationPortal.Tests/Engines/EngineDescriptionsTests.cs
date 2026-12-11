@@ -29,6 +29,21 @@ public sealed partial class EngineDescriptionsTests
     }
 
     [Fact]
+    public void The_pages_files_name_no_provider_its_maker_or_its_key_source()
+    {
+        var page = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "Page");
+        var named = Directory.EnumerateFiles(page, "*", SearchOption.AllDirectories)
+            .Where(path => Path.GetExtension(path) is ".js" or ".css" or ".html")
+            .SelectMany(path => File.ReadLines(path).Select(line => (Path: Path.GetRelativePath(page, path), Line: line)))
+            .Where(entry => ProviderName().IsMatch(entry.Line) || KeySource().IsMatch(entry.Line))
+            .Select(entry => $"{entry.Path}: {entry.Line.Trim()}")
+            .ToList();
+
+        Assert.True(Directory.EnumerateFiles(page, "*.js").Count() > 50, "The page's scripts were not found.");
+        Assert.Empty(named);
+    }
+
+    [Fact]
     public void Every_engine_has_its_own_description_and_says_whether_it_runs_on_this_PC()
     {
         var engines = Enum.GetValues<EngineName>();
@@ -61,4 +76,7 @@ public sealed partial class EngineDescriptionsTests
 
     [GeneratedRegex("gemini|google", RegexOptions.IgnoreCase)]
     private static partial Regex ProviderName();
+
+    [GeneratedRegex("ai studio", RegexOptions.IgnoreCase)]
+    private static partial Regex KeySource();
 }

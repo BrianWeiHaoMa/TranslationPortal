@@ -65,5 +65,14 @@ const engineStates = (() => {
       const key = keys.get(name) ?? null;
       return find(name)?.isLocal === false && key?.stored && key.checked === false ? 'Unchecked' : '';
     },
+    // The readiness in a word and its look: Ready, Unchecked, or what the engine lacks (No key, Not downloaded, a
+    // percentage), as Engines' list and its comparison say it.
+    word(name) {
+      if (this.isReady(name)) {
+        const caution = this.caution(name);
+        return [caution || 'Ready', caution ? 'caution' : 'ok'];
+      }
+      return [this.cause(name) || 'Not ready', 'warn'];
+    },
   };
 })();

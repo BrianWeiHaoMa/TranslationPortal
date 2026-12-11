@@ -47,15 +47,6 @@ function makeEngineList(list, onChoose) {
     return row;
   }
 
-  // The readiness in a word: Ready, Unchecked, or what the engine lacks (No key, Not downloaded, a percentage).
-  function readinessOf(name) {
-    if (engineStates.isReady(name)) {
-      const caution = engineStates.caution(name);
-      return [caution || 'Ready', caution ? 'caution' : 'ok'];
-    }
-    return [engineStates.cause(name) || 'Not ready', 'warn'];
-  }
-
   // A word the row's width cuts keeps its whole text on hover; measured or not, as the view may be hidden.
   function setText(element, text) {
     element.textContent = text;
@@ -81,7 +72,7 @@ function makeEngineList(list, onChoose) {
         const tag = row.querySelector('.tag');
         tag.className = 'tag ' + (engine.isLocal ? 'tag-local' : 'tag-cloud');
         tag.textContent = engine.isLocal ? 'Local' : 'Cloud';
-        const [word, look] = readinessOf(engine.name);
+        const [word, look] = engineStates.word(engine.name);
         const readiness = row.querySelector('.engine-row-readiness');
         readiness.className = 'state engine-row-readiness ' + look;
         const isSelected = engine.name === selected;

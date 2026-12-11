@@ -41,14 +41,16 @@ Until everything is ready, Session's empty transcript shows Set up your session 
 headphones, Profile and Virtual microphone, each opening the view that fixes it. Steps 1 to 4 follow those rows; the
 list closes once all four are ready.
 
-1. Engine. In Engines, choose Download models on the Local engine card, which shows the download size and reference
-   hardware; the models then run on this PC. To use Gemini instead, enter a Google AI Studio API key and choose
-   Check and save key. Saving the key selects Gemini if the selected Local engine is unready; otherwise choose
-   Select on the Gemini card. Gemini sends your speech, and the call app's speech while Incoming or Listening is on,
-   to Google.
+1. Engine. Engines lists the engines, Local engine under On this PC and Gemini under Cloud providers; choosing one in
+   the list shows its detail beside it. In Local engine's detail, which shows the download size and reference
+   hardware, choose Download models; the models then run on this PC. To use Gemini instead, choose Gemini in the list,
+   enter a Google AI Studio API key in its detail and choose Check and save key. Saving the key selects Gemini if the
+   selected Local engine is unready; otherwise choose Select at the top of Gemini's detail. Gemini sends your speech,
+   and the call app's speech while Incoming or Listening is on, to Google.
    The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
-   such as Gemini offers more. Each card in Engines lists the languages its engine offers. A profile in a language
-   the selected engine lacks stays saved; Session then names that language and the engine that offers it.
+   such as Gemini offers more. Each engine's detail lists the languages it offers, and Compare all, at the top of
+   Engines, shows every engine side by side. A profile in a language the selected engine lacks stays saved; Session
+   then names that language and the engine that offers it.
 2. Microphone & headphones. In Audio, under On this PC, choose your microphone and headphones. Watch the level move
    as you speak, then choose Play test sound.
 3. Profile. In Profiles, choose Create your first profile. Enter a Profile name, set your language and the call's

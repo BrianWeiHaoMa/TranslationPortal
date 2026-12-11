@@ -35,10 +35,6 @@ public sealed class StatusHeaderPageTests
             Assert.Equal(ready, (bool)rig.View["engine"]!["ready"]!);
             steps.AddRange([Deliver(rig.View.ToJsonString()), TextInView("engine-name"), TextInView("engine-kind"),
                 Inspect(new { label, kind, ready })]);
-            if (!ready)
-            {
-                steps.Add(TextInView("engine-readiness"));
-            }
         }
 
         Observe("Local engine", "Local", false);
@@ -70,6 +66,10 @@ public sealed class StatusHeaderPageTests
                 throw Error('Engine name or kind changed: ' + chip.innerText);
               if (Boolean(mark.getClientRects().length) !== !ready || (!ready && mark.innerText !== 'Not ready'))
                 throw Error('Wrong engine readiness: ' + chip.innerText);
+              // On one line beside the name and kind, a cause the chip cannot hold is cut with a sign and whole on hover.
+              if (!ready && mark.scrollWidth > mark.clientWidth + 1
+                && (getComputedStyle(mark).textOverflow !== 'ellipsis' || !chip.title.includes(mark.textContent)))
+                throw Error('The readiness is cut without its whole words: ' + chip.title);
             }
             """);
     }

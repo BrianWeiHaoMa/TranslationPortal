@@ -55,6 +55,8 @@ function makeEnginesView(postIntent) {
   // The whole latest view: what runs on the call now.
   let shownView = null;
   const chip = makeEngineChip(chooseEngine);
+  const comparison = makeEngineComparison(document.getElementById('compare-engines'), document.getElementById('engine-comparison'),
+    document.getElementById('engine-browser'));
 
   // An engine's detail joins the view with its Select, its Selected words and its switching hint.
   function addDetail(name, card, button) {
@@ -119,9 +121,11 @@ function makeEnginesView(postIntent) {
   // before for when the control still cannot be reached.
   window.tpEngineDetails = {
     reveal(element) {
+      // A lead into the list or a detail while every engine is compared leaves the table for them.
+      const table = comparison.leaveFor(element);
       const card = element.closest('.engine-card[data-engine]');
       if (!card || !card.hidden || !cards[card.dataset.engine]) {
-        return () => {};
+        return table;
       }
       const before = list.chosen;
       const pickedBefore = detailPicked;
@@ -129,6 +133,7 @@ function makeEnginesView(postIntent) {
       return () => {
         showDetail(before, false, false);
         detailPicked = pickedBefore;
+        table();
       };
     },
   };
@@ -213,6 +218,7 @@ function makeEnginesView(postIntent) {
     }
     list.show(effective);
     chip.show({ engine: engineView, effective, saved, choosing: choosing !== null });
+    if (shownView) comparison.refresh(shownView);
   }
 
   const runningOnWords = {
@@ -332,7 +338,7 @@ function makeEnginesView(postIntent) {
           continue;
         }
         const languages = document.getElementById(engine.name + '-engine-languages');
-        languages.textContent = engine.languages.map((code) => languageWords(view.profiles.languages, code)).join(', ');
+        languages.textContent = engineLanguageList(view.profiles.languages, engine.languages);
         for (const row of card.querySelectorAll('[data-engine-row]')) {
           row.textContent = engine.rows?.[row.dataset.engineRow] ?? '';
         }

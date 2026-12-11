@@ -33,8 +33,10 @@ function makeTranscriptDelay(element) {
     if (largest === 'Waited') {
       return 'Most of it was spent waiting to be voiced, usually behind other speech. Speaking in shorter turns lets each one start sooner.';
     }
-    if (entry.engine === 'gemini') {
-      return 'Google\'s service and your network set how long Gemini\'s steps take.';
+    // A provider's steps are its service's and the network's: said with its maker and name as its description gives them.
+    const provider = engineStates.find(entry.engine);
+    if (provider?.provider) {
+      return provider.provider.maker + '\'s service and your network set how long ' + provider.label + '\'s steps take.';
     }
     // The voice model runs on the processor with any hardware, so only recognition or translation is the card's to speed.
     if (largest === 'Voicing') {

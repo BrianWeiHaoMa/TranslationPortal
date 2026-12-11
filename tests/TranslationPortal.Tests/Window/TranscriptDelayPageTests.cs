@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
@@ -228,6 +229,32 @@ public sealed class TranscriptDelayPageTests
           }
         }
         """;
+
+    [Fact]
+    public void A_providers_hint_names_that_provider_and_its_maker_from_its_description()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Settle();
+        var provider = new StepTimes(Ms(400), Ms(1_600), Ms(300), Ms(300), null);
+        var gemini = WindowMessages.Entry(Entry(1, UtteranceOutcome.Voiced, Ms(2_600), provider) with { Engine = EngineName.Gemini });
+        var stamped = JsonNode.Parse(WindowMessages.Entry(Entry(2, UtteranceOutcome.Voiced, Ms(2_600), provider)))!.AsObject();
+        // An entry made by a provider of the stand-in catalogue, stamped with its stored name as the host stamps one.
+        stamped["engine"] = StandInEngineCatalogue.Providers[0].Name;
+        var local = WindowMessages.Entry(Entry(3, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(400), Ms(1_600), Ms(300), Ms(300), LocalModelsHardware.GraphicsCard)));
+
+        string Hint(string view, string entry, int number) => OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Deliver(view), Deliver(entry)], "", page =>
+        {
+            page.ClickId($"entry-{number}-delay-button");
+            return page.TextOf($"entry-{number}-delay-steps-hint");
+        });
+
+        Assert.Equal("Google's service and your network set how long Gemini's steps take.", Hint(app.View.ToJsonString(), gemini, 1));
+        Assert.Equal("Aurora's service and your network set how long Aurora's steps take.",
+            Hint(StandInEngineCatalogue.WithCatalogue(app.View.ToJsonString()), stamped.ToJsonString(), 2));
+        Assert.Equal("A shorter conversation memory can make translating faster.", Hint(app.View.ToJsonString(), local, 3));
+    }
 
     private static TranscriptEntry Entry(int number, UtteranceOutcome? outcome, TimeSpan? delay, StepTimes? steps) => new(
         number, 4, Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right", outcome, null, delay,

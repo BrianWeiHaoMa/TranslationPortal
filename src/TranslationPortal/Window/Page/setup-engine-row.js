@@ -2,7 +2,7 @@
 
 // Session's Engine setup row while the local engine is selected and its models are not downloaded: the size and the
 // reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
-// download's progress, beside which setup goes on; and beside them the way to the cloud engine instead (G3).
+// download's progress, beside which setup goes on; and beside them the way to a cloud provider instead (G3).
 function makeEngineSetupRow(words, state, button) {
   const progress = document.createElement('progress');
   progress.className = 'local-model-progress';
@@ -16,26 +16,36 @@ function makeEngineSetupRow(words, state, button) {
   note.hidden = true;
   words.append(progress, note);
   let downloads = false;
-  // One click to what comes next for Gemini: the control selecting it once a key is stored (a replacement form left
-  // open is not the next step), else its key field. It
-  // follows the Engine line, so the setup strip leads on from Engines once the line is ready.
-  const useGemini = document.createElement('button');
-  useGemini.type = 'button';
-  useGemini.className = 'btn btn-small';
-  useGemini.id = 'use-gemini-from-setup';
-  useGemini.textContent = 'Use Gemini';
-  useGemini.dataset.line = 'engine';
-  useGemini.dataset.destination = 'engines-view';
-  useGemini.setAttribute('aria-describedby', state.id);
-  useGemini.hidden = true;
-  useGemini.addEventListener('click', () => openViewAtControl('engines-view', ['#select-gemini', '#gemini-key']));
+  // One click to a cloud provider instead. With one registered, to what comes next for it: the control selecting it
+  // once a key is stored (a replacement form left open is not the next step), else its key field. With several, to the
+  // first provider's row in Engines' list, where the user chooses among them. It follows the Engine line, so the setup
+  // strip leads on from Engines once the line is ready.
+  const useProvider = document.createElement('button');
+  useProvider.type = 'button';
+  useProvider.className = 'btn btn-small';
+  useProvider.dataset.line = 'engine';
+  useProvider.dataset.destination = 'engines-view';
+  useProvider.setAttribute('aria-describedby', state.id);
+  useProvider.hidden = true;
+  let providers = [];
+  useProvider.addEventListener('click', () => {
+    const [first] = providers;
+    if (first) {
+      openViewAtControl('engines-view', providers.length === 1 ? ['#select-' + first.name, '#' + first.name + '-key']
+        : ['#' + first.name + '-engine-row']);
+    }
+  });
 
   return {
-    useGemini,
+    useProvider,
     // Whether the row's button starts the download rather than opening Engines.
     downloads: () => downloads,
     update(lack, view, models) {
-      useGemini.hidden = lack !== 'engine-not-ready' || view.engine.name !== 'local';
+      providers = engineStates.list().filter((engine) => !engine.isLocal);
+      const only = providers.length === 1 ? providers[0] : null;
+      useProvider.id = only ? 'use-' + only.name + '-from-setup' : 'use-cloud-provider-from-setup';
+      useProvider.textContent = only ? 'Use ' + only.label : 'Use a cloud provider';
+      useProvider.hidden = lack !== 'engine-not-ready' || view.engine.name !== 'local' || providers.length === 0;
       const local = lack === 'engine-not-ready' && view.engine.name === 'local' && models !== null && !models.ready;
       const downloading = local && models.arrivedBytes !== null;
       downloads = local && !downloading && !models.removing;
