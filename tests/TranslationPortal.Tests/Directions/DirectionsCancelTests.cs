@@ -61,7 +61,8 @@ public sealed class DirectionsCancelTests
         rig.Advance(1.2 * Second);
         Assert.DoesNotContain(After(rig, handedBefore), sample => sample != 0f);
         Assert.Empty(rig.Given<RecognizeGiven>());
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         Assert.DoesNotContain(rig.Entries, entry => entry.Number > 1);
 
         rig.Release(HotkeyAction.PushToTalk);
@@ -218,7 +219,8 @@ public sealed class DirectionsCancelTests
         Assert.All(carried, at => Assert.True(at >= pressedAt && at < cancelledAt, $"A sample captured {(at - cancelledAt).TotalMilliseconds} ms after the cancel was carried."));
         Assert.True(carried.Count >= (0.5 * Second - DroppedTail).TotalSeconds * 48_000, $"Only {carried.Count} frames of the hold were carried.");
         Assert.Empty(rig.Given<RecognizeGiven>());
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
 
         var pressedAgainAt = rig.Clock.Now;

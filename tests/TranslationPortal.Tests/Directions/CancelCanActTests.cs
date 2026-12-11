@@ -49,7 +49,8 @@ public sealed class CancelCanActTests
         Assert.True(rig.View.CancelCanAct);
 
         Assert.True(rig.Ask(Intent.Cancel()).Accepted);
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         Assert.False(rig.View.MicrophoneMeter.Capturing);
         Assert.False(rig.View.CancelCanAct);
         rig.Release(HotkeyAction.PushToTalk);
@@ -141,7 +142,8 @@ public sealed class CancelCanActTests
 
         Assert.True(rig.Ask(Intent.Cancel()).Accepted);
 
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         Assert.True(rig.View.HeadphoneTest.Active);
         Assert.False(rig.View.CancelCanAct);
     }
@@ -164,7 +166,8 @@ public sealed class CancelCanActTests
 
         Assert.True(rig.Ask(Intent.Cancel()).Accepted);
 
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         Assert.False(rig.View.CancelCanAct);
     }
 

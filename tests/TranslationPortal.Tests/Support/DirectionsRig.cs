@@ -431,6 +431,17 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
+    /// <summary>The numbers of the entries Directions withdrew from its transcript, in order.</summary>
+    public List<int> Withdrawn { get; } = [];
+
+    public void EntryWithdrawn(int number)
+    {
+        lock (Withdrawn)
+        {
+            Withdrawn.Add(number);
+        }
+    }
+
     public void Dispose()
     {
         Directions.Dispose();

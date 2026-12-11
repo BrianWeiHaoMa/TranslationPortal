@@ -15,10 +15,11 @@ namespace TranslationPortal.Directions;
 /// over when Audio reports it expired.
 /// Directions' thread only (R1): each step's end, Audio's reports, and the clock's wakes are handed back to it through
 /// <paramref name="handBack"/>; each clip's identifier comes from <paramref name="clips"/>, which brings its reports here.
+/// An utterance with no words leaves the queue and the transcript (<see cref="NoWords"/>), telling <paramref name="noSpeech"/>.
 /// </summary>
 internal sealed class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
-    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished) : IClipOwner
+    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
@@ -63,6 +64,7 @@ internal sealed class OutgoingUtterances(
     {
         var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name, capturing: true).Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
+        noSpeech.Began(utterance.Number);
         return utterance;
     }
 
@@ -111,9 +113,10 @@ internal sealed class OutgoingUtterances(
     /// <summary>
     /// Leaving translating, or a cancel (G12): the clip being voiced is stopped, its outcome waiting for Audio's report
     /// of its end; the hold ends; and the utterance being captured and every one not yet voiced are discarded, their
-    /// steps abandoned and their entries marked not voiced. Whether a clip was stopped or an utterance discarded (G30).
+    /// steps abandoned and their entries marked not voiced, except that one a cancel discards before any words were
+    /// recognized for it leaves no entry (G18). Whether a clip was stopped or an utterance discarded (G30).
     /// </summary>
-    public bool DiscardUnvoiced()
+    public bool DiscardUnvoiced(bool cancelled = false)
     {
         var stopsOrDiscards = StopsVoicingOrDiscards;
         if (voicing is { Stopping: false } current)
@@ -140,7 +143,14 @@ internal sealed class OutgoingUtterances(
         foreach (var utterance in inOrder)
         {
             _ = utterance.Abandon.CancelAsync();
-            transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+            if (cancelled && transcript.Latest(utterance.Number)?.RecognizedText is null)
+            {
+                transcript.Withdraw(utterance.Number);
+            }
+            else
+            {
+                transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.NotVoiced });
+            }
         }
 
         inOrder.Clear();
@@ -409,6 +419,10 @@ internal sealed class OutgoingUtterances(
         {
             Fail(utterance, StepFailure.EngineStopped);
         }
+        else if (result.Failure is { } noWords && NoWords.Recognized(noWords))
+        {
+            LeaveWithoutWords(utterance);
+        }
         else if (result.Failure is { } failure)
         {
             Fail(utterance, failure);
@@ -419,6 +433,21 @@ internal sealed class OutgoingUtterances(
         }
 
         WakeAtNextLatestStart();
+    }
+
+    // No failure (G19): nothing voiced, no sound, no entry; the queue moves on.
+    private void LeaveWithoutWords(OutgoingUtterance utterance)
+    {
+        transcript.Withdraw(utterance.Number);
+        noSpeech.EndedWithoutWords(utterance.Number);
+        inOrder.Remove(utterance);
+        if (utterance.IsTest)
+        {
+            testFinished(false, null, utterance.Stamp);
+        }
+
+        VoiceNext();
+        StartNextSteps();
     }
 
     /// <summary>Whether the clock has passed the latest start of <paramref name="utterance"/>: equality may still start (G27).</summary>

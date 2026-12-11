@@ -94,9 +94,9 @@ public sealed class LocalEngineRegistrationTests
         RealLocalEngine.OneHost(not: first);
         microphone.Sound = null;
         app.Hold();
-        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 2) == "failed", Generous), Told(app));
         // Answered by the new host, which has loaded the model: silence holds no words.
-        Assert.Equal("no speech", (string?)app.Entry(2)["failure"]!["cause"]);
+        // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 2), Generous), Told(app));
     }
 
     [Fact]
@@ -132,8 +132,8 @@ public sealed class LocalEngineRegistrationTests
 
         // Its recognition is answered by the host that held it, not failed by a release: the test model hears no words in
         // the tone.
-        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 1) is not null, Generous), Told(app));
-        Assert.Equal("no speech", (string?)app.Entry(1)["failure"]?["cause"]);
+        // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 1), Generous), Told(app));
         Assert.Empty(app.Steps.Given<RecognizeGiven>());
 
         // Then, once a press can no longer bring the earlier stamp, no host remains, and none starts while a cloud
@@ -162,8 +162,8 @@ public sealed class LocalEngineRegistrationTests
         var second = RealLocalEngine.OneHost(not: first);
         app.Hold();
         // Answered by the new host, which has loaded the model: silence holds no words.
-        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 3) == "failed", Generous), Told(app));
-        Assert.Equal("no speech", (string?)app.Entry(3)["failure"]!["cause"]);
+        // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 3), Generous), Told(app));
         Assert.Equal([second], RealLocalEngine.Hosts());
     }
 
@@ -194,12 +194,12 @@ public sealed class LocalEngineRegistrationTests
         app.PageChoosesEngine(EngineName.Local, 99);
         WaitForEngine(app, "local");
 
-        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 1) is not null, Generous), Told(app));
-        Assert.Equal("no speech", (string?)app.Entry(1)["failure"]?["cause"]);
+        // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 1), Generous), Told(app));
         app.Advance(TimeSpan.FromSeconds(2));
         app.Hold();
-        Assert.True(SpinWait.SpinUntil(() => Outcome(app, 2) == "failed", Generous), Told(app));
-        Assert.Equal("no speech", (string?)app.Entry(2)["failure"]!["cause"]);
+        // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 2), Generous), Told(app));
         Assert.Equal([first], RealLocalEngine.Hosts());
     }
 
@@ -221,6 +221,12 @@ public sealed class LocalEngineRegistrationTests
     private static string Told(AppRig app) => $"Mode {app.Mode}; entries: {string.Join(" ", app.EntriesSent)}";
 
     private static string Lacks(JsonObject view) => view["outgoing"]!["translatingLacks"]!.ToJsonString();
+
+    private static bool Withdrawn(AppRig app, int number)
+    {
+        app.Settle();
+        return app.WithdrawnSent.Contains(number);
+    }
 
     private static string? Outcome(AppRig app, int number)
     {

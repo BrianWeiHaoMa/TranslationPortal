@@ -119,7 +119,8 @@ public sealed class OutgoingAcceptanceTests
         rig.Release(HotkeyAction.PushToTalk);
         rig.Advance(0.5 * Second);
         Assert.Empty(NonSilent(cable.HandedToEveryStream[cancelledAt..]));
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(2, rig.Withdrawn);
         AssertStepCounts(rig, 1, 1, 1);
         // While translating's preparation runs, the window shows the mode as it was (the G5 entry); every view after is translating.
         var afterRequest = rig.Views.Skip(viewsBeforeTranslating).ToList();

@@ -56,7 +56,9 @@ public sealed class EntryCaptureStateTests
 
         rig.Cancel();
 
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
-        Assert.False(rig.Entry(1).Capturing);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        // Its capturing entry leaves the transcript rather than being revised.
+        Assert.Equal([1], rig.Withdrawn);
+        Assert.Single(rig.Entries);
     }
 }

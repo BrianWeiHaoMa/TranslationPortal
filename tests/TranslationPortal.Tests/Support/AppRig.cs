@@ -171,6 +171,9 @@ public sealed class AppRig : IDisposable
         }
     }
 
+    /// <summary>The number of each entry the host told the page left the transcript, in order.</summary>
+    public List<int> WithdrawnSent => Messages(TranscriptWithdrawalMessages.WithdrawnType).Select(message => (int)message["number"]!).ToList();
+
     /// <summary>Every view message sent, parsed.</summary>
     public List<JsonObject> ViewsSent => Messages(WindowMessages.ViewType);
 

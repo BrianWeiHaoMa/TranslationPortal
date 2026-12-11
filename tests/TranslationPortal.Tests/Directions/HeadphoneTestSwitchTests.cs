@@ -203,7 +203,8 @@ public sealed class HeadphoneTestSwitchTests
         rig.Advance(Second);
         Assert.Equal(UtteranceOutcome.CutShort, rig.Entry(1).Outcome);
         Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(3).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(3, rig.Withdrawn);
         Assert.True(rig.View.HeadphoneTest.AwaitingHold);
 
         // The rest of the cancelled hold is neither captured nor translated (G12).
@@ -236,7 +237,8 @@ public sealed class HeadphoneTestSwitchTests
         rig.Advance(TimeSpan.FromMilliseconds(2000));
 
         Assert.False(rig.View.MicrophoneMeter.Capturing);
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Equal([1], rig.Withdrawn);
         Assert.Single(rig.Entries.Select(entry => entry.Number).Distinct());
         Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
         Assert.Equal(OutgoingMode.PassThrough, rig.View.Mode);

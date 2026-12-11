@@ -357,6 +357,14 @@ internal sealed class IncomingUtterances(
         {
             Fail(utterance, StepFailure.EngineStopped);
         }
+        else if (result.Failure is { } noWords && NoWords.Recognized(noWords))
+        {
+            // No failure (G19): nothing voiced, no sound, no entry; the queue moves on.
+            transcript.Withdraw(utterance.Number);
+            inOrder.Remove(utterance);
+            VoiceNext();
+            StartNextSteps();
+        }
         else if (result.Failure is { } failure)
         {
             Fail(utterance, failure);

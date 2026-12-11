@@ -49,7 +49,7 @@ public sealed partial class DirectionsPart
         var gainBefore = MicrophoneGain();
         // A saved style must not reopen the microphone during the remainder of a cancelled hold (G12).
         waitingForCancelledHoldRelease |= held is not null;
-        var discarded = outgoing.DiscardUnvoiced();
+        var discarded = outgoing.DiscardUnvoiced(cancelled: true);
         var end = held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held);
         ResetOutgoingCapture(end);
         var gainAfter = MicrophoneGain();

@@ -310,7 +310,15 @@ public sealed class OutgoingSoundTests
         rig.Advance(Observation);
 
         Assert.Equal(cancel ? "translating" : "off", rig.Mode);
-        Assert.Equal("not-voiced", (string?)rig.Entry(1)["outcome"]);
+        if (cancel)
+        {
+            // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+            Assert.Equal([1], rig.WithdrawnSent);
+        }
+        else
+        {
+            Assert.Equal("not-voiced", (string?)rig.Entry(1)["outcome"]);
+        }
         // The cancel discarded the held utterance, so its own sound plays (G30); the late failure adds nothing.
         if (cancel)
         {

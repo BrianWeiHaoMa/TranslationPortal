@@ -93,6 +93,9 @@ public sealed record DirectionsView(
 
     /// <summary>A cancel handled now would stop, discard, end, or retry something (G12); the page enables its control by it.</summary>
     internal bool CancelCanAct { get; init; }
+
+    /// <summary>The newest outgoing utterance had no words, and no outgoing utterance has begun since (G19).</summary>
+    internal bool NoSpeechHeard { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
     internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
     internal int RecentConversationCount { get; init; }
@@ -135,6 +138,12 @@ public interface IDirectionsListener
     /// lost what it showed; this is all of it, its latest revision.
     /// </summary>
     void EntryChanged(TranscriptEntry entry, bool replayed);
+
+    /// <summary>
+    /// Transcript entry <paramref name="number"/> left the transcript (G18): no revision of it follows, and a window that
+    /// recovers is not sent it again.
+    /// </summary>
+    void EntryWithdrawn(int number);
 
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);

@@ -65,7 +65,7 @@ public sealed partial class DirectionsPart : IDisposable
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(
-            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished);
+            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard);
         incoming = new IncomingUtterances(
             transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayFailureSound);
         headphones = new Headphones(() => thread.NextPlace);
@@ -489,8 +489,9 @@ public sealed partial class DirectionsPart : IDisposable
     private void AfterEvent()
     {
         KeepMicrophoneCaptureToDemand();
-        // Engine and clip reports can change the count, or whether a cancel can act, without changing the rest of the view.
-        if (lastView is { } view && (view.RecentConversationCount != conversation.Count || view.CancelCanAct != CancelCanAct))
+        // Engine and clip reports can change the count, whether a cancel can act, or whether no speech was heard, alone.
+        if (lastView is { } view && (view.RecentConversationCount != conversation.Count || view.CancelCanAct != CancelCanAct
+            || view.NoSpeechHeard != noSpeechHeard.Shown))
         {
             Publish();
         }
@@ -526,6 +527,7 @@ public sealed partial class DirectionsPart : IDisposable
             Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages),
             SpeechDetectionFailure = speechDetectionFailure,
             CancelCanAct = CancelCanAct,
+            NoSpeechHeard = noSpeechHeard.Shown,
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversationLength = document.RecentConversationLength,
             RecentConversationCount = conversation.Count,

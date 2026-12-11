@@ -85,7 +85,8 @@ public sealed class OutgoingVolumeAcceptanceTests
         app.Advance(Period);
         Assert.Empty(Signals.NonSilent(cable.Handed[afterCancel..]));
         Assert.Empty(app.Steps.Given<RecognizeGiven>());
-        Assert.Equal("not-voiced", (string?)app.Entry(1)["outcome"]);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Equal([1], app.WithdrawnSent);
         Assert.Equal("translating", app.Mode);
     }
 

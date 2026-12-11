@@ -74,7 +74,8 @@ public sealed class CancelSpeechPageTests
         Assert.NotEqual(rest.Styles["#cancel background-color"], held.Styles["#cancel background-color"]);
 
         rig.PageSays(Assert.Single(Intents(held), intent => (string?)JsonNode.Parse(intent)!["name"] == "cancel"));
-        Assert.Equal("not-voiced", (string?)rig.Entry(1)["outcome"]);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Equal([1], rig.WithdrawnSent);
         Assert.False((bool)rig.View["microphoneMeter"]!["capturing"]!);
         Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("cancel"));
         rig.Keyboard.Up(KeyboardKey.F8);

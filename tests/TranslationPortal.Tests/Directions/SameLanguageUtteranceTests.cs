@@ -431,7 +431,15 @@ public sealed class SameLanguageUtteranceTests
         }
 
         rig.Advance(Ms(300));
-        Assert.Equal(how == "cancel" ? UtteranceOutcome.NotVoiced : UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        if (how == "cancel")
+        {
+            // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+            Assert.Contains(1, rig.Withdrawn);
+        }
+        else
+        {
+            Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        }
         Assert.Equal([typeof(RecognizeGiven)], rig.Local.Steps.Select(step => step.Given.GetType()));
         Assert.All(rig.Entries, entry => Assert.Null(entry.RecognizedText));
         Assert.All(rig.Entries, entry => Assert.Null(entry.TranslatedText));

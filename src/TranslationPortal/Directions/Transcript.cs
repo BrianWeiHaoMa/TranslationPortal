@@ -49,12 +49,16 @@ public sealed record TranscriptEntry(
 
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
-/// in the order the utterances began. Each revision is published whole as it is made. Directions' thread only (R1).
+/// in the order the utterances began. Each revision is published whole as it is made. An entry can be withdrawn, as an
+/// utterance with no words, or one a cancel discards before any, leaves none (G18); its number is never given again.
+/// Directions' thread only (R1).
 /// </summary>
 internal sealed class Transcript(IDirectionsListener listener)
 {
-    // Kept whole for the run, so the window can be sent every entry again once it recovers (the G18 entry).
-    private readonly List<TranscriptEntry> entries = [];
+    // Kept whole for the run, so the window can be sent every entry again once it recovers (the G18 entry). Found by
+    // number, never by place: a withdrawn entry leaves a gap.
+    private readonly SortedDictionary<int, TranscriptEntry> entries = [];
+    private int lastNumber;
 
     /// <summary>
     /// A new entry for an utterance just begun, with the next number and no text yet, and the languages its utterance
@@ -64,9 +68,9 @@ internal sealed class Transcript(IDirectionsListener listener)
         Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage, EngineName engine,
         bool capturing = false)
     {
-        var entry = new TranscriptEntry(entries.Count + 1, 1, direction, null, null, null, null, IsTest: isTest,
+        var entry = new TranscriptEntry(++lastNumber, 1, direction, null, null, null, null, IsTest: isTest,
             RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine, Capturing: capturing);
-        entries.Add(entry);
+        entries.Add(entry.Number, entry);
         listener.EntryChanged(entry, replayed: false);
         return entry;
     }
@@ -74,7 +78,7 @@ internal sealed class Transcript(IDirectionsListener listener)
     /// <summary>The next revision of entry <paramref name="number"/>: <paramref name="change"/> applied to its latest.</summary>
     public TranscriptEntry Revise(int number, Func<TranscriptEntry, TranscriptEntry> change)
     {
-        var latest = entries[number - 1];
+        var latest = entries[number];
         var revised = change(latest) with { Number = number, Revision = latest.Revision + 1 };
         // An outcome ends capture whatever ended the utterance: a discard, a failure, or its voicing.
         if (revised.Outcome is not null)
@@ -82,20 +86,32 @@ internal sealed class Transcript(IDirectionsListener listener)
             revised = revised with { Capturing = false };
         }
 
-        entries[number - 1] = revised;
+        entries[number] = revised;
         listener.EntryChanged(revised, replayed: false);
         return revised;
+    }
+
+    /// <summary>Entry <paramref name="number"/> leaves the transcript: from here on it is neither held nor sent again (G18).</summary>
+    public void Withdraw(int number)
+    {
+        if (entries.Remove(number))
+        {
+            listener.EntryWithdrawn(number);
+        }
     }
 
     /// <summary>Publishes every entry's latest revision again, in number order, for a window that lost what it showed (the G18 entry).</summary>
     public void PublishAll()
     {
-        foreach (var entry in entries)
+        foreach (var entry in entries.Values)
         {
             listener.EntryChanged(entry, replayed: true);
         }
     }
 
+    /// <summary>The latest revision of entry <paramref name="number"/>, or null when there is no such entry or it was withdrawn.</summary>
+    public TranscriptEntry? Latest(int number) => entries.GetValueOrDefault(number);
+
     /// <summary>The latest revision published of entry <paramref name="number"/>, or null when there is no such entry.</summary>
-    public int? LatestRevision(int number) => number >= 1 && number <= entries.Count ? entries[number - 1].Revision : null;
+    public int? LatestRevision(int number) => Latest(number)?.Revision;
 }

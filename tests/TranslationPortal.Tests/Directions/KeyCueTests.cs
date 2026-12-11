@@ -35,7 +35,8 @@ public sealed class KeyCueTests
         rig.Cancel();
         rig.Advance(Second);
 
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Contains(1, rig.Withdrawn);
         if (silenced)
         {
             Assert.Empty(HeardCues.TrimSilence(headphones.Handed[start..]));

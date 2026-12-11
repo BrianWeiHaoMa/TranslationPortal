@@ -375,8 +375,17 @@ public sealed class OpenMicRouteTests
         }
 
         Assert.False(rig.View.MicrophoneMeter.Capturing);
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
-        Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(3).Outcome);
+        if (off)
+        {
+            Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(2).Outcome);
+            Assert.Equal(UtteranceOutcome.NotVoiced, rig.Entry(3).Outcome);
+        }
+        else
+        {
+            // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+            Assert.Equal([2, 3], rig.Withdrawn);
+        }
+
         Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
         rig.Advance(Ms(1200));
         Assert.Equal(UtteranceOutcome.CutShort, rig.Entry(1).Outcome);

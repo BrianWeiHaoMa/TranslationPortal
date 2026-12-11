@@ -207,6 +207,8 @@ public sealed partial class WindowHost : IDirectionsListener
 
     public void EntryChanged(TranscriptEntry entry, bool replayed) => ToPage(WindowMessages.Entry(entry, replayed));
 
+    public void EntryWithdrawn(int number) => ToPage(TranscriptWithdrawalMessages.Withdrawn(number));
+
     public void ConversationEmptied(ConversationSelection selection) => ToPage(ConversationMessages.Emptied(selection));
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)

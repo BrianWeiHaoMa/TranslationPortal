@@ -126,11 +126,12 @@ public sealed class IncomingProfileAndEngineTests
         var soundStart = headphones.Handed.Length;
         app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
         rig.Advance(Ms(1500));
-        rig.FailStep<RecognizeGiven>(FailureCause.NoSpeech, "No speech was heard.");
+        // No speech is no failure (G19, NoWordsUtteranceTests); an engine error is one.
+        rig.FailStep<RecognizeGiven>(FailureCause.EngineError, "The engine stopped.");
         rig.Advance(Ms(600));
 
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
-        Assert.Equal(FailureCause.NoSpeech, rig.Entry(1).Failure?.Cause);
+        Assert.Equal(FailureCause.EngineError, rig.Entry(1).Failure?.Cause);
         HeardCues.AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
 
         // Next utterance still works.

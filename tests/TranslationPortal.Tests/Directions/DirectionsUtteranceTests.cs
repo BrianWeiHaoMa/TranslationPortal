@@ -275,8 +275,11 @@ public sealed class DirectionsUtteranceTests
         Assert.Equal(sent, rig.EndSynthesize().Voice);
     }
 
+    // A recognition's no speech is no failure (G19), so it is checked in NoWordsUtteranceTests.
     [Theory]
-    [InlineData(0, FailureCause.NoSpeech)]
+    [InlineData(0, FailureCause.ProviderUnreachable)]
+    [InlineData(0, FailureCause.KeyRejected)]
+    [InlineData(0, FailureCause.EngineError)]
     [InlineData(1, FailureCause.ProviderUnreachable)]
     [InlineData(2, FailureCause.KeyRejected)]
     [InlineData(2, FailureCause.EngineError)]

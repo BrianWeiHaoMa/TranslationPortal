@@ -232,7 +232,15 @@ public sealed class HeadphoneTestTests
         var stays = end is "cancel" or "microphone-changed";
         Assert.Equal(stays, rig.View.HeadphoneTest.Active);
         Assert.False(rig.View.MicrophoneMeter.Capturing);
-        Assert.Equal(end == "microphone-changed" ? UtteranceOutcome.Failed : UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        if (end == "cancel")
+        {
+            // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+            Assert.Contains(1, rig.Withdrawn);
+        }
+        else
+        {
+            Assert.Equal(end == "microphone-changed" ? UtteranceOutcome.Failed : UtteranceOutcome.NotVoiced, rig.Entry(1).Outcome);
+        }
         if (end == "translating")
         {
             Assert.True(rig.Switch(OutgoingMode.Off).Accepted);

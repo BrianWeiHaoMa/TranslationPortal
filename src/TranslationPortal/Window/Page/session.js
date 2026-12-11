@@ -242,6 +242,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     const pttKey = hotkeyWords.get('push-to-talk');
     // Off names the first thing missing as the box's title, the microphone and the cable first (G21).
     const lack = outgoing.passThroughLacks[0] ?? outgoing.translatingLacks[0] ?? null;
+    const noSpeech = noSpeechHeardLine(view, capturing);
     let spareLine = '';
 
     const switching = mode === 'translating' && settings && settings.effectiveCaptureStyle !== settings.captureStyle;
@@ -280,11 +281,12 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         // (G18). The own-voice disclosure keeps its own line, so no utterance's length can push it out (G26).
         const effect = outgoingModeEffectLine(mode, outgoing.carriesOwnVoice);
         const openMic = settings?.effectiveCaptureStyle === 'open-mic';
-        outSpeakSub.textContent = latestCallEntry ? callEntryWords(latestCallEntry)
-          : openMic ? 'Open mic · ' + outgoingModeEffect(mode, outgoing.carriesOwnVoice) : effect;
+        // No words is no entry, but still the newest outgoing utterance's outcome (G19).
+        const outcome = noSpeech || (latestCallEntry ? callEntryWords(latestCallEntry) : '');
+        outSpeakSub.textContent = outcome || (openMic ? 'Open mic · ' + outgoingModeEffect(mode, outgoing.carriesOwnVoice) : effect);
         outSpeakSub.title = outSpeakSub.textContent;
-        outSpeakSub.classList.toggle('is-entry', Boolean(latestCallEntry));
-        if (latestCallEntry && outgoing.carriesOwnVoice) {
+        outSpeakSub.classList.toggle('is-entry', Boolean(outcome));
+        if (outcome && outgoing.carriesOwnVoice) {
           spareLine = effect;
           // Three lines are the box's room: the key's words keep one line, whole in the title.
           outSpeakTitle.parentElement.classList.add('is-line');
@@ -300,7 +302,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeak.classList.add('is-live');
       outSpeakIcon.className = 'icon i-test';
       outSpeakTitle.textContent = 'Headphone test';
-      outSpeakSub.textContent = 'Only you hear the test';
+      outSpeakSub.textContent = noSpeech || 'Only you hear the test';
     } else if (lack) {
       outSpeak.classList.add('is-missing');
       outSpeakIcon.className = 'icon i-alert';
@@ -319,11 +321,11 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       && settings?.effectiveCaptureStyle === 'push-to-talk';
     if (keyShown) {
       spareLine = 'Push-to-talk: ' + pttKey;
-    }
+    } else if (mode !== 'translating' && !testActive) spareLine = noSpeech;
     outPushToTalk.hidden = !spareLine;
     outPushToTalk.textContent = spareLine;
     outPushToTalk.title = spareLine;
-    outPushToTalk.classList.toggle('is-own-voice', spareLine !== '' && !keyShown);
+    outPushToTalk.classList.toggle('is-own-voice', spareLine !== '' && !keyShown && spareLine !== noSpeech);
     cards.fitOutgoingPair();
   }
 
@@ -453,6 +455,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       if (lastView) {
         renderOutgoingSpeak(lastView);
       }
+    },
+    withdrawEntry(number) {
+      if (latestCallEntry?.number === number) latestCallEntry = null;
+      if (lastView) renderOutgoingSpeak(lastView);
     },
     answer(answer) {
       if (answer.id === defaultsPending) {

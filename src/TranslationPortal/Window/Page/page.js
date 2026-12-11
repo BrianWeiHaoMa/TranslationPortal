@@ -68,6 +68,7 @@
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
   const rowControls = { rowCopy: transcriptCopy.rowCopy, rowDelay: makeTranscriptDelay(element).rowDelay };
+  const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, session, engineFallback, syncLiveDock, dockHeight });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -468,7 +469,7 @@
       quitQuestion.ask(message);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal]) part.received(message);
   });
 
   for (const button of modeButtons) {

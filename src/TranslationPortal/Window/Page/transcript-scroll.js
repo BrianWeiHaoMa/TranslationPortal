@@ -303,5 +303,25 @@ function makeTranscriptScroll(transcript, shown) {
     }
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain };
+  // After page.js removed entry `number`'s row (G18): the strip never shows it, and the list is left where it stands, a
+  // row that left from below the reader moving nothing; the position is read again so the browser's clamp is the page's.
+  function withdrawn(number) {
+    unseen.delete(number);
+    if (revealed?.number === number) revealed = null;
+    if (shown.size === 0) {
+      endHold();
+    } else if (pinnedNumber !== null && unseen.size === 0) {
+      // Nothing that arrived since the reader scrolled up is left: the strip goes, and the list stays held.
+      pinnedNumber = null;
+      pinned.hidden = true;
+      pinnedRow.replaceChildren();
+    } else if (pinnedNumber !== null) {
+      const restart = pinnedNumber === number;
+      if (restart) pinnedNumber = Math.max(...unseen);
+      showPinned(restart);
+    }
+    settle();
+  }
+
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn };
 }

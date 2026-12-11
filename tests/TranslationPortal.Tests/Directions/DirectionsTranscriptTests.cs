@@ -69,7 +69,8 @@ public sealed class DirectionsTranscriptTests
         rig.EndRecognize("three");
 
         Assert.Equal([1, 2, 3], rig.Entries.Select(entry => entry.Number).Distinct());
-        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        // "An utterance in which the engine recognizes no words is not such a failure: nothing is voiced, no sound plays for it, it leaves no entry in the transcript" (G19).
+        Assert.Equal([1], rig.Withdrawn);
         Assert.Equal("TWO", rig.Entry(2).TranslatedText);
         Assert.Equal("three", rig.Entry(3).RecognizedText);
         foreach (var number in new[] { 1, 2, 3 })

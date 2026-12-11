@@ -50,7 +50,8 @@ public sealed class PreparedTransitionsTests
         Assert.Equal(headphones.Endpoint.Id, rig.Settings.Current.Headphones?.Id);
         Assert.True(headphones.Stream!.IsRunning);
         rig.PageSays("""{"type":"intent","id":13,"name":"cancel","arguments":{}}""");
-        Assert.Equal("not-voiced", (string?)rig.Entry(2)["outcome"]);
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Equal([2], rig.WithdrawnSent);
         Assert.Equal("local", Engine(rig.View));
 
         blocked.AllowReturn();

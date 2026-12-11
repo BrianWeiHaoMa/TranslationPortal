@@ -363,7 +363,8 @@ public sealed class HeadphoneTestAcceptanceTests
         rig.Settle();
 
         Assert.Empty(rig.Steps.Given<RecognizeGiven>());
-        AssertTestOutcome(rig, "not-voiced");
+        // "An utterance it discards before any words were recognized for it leaves no entry" (G12, G18).
+        Assert.Equal([1], rig.WithdrawnSent);
         Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
         Assert.Equal("off", rig.Mode);
 

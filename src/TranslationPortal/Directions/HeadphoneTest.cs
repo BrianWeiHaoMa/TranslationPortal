@@ -112,7 +112,7 @@ public sealed partial class DirectionsPart
         failedPreparation?.TakeFailure();
         var held = outgoing.Held;
         waitingForCancelledHoldRelease |= held is not null;
-        var discarded = outgoing.DiscardUnvoiced();
+        var discarded = outgoing.DiscardUnvoiced(cancelled: true);
         ResetOutgoingCapture(held is null ? Latest(at, capturedThrough) : HoldEndsAt(at, held));
         Publish();
         return discarded;

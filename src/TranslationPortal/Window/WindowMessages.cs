@@ -94,6 +94,7 @@ public static class WindowMessages
                 ["carriesOwnVoice"] = view.TranslatingCarriesOwnVoice,
                 ["speechDetectionFailure"] = view.SpeechDetectionFailure,
                 ["cancelCanAct"] = view.CancelCanAct,
+                ["noSpeechHeard"] = view.NoSpeechHeard,
             },
             ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
             ["recentConversation"] = new JsonObject

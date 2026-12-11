@@ -196,8 +196,18 @@ function makeTranscriptCopy({ element, copyToClipboard, languageName, entries })
     return button;
   }
 
+  // A row that left the list (G18) takes its menu out of the body with it.
+  function rowGone(row) {
+    const button = row.querySelector('.entry-copy');
+    if (!rows.has(button)) return;
+    rows.get(button).control.close();
+    rows.delete(button);
+    document.getElementById(button.getAttribute('aria-controls'))?.remove();
+  }
+
   return {
     rowCopy,
+    rowGone,
     show(view) {
       profiles = view.profiles;
     },
