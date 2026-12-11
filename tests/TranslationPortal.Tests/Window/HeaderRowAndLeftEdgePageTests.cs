@@ -147,13 +147,11 @@ public sealed class HeaderRowAndLeftEdgePageTests
           }
           if (edges) {
             const lefts = {};
-            for (const nav of ['nav-profiles', 'nav-engines', 'nav-audio-devices', 'nav-settings']) {
+            for (const nav of ['nav-profiles', 'nav-engines', 'nav-audio-devices', 'nav-outgoing']) {
               document.getElementById(nav).click();
               const panel = [...document.querySelectorAll('[data-panel]')].find(shown);
               const page = panel.matches('.page') ? panel : panel.querySelector('.page');
-              const parts = nav === 'nav-settings'
-                ? [document.querySelector('#settings-tabs .tab'), ...[...page.children].filter(shown).slice(0, 2)]
-                : [...page.children].filter(shown).slice(0, 3);
+              const parts = [...page.children].filter(shown).slice(0, 3);
               lefts[nav] = parts.map((part) => Math.round(box(part).left * 10) / 10);
               if (parts.some((part) => box(part).width > 1120.5)) fail(nav + ' content is wider than 1120px');
             }

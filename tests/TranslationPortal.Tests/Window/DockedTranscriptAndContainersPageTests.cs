@@ -167,7 +167,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 ReadStyle(".audio-columns", "grid-template-columns"),
                 Click("nav-engines"),
                 ReadStyle(".engine-browser", "grid-template-columns"),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
                 ReadStyle(".general-columns", "grid-template-columns"),
@@ -191,7 +191,7 @@ public sealed class DockedTranscriptAndContainersPageTests
                 ReadStyle(".audio-columns", "grid-template-columns"),
                 Click("nav-engines"),
                 ReadStyle(".engine-browser", "grid-template-columns"),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 ReadStyle(".outgoing-columns", "grid-template-columns"),
                 Click("nav-general"),
                 ReadStyle(".general-columns", "grid-template-columns"),
@@ -366,7 +366,7 @@ public sealed class DockedTranscriptAndContainersPageTests
         app.Steps.EndTranslate("Two enemies on the right, watch out.");
 
         var run = RunAtCssViewport(width, height, [
-            .. app.Sent.Take(beforeEntry).Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+            .. app.Sent.Take(beforeEntry).Select(Deliver), Click("nav-voices"),
             .. app.Sent.Skip(beforeEntry).Select(Deliver),
         ]);
         Assert.Equal("playing", VoicesPage.SampleState(run, "sample-voice-en-en-voice-2").State);
@@ -502,7 +502,7 @@ public sealed class DockedTranscriptAndContainersPageTests
 
     private static PageStep[] SettingsViewsDockedSteps(PageStep[] importReplies) =>
     [
-        Click("nav-settings"),
+        Click("nav-outgoing"),
         NoHorizontalOverflow(),
         ReadStyle(".outgoing-columns", "grid-template-columns"),
         ReadStyle(".outgoing-card .choices.two", "grid-template-columns"),

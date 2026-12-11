@@ -24,7 +24,7 @@ public sealed class VoicesSwitcherPageTests
         app.MakeEverythingPresent();
         app.PageLoaded();
 
-        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "switcher", expected = "en|the call hears you;ja|you hear the call;zh|" })], Inspection);
 
         Assert.False(page.IsHidden("voices-en"));
@@ -43,7 +43,7 @@ public sealed class VoicesSwitcherPageTests
         app.Settle();
         app.PageLoaded();
 
-        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "switcher", expected = "en|the call hears you;zh|you hear the call;ja|" })], Inspection);
 
     }
@@ -58,7 +58,7 @@ public sealed class VoicesSwitcherPageTests
         app.Settle();
         app.PageLoaded();
 
-        RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+        RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "switcher", expected = "en|both directions;ja|;zh|" })], Inspection);
     }
 
@@ -72,7 +72,7 @@ public sealed class VoicesSwitcherPageTests
         app.Settle();
         app.PageLoaded();
 
-        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "switcher", expected = "ja|the call hears you;en|;zh|" })], Inspection);
 
         Assert.False(page.IsHidden("voices-ja"));
@@ -87,7 +87,7 @@ public sealed class VoicesSwitcherPageTests
         app.Local.SetReady(true);
         app.PageLoaded();
 
-        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+        var page = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "switcher", expected = "en|;ja|;zh|" })], Inspection);
 
         Assert.False(page.IsHidden("voices-en"));
@@ -115,7 +115,7 @@ public sealed class VoicesSwitcherPageTests
         app.PageLoaded();
 
         var page = RunAtCssViewport(width, height, [
-            .. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"),
+            .. app.Sent.Select(Deliver), Click("nav-voices"),
             Inspect(new { check = "tiles", fold = width == 1280, expected = "" }),
             FocusId("use-voice-en-am_adam"), PressKey("use-voice-en-am_adam", " "),
         ], Inspection);
@@ -147,7 +147,7 @@ public sealed class VoicesSwitcherPageTests
         foreach (var (width, height) in new[] { (800, 580), (1280, 800) })
         {
             RunAtCssViewport(width, height, [
-                .. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"), Inspect(new { check = "used-now", expected = "zh" }),
+                .. app.Sent.Select(Deliver), Click("nav-voices"), Inspect(new { check = "used-now", expected = "zh" }),
             ], Inspection);
         }
     }
@@ -183,7 +183,7 @@ public sealed class VoicesSwitcherPageTests
         Assert.False(VoicesPage.Accepted(VoicesPage.Sample(app, "local", "en", "en-voice-2", id: 901)));
 
         RunAtCssViewport(800, 580, [
-            .. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices"), Click("voice-language-ja"),
+            .. app.Sent.Select(Deliver), Click("nav-voices"), Click("voice-language-ja"),
             Inspect(new { check = "aside", expected = "voice-language-en" }),
         ], Inspection);
 

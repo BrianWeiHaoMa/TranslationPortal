@@ -139,7 +139,7 @@ public sealed class VoicesRowStatePageTests
         gemini.SetReady(false);
         app.Settle();
         const string sampled = "sample-voice-en-en-voice-11";
-        PageStep[] shown = [.. app.Sent.Select(Deliver), Click("nav-settings"), Click(OpenVoices)];
+        PageStep[] shown = [.. app.Sent.Select(Deliver), Click(OpenVoices)];
         var intent = Assert.Single(Run([.. shown, Click(sampled)]).Posted, message => (string?)JsonNode.Parse(message)!["type"] == "intent");
         var before = app.Sent.Count;
         app.PageSays(intent);
@@ -198,7 +198,7 @@ public sealed class VoicesRowStatePageTests
 
         const string sampled = "sample-voice-en-en-voice-3";
         RunAtCssViewport(width, height, [
-            .. app.Sent.Take(loaded).Select(Deliver), Click("nav-settings"), Click(OpenVoices),
+            .. app.Sent.Take(loaded).Select(Deliver), Click(OpenVoices),
             Inspect(new { check = "remember", sampled }), FocusId(sampled), Click(sampled),
             Inspect(new { check = "same", sampled, state = "" }), preparing,
             Inspect(new { check = "same", sampled, state = "preparing" }), playing,
@@ -229,7 +229,7 @@ public sealed class VoicesRowStatePageTests
         app.PageLoaded();
         app.Settle();
         RunAtCssViewport(1280, 800, [
-            Deliver(app.View.ToJsonString()), Click("nav-settings"), Click(OpenVoices),
+            Deliver(app.View.ToJsonString()), Click(OpenVoices),
             Inspect(new { check = "placed", panel = "voice-sample-setback", card = "voices-zh", row = "zh-voice-2", focus = "sample-voice-zh-zh-voice-2" }),
         ], PlacementInspection);
     }

@@ -18,7 +18,7 @@
   .switch-track::after { transition: none; }
 }
 
-:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, .switch-track, .entry-copy, button.delay, .info-button,
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .switch-track, .entry-copy, button.delay, .info-button,
     .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)) {
   /* :where keeps the id from lifting this list above `.choice.is-selected` below.
@@ -30,19 +30,18 @@
 .choice.is-selected {
   background-image: linear-gradient(var(--state-layer), var(--state-layer)), linear-gradient(var(--teal-soft), var(--teal-soft)) !important;
 }
-:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, button.switch-track, .entry-copy, button.delay, .info-button,
     .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):hover,
 .switch-input:not(:disabled):hover + .switch-track {
   --state-layer: var(--state-hover);
 }
-:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, button.switch-track, .entry-copy, button.delay, .info-button,
     .btn-step, .key-unset, .key-assigned, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
     :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):active,
 .switch-input:not(:disabled):active + .switch-track {
   --state-layer: var(--state-pressed);
 }
-.tab { border-radius: var(--radius-sm); }
 
 /* Sliders: the pointer takes 24 px of height; the drawn track stays 4 px, centred where it was, and darkens under the
    pointer. */

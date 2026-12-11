@@ -64,7 +64,7 @@ public sealed class VoicesFitPageTests
                 UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(220)))));
         }
 
-        steps.AddRange([Click("nav-settings"), Click("nav-voices"), Inspect(new { docked, counts = new[] { english, japanese, mandarin } })]);
+        steps.AddRange([Click("nav-voices"), Inspect(new { docked, counts = new[] { english, japanese, mandarin } })]);
         var page = RunAtCssViewport(width, height, [.. steps], Inspection);
 
         var asked = page.Posted.Select(text => JsonNode.Parse(text)!).Where(message => (string?)message["type"] == "intent").ToList();

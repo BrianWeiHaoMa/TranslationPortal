@@ -27,11 +27,8 @@
   const liveDock = document.getElementById('live-transcript-dock');
   const sessionMicReading = document.getElementById('session-microphone-reading');
   const speakMeterSlot = document.getElementById('session-speak-meter');
-  const settingsNav = document.getElementById('nav-settings');
-  const settingsHeader = document.getElementById('settings-header');
-  const viewButtons = Array.from(document.querySelectorAll('.rail [data-view], .tabs [data-view]'));
+  const viewButtons = Array.from(document.querySelectorAll('.rail [data-view]'));
   const viewPanels = Array.from(document.querySelectorAll('[data-panel]'));
-  const settingsViews = new Set(['outgoing-view', 'incoming-view', 'hotkeys-view', 'voices-view', 'general-view']);
 
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
@@ -39,7 +36,6 @@
   const { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered } = makeSettingSaves(postIntent);
   let nextIntent = 1;
   let activeView = 'session-view';
-  let lastSettingsView = 'outgoing-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
   let dialogShown = false;
@@ -175,33 +171,24 @@
   }
 
   // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
-  function openView(requested, focusPanel = false, leadsIn = false) {
-    const view = requested === 'settings' ? lastSettingsView : requested;
+  function openView(view, focusPanel = false, leadsIn = false) {
     const arriving = activeView !== view;
     if (arriving && activeView === 'general-view') general.leave();
     // A profile dialog opens over any view and ends with it.
     if (arriving || leadsIn) profiles.leave();
     activeView = view;
-    const isSettings = settingsViews.has(view);
-    if (isSettings) {
-      lastSettingsView = view;
-    }
     if (view !== 'engines-view') {
       engines.clearEntry();
     }
     if (view !== 'hotkeys-view') {
       hotkeys.leave();
     }
-    settingsHeader.hidden = !isSettings;
-    settingsNav.setAttribute('aria-controls', lastSettingsView);
     for (const button of viewButtons) {
-      const current = button === settingsNav ? isSettings : button.dataset.view === view;
-      button.classList.toggle('is-current', current);
+      const current = button.dataset.view === view;
       if (current) {
         button.setAttribute('aria-current', 'page');
-        if (settingsHeader.contains(button)) {
-          button.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
-        }
+        // A lead into a view can come while a short rail is scrolled away from its item.
+        button.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
       } else {
         button.removeAttribute('aria-current');
       }
@@ -210,7 +197,6 @@
       panel.hidden = panel.dataset.panel !== view;
     }
     syncLiveDock();
-    if (isSettings) settingsHeader.scrollIntoView({ block: 'nearest', container: 'nearest' });
     if (view === 'engines-view') {
       engines.revealKeyVerdict();
     }

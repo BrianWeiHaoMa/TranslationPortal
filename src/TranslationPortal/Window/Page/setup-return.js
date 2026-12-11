@@ -3,7 +3,7 @@
 // The way back through first-run setup (G21): the rail's Session item counts the setup lines still unready while
 // Session's list shows them, and a view opened from that list says once its line is ready, offering the next unready
 // line or the way back to Session. What it follows is the setup line, never the view, since two lines share Audio.
-// page.js hands it each host message once shown; it leaves setup navigation at any rail or tab visit.
+// page.js hands it each host message once shown; it leaves setup navigation at any rail visit.
 (() => {
   const strip = document.getElementById('setup-return');
   const done = document.getElementById('setup-return-done');
@@ -70,7 +70,7 @@
     openMessageView('session-view');
     render();
   }));
-  for (const button of document.querySelectorAll('.rail button, .tabs [data-view]')) {
+  for (const button of document.querySelectorAll('.rail button')) {
     button.addEventListener('click', () => window.tpShell.leaveView(() => {
       followed = null;
       render();

@@ -82,15 +82,15 @@ Optional
 --------
 
 - Hear the call translated: turn Incoming on from the header, or with the Incoming hotkey, to hear your call app's
-  speech translated in your headphones beside its unchanged sound. In Settings, Incoming sets its voice volume,
+  speech translated in your headphones beside its unchanged sound. Settings → Incoming sets its voice volume,
   speech-detection timing and lag limit. With Listening turned on there while Incoming is off, TranslationPortal
   recognizes the call app's speech after your first direction switch in a run, marks it Heard in the transcript
   without voicing it, and keeps it in Conversation memory so your replies keep context.
 - Conversation memory: Session shows how many recent utterances translations draw on; Clear empties it.
-- Your mic in the call and Hear the translation, on Session or in Settings under Outgoing, let the call hear your own
+- Your mic in the call and Hear the translation, on Session or in Settings → Outgoing, let the call hear your own
   voice beside the translation and let you hear the translation as the call does.
-- In Settings, Outgoing chooses push-to-talk or open mic, voice volumes and a lag limit.
-- In Settings, Hotkeys & sounds changes the default F8 push-to-talk and F9 Translate on/off keys or assigns Off,
+- Settings → Outgoing chooses push-to-talk or open mic, voice volumes and a lag limit.
+- Settings → Hotkeys & sounds changes the default F8 push-to-talk and F9 Translate on/off keys or assigns Off,
   Cancel and Incoming hotkeys: select Assign or Change and, while the row shows Stop, press the key or combination,
   or a mouse's middle or side button (Mouse 4, Mouse 5), alone or with Ctrl, Alt, Shift or Win; the left and right
   buttons are never hotkeys. A key or button another hotkey already has is refused, with the reason under that row,
@@ -98,13 +98,14 @@ Optional
   has the keyboard, unless that program runs as administrator, and a mouse button still does its usual job there.
 - While Translating or a headphone test, the Cancel hotkey, Cancel speech on Session, or two quick taps of the
   push-to-talk key drop what you said that is still waiting or being voiced, and the mode stays as it was. Turn the
-  taps off with Tap twice to cancel, under Push-to-talk in Hotkeys & sounds; Cancel and Cancel speech still work.
-- In Settings, Hotkeys & sounds' Sounds card sets how loud the short cues in your headphones play (Cue volume) and
+  taps off with Tap twice to cancel, under Push-to-talk in Settings → Hotkeys & sounds; Cancel and Cancel speech
+  still work.
+- Settings → Hotkeys & sounds' Sounds card sets how loud the short cues in your headphones play (Cue volume) and
   turns them off: Sound effects turns off every one, and three switches each turn off one group: the mode and cancel
   cues, the push-to-talk press outside Translating, and warnings and failures. The transcript still marks every
   failure. Play test sound in Audio and voice samples always play.
-- In Settings, Voices lets you listen to the voices and choose one for each language.
-- In Settings, General's On this PC card: Start with Windows starts TranslationPortal in the notification area when
+- Settings → Voices lets you listen to the voices and choose one for each language.
+- Settings → General's On this PC card: Start with Windows starts TranslationPortal in the notification area when
   you sign in, unless Windows' Startup apps settings, Safe Mode or a policy stops it; also in the notification-area
   icon's menu. When TranslationPortal starts chooses whether outgoing starts Off or in Pass-through. Both stay on this
   PC and are in no export. If you move this folder, start TranslationPortal.exe once from its new place, and Start
@@ -124,9 +125,9 @@ TranslationPortal downloads, with each one's licence. The licence texts it names
 Remove TranslationPortal
 ------------------------
 
-1. In Settings under General, turn off Start with Windows, so Windows no longer tries to start it when you sign in.
-2. To keep your profiles and settings, use Export in Settings under General. Quit TranslationPortal: close its window,
-   or, while Keep running when I close the window is on in Settings under General, right-click its icon in the
+1. In Settings → General, turn off Start with Windows, so Windows no longer tries to start it when you sign in.
+2. To keep your profiles and settings, use Export in Settings → General. Quit TranslationPortal: close its window,
+   or, while Keep running when I close the window is on in Settings → General, right-click its icon in the
    notification area and choose Quit TranslationPortal.
 3. Delete this folder.
 4. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your

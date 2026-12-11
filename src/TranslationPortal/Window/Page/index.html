@@ -30,11 +30,18 @@
 <body>
 <div class="window">
   <nav class="rail" aria-label="Views">
-    <button type="button" class="nav-item is-current" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page" aria-label="Session" aria-describedby="nav-session-left"><i class="icon i-session" aria-hidden="true"></i><b class="nav-left" id="nav-session-left" hidden><span id="nav-session-left-count"></span><small> left</small></b><span>Session</span></button>
+    <button type="button" class="nav-item" id="nav-session" data-view="session-view" aria-controls="session-view" aria-current="page" aria-label="Session" aria-describedby="nav-session-left"><i class="icon i-session" aria-hidden="true"></i><b class="nav-left" id="nav-session-left" hidden><span id="nav-session-left-count"></span><small> left</small></b><span>Session</span></button>
     <button type="button" class="nav-item" id="nav-profiles" data-view="profiles-view" aria-controls="profiles-view"><i class="icon i-profile" aria-hidden="true"></i><span>Profiles</span></button>
     <button type="button" class="nav-item" id="nav-engines" data-view="engines-view" aria-controls="engines-view"><i class="icon i-engine" aria-hidden="true"></i><span>Engines</span></button>
     <button type="button" class="nav-item" id="nav-audio-devices" data-view="audio-devices-view" aria-controls="audio-devices-view"><i class="icon i-audio" aria-hidden="true"></i><span>Audio</span></button>
-    <button type="button" class="nav-item" id="nav-settings" data-view="settings" aria-controls="outgoing-view"><i class="icon i-settings" aria-hidden="true"></i><span>Settings</span></button>
+    <div class="rail-group" role="group" aria-labelledby="rail-settings-label">
+      <p class="rail-group-label" id="rail-settings-label">Settings</p>
+      <button type="button" class="nav-item" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view"><i class="icon i-out" aria-hidden="true"></i><span>Outgoing</span></button>
+      <button type="button" class="nav-item" id="nav-incoming" data-view="incoming-view" aria-controls="incoming-view"><i class="icon i-in" aria-hidden="true"></i><span>Incoming</span></button>
+      <button type="button" class="nav-item" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view"><i class="icon i-keyboard" aria-hidden="true"></i><span>Hotkeys &amp; sounds</span></button>
+      <button type="button" class="nav-item" id="nav-voices" data-view="voices-view" aria-controls="voices-view"><i class="icon i-sound" aria-hidden="true"></i><span>Voices</span></button>
+      <button type="button" class="nav-item" id="nav-general" data-view="general-view" aria-controls="general-view"><i class="icon i-settings" aria-hidden="true"></i><span>General</span></button>
+    </div>
     <button type="button" class="rail-foot" id="virtual-microphone-rail" aria-controls="audio-devices-view">
       <span class="rail-microphone-icon" aria-hidden="true"><i class="icon i-virtual-mic"></i></span>
       <span>Virtual microphone <strong id="rail-microphone-state">Checking…</strong><small class="rail-microphone-use" id="rail-microphone-use" hidden></small></span>
@@ -77,15 +84,6 @@
       <meter id="session-microphone-level" aria-label="Microphone level" min="0" max="1" value="0" hidden></meter>
     </div>
     <div class="view-chrome">
-    <div class="settings-shell" id="settings-header" hidden>
-      <nav class="tabs" id="settings-tabs" aria-label="Settings">
-        <button type="button" class="tab" id="nav-outgoing" data-view="outgoing-view" aria-controls="outgoing-view">Outgoing</button>
-        <button type="button" class="tab" id="nav-incoming" data-view="incoming-view" aria-controls="incoming-view">Incoming</button>
-        <button type="button" class="tab" id="nav-hotkeys" data-view="hotkeys-view" aria-controls="hotkeys-view">Hotkeys &amp; sounds</button>
-        <button type="button" class="tab" id="nav-voices" data-view="voices-view" aria-controls="voices-view">Voices</button>
-        <button type="button" class="tab" id="nav-general" data-view="general-view" aria-controls="general-view">General</button>
-      </nav>
-    </div>
     <p class="waiting" id="waiting">Starting…</p>
     <div class="setbacks" id="setbacks" role="region" aria-label="Direction problems" hidden>
       <section class="banner danger refusal" id="both-directions-setback" role="alert" hidden><i class="icon i-alert" aria-hidden="true"></i><div class="banner-body"><p class="refusal-title" id="both-directions-setback-title"></p><ul class="lacks" id="both-directions-setback-items"></ul></div></section>

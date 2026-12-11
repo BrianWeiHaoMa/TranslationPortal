@@ -268,20 +268,35 @@ public sealed class NavigationRailPageTests
           check(compact ? Math.abs(width - 56) < 0.5 : width > 56,
             (compact ? 'Compact rail should be 56 CSS px' : 'Labeled rail should be wider than 56 CSS px') + ', measured ' + width);
           runInspectionStep('no-horizontal-overflow', '');
-          runInspectionStep('controls-fit', JSON.stringify(['.rail', '.nav-item, .rail-foot']));
+          if (rail().scrollHeight > rail().clientHeight) {
+            // A short rail scrolls: each item and the foot comes whole into sight when brought there.
+            for (const control of rail().querySelectorAll('.nav-item, .rail-foot')) {
+              control.scrollIntoView({ block: 'nearest', container: 'nearest' });
+              const box = control.getBoundingClientRect();
+              const outer = rail().getBoundingClientRect();
+              check(box.top >= outer.top - 0.5 && box.bottom <= Math.min(innerHeight, outer.bottom) + 0.5 && box.right <= innerWidth + 0.5,
+                (control.id || 'The foot') + ' does not come whole into sight in the scrolled rail');
+            }
+            rail().scrollTop = 0;
+          } else {
+            runInspectionStep('controls-fit', JSON.stringify(['.rail', '.nav-item, .rail-foot']));
+          }
           runInspectionStep('controls-fit', JSON.stringify(['.status', '.seg, .chip']));
           if (!compact) runInspectionStep('fits-without-clipping', '.rail .nav-item');
-          check(rail().scrollHeight <= rail().clientHeight, 'Navigation rail has vertical overflow');
+          // Nine items and the foot fit from the smallest admitted window up; below a full-width header on a clamped
+          // monitor the rail scrolls instead, and each item reaches sight (RailSettingsViewsPageTests).
+          if (innerWidth >= 600) check(rail().scrollHeight <= rail().clientHeight, 'Navigation rail has vertical overflow');
           if (innerWidth === 800) check(document.querySelector('main').clientWidth >= 732, 'Rail did not free 100px for the view');
           if (innerWidth < 600) check(rail().getBoundingClientRect().top >= document.querySelector('header.status').getBoundingClientRect().bottom,
             'Rail must sit below the full-width header on a clamped monitor');
           const buttons = nav();
-          const labels = ['Session', 'Profiles', 'Engines', 'Audio', 'Settings'];
-          check(buttons.length === labels.length, 'Expected five navigation buttons, found ' + buttons.length);
+          const labels = ['Session', 'Profiles', 'Engines', 'Audio', 'Outgoing', 'Incoming', 'Hotkeys & sounds', 'Voices', 'General'];
+          check(buttons.length === labels.length, 'Expected nine navigation buttons, found ' + buttons.length);
           currentView('Session');
           buttons.slice(0, labels.length).forEach((button, index) => {
             const label = labels[index];
             check(validButton(button) && name(button) === label, 'Expected a button named ' + label + ', found ' + name(button));
+            button.scrollIntoView({ block: 'nearest', container: 'nearest' });
             runInspectionStep('icon-rendered', '#' + CSS.escape(button.id) + ' .icon');
             if (compact) {
               const icon = button.querySelector('.icon').getBoundingClientRect();
@@ -314,6 +329,7 @@ public sealed class NavigationRailPageTests
             hitButton(document.getElementById('nav-audio-devices'), 'Audio').click();
             currentView('Audio');
             const foot = tile();
+            foot.scrollIntoView({ block: 'nearest', container: 'nearest' });
             check(hoverWords(foot) === name(foot), 'Incomplete microphone hover label');
             focusButton(foot, name(foot));
             check(labelWords(foot) === name(foot), 'Incomplete microphone focus label');

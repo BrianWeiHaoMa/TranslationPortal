@@ -124,7 +124,6 @@ public sealed class LanguageLackFitPageTests
         var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver)], "", page =>
         {
             var banner = page.Evaluate<string>("document.querySelector('#refusal [data-lack=\"engine-language\"] .says')?.textContent ?? ''");
-            page.ClickId("nav-settings");
             page.ClickId("nav-voices");
             return (banner, Used: page.TextOf("voices-used-outgoing"));
         });

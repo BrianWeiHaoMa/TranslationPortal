@@ -2,8 +2,7 @@
 
 function focusMessageReturn(target) {
   const control = target?.();
-  const currentView = document.querySelector('#settings-header:not([hidden]) .tabs [aria-current="page"]')
-    ?? document.querySelector('.rail [aria-current="page"]');
+  const currentView = document.querySelector('.rail [aria-current="page"]');
   const destination = control?.getClientRects().length && !control.disabled ? control : currentView;
   destination?.focus();
 }

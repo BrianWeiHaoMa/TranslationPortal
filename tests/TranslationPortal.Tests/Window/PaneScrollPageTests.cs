@@ -75,7 +75,7 @@ public sealed class PaneScrollPageTests
         app.ColourMode.Report(isDark: false);
         app.Settle();
         var lightIdle = Deliver(app.View.ToJsonString());
-        List<PageStep> steps = [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-general"),
+        List<PageStep> steps = [.. app.Sent.Select(Deliver), Click("nav-general"),
             darkIdle, CompactTheme("dark", live: false), lightIdle, CompactTheme("light", live: false)];
 
         BeginTranslating(app, steps);
@@ -125,11 +125,6 @@ public sealed class PaneScrollPageTests
         for (var index = 0; index < Views.Length; index++)
         {
             var (view, samples) = Views[index];
-            if (view == "outgoing")
-            {
-                yield return Click("nav-settings");
-            }
-
             yield return Click("nav-" + view);
             if (live)
             {
@@ -282,7 +277,7 @@ public sealed class PaneScrollPageTests
             if (element && isRenderedVisible(element)) inspect(element, !element.matches('input, select, .switch-track, .choice'));
           }
           const navigation = document.getElementById('nav-' + view);
-          checkSample(navigation, owners, Boolean(navigation.closest('.tabs')));
+          checkSample(navigation, owners, getComputedStyle(navigation.lastElementChild).position !== 'fixed');
           if (onSession && !live) inspect(document.getElementById('transcript-empty-title'), true);
           if (live) {
             const line = transcript.querySelector('li:last-child .recognized');

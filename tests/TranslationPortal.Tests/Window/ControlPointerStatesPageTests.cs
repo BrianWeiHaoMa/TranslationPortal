@@ -14,7 +14,7 @@ namespace TranslationPortal.Tests.Window;
 public sealed class ControlPointerStatesPageTests
 {
     private static readonly string[] Families =
-        ["button", "segment", "choice card", "switch", "slider", "rail item", "chip", "menu item", "entry button", "tab"];
+        ["button", "segment", "choice card", "switch", "slider", "rail item", "chip", "menu item", "entry button"];
 
     public static TheoryData<string, string> Setups() => new()
     {

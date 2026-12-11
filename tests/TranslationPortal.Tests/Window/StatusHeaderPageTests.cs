@@ -76,7 +76,7 @@ public sealed class StatusHeaderPageTests
 
     private static readonly string[] Navigation =
     [
-        "nav-profiles", "nav-engines", "nav-audio-devices", "nav-settings", "nav-outgoing", "nav-incoming",
+        "nav-profiles", "nav-engines", "nav-audio-devices", "nav-outgoing", "nav-incoming",
         "nav-hotkeys", "nav-voices", "nav-general", "nav-session",
     ];
 
@@ -211,7 +211,6 @@ public sealed class StatusHeaderPageTests
             WithinViewport("engine-menu"),
             ControlsFit("#engine-menu", "#engine-menu-gemini"),
             PointerClick("#engine-menu-gemini"),
-            Click("nav-settings"),
             Click("nav-general"),
             ControlsFit(".status", ".seg, .chip"),
             PressKey("profile-chip", "Enter"),
@@ -233,6 +232,8 @@ public sealed class StatusHeaderPageTests
     [InlineData(678, 580)]
     public void A_monitor_clamped_below_the_window_minimum_keeps_the_header_readable(int width, int height)
     {
+        // The rail's first five items, beside the menus; the rail below them scrolls in so short a frame.
+        const string RailTop = ".rail > .nav-item, #nav-outgoing";
         using var rig = new AppRig();
         rig.MakeEverythingPresent();
         rig.MakeHeadphonesPresent();
@@ -258,8 +259,8 @@ public sealed class StatusHeaderPageTests
         if (width <= 512)
         {
             RunInFrame(width, height, [.. rig.Sent.Select(Deliver), Click("engine-chip"),
-                WithinViewport("engine-menu"), ControlsFit(".rail", ".nav-item"), Click("profile-chip"),
-                WithinViewport("profile-menu"), ControlsFit(".rail", ".nav-item")]);
+                WithinViewport("engine-menu"), ControlsFit(".rail", RailTop), Click("profile-chip"),
+                WithinViewport("profile-menu"), ControlsFit(".rail", RailTop)]);
         }
     }
 
@@ -279,7 +280,6 @@ public sealed class StatusHeaderPageTests
         const string lightWarning = "html[data-theme=light] #outgoing-now";
         var page = RunAtCssViewport(800, 580,
             Deliver(dark),
-            Click("nav-settings"),
             Click("nav-general"),
             ReadStyle(darkWarning, "color"),
             WithinViewport("outgoing-now"),

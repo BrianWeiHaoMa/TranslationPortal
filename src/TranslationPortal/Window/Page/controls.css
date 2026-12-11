@@ -1,4 +1,4 @@
-/* Shared page layout and form controls (cards, tabs, fields, menus, buttons, banners, dialogs). */
+/* Shared page layout and form controls (cards, fields, menus, buttons, banners, dialogs). */
 
 /* Spacing scale and card padding, shared by every view so cards stack and sit alike; colours stay in page.css's theme sets. */
 :root {
@@ -24,7 +24,7 @@
   padding: 8px 4px 16px;
 }
 /* Keep the scroll owner full width, including on pages behind panel dialogs; the capped content keeps one left edge
-   with the Settings tabs in every view. */
+   in every view. */
 .page > * { flex-shrink: 0; width: min(100%, 1120px); align-self: flex-start; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { font-size: var(--type-xl); font-weight: 600; letter-spacing: -.01em; margin: 0; }
@@ -37,30 +37,6 @@
 .row { display: flex; align-items: center; gap: 10px; }
 .row.spread { justify-content: space-between; }
 .grow { flex: 1; }
-
-/* Sub-navigation tabs (Settings). */
-.tabs {
-  display: flex;
-  overflow-x: auto;
-  align-items: center;
-  gap: 4px;
-  border-bottom: 1px solid var(--border);
-}
-.tab {
-  flex: none;
-  white-space: nowrap;
-  padding: 8px 14px 10px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  background: transparent;
-  color: var(--text-2);
-  font: 500 var(--type-base)/1.3 var(--font);
-  cursor: pointer;
-}
-.tab:hover { color: var(--text); }
-.tab:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; border-radius: var(--radius-sm); }
-.tab.is-current,
-.tab[aria-current="page"] { color: var(--text); font-weight: 600; border-bottom-color: var(--text); }
 
 /* Cards */
 .card {

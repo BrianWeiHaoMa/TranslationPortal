@@ -98,10 +98,14 @@ public sealed partial class PublishedArchiveTests
         Assert.Contains("choose Test in headphones on Session's empty transcript", firstCall, StringComparison.Ordinal);
         Assert.Contains("Test in headphones switch at the top of the transcript", firstCall, StringComparison.Ordinal);
         Assert.Contains("four rows, Engine, Microphone & headphones, Profile and Virtual microphone", firstCall, StringComparison.Ordinal);
-        foreach (var tab in new[] { "Outgoing", "Incoming", "Hotkeys & sounds", "Voices" })
+        // A Settings view is named as the rail shows it, so "Incoming" never reads as the header's Incoming switch.
+        foreach (var view in new[] { "Outgoing", "Incoming", "Hotkeys & sounds", "Voices", "General" })
         {
-            Assert.Contains($"In Settings, {tab}", optional, StringComparison.Ordinal);
+            Assert.Contains($"Settings → {view}", optional, StringComparison.Ordinal);
         }
+
+        Assert.DoesNotContain("In Settings,", UserText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Settings under", UserText, StringComparison.Ordinal);
 
         foreach (var name in new[] { "Translate on/off", "Conversation memory", "Your mic in the call", "Hear the translation" })
         {
@@ -135,7 +139,7 @@ public sealed partial class PublishedArchiveTests
         var remove = Section("Remove TranslationPortal");
 
         Assert.Contains(
-            "Quit TranslationPortal: close its window,\n   or, while Keep running when I close the window is on in Settings under General, right-click its icon in the\n" +
+            "Quit TranslationPortal: close its window,\n   or, while Keep running when I close the window is on in Settings → General, right-click its icon in the\n" +
             "   notification area and choose Quit TranslationPortal.",
             remove, StringComparison.Ordinal);
         Assert.DoesNotContain("When you close", UserText, StringComparison.Ordinal);

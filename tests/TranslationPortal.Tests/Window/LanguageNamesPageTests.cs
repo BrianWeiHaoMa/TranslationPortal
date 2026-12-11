@@ -94,7 +94,7 @@ public sealed partial class LanguageNamesPageTests
             After("Transcript's Copy menu", () => page.ClickId("copy-transcript"));
             After("Profile menu", () => page.ClickId("profile-chip"));
             After("Profiles", () => page.ClickId("nav-profiles"));
-            After("Voices", () => { page.ClickId("nav-settings"); page.ClickId("nav-voices"); });
+            After("Voices", () => { page.ClickId("nav-voices"); });
             return texts;
         });
 
@@ -246,7 +246,7 @@ public sealed partial class LanguageNamesPageTests
         app.Steps.EndSynthesize();
         app.Advance(TimeSpan.FromSeconds(1));
 
-        var page = Run([.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices")]);
+        var page = Run([.. app.Sent.Select(Deliver), Click("nav-voices")]);
 
         Assert.Matches("<bdi[^>]*dir=\"auto\"[^>]*>Two enemies on the right.</bdi>", page.TextOf("voices-en-sample-hint"));
         Assert.Matches("<bdi[^>]*lang=\"en\"", page.TextOf("voices-en-sample-hint"));

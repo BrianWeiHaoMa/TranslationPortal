@@ -167,6 +167,40 @@ public sealed class FirstRunSetupFlowPageTests
         ], Script);
     }
 
+    [Theory]
+    [InlineData("nav-outgoing", "outgoing-view")]
+    [InlineData("nav-incoming", "incoming-view")]
+    [InlineData("nav-hotkeys", "hotkeys-view")]
+    [InlineData("nav-voices", "voices-view")]
+    [InlineData("nav-general", "general-view")]
+    public void A_press_on_a_Settings_item_in_the_rail_ends_the_way_back(string item, string view)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Local.SetReady(false);
+        Assert.True(app.Settings.DeleteProfile(app.Settings.Current.SelectedProfileId!).IsSaved);
+        app.Settle();
+        var engineMissing = app.View.ToJsonString();
+        app.Local.SetReady(true);
+        app.Settle();
+        var profileMissing = app.View.ToJsonString();
+
+        RunInFrame(1280, 800, [
+            Deliver(engineMissing),
+            Click("setup-engine"),
+            Deliver(profileMissing),
+            Strip("engines-view", "Engine ready", "Next: Profile", null),
+            Click(item),
+            Strip(view, null, null, null),
+            // Back on Engines by the Engine menu, not the rail, nothing says the engine is ready: setup was left.
+            Click("engine-chip"),
+            Click("engine-menu-manage"),
+            Deliver(profileMissing),
+            Strip("engines-view", null, null, null),
+        ], Script);
+    }
+
     [Fact]
     public void Next_leads_to_the_cloud_key_when_the_chosen_engine_is_the_cloud_one()
     {

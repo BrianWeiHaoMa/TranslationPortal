@@ -142,7 +142,7 @@ public sealed class CallAppCardPageTests
         Assert.False((bool)rig.PageAsksIncoming("on")["accepted"]!);
         rig.Settle();
 
-        var page = Run([.. rig.Sent.Select(Deliver), Click("nav-settings"), Click("nav-incoming")]);
+        var page = Run([.. rig.Sent.Select(Deliver), Click("nav-incoming")]);
         var banner = page.TextOf("incoming-refusal-items");
         Assert.Contains("choose another running program on Audio.", banner, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Open Audio · Discord is not running.\"", banner, StringComparison.Ordinal);

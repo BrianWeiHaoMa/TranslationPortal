@@ -88,7 +88,7 @@ public sealed class VoicesManyLanguagesPageTests
     {
         using var app = KoreanAndEnglishUnderGemini(size);
 
-        var seen = OperateAtCssViewport(width, height, [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-voices")], "", page =>
+        var seen = OperateAtCssViewport(width, height, [.. app.Sent.Select(Deliver), Click("nav-voices")], "", page =>
         {
             var switcher = page.Evaluate<string[]>(Switcher);
             var opened = Shown(page);

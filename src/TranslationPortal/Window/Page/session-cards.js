@@ -97,7 +97,7 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     if (!words) {
       chip.className = 'key-unset';
       chip.textContent = label + ' · set a key';
-      chip.title = label + ' has no key. Set one in Hotkeys & sounds.';
+      chip.title = label + ' has no key. Set one in Settings → Hotkeys & sounds.';
       return chip;
     }
     chip.className = 'key-assigned';
@@ -108,7 +108,7 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     name.className = 'key-label';
     name.textContent = label;
     chip.append(kbd, name);
-    chip.title = words + ' · ' + label + '. Change it in Hotkeys & sounds.';
+    chip.title = words + ' · ' + label + '. Change it in Settings → Hotkeys & sounds.';
     return chip;
   }
 

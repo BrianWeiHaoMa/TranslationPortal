@@ -45,19 +45,18 @@ public sealed partial class WindowShellPageTests
                 ControlsFit(".status", ".seg, .chip"),
                 IconRendered(".rail .icon"),
                 IconRendered(".status .icon"),
-                WithinViewport("virtual-microphone-rail"),
                 WithinViewport("engine-name"),
                 WithinViewport("engine-kind"),
                 WithinViewport("active-profile"),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 NoHorizontalOverflow(),
                 ControlsFit(".rail", ".nav-item"),
-                ControlsFit("#settings-tabs", ".tab"),
                 ControlsFit(".status", ".seg, .chip"),
+                // Below about 440 px of height the nine items leave the foot to the rail's scroll.
+                Reveal("virtual-microphone-rail"),
+                WithinViewport("virtual-microphone-rail"),
             ]);
         Assert.True(page.IsShown("nav-session"));
-        Assert.True(page.IsShown("nav-settings"));
-        Assert.False(page.IsHidden("settings-header"));
         Assert.True(page.IsShown("outgoing-view"));
         Assert.True(page.IsShown("nav-outgoing"));
         Assert.True(page.IsShown("nav-general"));
@@ -84,7 +83,7 @@ public sealed partial class WindowShellPageTests
             height,
             [
                 .. rig.Sent.Select(Deliver),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 NoHorizontalOverflow(),
                 ControlsFit(".status", ".seg, .chip"),
                 WithinViewport("setbacks"),
@@ -260,7 +259,7 @@ public sealed partial class WindowShellPageTests
                 Click("nav-audio-devices"),
                 Click("nav-engines"),
                 TypeIn("gemini-key", "draft-secret-key"),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 NoHorizontalOverflow(),
             ]);
         Assert.Equal("", leftAudioAndEngines.FieldValues["gemini-key"]);
@@ -272,13 +271,12 @@ public sealed partial class WindowShellPageTests
             800,
             [
                 .. rig.Sent.Select(Deliver),
-                Click("nav-settings"),
                 Click("nav-hotkeys"),
                 Click("assign-off-hotkey"),
                 Click("nav-profiles"),
             ]);
         Assert.Contains(leftHotkeys.Posted, p => p.Contains("\"stop-assigning-hotkey\"", StringComparison.Ordinal));
-        Assert.True(leftHotkeys.IsHidden("settings-header"));
+        Assert.True(leftHotkeys.IsHidden("hotkeys-view"));
         Assert.True(leftHotkeys.IsShown("profiles-view"));
     }
 
@@ -392,7 +390,7 @@ public sealed partial class WindowShellPageTests
             560,
             [
                 .. rig.Sent.Take(openedAt).Select(Deliver),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 .. rig.Sent.Skip(openedAt).Select(Deliver),
                 ControlsFit("#session-microphone-reading", "#session-microphone-level"),
             ]);
@@ -472,7 +470,7 @@ public sealed partial class WindowShellPageTests
                 NoHorizontalOverflow(),
                 Click("nav-audio-devices"),
                 NoHorizontalOverflow(),
-                Click("nav-settings"),
+                Click("nav-outgoing"),
                 NoHorizontalOverflow(),
                 Click("nav-incoming"),
                 NoHorizontalOverflow(),

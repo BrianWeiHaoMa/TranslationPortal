@@ -35,14 +35,14 @@ public sealed class InfoPopoverPageTests
     {
         var expected = new { Button = button, Popover = popover, Control = control, Point = point };
         RunAtCssViewport(1280, 800, [
-            .. PageState(), Click("nav-settings"), Click(tab), Reveal(button),
+            .. PageState(), Click(tab), Reveal(button),
             Inspect(new { Action = "closed", expected.Button, expected.Popover, expected.Control, expected.Point }),
             PressKey(button, "Enter"), Inspect(new { Action = "open", expected.Button, expected.Popover, expected.Point }),
             PressKey(button, "Escape"), Inspect(new { Action = "closed", expected.Button, expected.Popover, Focus = button }),
             PressKey(button, " "), Inspect(new { Action = "open", expected.Button, expected.Popover, expected.Point }),
             Click(button), Inspect(new { Action = "closed", expected.Button, expected.Popover, Focus = button }),
             Click(button), Inspect(new { Action = "open", expected.Button, expected.Popover, expected.Point }),
-            PointerClick("#settings-tabs"), Inspect(new { Action = "closed", expected.Button, expected.Popover, Focus = "" }),
+            PointerClick("#rail-settings-label"), Inspect(new { Action = "closed", expected.Button, expected.Popover, Focus = "" }),
             PressKey(button, "Enter"), Inspect(new { Action = "open", expected.Button, expected.Popover, expected.Point }),
             FocusId(tab), Inspect(new { Action = "closed", expected.Button, expected.Popover, Focus = tab }),
         ], Inspection);
@@ -58,7 +58,7 @@ public sealed class InfoPopoverPageTests
     {
         // Translating docks the transcript: a strip under the view at 800 wide, a column beside it at 1280.
         var dock = !translating ? "none" : width < 1080 ? "strip" : "beside";
-        List<PageStep> steps = [.. PageState(translating), Click("nav-settings"), Inspect(new { Action = "dock", Dock = dock })];
+        List<PageStep> steps = [.. PageState(translating), Click("nav-outgoing"), Inspect(new { Action = "dock", Dock = dock })];
         foreach (var (tab, button) in Buttons)
         {
             foreach (var edge in new[] { "start", "end" })
@@ -74,7 +74,7 @@ public sealed class InfoPopoverPageTests
     public void A_scrolling_pane_carries_the_open_explanation_with_its_button_and_closes_it_once_the_button_leaves()
     {
         RunAtCssViewport(800, 580, [
-            .. PageState(), Click("nav-settings"), Click("nav-outgoing"),
+            .. PageState(), Click("nav-outgoing"),
             Inspect(new { Action = "scroll", Button = "outgoing-lag-info", Popover = "outgoing-lag-hint" }),
         ], Inspection);
     }
@@ -90,7 +90,7 @@ public sealed class InfoPopoverPageTests
         Assert.True((bool)app.PageAsks("translating")["accepted"]!);
         app.Settle();
         RunAtCssViewport(1280, 800, [
-            .. app.Sent.Take(beforeSwitch).Select(Deliver), Click("nav-settings"), Click("nav-incoming"), Reveal("listening-info"),
+            .. app.Sent.Take(beforeSwitch).Select(Deliver), Click("nav-incoming"), Reveal("listening-info"),
             Click("listening-info"), Inspect(new { Action = "dock", Dock = "none" }),
             .. app.Sent.Skip(beforeSwitch).Select(Deliver),
             Inspect(new { Action = "dock", Dock = "beside" }), Inspect(new { Action = "anchored", Button = "listening-info" }),
@@ -101,7 +101,7 @@ public sealed class InfoPopoverPageTests
     public void A_chip_menu_and_an_explanation_close_each_other_and_Escape_closes_only_the_explanation()
     {
         RunAtCssViewport(800, 580, [
-            .. PageState(), Click("nav-settings"), Click("nav-incoming"), Reveal("listening-info"),
+            .. PageState(), Click("nav-incoming"), Reveal("listening-info"),
             Inspect(new { Action = "row-toggles", Button = "listening-info", Control = "listening" }),
             Click("listening-info"), Click("engine-chip"),
             Inspect(new { Action = "exchanged", Open = "engine-menu", Closed = "listening-hint" }),
@@ -127,7 +127,7 @@ public sealed class InfoPopoverPageTests
 
         var entry = app.Entry(1);
         var page = RunAtCssViewport(800, 580, [
-            Deliver(app.View.ToJsonString()), Click("nav-settings"), Click("nav-outgoing"), Reveal("outgoing-lag-info"),
+            Deliver(app.View.ToJsonString()), Click("nav-outgoing"), Reveal("outgoing-lag-info"),
             Click("outgoing-lag-info"), Inspect(new { Action = "open-at-acknowledgment", Popover = "outgoing-lag-hint" }),
             Deliver(entry.ToJsonString()),
         ], Inspection);
@@ -144,7 +144,7 @@ public sealed class InfoPopoverPageTests
     public void The_lines_a_promise_rests_on_stay_in_view_without_a_click(int width, int height)
     {
         RunAtCssViewport(width, height, [
-            .. PageState(), Click("nav-settings"), Click("nav-outgoing"),
+            .. PageState(), Click("nav-outgoing"),
             Inspect(new { Action = "inline", Selector = "#outgoing-original-hint", Words = "microphone beside the translation" }),
             Click("nav-incoming"),
             Inspect(new { Action = "inline", Selector = "#call-app-unchanged-note", Words = "own sound always plays unchanged" }),

@@ -38,7 +38,7 @@ public sealed class ToastPageTests
         var page = RunAtCssViewport(width, height,
             [
                 .. app.Sent.Take(before).Select(Deliver),
-                Click(docked ? "nav-settings" : "nav-session"),
+                Click(docked ? "nav-outgoing" : "nav-session"),
                 InstallPageTimers(),
                 Inspect(new { record = "before" }),
                 .. app.Sent.Skip(before).Select(Deliver),
@@ -54,9 +54,9 @@ public sealed class ToastPageTests
 
     [Theory]
     [InlineData(800, 580, "nav-session")]
-    [InlineData(800, 580, "nav-settings")]
+    [InlineData(800, 580, "nav-outgoing")]
     [InlineData(1280, 800, "nav-session")]
-    [InlineData(1280, 800, "nav-settings")]
+    [InlineData(1280, 800, "nav-outgoing")]
     public void A_toast_never_covers_the_newest_translation_the_dock_or_a_control(int width, int height, string view)
     {
         using var app = new AppRig();
@@ -250,7 +250,7 @@ public sealed class ToastPageTests
         app.PageLoaded();
         var before = app.Sent.Count;
         app.PageChoosesEngine(EngineName.Local, 1);
-        PageStep[] shown = [.. app.Sent.Take(before).Select(Deliver), Click("nav-settings"), InstallPageTimers(), .. app.Sent.Skip(before).Select(Deliver)];
+        PageStep[] shown = [.. app.Sent.Take(before).Select(Deliver), Click("nav-outgoing"), InstallPageTimers(), .. app.Sent.Skip(before).Select(Deliver)];
         string[] one = [EngineSaved];
 
         RunAtCssViewport(width, height,

@@ -123,7 +123,7 @@ function openMessageView(view, targetId) {
   openViewAtControl(view, targetId ? ['#' + targetId] : [], 'start');
 }
 
-// The view in sight, Settings' tabs included (the rail names only Settings).
+// The view in sight.
 function shownViewName() {
   return document.querySelector('[data-panel]:not([hidden])')?.dataset.panel ?? null;
 }
@@ -324,7 +324,7 @@ function makeSetback(id, label, options) {
       const region = panel.parentElement;
       if (renew && alarm && region.id === 'setbacks') {
         region.hidden = false;
-        // On a clamped monitor the messages and Settings tabs share the scrolling area.
+        // On a clamped monitor the shell's messages share one scrolling area.
         const owner = getComputedStyle(region).overflowY === 'visible' ? region.parentElement : region;
         if (owner.contains(document.activeElement) && !panel.contains(document.activeElement)) return visible;
         const bounds = owner.getBoundingClientRect();

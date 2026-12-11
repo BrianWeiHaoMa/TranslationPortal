@@ -14,12 +14,11 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 internal static class ControlCensus
 {
-    /// <summary>Each view's rail item, then its Settings tab where it has one.</summary>
+    /// <summary>Each view's rail item: the presses that show it.</summary>
     public static readonly string[][] Views =
     [
         ["nav-session"], ["nav-profiles"], ["nav-engines"], ["nav-audio-devices"],
-        ["nav-settings", "nav-outgoing"], ["nav-settings", "nav-incoming"], ["nav-settings", "nav-hotkeys"],
-        ["nav-settings", "nav-voices"], ["nav-settings", "nav-general"],
+        ["nav-outgoing"], ["nav-incoming"], ["nav-hotkeys"], ["nav-voices"], ["nav-general"],
     ];
 
     public static readonly string[] Setups = ["live", "first-run"];
@@ -49,7 +48,7 @@ internal static class ControlCensus
         return [.. rig.Sent.Select(Deliver), Deliver(firstRun.ToJsonString())];
     }
 
-    /// <summary>Shows <paramref name="view"/> as a click on its rail item and tab does.</summary>
+    /// <summary>Shows <paramref name="view"/> as a click on its rail item does.</summary>
     public static string Open(string[] view) =>
         string.Join(";", view.Select(id => $"document.getElementById('{id}').click()")) + ";tpCensus.settle()";
 
@@ -66,7 +65,7 @@ internal static class ControlCensus
           const families = [
             ['rail item', '.rail button'], ['segment', '.seg'], ['choice card', '.choice'], ['switch', '.switch-track, .switch-input'],
             ['slider', 'input[type="range"]'], ['chip', '.chip'], ['menu item', '.menu-item'], ['entry button', '.entry-copy, button.delay'],
-            ['tab', '.tab'], ['button', '.btn, .info-button, .btn-step, .key-unset, .key-assigned, .link-button'],
+            ['button', '.btn, .info-button, .btn-step, .key-unset, .key-assigned, .link-button'],
           ];
           const keys = new Map();
           const familyOf = element => (families.find(([, match]) => element.matches(match)) || [''])[0];

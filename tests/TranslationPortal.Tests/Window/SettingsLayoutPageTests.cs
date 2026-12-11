@@ -15,42 +15,41 @@ public sealed class SettingsLayoutPageTests
     [InlineData(800, 580)]
     [InlineData(1280, 649)]
     [InlineData(1920, 1009)]
-    public void Settings_tabs_stay_on_one_reachable_row(int width, int height)
+    public void Each_Settings_item_in_the_rail_shows_its_view_as_the_one_current(int width, int height)
     {
         using var app = new AppRig();
         app.PageLoaded();
         RunAtCssViewport(width, height, [
-            Show(app), Click("nav-settings"),
+            Show(app),
             .. SettingsViews.SelectMany(view => new[] {
                 Click("nav-" + view),
-                ControlsFit("#settings-tabs", "button"),
+                ControlsFit(".rail", ".nav-item"),
                 Inspect(new { view }),
             }),
-        ], SettingsTabs);
+        ], SettingsItems);
     }
 
     [Theory]
     [InlineData(384, 384)]
     [InlineData(512, 384)]
-    public void Each_settings_tab_can_be_reached_on_a_more_tightly_clamped_monitor(int width, int height)
+    public void Each_Settings_item_can_be_reached_on_a_more_tightly_clamped_monitor(int width, int height)
     {
         using var app = new AppRig();
         app.PageLoaded();
         RunInFrame(width, height, [
-            Show(app), Click("nav-settings"),
-            .. SettingsViews.SelectMany(view => new[] { PressKey("nav-" + view, "Enter"), TextInView("nav-" + view), Inspect(view) }),
+            Show(app),
+            .. SettingsViews.SelectMany(view => new[] { PressKey("nav-" + view, "Enter"), Inspect(view) }),
             NoHorizontalOverflow(),
         ], """
             function inspectPage(view) {
-              const nav = document.getElementById('settings-tabs');
-              const tabs = [...nav.querySelectorAll('button')];
-              if (tabs.some(tab => tab.tabIndex !== 0 || tab.disabled || tab.offsetTop !== tabs[0].offsetTop)
-                  || document.activeElement.id !== 'nav-' + view || document.getElementById(view + '-view').hidden) {
-                throw new Error('Keyboard navigation did not reveal ' + view + ' on a single row');
+              const item = document.getElementById('nav-' + view);
+              const rail = document.querySelector('.rail').getBoundingClientRect();
+              const box = item.getBoundingClientRect();
+              if (item.tabIndex !== 0 || item.disabled || document.activeElement !== item || document.getElementById(view + '-view').hidden) {
+                throw new Error('Keyboard navigation did not reveal ' + view);
               }
-              const needsScroll = innerWidth === 384;
-              if ((nav.scrollWidth > nav.clientWidth) !== needsScroll || getComputedStyle(nav).overflowX !== 'auto') {
-                throw new Error('Settings tabs should scroll only at the narrower viewport');
+              if (box.top < Math.max(0, rail.top) - 0.5 || box.bottom > Math.min(innerHeight, rail.bottom) + 0.5) {
+                throw new Error('The rail did not bring ' + item.id + ' into sight: ' + box.top + '..' + box.bottom);
               }
             }
             """);
@@ -184,7 +183,6 @@ public sealed class SettingsLayoutPageTests
             .. OpenedHint("outgoing-lag-info", LagLimit, "translation.*skipped.*not voiced"),
             Click("nav-audio-devices"),
             Hint("call-app-choice", "sound.*unchanged"),
-            Click("nav-settings"),
             Click("nav-incoming"),
             Hint("incoming-pause", "sentences cut off.*longer.*slow to start.*shorter"),
             Hint("incoming-maximum", "capture.*new utterance"),
@@ -208,28 +206,28 @@ public sealed class SettingsLayoutPageTests
     // instead of standing as permanent paragraphs: their control's description is read in the opened popover.
     private static PageStep[] OpenedHint(string button, string id, string words) => [Reveal(button), Click(button), Hint(id, words), Click(button)];
 
-    private const string SettingsTabs = """
+    private const string SettingsItems = """
         function inspectPage({ view }) {
-          const nav = document.getElementById('settings-tabs');
-          const tabs = [...nav.querySelectorAll('button')];
+          const group = document.querySelector('.rail [role="group"]');
+          const items = [...group.querySelectorAll('button')];
           const active = document.getElementById('nav-' + view);
           const panel = document.getElementById(view + '-view');
-          const bottom = nav.getBoundingClientRect().bottom;
-          if (tabs.length !== 5 || nav.querySelectorAll('[aria-current="page"]').length !== 1
+          if (items.length !== 5 || document.querySelectorAll('.rail [aria-current="page"]').length !== 1
               || active.getAttribute('aria-current') !== 'page' || !isRenderedVisible(panel)) {
-            throw new Error('The five Settings tabs do not show #' + panel.id + ' as current');
+            throw new Error('The five Settings items do not show #' + panel.id + ' as current');
           }
           if (active.getAttribute('aria-controls') !== panel.id || panel.getAttribute('aria-labelledby') !== active.id) {
             throw new Error('The Settings panel does not take its name from #' + active.id);
           }
-          const tabWords = active.textContent.trim();
+          const itemWords = active.textContent.trim();
           const repeated = [...panel.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')].find(heading =>
-            isRenderedVisible(heading) && (heading.textContent.trim() === tabWords
-              || heading.textContent.trim().startsWith(tabWords + ' ·')));
+            isRenderedVisible(heading) && (heading.textContent.trim() === itemWords
+              || heading.textContent.trim().startsWith(itemWords + ' ·')));
           if (repeated) throw new Error('Repeated Settings title in #' + panel.id + ': ' + repeated.textContent);
-          if (tabs.some(tab => Math.abs(tab.getBoundingClientRect().bottom - bottom) > 1
-              || !window.standInTextVisible(tab))) {
-            throw new Error('A Settings tab left the bottom row or clipped its label at ' + innerWidth + 'px');
+          // Where the rail shows words, each item's are whole; as icons, its label shows on hover and focus.
+          const words = active.lastElementChild;
+          if (getComputedStyle(words).position !== 'fixed' && items.some(item => !window.standInTextVisible(item.lastElementChild))) {
+            throw new Error('A Settings item clipped its label at ' + innerWidth + 'px');
           }
         }
         """;

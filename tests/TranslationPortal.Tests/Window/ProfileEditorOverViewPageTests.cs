@@ -22,7 +22,7 @@ public sealed class ProfileEditorOverViewPageTests
 
     [Theory]
     [InlineData("nav-session", true)]
-    [InlineData("nav-settings", true)]
+    [InlineData("nav-outgoing", true)]
     [InlineData("nav-audio-devices", false)]
     public void Edit_from_the_chip_opens_the_editor_over_the_current_view(string view, bool translating)
     {
@@ -49,9 +49,9 @@ public sealed class ProfileEditorOverViewPageTests
     [InlineData("nav-session", "cancel")]
     [InlineData("nav-session", "escape")]
     [InlineData("nav-session", "save")]
-    [InlineData("nav-settings", "cancel")]
-    [InlineData("nav-settings", "escape")]
-    [InlineData("nav-settings", "save")]
+    [InlineData("nav-outgoing", "cancel")]
+    [InlineData("nav-outgoing", "escape")]
+    [InlineData("nav-outgoing", "save")]
     [InlineData("nav-profiles", "cancel")]
     [InlineData("nav-profiles", "save")]
     public void Focus_returns_to_the_chip_or_row_however_the_editor_ends(string view, string end)
@@ -93,11 +93,11 @@ public sealed class ProfileEditorOverViewPageTests
     [InlineData("nav-session", "same-language", 800, 580)]
     [InlineData("nav-session", "test", 800, 580)]
     [InlineData("nav-session", "multi-line", 800, 580)]
-    [InlineData("nav-settings", "translated", 800, 580)]
-    [InlineData("nav-settings", "same-language", 800, 580)]
-    [InlineData("nav-settings", "test", 800, 580)]
-    [InlineData("nav-settings", "multi-line", 800, 580)]
-    [InlineData("nav-settings", "multi-line", 800, 440)]
+    [InlineData("nav-outgoing", "translated", 800, 580)]
+    [InlineData("nav-outgoing", "same-language", 800, 580)]
+    [InlineData("nav-outgoing", "test", 800, 580)]
+    [InlineData("nav-outgoing", "multi-line", 800, 580)]
+    [InlineData("nav-outgoing", "multi-line", 800, 440)]
     [InlineData("nav-session", "multi-line", 1280, 800)]
     public void A_voiced_text_is_on_screen_when_acknowledged_while_the_editor_is_open(string view, string kind, int width, int height)
     {
@@ -127,7 +127,7 @@ public sealed class ProfileEditorOverViewPageTests
 
     [Theory]
     [InlineData("nav-session")]
-    [InlineData("nav-settings")]
+    [InlineData("nav-outgoing")]
     public void A_scroll_held_voiced_text_shows_whole_in_the_pinned_strip_below_the_editor(string view)
     {
         var lines = string.Join("\n", Enumerable.Range(1, 4).Select(n => $"Line {n}: keep the corridor clear."));
@@ -163,8 +163,7 @@ public sealed class ProfileEditorOverViewPageTests
     public void In_a_short_window_the_dock_stays_below_before_during_and_after_profile_dialogs()
     {
         var page = RunAtCssViewport(800, 440, [
-            // Settings' tabs leave its workspace shorter than Profiles'.
-            .. App(translating: true), Click("nav-settings"),
+            .. App(translating: true), Click("nav-outgoing"),
             Inspect(new { Action = "dock-below" }),
             Click("profile-chip"), Click("profile-menu-edit"), Inspect(new { Action = "dock-below" }),
             Inspect(new { Action = "actions", Dialog = "profile-editor" }),

@@ -30,7 +30,7 @@ public sealed class OutgoingTimingPageTests
         app.PageLoaded();
 
         var page = RunPage(width, height, [
-            .. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-outgoing"),
+            .. app.Sent.Select(Deliver), Click("nav-outgoing"),
             Inspect(new { card = "outgoing-sound-title", fields = new[] { "outgoing-voice-volume", "outgoing-original-volume", "outgoing-lag-limit", "divider", "monitor-volume" } }),
             Inspect(new { advice = "open-mic-pause", words = Advice }), NoHorizontalOverflow(),
             Click("nav-incoming"), Inspect(new { advice = "incoming-pause", words = Advice }), NoHorizontalOverflow(),
@@ -47,7 +47,7 @@ public sealed class OutgoingTimingPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        PageStep[] outgoing = [.. app.Sent.Select(Deliver), Click("nav-settings"), Click("nav-outgoing")];
+        PageStep[] outgoing = [.. app.Sent.Select(Deliver), Click("nav-outgoing")];
 
         var page = RunPage(800, 580, [.. outgoing, Inspect(new { timing = true, dimmed = true }),
             TypeIn("open-mic-pause", "1.5"), CommitValue("open-mic-pause", enter: true)]);
@@ -68,7 +68,7 @@ public sealed class OutgoingTimingPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        var page = RunPage(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-settings")]);
+        var page = RunPage(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-outgoing")]);
         string Label(string control) => page.Dom.Split($"for=\"{control}\"")[1].Split('>', 2)[1].Split('<')[0];
         var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion);
         // Each field alone changed gives the import's one row for it; Incoming's rows carry the direction first.

@@ -295,7 +295,7 @@ public sealed class MessageBannerPageTests
         steps.Add(Show(app));
         Send(app, steps, Click("incoming-on"), "incoming-mode", 0);
 
-        RunInFrame(width, height, [.. steps, Inspect(new { }), Click("nav-settings"), TextInView("nav-general")], """
+        RunInFrame(width, height, [.. steps, Inspect(new { }), Click("nav-general"), WithinViewport("nav-general")], """
             function inspectPage() {
               const title = document.querySelector('#incoming-refusal .refusal-title');
               const box = title.getBoundingClientRect();
@@ -306,7 +306,7 @@ public sealed class MessageBannerPageTests
     }
 
     [Fact]
-    public void A_new_refusal_keeps_the_focused_Settings_tab_visible_in_the_short_message_strip()
+    public void A_new_refusal_keeps_the_focused_Settings_item_visible_in_the_short_message_strip()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -317,9 +317,11 @@ public sealed class MessageBannerPageTests
         RunInFrame(667, 325, [active, Click("nav-general"), Inspect(new { focus = true }),
             Show(app), Inspect(new { focus = false })], """
             function inspectPage({ focus }) {
-              const tab = document.getElementById('nav-general');
-              if (focus) tab.focus();
-              if (document.activeElement !== tab || !window.standInTextVisible(tab)) throw new Error('Focused Settings tab is clipped');
+              const item = document.getElementById('nav-general');
+              if (focus) item.focus();
+              const box = item.getBoundingClientRect();
+              const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+              if (document.activeElement !== item || !item.contains(hit) || box.bottom > innerHeight + 0.5) throw new Error('Focused Settings item is clipped');
             }
             """);
     }
