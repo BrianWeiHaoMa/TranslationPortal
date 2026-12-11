@@ -120,6 +120,7 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       renderedCallAppOptions = listing;
     }
     callAppSelect.value = selectedCallAppPath;
+    window.tpSelectTitle(callAppSelect);
     callAppSelect.disabled = choosingCallApp !== null || !hasCallAppOptions;
     renderCallAppStatus(callApp, callAppStatus);
   }
@@ -179,6 +180,7 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   callAppSelect.addEventListener('change', () => {
     const requested = callAppSelect.value;
     callAppSelect.value = selectedCallAppPath;
+    window.tpSelectTitle(callAppSelect);
     if (requested && requested !== selectedCallAppPath && choosingCallApp === null) {
       choosingCallApp = postIntent('choose-call-app', { path: requested });
       callAppSelect.disabled = true;

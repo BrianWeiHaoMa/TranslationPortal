@@ -85,6 +85,7 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     prompt.disabled = true;
     select.replaceChildren(prompt, ...state.languages.map((language) => new Option(language.label, language.id)));
     select.value = state.languages.some((language) => language.id === chosen) ? chosen : '';
+    window.tpSelectTitle(select);
   }
 
   // The controls normalize line breaks. Preserve saved text that the user did not edit.
@@ -119,6 +120,8 @@ function makeProfileEditor({ getState, isTranslating, ask, isPending, isImportLo
     }
     const saving = isPending() || isImportLocked();
     name.disabled = context.disabled = saving;
+    // A name longer than its row is cut; its title holds it whole.
+    name.title = name.value;
     userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
     save.disabled = saving || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit;
     cancelEdit.disabled = isPending();

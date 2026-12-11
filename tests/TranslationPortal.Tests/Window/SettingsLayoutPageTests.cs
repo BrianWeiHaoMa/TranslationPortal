@@ -307,8 +307,8 @@ public sealed class SettingsLayoutPageTests
           const control = document.getElementById(id);
           const track = control.parentElement.querySelector('.switch-track') ?? control;
           const { width, height } = track.getBoundingClientRect();
-          if (!isRenderedVisible(track) || height !== (compact ? 15 : 20)
-              || width !== (compact ? 28 : 36)) {
+          if (!isRenderedVisible(track) || height !== (compact ? 15 : 24)
+              || width !== (compact ? 28 : 40)) {
             throw new Error('Expected ' + (compact ? 'a compact' : 'a full-size') + ' switch for #' + id
               + ', observed ' + width + ' by ' + height);
           }

@@ -122,8 +122,8 @@ public sealed class VoicesSwitcherPageTests
 
         Assert.Contains(""">Heart</span><span class="tag is-local">Default</span>""", page.Dom, StringComparison.Ordinal);
         Assert.Contains(""">American · female</span>""", page.Dom, StringComparison.Ordinal);
-        Assert.Contains(""">Isabella</span></div><span class="voice-detail">British · female</span>""", page.Dom, StringComparison.Ordinal);
-        Assert.Contains(""">Kumo</span></div><span class="voice-detail">male</span>""", page.Dom, StringComparison.Ordinal);
+        Assert.Contains(""">Isabella</span></div><span class="voice-detail" title="British · female">British · female</span>""", page.Dom, StringComparison.Ordinal);
+        Assert.Contains(""">Kumo</span></div><span class="voice-detail" title="male">male</span>""", page.Dom, StringComparison.Ordinal);
         Assert.False(page.IsHidden("in-use-voice-en-bf_isabella"));
         Assert.Equal("Isabella", VoicesPage.WordsOf(page, "voices-used-outgoing")[^8..]);
 

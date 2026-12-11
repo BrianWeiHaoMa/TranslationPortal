@@ -1,0 +1,106 @@
+/* How every control answers the pointer: its hovered and pressed looks, their motion, and pointer boxes of at least
+   24 x 24 px. Loaded after every other stylesheet. Colours are page.css's state tokens. */
+
+/* A colour layer drawn over each control's own fill, so one pair of tokens serves filled, tinted and plain controls. */
+@property --state-layer {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+@property --slider-track {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: transparent;
+}
+:root { --state-motion: 120ms; }
+@media (prefers-reduced-motion: reduce) {
+  :root { --state-motion: 0s; }
+  .switch-track::after { transition: none; }
+}
+
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, .switch-track, .entry-copy, button.delay, .info-button,
+    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    :where(#incoming-summary-call-app)) {
+  /* :where keeps the id from lifting this list above `.choice.is-selected` below.
+     Important: controls' own `background` shorthands (a tint, a pressed segment's fill) would otherwise clear the layer. */
+  background-image: linear-gradient(var(--state-layer), var(--state-layer)) !important;
+  transition: --state-layer var(--state-motion) ease;
+}
+/* A selected choice card's tint is an image too: the layer goes over it. */
+.choice.is-selected {
+  background-image: linear-gradient(var(--state-layer), var(--state-layer)), linear-gradient(var(--teal-soft), var(--teal-soft)) !important;
+}
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
+    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):hover,
+.switch-input:not(:disabled):hover + .switch-track {
+  --state-layer: var(--state-hover);
+}
+:is(.btn, .seg, .choice, .chip, .menu-item, .rail button, .tab, button.switch-track, .entry-copy, button.delay, .info-button,
+    .btn-step, .key-unset, .link-button, .voices-used-link, .voice-language-choice, .toast-close, .hardware-disclosure,
+    :where(#incoming-summary-call-app)):not(:disabled, [aria-disabled="true"]):active,
+.switch-input:not(:disabled):active + .switch-track {
+  --state-layer: var(--state-pressed);
+}
+.tab { border-radius: var(--radius-sm); }
+
+/* Sliders: the pointer takes 24 px of height; the drawn track stays 4 px, centred where it was, and darkens under the
+   pointer. */
+:is(.slider-range, .mini-range) {
+  --slider-track: var(--border-strong);
+  height: 24px;
+  background: linear-gradient(to right, var(--fill) 0 var(--v, 0%), var(--slider-track) var(--v, 0%) 100%) center / 100% 4px no-repeat;
+  box-shadow: none;
+  transition: --slider-track var(--state-motion) ease;
+}
+:is(.slider-range, .mini-range):not(:disabled):hover { --slider-track: var(--edge); }
+:is(.slider-range, .mini-range):not(:disabled):active { --slider-track: var(--text-3); }
+/* The thumb answers too, so a full slider, whose track is all fill, still shows the pointer. */
+:is(.slider-range, .mini-range)::-webkit-slider-thumb { transition: border-color var(--state-motion) ease; }
+:is(.slider-range, .mini-range):not(:disabled):hover::-webkit-slider-thumb { border-color: var(--text-3); }
+:is(.slider-range, .mini-range):not(:disabled):active::-webkit-slider-thumb { border-color: var(--text); }
+
+/* Pointer boxes of at least 24 x 24 px. Where a control sits in a line of text, negative margins keep the line's
+   height, so nothing around it moves. */
+.switch-track,
+.pane-head .test-switch .switch-track { --switch-width: 40px; --switch-height: 24px; }
+.info-button { width: 24px; height: 24px; }
+.entry-copy { height: 24px; }
+@media (width > 960px) and (height > 620px) {
+  @container transcript-pane (width >= 35rem) {
+    /* Copy spans the wide row's two rows, so its height leaves the outcome right under the direction. */
+    .view-content > .transcript-pane .entry-copy { grid-row: 1 / 3; }
+  }
+}
+.live-transcript-dock .pane-head .btn { height: 24px; margin-block: -1px; }
+@container workspace (height < 250px) {
+  .transcript-pane .pane-head .btn { height: 24px; margin-block: -1px; }
+}
+.slider-num, .stepper-num { height: 100%; }
+/* The delay button keeps the delay text's box (transcript.css); a layer over it takes the pointer across 24 px. */
+button.delay::after { content: ""; position: absolute; inset: min(0px, (100% - 24px) / 2) 0; }
+.transcript-pinned .transcript-jump { height: 24px; margin-block: -1px; }
+.toast-close { width: 24px; height: 24px; margin: -4px -2px; }
+.hardware-disclosure { min-height: 24px; margin-block: calc((1lh - 24px) / 2); padding-inline: 2px; margin-inline: -2px; border-radius: var(--radius-sm); }
+@media (800px <= width < 1080px) {
+  .status #listening-blocked-summary { min-height: 24px; height: 24px; margin-block: -3px; }
+}
+.voices-used-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin-block: -4px;
+}
+/* Session's side cards, from the smallest admitted window up; a monitor-clamped client below it shrinks them
+   (transcript.css). */
+@media (width >= 800px) and (height >= 580px) {
+  .segmented.small { padding: 1px; }
+  .segmented.small .seg { height: 24px; }
+  .keys-line .key-unset { padding-block: 3px; margin-block: -3px; }
+  .link-button, #incoming-summary-call-app {
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    margin-block: -4px;
+  }
+}

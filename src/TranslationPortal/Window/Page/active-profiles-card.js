@@ -28,7 +28,7 @@ function makeActiveProfilesCard({ getState, isPending, isLocked, canUseSeparate,
     }
     picker.replaceChildren(...options);
     picker.value = current?.id ?? '';
-    picker.title = current?.name ?? 'No profile';
+    window.tpSelectTitle(picker);
   }
 
   function show(selected, incoming, separateActive, busy) {

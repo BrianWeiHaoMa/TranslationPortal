@@ -34,6 +34,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
     const nameSpan = document.createElement('span');
     nameSpan.className = 'menu-item-name';
     nameSpan.textContent = labelText;
+    nameSpan.title = labelText;
     btn.append(nameSpan);
     if (endContent) {
       const end = document.createElement('span');

@@ -14,7 +14,8 @@
   vertical-align: middle;
   cursor: pointer;
 }
-.info-button:hover, .info-button.is-open { background: var(--surface-3); color: var(--text); }
+.info-button:hover { color: var(--text); }
+.info-button.is-open { background: var(--surface-3); color: var(--text); }
 .info-button:focus-visible { outline: 2px solid var(--teal); outline-offset: 0; }
 .info-button .icon { --icon-size: var(--icon-md); }
 

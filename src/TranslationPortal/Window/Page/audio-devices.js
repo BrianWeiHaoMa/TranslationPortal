@@ -83,6 +83,7 @@ function makeAudioDevicesView(postIntent) {
           renderedOptions = listing;
         }
         select.value = selected;
+        window.tpSelectTitle(select);
         select.classList.toggle('is-missing', missing);
         status.textContent = missing ? 'Missing' : device.present ? 'Connected' : '';
         status.className = 'state' + (missing ? ' bad is-missing' : device.present ? ' ok' : '');

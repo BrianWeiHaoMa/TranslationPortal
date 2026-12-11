@@ -26,10 +26,13 @@
   text-align: left;
   cursor: pointer;
 }
-.rail button:hover { background: var(--surface-2); color: var(--text); }
+.rail button:hover { color: var(--text); }
 .rail button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 .rail .icon { --icon-size: var(--icon-lg); }
-.nav-item[aria-current="page"] { background: var(--surface-3); color: var(--text); font-weight: 600; }
+/* Selected: a lifted fill and a leading accent, stronger than a hovered item in both themes. */
+.nav-item[aria-current="page"] { position: relative; background: var(--rail-selected); color: var(--text); font-weight: 600; }
+.nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 18px; margin-top: -9px; border-radius: 999px; background: var(--teal); }
+.nav-item[aria-current="page"] .icon { color: var(--teal); }
 
 .rail .rail-foot {
   margin-top: auto;

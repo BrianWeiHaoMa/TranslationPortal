@@ -44,7 +44,7 @@ public sealed class GeneralAboutPageTests
             ReadStyle("#theme-choices", "height"),
         ]);
         var roomy = RunAtCssViewport(1280, 800, [
-            .. app.Sent.Select(Deliver), Click(General), WithinViewport("export-settings"), WithinViewport("about-notices"),
+            .. app.Sent.Select(Deliver), Click(General), WithinViewport("export-settings"), WithinViewport("start-mode-pass-through"),
             ReadStyle(".appearance-card", "height"),
         ]);
 
@@ -121,5 +121,29 @@ public sealed class GeneralAboutPageTests
         Assert.Equal("README.txt is not in the app folder.", refused.TextOf("about-feedback-text"));
         Assert.Contains("is-error", refused.Dom.Split("id=\"about-feedback\"")[0].Split('<')[^1], StringComparison.Ordinal);
         Assert.True(refused.IsHidden("file-feedback"));
+    }
+
+    [Fact]
+    public void This_pcs_settings_come_before_About_and_the_start_choice_is_in_view_unscrolled()
+    {
+        using var app = new AppRig();
+        app.PageLoaded();
+
+        var places = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(General)], "", page => page.Evaluate<Dictionary<string, double>>("""
+            (() => {
+              const box = selector => document.querySelector(selector).getBoundingClientRect();
+              const shown = box('#general-page');
+              return {
+                pageTop: Math.max(shown.top, 0), pageBottom: Math.min(shown.bottom, innerHeight), scrolled: document.getElementById('general-page').scrollTop,
+                startTop: box('.start-mode-row').top, startBottom: box('.start-mode-row').bottom,
+                onThisPcBottom: box('.on-this-pc-card').bottom, aboutTop: box('.about-card').top,
+              };
+            })()
+            """));
+
+        Assert.Equal(0, places["scrolled"]);
+        Assert.True(places["startTop"] >= places["pageTop"] && places["startBottom"] <= places["pageBottom"],
+            $"When TranslationPortal starts lies at {places["startTop"]}-{places["startBottom"]}, outside the page's {places["pageTop"]}-{places["pageBottom"]}.");
+        Assert.True(places["aboutTop"] >= places["onThisPcBottom"], $"About starts at {places["aboutTop"]}, above the end of On this PC at {places["onThisPcBottom"]}.");
     }
 }

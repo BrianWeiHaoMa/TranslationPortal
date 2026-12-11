@@ -46,7 +46,7 @@
 .profiles-empty-card .actions { margin-top: 6px; }
 .profile-row-menu .menu-item.is-danger,
 .profile-row-menu .menu-item.is-danger .icon { color: var(--red); }
-.profile-editor .dialog-body { gap: 14px; }
+.profile-editor .dialog-body { gap: 10px; }
 .profile-editor .field + .field {
   margin-top: 0;
 }
@@ -59,12 +59,17 @@
 .profile-editor .textarea {
   min-height: 96px;
 }
+/* In a short window the context box is shorter than its five rows, so with the name on its own row the whole box is in
+   view, unscrolled, when the editor opens on it mid-call; its hint and limit stay below, reached by the dialog's scroll. */
+@media (max-height: 640px) {
+  .profile-editor .dialog-body,
+  .profile-editor .profile-languages { gap: 8px; }
+  .profile-editor .textarea { height: 80px; min-height: 80px; }
+}
 .profile-delete p {
   margin: 0;
   overflow-wrap: anywhere;
 }
-/* The name and both languages share one row, so the context is in view at the smallest window mid-call; a narrower
-   dialog stacks them. */
 /* The discard question stands between the scrolling fields and the actions, as Engines' removal question does. */
 .profile-discard {
   display: flex;
@@ -78,14 +83,16 @@
 .profile-discard p { margin: 0; font-size: var(--type-md); color: var(--text); }
 .profile-discard .row { flex-wrap: wrap; }
 .profile-editor { container: profile-editor / inline-size; }
+/* The name has a row of its own above the two languages, so a long name or language shows whole; the rows stay short
+   enough that the context is in view at the smallest window mid-call. A dialog too narrow for two lists stacks them. */
 .profile-editor .profile-languages {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
   align-items: end;
 }
-/* 446 px inside the dialog's padding and border: a dialog 480 px wide. */
-@container profile-editor (width < 446px) {
+.profile-editor .profile-languages > .field:first-child { grid-column: 1 / -1; }
+@container profile-editor (width < 360px) {
   .profile-editor .profile-languages { grid-template-columns: minmax(0, 1fr); }
 }
 /* While both languages match, the note that the profile only re-voices (G17) takes the place of the context's hint,
@@ -130,7 +137,7 @@
 .active-profiles-card.is-separate .active-profile-field .field-label { color: var(--teal); }
 .active-profiles-card.is-separate .active-profile-field .field-label .icon { display: inline-block; }
 .active-profiles-card.is-separate .active-profile-field.is-in .field-label { color: var(--violet); }
-.active-profile-field .select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+.active-profile-field .select { width: 100%; min-width: 0; }
 .active-profiles-card > .sub { margin: 0; font-size: var(--type-sm); color: var(--text-2); }
 
 /* The header's Profile menu: its choices scroll inside the menu's height and its foot stays in view. */

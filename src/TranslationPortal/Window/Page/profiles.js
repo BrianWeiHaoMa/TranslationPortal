@@ -266,6 +266,7 @@ function makeProfilesView(postIntent, layoutChanged) {
       const preview = document.createElement('div');
       preview.className = 'preview';
       preview.textContent = profile.context;
+      preview.title = profile.context;
       main.append(preview);
     }
 

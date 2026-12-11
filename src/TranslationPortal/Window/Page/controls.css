@@ -102,6 +102,8 @@
   white-space: nowrap;
   overflow: hidden;
 }
+/* A choice too long for its list box is cut with an ellipsis; select-title.js keeps the whole text in its title. */
+.select { text-overflow: ellipsis; }
 .input .icon, .select .icon { color: var(--text-2); }
 .input:focus-visible, .select:focus-visible {
   outline: none;
@@ -118,6 +120,8 @@
   color: var(--text);
   font: 400 var(--type-base)/1.55 var(--font);
   resize: vertical;
+  /* Caret moves scroll the padding into view with the first or last line, as the wheel does. */
+  scroll-padding-block: 12px;
 }
 .textarea:focus-visible {
   outline: none;
@@ -157,7 +161,6 @@
 .menu-item .end { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: var(--type-sm); color: var(--text-2); }
 .menu-item.is-selected { background: var(--surface); }
 .menu-item.is-selected .i-check { color: var(--teal); }
-.menu-item:hover { background: var(--surface-2); }
 .menu-label { padding: 6px 10px 4px; font-size: var(--type-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .menu-rule { height: 1px; margin: 4px 0; background: var(--border-strong); }
 .menu-note { padding: 6px 10px; font-size: var(--type-sm); color: var(--text-2); white-space: normal; }
@@ -331,7 +334,7 @@ button.switch-track { cursor: pointer; }
 .stepper-input { display: inline-flex; align-items: center; border: 1px solid var(--edge); border-radius: var(--radius-sm); background: var(--surface-2); height: 34px; max-width: 100%; }
 .stepper-input:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-soft); }
 .stepper-input .btn-step { width: 32px; height: 100%; padding: 0; border: 0; background: transparent; text-align: center; color: var(--text-2); font-weight: 600; font-size: var(--type-lg); cursor: pointer; }
-.stepper-input .btn-step:hover:not(:disabled) { color: var(--text); background: var(--surface-3); }
+.stepper-input .btn-step:hover:not(:disabled) { color: var(--text); }
 .stepper-input .btn-step:disabled { opacity: .4; cursor: default; }
 .stepper-value { display: inline-flex; align-items: center; gap: 3px; height: 100%; padding: 0 10px; border-left: 1px solid var(--border-strong); border-right: 1px solid var(--border-strong); }
 .stepper-num { width: 54px; padding: 0; border: 0; background: transparent; color: var(--text); font: 600 var(--type-base)/1 var(--font); text-align: center; font-variant-numeric: tabular-nums; }

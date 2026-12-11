@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// Settings → General's On this PC card in the shipped page, through the composed app and headless Edge: Keep running when
-/// I close the window, shown only as saved (State: Settings), after About and below the columns so Export and import stay
+/// I close the window, shown only as saved (State: Settings), below the columns and before About so Export and import stay
 /// in reach at 800 × 580.
 /// </summary>
 public sealed partial class OnThisPcPageTests
@@ -23,7 +23,7 @@ public sealed partial class OnThisPcPageTests
     [InlineData(800, 580, true)]
     [InlineData(1280, 800, false)]
     [InlineData(1280, 800, true)]
-    public void The_card_follows_About_below_the_columns_and_fits(int width, int height, bool dark)
+    public void The_card_sits_below_the_columns_before_About_and_fits(int width, int height, bool dark)
     {
         using var app = new AppRig();
         Assert.True(app.Settings.ChooseTheme(dark ? ThemeChoice.Dark : ThemeChoice.Light).IsSaved);
@@ -42,7 +42,7 @@ public sealed partial class OnThisPcPageTests
         var columns = run.Dom.IndexOf("general-columns", StringComparison.Ordinal);
         var about = run.Dom.IndexOf("id=\"about-title\"", StringComparison.Ordinal);
         var card = run.Dom.IndexOf("id=\"on-this-pc-title\"", StringComparison.Ordinal);
-        Assert.True(columns >= 0 && columns < about && about < card, "On this PC is not after About below the columns.");
+        Assert.True(columns >= 0 && columns < card && card < about, "On this PC is not below the columns before About.");
         Assert.Equal("false", Checked(run));
         Assert.False(run.IsDisabled(Toggle));
     }

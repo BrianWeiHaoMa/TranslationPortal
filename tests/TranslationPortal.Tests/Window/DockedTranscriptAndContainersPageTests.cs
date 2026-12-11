@@ -545,9 +545,10 @@ public sealed class DockedTranscriptAndContainersPageTests
         Assert.Equal(expectTwoColumns ? "sticky" : "static", run.Styles[".voices-summary-card position"].Trim());
 
         Assert.Equal(cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
-        // The name and both languages share one row in a dialog at least 480 px wide, and stack in a narrower one.
+        // The name has a row of its own above the two languages, which share one row while the dialog's content box (its
+        // width less 16 px padding and a 1 px border each side) is at least 360 px wide, and stack in a narrower one.
         var editorWidth = double.Parse(run.Styles["#profile-editor width"].Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
-        Assert.Equal(editorWidth >= 480 ? 3 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
+        Assert.Equal(editorWidth - 34 >= 360 ? 2 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
     }
 
     private static int TrackCount(string gridTemplate) =>

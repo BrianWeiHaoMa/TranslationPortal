@@ -288,8 +288,8 @@ public sealed class VisualSystemPageTests
               if (!(endpoints[1] > endpoints[0])) switchErrors.push(`#${control} thumb should move right when switched on`);
             }
             for (const [control, size] of sizes) {
-              // Session's switches keep their full size in both of the side cards' forms.
-              const expected = '36 × 20';
+              // Session's switches keep their full size in both of the side cards' forms, 24 px tall to the pointer.
+              const expected = '40 × 24';
               if (size !== expected) {
                 switchErrors.push(`#${control} is ${size}; expected ${expected}`);
               }

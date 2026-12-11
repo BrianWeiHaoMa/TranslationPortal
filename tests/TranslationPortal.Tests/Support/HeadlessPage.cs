@@ -92,6 +92,26 @@ public static class HeadlessPage
         return run;
     }
 
+    /// <summary>
+    /// Loads the page at an exact CSS-pixel viewport, takes <paramref name="steps"/>, then hands the loaded page to
+    /// <paramref name="operate"/> for pointer and key input the browser dispatches (<see cref="PointerSession"/>).
+    /// </summary>
+    internal static T OperateAtCssViewport<T>(int width, int height, PageStep[] steps, string inspectionScript, Func<PointerSession, T> operate)
+    {
+        var (deltaWidth, deltaHeight) = HeadlessChromeDelta.Value;
+        using var files = HeadlessPageFiles.ForRun(steps, inspectionScript: inspectionScript);
+        return HeadlessEdge.Operate(files.Address, ["--force-device-scale-factor=1"], (width + deltaWidth, height + deltaHeight),
+            $"Headless Edge did not finish within {HeadlessEdge.OperateLimit.TotalSeconds:0} seconds.", page =>
+        {
+            var session = new PointerSession(page);
+            Assert.Equal("", session.Evaluate<string>("document.getElementById('stand-in-error')?.textContent ?? ''"));
+            Assert.True(session.Evaluate<bool>("!!document.getElementById('stand-in-posted')"), "The page did not finish its steps.");
+            Assert.Equal(width, session.Evaluate<int>("window.innerWidth"));
+            Assert.Equal(height, session.Evaluate<int>("window.innerHeight"));
+            return operate(session);
+        });
+    }
+
     /// <summary>Runs with the system's colour-scheme preference dark or light, as Windows' mode would set it.</summary>
     public static PageRun RunWithSystemScheme(bool dark, params PageStep[] steps) => Run(null, dark, steps);
 

@@ -30,6 +30,8 @@ internal static class HeadlessEdge
 
     // An expected end: a page loads in well under a second, and one that never finishes still fails.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    // An operated page makes a DevTools round trip per pointer move and reading, hundreds for a census of controls.
+    public static readonly TimeSpan OperateLimit = TimeSpan.FromSeconds(120);
     private static readonly object Starting = new();
     private static readonly Dictionary<string, Browser> Browsers = [];
 
@@ -102,13 +104,22 @@ internal static class HeadlessEdge
         InPage(address, browserFlags, windowSize, notFinished, page =>
             Convert.FromBase64String((string)page("Page.captureScreenshot", new JsonObject { ["format"] = "png" })["data"]!));
 
+    /// <summary>
+    /// Runs <paramref name="operate"/> on the page at <paramref name="address"/> once it has loaded, as <see cref="DumpDom"/>
+    /// loads it, with the page's own DevTools calls: input sent through them is dispatched by the browser itself.
+    /// </summary>
+    public static T Operate<T>(
+        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> operate) =>
+        InPage(address, browserFlags, windowSize, notFinished, operate, OperateLimit);
+
     private static T InPage<T>(
-        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> read)
+        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> read,
+        TimeSpan? limit = null)
     {
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         var browser = BrowserWith(browserFlags);
         var started = Stopwatch.GetTimestamp();
-        TimeSpan Remaining() => Limit - Stopwatch.GetElapsedTime(started);
+        TimeSpan Remaining() => (limit ?? Limit) - Stopwatch.GetElapsedTime(started);
         string? context = null;
         string? session = null;
         try

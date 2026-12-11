@@ -1,6 +1,6 @@
 'use strict';
 
-// Settings → General's On this PC card, after About: Keep running when I close the window, then Start with Windows and
+// Settings → General's On this PC card, before About: Keep running when I close the window, then Start with Windows and
 // When TranslationPortal starts, which this PC alone keeps (G6, G23, S15). Each control shows only the choice the host's
 // view says is saved, so a refused save leaves the saved choice shown (State: Settings, State: Startup on this PC); the
 // host says a refusal in the save banner.

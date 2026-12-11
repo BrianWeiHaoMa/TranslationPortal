@@ -194,13 +194,17 @@ function makeVoicesView(postIntent, makeEl) {
     const row = makeEl('li', 'voice-row');
     const description = makeEl('div', 'voice-description');
     const nameLine = makeEl('div', 'voice-name-line');
-    nameLine.append(makeEl('span', 'voice-name', name));
+    const nameText = makeEl('span', 'voice-name', name);
+    nameText.title = name;
+    nameLine.append(nameText);
     if (voice === language.default) {
       nameLine.append(makeEl('span', 'tag is-local', 'Default'));
     }
     description.append(nameLine);
     if (detail) {
-      description.append(makeEl('span', 'voice-detail', detail));
+      const detailText = makeEl('span', 'voice-detail', detail);
+      detailText.title = detail;
+      description.append(detailText);
     }
 
     const args = { engine, language: language.language, voice };

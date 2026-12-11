@@ -33,8 +33,9 @@ function makeGeneralView(postIntent) {
   let confirmedTheme = null;
   let pendingTheme = null;
 
-  const about = makeAboutCard(postIntent, generalPage);
+  // This PC's own settings come before About, so the start choice is in view without scrolling.
   const onThisPc = makeOnThisPcCard(postIntent, generalPage);
+  const about = makeAboutCard(postIntent, generalPage);
   const textSize = makeTextSizeChoice(postIntent);
   const importDialog = window.tpOverlays.bindPanelDialog(importScrim, importPending, generalPage, () => abandonImport(true));
 

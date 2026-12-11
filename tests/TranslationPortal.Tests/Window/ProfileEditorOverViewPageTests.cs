@@ -155,7 +155,7 @@ public sealed class ProfileEditorOverViewPageTests
         RunAtCssViewport(800, 580, [
             .. App(translating: true), Deliver(Entry(1, 4, false, false, "右に敵が二人いる", "Two enemies on the right", TimeSpan.FromMilliseconds(800),
                 UtteranceOutcome.Voiced)), .. open,
-            Inspect(new { Action = "context-in-view" }), Inspect(new { Action = "dock-rests", Strip = true }), Inspect(new { Action = "one-row" }),
+            Inspect(new { Action = "context-in-view" }), Inspect(new { Action = "dock-rests", Strip = true }), Inspect(new { Action = "name-row" }),
         ], Inspection);
     }
 
@@ -354,10 +354,11 @@ public sealed class ProfileEditorOverViewPageTests
               inspectPage({ Action: 'actions', Dialog: 'profile-editor' });
               break;
             }
-            case 'one-row': {
-              const tops = ['profile-name', 'profile-user-language', 'profile-call-language'].map(id => rect(byId(id)).top);
-              check(rect(byId('profile-editor')).width < 480 || tops.every(top => Math.abs(top - tops[0]) < 1),
-                'The name and languages are not on one row: ' + tops.join(', '));
+            case 'name-row': {
+              // The name has a row of its own, so a long one shows whole; the two languages share the row below it.
+              const [nameBox, yours, theirs] = ['profile-name', 'profile-user-language', 'profile-call-language'].map(id => rect(byId(id)));
+              check(nameBox.bottom <= yours.top && Math.abs(yours.top - theirs.top) < 1,
+                'The name is not above one row of languages: ' + [nameBox.top, yours.top, theirs.top].join(', '));
               // The same-language note shares the context hint's place rather than taking a row of its own.
               check(Math.abs(rect(byId('profile-language-note')).top - rect(byId('profile-context-hint')).top) < 1,
                 'The language note takes a row of its own');
