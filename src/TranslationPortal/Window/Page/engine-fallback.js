@@ -91,10 +91,24 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   let keyEntry = false;
   let downloadSeen = false;
 
+  const [enginesView, enginesLabel] = fixingView('engine-not-ready');
+
   // Unchanged words are left alone, so the status region announces only what changed.
   function say(element, words) {
     if (element.textContent !== words) element.textContent = words;
   }
+
+  // Never offer "Open Engines" while Engines is already in sight; Replace key still acts on Engines itself.
+  function syncFixButton() {
+    const hideFix = !keyEntry && activeView() === enginesView;
+    fix.hidden = hideFix;
+    if (!hideFix) {
+      say(fix, keyEntry ? 'Replace key' : 'Open ' + enginesLabel);
+    } else if (document.activeElement === fix && !panel.hidden) {
+      (!action.hidden ? action : panel.querySelector('.message-close'))?.focus({ preventScroll: true });
+    }
+  }
+  setbackRefits.push(syncFixButton);
 
   // Taking an act answers the failures shown: the banner stays away until a later one.
   function settle() {
@@ -113,17 +127,16 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     const engine = effective;
     const toKey = keyEntry;
     settle();
-    const [view] = fixingView('engine-not-ready');
     if (!toKey) {
-      openViewAtControl(view, fixingControlSelectors('engine-not-ready'), undefined, 'engine');
+      openViewAtControl(enginesView, fixingControlSelectors('engine-not-ready'), undefined, 'engine');
       return;
     }
     // The key's entry opens as its own Replace key opens it, ready for a paste.
     window.tpShell.leaveView(() => {
-      window.tpShell.openView(view, false, true, 'engine');
+      window.tpShell.openView(enginesView, false, true, 'engine');
       const field = engines.openKeyEntry(engine);
       if (!field || !focusFirstControl(['#' + field.id])) {
-        document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
+        document.querySelector(`[data-view="${enginesView}"][aria-current="page"]`)?.focus();
       }
     });
   });
@@ -138,9 +151,9 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
       say(title, engineFailureTitle(effectiveLabel, streak.cause, streak.count));
       say(note, engineFailureNote(streak.cause, streak.sentence, other !== null));
       note.hidden = note.textContent === '';
-      say(fix, keyEntry ? 'Replace key' : 'Open ' + fixingView('engine-not-ready')[1]);
       action.hidden = other === null;
       if (other !== null) say(action, 'Switch to ' + other.label);
+      syncFixButton();
     }
     // A dismissal, or an act taken, holds until a later failure on this engine.
     message.show(offer && streak.latest > dismissedAt, true);

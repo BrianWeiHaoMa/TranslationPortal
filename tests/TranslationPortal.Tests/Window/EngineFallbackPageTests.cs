@@ -303,4 +303,51 @@ public sealed class EngineFallbackPageTests
         Assert.Equal([Done], ToastsShown(Run([InstallPageTimers(), .. rig.Sent.Select(Deliver), Deliver(downloading), Deliver(LocalReady)])));
         Assert.Empty(ToastsShown(Run([InstallPageTimers(), .. rig.Sent.Select(Deliver), Click("nav-engines"), Deliver(downloading), Deliver(LocalReady)])));
     }
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void The_banner_hides_Open_Engines_while_Engines_is_in_sight_and_keeps_Replace_key_there(int width, int height)
+    {
+        using var rig = new AppRig();
+        rig.PageLoaded();
+        PageStep[] unreachable = [.. GeminiInEffect(rig), Deliver(Failed(1, EngineName.Gemini))];
+
+        var moved = OperateAtCssViewport(width, height, unreachable, "", page =>
+        {
+            var onSession = (Hidden: page.Evaluate<bool>("document.getElementById('engine-fallback-fix').hidden"),
+                Text: page.TextOf("engine-fallback-fix"));
+            page.ClickId("nav-engines");
+            var onEngines = (BannerHidden: page.Evaluate<bool>("document.getElementById('engine-fallback').hidden"),
+                FixHidden: page.Evaluate<bool>("document.getElementById('engine-fallback-fix').hidden"),
+                SwitchHidden: page.Evaluate<bool>("document.getElementById('engine-fallback-switch').hidden"));
+            page.ClickId("nav-session");
+            var backOnSession = (Hidden: page.Evaluate<bool>("document.getElementById('engine-fallback-fix').hidden"),
+                Text: page.TextOf("engine-fallback-fix"));
+            return (onSession, onEngines, backOnSession);
+        });
+
+        Assert.False(moved.onSession.Hidden);
+        Assert.Equal("Open Engines", moved.onSession.Text);
+        Assert.False(moved.onEngines.BannerHidden);
+        Assert.True(moved.onEngines.FixHidden);
+        Assert.False(moved.onEngines.SwitchHidden);
+        Assert.False(moved.backOnSession.Hidden);
+        Assert.Equal("Open Engines", moved.backOnSession.Text);
+
+        // A rejected key's Replace key still acts on Engines itself, opening and focusing the key input.
+        PageStep[] rejectedOnEngines = [.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded),
+            Deliver(View(rig, "gemini")), Click("nav-engines"), Deliver(Failed(1, EngineName.Gemini, FailureCause.KeyRejected))];
+        var replaced = OperateAtCssViewport(width, height, rejectedOnEngines, "", page =>
+        {
+            var fixHidden = page.Evaluate<bool>("document.getElementById('engine-fallback-fix').hidden");
+            var fixText = page.TextOf("engine-fallback-fix");
+            page.ClickId("engine-fallback-fix");
+            return (fixHidden, fixText, Focused: page.Evaluate<string>("document.activeElement?.id ?? ''"));
+        });
+
+        Assert.False(replaced.fixHidden);
+        Assert.Equal("Replace key", replaced.fixText);
+        Assert.Equal("gemini-key", replaced.Focused);
+    }
 }
