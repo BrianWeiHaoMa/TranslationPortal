@@ -112,7 +112,7 @@ public sealed partial class PublishedArchiveTests
             Assert.Contains(name, UserText, StringComparison.Ordinal);
         }
 
-        foreach (var old in new[] { "Test without a call", "Audio Devices", "use Incoming to choose your running call app" })
+        foreach (var old in new[] { "Test without a call", "Audio Devices", "use Incoming to choose your running call app", "each opening the view that fixes it", "or turn on the Test in headphones switch", "Use a separate profile for Incoming" })
         {
             Assert.DoesNotContain(old, UserText, StringComparison.OrdinalIgnoreCase);
         }

@@ -38,38 +38,56 @@ To make your first call
 -----------------------
 
 Until everything is ready, Session's empty transcript shows Set up your session with four rows, Engine, Microphone &
-headphones, Profile and Virtual microphone, each opening the view that fixes it. Steps 1 to 4 follow those rows; the
-list closes once all four are ready.
+headphones, Profile and Virtual microphone. Some row buttons act right on Session (Download models, Use Windows
+defaults, and Get VB-CABLE when VB-CABLE is missing); the rest open Engines, Audio or Profiles. Whenever you finish a
+step on another view, the strip at the top offers Next for the next unfinished step (passing over a download that is
+already running) or Back to Session. Steps 1 to 4 follow those rows; once all four are ready the list closes, and if
+you stop a test while a row is still missing, Remaining setup keeps showing it above the transcript.
 
-1. Engine. Engines lists the engines, Local engine under On this PC and Gemini under Cloud providers; choosing one in
-   the list shows its detail beside it. In Local engine's detail, which shows the download size and reference
-   hardware, choose Download models; the models then run on this PC. To use Gemini instead, choose Gemini in the list,
-   enter a Google AI Studio API key in its detail and choose Check and save key. Saving the key selects Gemini if the
-   selected Local engine is unready; otherwise choose Select at the top of Gemini's detail. Gemini sends your speech,
-   and the call app's speech while Incoming or Listening is on, to Google.
+1. Engine. On Session's Engine row, Local engine is selected first and shows its download size and reference hardware:
+   choose Download models right there to start downloading while you finish the other steps, and the local models then
+   run on this PC without sending your speech, the call's speech, recognized text or profile context off it. To use
+   Gemini instead, choose Use Gemini on the Engine row to jump to Gemini's key field in Engines (or open Engines from
+   the navigation rail or the Engine menu in the header). Engines lists Local engine under On this PC and Gemini under
+   Cloud providers; choosing one in the list shows its detail beside it, where Local engine also offers Download
+   models. In Gemini's detail, enter a Google AI Studio API key and choose Check and save key. Saving the key selects
+   Gemini if the selected Local engine is unready; otherwise choose Select at the top of Gemini's detail. Gemini sends
+   your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context and recent
+   conversation to Google.
    The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
    such as Gemini offers more. Each engine's detail lists the languages it offers, and Compare all, at the top of
    Engines, shows every engine side by side. A profile in a language the selected engine lacks stays saved; Session
    then names that language and the engine that offers it.
-2. Microphone & headphones. In Audio, under On this PC, choose your microphone and headphones. Watch the level move
-   as you speak, then choose Play test sound.
-3. Profile. In Profiles, choose Create your first profile. Enter a Profile name, set your language and the call's
-   language, add any context, and choose Save profile. Your first profile is selected automatically.
-4. Virtual microphone and your call app. In Audio, under Your call app, choose your running call app. Then, in that
-   call app's voice or audio settings:
+2. Microphone & headphones. On Session's Microphone & headphones row, choose Use Windows defaults to pick Windows'
+   default microphone and headphones at once (when usable defaults exist), or choose Audio to pick them yourself. In
+   Audio, under On this PC, choose your microphone and headphones, watch the level move as you speak, and choose Play
+   test sound.
+3. Profile. Choose Profiles on the Profile row. In Profiles, choose Create your first profile. Enter a Profile name,
+   set Your language and Call's language, add any Context, and choose Save profile. Your first profile is selected
+   automatically.
+4. Virtual microphone and your call app. On Session's Virtual microphone row, if VB-CABLE is missing, choose Get
+   VB-CABLE to open its download page in your browser (or Audio if VB-CABLE is installed but disabled). Once VB-CABLE is
+   installed, open Audio (choose Call app steps on that row while the setup list is open, or Audio in the navigation
+   rail). In Audio, under Your call app, choose your running call app. Then, in that call app's voice or audio
+   settings:
    - choose the virtual microphone Audio names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
-     as the microphone (input device);
+     as the microphone (input device) — Audio has a Copy name button beside it;
    - set it to transmit on voice activity, not its own push-to-talk, because a translation is voiced after you stop
      speaking;
    - keep your headphones as its speaker (output device).
-   The card's last step switches to Pass-through so you can check that the call hears you; afterwards choose Off
-   under Outgoing in the header.
-5. Test in headphones. With outgoing Off, choose Test in headphones on Session's empty transcript, or turn on the
-   Test in headphones switch at the top of the transcript. Hold F8, say a sentence and release it: you hear its
-   translation in your headphones only, and the call hears nothing. The test stays on until you turn it off, leave
-   Off, or your microphone, headphones, engine or profile stops being ready, and works without VB-CABLE.
-6. Start translating. Press F9, the Translate on/off key, in any program, or choose Translating under Outgoing in
-   the header. Hold F8 while speaking and release it to translate. Press F9 again for pass-through, where the call
+   The last step's Pass-through button switches to Pass-through so you can check that the call hears you; afterwards
+   choose Off under Outgoing in the header and return to Session.
+5. Test in headphones. With outgoing Off, choose Test in headphones on Session's empty transcript (until your engine,
+   microphone, headphones and profile are ready, the line under it lists what is still needed). Once a test is on, or
+   once the transcript has entries while outgoing is Off, the Test in headphones switch at the top of the transcript
+   appears so you can turn the test off or start another. Hold F8, say a sentence and release it: you hear its
+   translation in your headphones only, and the call hears nothing. The test stays on until you turn that switch off,
+   leave Off, or your microphone, headphones, engine or profile stops being ready, and works without VB-CABLE.
+6. Start translating. Once your engine, microphone, profile and virtual microphone are ready, choose Start translating
+   on Session (shown on the empty transcript and kept above the transcript after a headphone test once the test is off;
+   if your chosen call app is running and Incoming can start too, it reads Start call · Translating + Incoming and
+   starts both). You can also press F9, the Translate on/off key, in any program, or choose Translating under Outgoing
+   in the header. Hold F8 while speaking and release it to translate. Press F9 again for pass-through, where the call
    hears your own voice.
 
 Each time TranslationPortal starts, both the outgoing and incoming directions are off, unless you choose Pass-through
@@ -114,8 +132,9 @@ Optional
   PC and are in no export. If you move this folder, start TranslationPortal.exe once from its new place, and Start
   with Windows follows it there, unless the new path is too long for a Windows startup entry.
 - In Profiles, Select switches profiles, Edit changes one, and each row's More actions button duplicates or deletes
-  it. With Use a separate profile for Incoming turned on, Select reads Use for Outgoing and More actions also offers
-  Use for Incoming.
+  it. With Separate profile for Incoming turned on in Active profiles, choose each direction's profile in Active
+  profiles, or use Use for Outgoing and Use for Incoming in a row's More actions menu for whichever direction it does
+  not already govern.
 
 
 Third-party notices
