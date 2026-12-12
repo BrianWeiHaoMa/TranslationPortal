@@ -20,19 +20,19 @@ public sealed class SessionStartPageTests
             .Select(message => (string)message["name"]! + " " + message["arguments"]!.ToJsonString())];
 
     [Fact]
-    public void With_a_call_app_chosen_one_click_asks_for_Translating_and_Incoming_and_each_answers_on_its_own_terms()
+    public void With_a_call_app_chosen_but_not_running_Start_translating_starts_Outgoing_alone_without_refusal()
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
         app.MakeHeadphonesPresent();
-        // Chosen but not running: Incoming is refused on its own terms while Outgoing starts.
+        // Chosen but not running: Incoming cannot start, so the button promises Translating alone and raises no refusal.
         Assert.True(app.Settings.ChooseCallApp(CallApp).IsSaved);
         app.PageLoaded();
         Assert.Contains("call-app-not-running", app.View["incoming"]!["lacks"]!.AsArray().Select(lack => (string?)lack));
 
         var page = Run([.. app.Sent.Select(Deliver), Click("start-call")]);
-        Assert.Equal("Start call · Translating + Incoming", page.TextOf("start-call-label"));
-        Assert.Equal(["outgoing-mode {\"mode\":\"translating\"}", "incoming-mode {\"mode\":\"on\"}"], IntentNames(page));
+        Assert.Equal("Start translating", page.TextOf("start-call-label"));
+        Assert.Equal(["outgoing-mode {\"mode\":\"translating\"}"], IntentNames(page));
         Assert.True(page.IsShown("start-headphone-test"));
         Assert.Equal("Test in headphones", page.TextOf("start-headphone-test-label"));
 
@@ -43,7 +43,7 @@ public sealed class SessionStartPageTests
 
         Assert.Equal("translating", app.Mode);
         Assert.False((bool)app.View["incoming"]!["on"]!);
-        Assert.NotNull(app.View["incoming"]!["setback"]);
+        Assert.Null(app.View["incoming"]!["setback"]);
     }
 
     [Fact]
@@ -135,5 +135,43 @@ public sealed class SessionStartPageTests
         var page = Run([.. app.Sent.Select(Deliver), Deliver(hotkeys.ToJsonString())]);
         Assert.True(page.IsHidden("incoming-key-line"));
         Assert.True(page.IsShown("start-call"));
+    }
+
+    [Fact]
+    public void Incoming_key_line_stays_out_of_unfinished_setup_and_appears_once_ready_with_a_call_app_chosen()
+    {
+        using var fresh = new AppRig(withCable: false);
+        fresh.PageLoaded();
+        var firstRun = Run([.. fresh.Sent.Select(Deliver)]);
+        Assert.True(firstRun.IsHidden("incoming-key-line"));
+
+        // Any single unready setup row (here only virtual microphone, then only headphones) still withholds the line.
+        fresh.MakeEverythingPresent();
+        fresh.MakeHeadphonesPresent();
+        fresh.Settle();
+        Assert.True(Run([.. fresh.Sent.Select(Deliver)]).IsHidden("incoming-key-line"));
+
+        using var noHeadphones = new AppRig();
+        noHeadphones.MakeEverythingPresent();
+        Assert.True(noHeadphones.Settings.ChooseCallApp(CallApp).IsSaved);
+        noHeadphones.Edge.AddProcess(100, 0, 300, CallApp.Path, CallApp.ProductName, CallApp.CompanyName, format: new AudioFormat(CapturedBlock.SampleRate, 1));
+        noHeadphones.PageLoaded();
+        noHeadphones.Settle();
+        Assert.True(Run([.. noHeadphones.Sent.Select(Deliver)]).IsHidden("incoming-key-line"));
+
+        // Once every setup row is ready in ready-call-app with Incoming unassigned, the line shows and Assign lands on Incoming's row.
+        noHeadphones.MakeHeadphonesPresent();
+        noHeadphones.Settle();
+        OperateAtCssViewport(1280, 800, [.. noHeadphones.Sent.Select(Deliver)], "", page =>
+        {
+            Assert.False(page.Evaluate<bool>("document.getElementById('incoming-key-line').hidden"));
+            Assert.StartsWith("Incoming has no key · ", page.TextOf("incoming-key-line"), StringComparison.Ordinal);
+            page.ClickId("assign-incoming-from-session");
+            Assert.False(page.Evaluate<bool>("document.getElementById('hotkeys-view').hidden"));
+            Assert.False(page.Evaluate<bool>("document.getElementById('stop-assigning-incoming-hotkey').hidden"));
+            Assert.True(page.Evaluate<bool>("(() => { const r = document.querySelector('[data-hotkey-row=\"incoming\"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()"));
+            Assert.Contains(page.Intents(), i => (string?)JsonNode.Parse(i)!["name"] == "assign-hotkey" && (string?)JsonNode.Parse(i)!["arguments"]!["hotkey"] == "incoming");
+            return true;
+        });
     }
 }

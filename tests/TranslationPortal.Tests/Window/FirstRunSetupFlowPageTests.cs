@@ -85,11 +85,16 @@ public sealed class FirstRunSetupFlowPageTests
         var ready = app.View.ToJsonString();
         Assert.NotNull(microphone);
 
+        var testing = JsonNode.Parse(headphonesMissing)!;
+        testing["headphoneTest"]!["active"] = true;
+
         RunInFrame(width, height, [
             Deliver(fresh), Inspect(new { op = "count", left = -1 }),
             Deliver(headphonesMissing), Inspect(new { op = "count", left = 2 }),
-            // Once the transcript shows an entry, Session holds no setup list, so there is nothing to count.
-            Deliver(TestEntry), Inspect(new { op = "count", left = 0 }),
+            // A finished test entry keeps Session's remaining setup list and rail count alive until setup is done.
+            Deliver(TestEntry), Inspect(new { op = "count", left = 2 }),
+            // While a headphone test is running, the transcript leads and the count hides.
+            Deliver(testing.ToJsonString()), Inspect(new { op = "count", left = 0 }),
         ], Script);
         RunInFrame(width, height, [Deliver(fresh), Deliver(ready), Inspect(new { op = "count", left = 0 })], Script);
     }

@@ -41,7 +41,12 @@ function makeTranscriptScroll(transcript, shown) {
   let revealed = null;
 
   function size() {
-    return { width: transcript.clientWidth, height: transcript.clientHeight, content: transcript.scrollHeight };
+    return {
+      width: transcript.clientWidth,
+      height: transcript.clientHeight,
+      content: transcript.scrollHeight,
+      top: transcript.getBoundingClientRect().top,
+    };
   }
 
   // The list's own box changed size since the page last left it (not only its content).
@@ -49,15 +54,33 @@ function makeTranscriptScroll(transcript, shown) {
     return Boolean(pageSize) && (pageSize.width !== transcript.clientWidth || pageSize.height !== transcript.clientHeight);
   }
 
+  // When a bar above a held list grows or shrinks without changing its width, adjust scrollTop by the top-edge shift so
+  // the row and Copy button under a stationary pointer keep their viewport position (G18, G21).
+  function keepViewport() {
+    if (!held || !pageSize || transcript.clientHeight === 0 || pageSize.width !== transcript.clientWidth) {
+      return;
+    }
+    const delta = pageSize.top - transcript.getBoundingClientRect().top;
+    if (Math.abs(delta) >= 0.5) {
+      transcript.scrollTop = Math.max(0, transcript.scrollTop - delta);
+    }
+    settle();
+  }
+
   // After the list's box changed size: a following list goes back to its newest line, or to the voiced text awaiting
-  // its voicing; a held one stays where the browser keeps the reader's passage.
+  // its voicing; a held one keeps its rows steady if its top edge moved, otherwise stays where the browser keeps it.
   function resized() {
-    if (held || !boxResized()) settle();
+    if (held) {
+      keepViewport();
+      return;
+    }
+    if (!boxResized()) settle();
     else keepPlace(true);
   }
 
   function sameSize(one, other) {
-    return Boolean(one && other) && one.width === other.width && one.height === other.height && one.content === other.content;
+    return Boolean(one && other) && one.width === other.width && one.height === other.height
+      && one.content === other.content && Math.abs(one.top - other.top) < 0.5;
   }
 
   function readAnchor() {
@@ -323,5 +346,5 @@ function makeTranscriptScroll(transcript, shown) {
     settle();
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn };
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, keepViewport };
 }

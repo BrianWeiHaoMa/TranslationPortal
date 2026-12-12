@@ -126,6 +126,19 @@ function setupLackWords(view, lack, named = true) {
   }
 }
 
+// Every lack the headphone test has, in the setup list's own order and words (G21, G29).
+const testLackOrder = ['engine-not-ready', 'engine-language', 'microphone', 'headphones', 'profile'];
+function headphoneTestReason(view) {
+  const lacks = view?.headphoneTest?.lacks ?? [];
+  if (!lacks.length) return '';
+  const ordered = [...new Set(lacks)].sort((one, other) => {
+    const a = testLackOrder.indexOf(one);
+    const b = testLackOrder.indexOf(other);
+    return (a < 0 ? testLackOrder.length : a) - (b < 0 ? testLackOrder.length : b);
+  });
+  return 'Test needs: ' + ordered.map(lack => setupLackWords(view, lack)).join(' · ');
+}
+
 // The chosen call app, when the incoming direction lacks it: not running, or the program that started TranslationPortal
 // (G21). With no call app chosen there is no line: nothing was chosen to be missing.
 function callAppSetupLine(view) {

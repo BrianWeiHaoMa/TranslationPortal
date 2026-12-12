@@ -58,6 +58,7 @@
   const quitQuestion = makeQuitQuestion(postIntent);
   const closeToTrayQuestion = makeCloseToTrayQuestion(postIntent);
   const transcriptScroll = makeTranscriptScroll(transcript, shown);
+  const sessionEntriesBar = makeSessionEntriesBar(() => transcriptScroll.keepViewport());
   const dockHeight = makeTranscriptDockHeight(viewMain, liveDock, transcriptScroll);
   const transcriptCopy = makeTranscriptCopy({
     element, copyToClipboard, languageName: profiles.languageLabel,
@@ -103,7 +104,7 @@
     return activeView === 'session-view' && !profiles.dialogOpen();
   }
 
-  function syncLiveDock() {
+  function syncLiveDock(preservedFocus = null) {
     const onSession = sessionLaidOut();
     side.hidden = !onSession;
     viewContent.classList.toggle('is-single', !onSession);
@@ -138,7 +139,12 @@
       cancelSlot.insertBefore(cancel, onSession ? null : dockOpenSession);
     }
     placeSessionMeter();
-    placeHeadphoneTestButton();
+    const empty = shown.size === 0;
+    const callEntry = Array.from(shown.values()).some((each) => !each.entry.isTest);
+    sessionStart.transcriptState(empty, callEntry);
+    testSwitch.transcriptEmpty(empty);
+    window.tpSetupReturn?.transcriptState(callEntry);
+    sessionEntriesBar.sync(empty, onSession, callEntry, preservedFocus);
     if (paneMoves || dockMoves || (dialogMoves && needsDock)) {
       if (onSession || needsDock) transcriptScroll.paneShown(false);
       else transcriptScroll.paneHidden();
@@ -162,13 +168,6 @@
         side.scrollTop += side.getBoundingClientRect().top - sideTop;
       }
     }
-  }
-
-  // The empty transcript offers its own button to turn the test on; the head's switch serves once entries exist (G29).
-  function placeHeadphoneTestButton() {
-    const empty = shown.size === 0;
-    sessionStart.transcriptEmpty(empty);
-    testSwitch.transcriptEmpty(empty);
   }
 
   // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
@@ -317,6 +316,7 @@
       : '', { occurrence: outgoing.speechDetectionFailure });
     incoming.show(view);
     session.show(view);
+    sessionEntriesBar.sync();
     syncSetbacks();
 
     window.tpSelectionConfirmations.preparing(view.engine.preparingSubject);
@@ -396,10 +396,11 @@
       shown.set(entry.number, { revision: entry.revision, row, entry });
       session.showEntry(entry);
       engineFallback.refresh();
+      const emptyFocus = !transcriptEmpty.hidden && transcriptEmpty.contains(document.activeElement) ? document.activeElement : null;
       transcriptEmpty.hidden = true;
       transcript.hidden = false;
       transcriptCopy.offer();
-      syncLiveDock();
+      syncLiveDock(emptyFocus);
       // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
       transcriptScroll.reveal(row, entry, current, previousScroll);
     }
@@ -428,16 +429,21 @@
       engineStates.showKey(message);
       engines.showKey(message);
       session.showKey(message);
+      sessionStart.refresh();
+      sessionEntriesBar.sync();
       engineFallback.refresh();
     } else if (message.type === 'local-models') {
       engineStates.showModels(message);
       engines.showModels(message);
       engineFallback.showModels(message);
       session.showModels(message);
+      sessionStart.refresh();
+      sessionEntriesBar.sync();
     } else if (message.type === 'hotkeys') {
       hotkeys.show(message);
       session.showHotkeys(message);
       sessionStart.showHotkeys(message);
+      sessionEntriesBar.sync();
       // A reassigned push-to-talk key rewords a waiting test's prompt; no new view follows it.
       testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
       outgoingSettings.showHotkeys(message);

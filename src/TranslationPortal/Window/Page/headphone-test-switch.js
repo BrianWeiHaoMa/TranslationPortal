@@ -6,6 +6,12 @@
 // switch steps aside there until the test is on.
 function makeHeadphoneTestSwitch(postIntent) {
   const toggle = document.getElementById('headphone-test-switch');
+  // Kept hidden on the transcript pane outside #session-pane-actions: hidden elements referenced by aria-describedby
+  // supply the accessible description without entering visual fit checks or rendered text.
+  const reasonNote = document.createElement('span');
+  reasonNote.id = 'headphone-test-switch-reason';
+  reasonNote.hidden = true;
+  document.getElementById('session-view').append(reasonNote);
   let view = null;
   let empty = true;
 
@@ -18,7 +24,11 @@ function makeHeadphoneTestSwitch(postIntent) {
     toggle.hidden = view.outgoing.mode !== 'off' || (empty && !test.active);
     toggle.disabled = toggle.hidden || unready;
     toggle.setAttribute('aria-checked', String(test.active));
-    toggle.title = unready ? 'Test needs: ' + setupLackWords(view, test.lacks[0]) : '';
+    const reason = !toggle.hidden && unready ? headphoneTestReason(view) : '';
+    toggle.title = reason;
+    reasonNote.textContent = reason;
+    if (reason) toggle.setAttribute('aria-describedby', reasonNote.id);
+    else toggle.removeAttribute('aria-describedby');
   }
 
   toggle.addEventListener('click', () => {

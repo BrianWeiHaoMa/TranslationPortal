@@ -12,8 +12,8 @@
   const back = document.getElementById('setup-return-session');
   const left = document.getElementById('nav-session-left');
   const leftCount = document.getElementById('nav-session-left-count');
-  const transcriptEmpty = document.getElementById('transcript-empty');
   let view = null;
+  let hasCallEntry = false;
   // What this visit is watching on `view`: unready setup line ids (`ids`) and the watched line that became ready (`doneId`).
   let followed = null;
 
@@ -34,8 +34,8 @@
   function render() {
     const lines = view ? setupLines(view) : [];
     const unready = lines.filter(line => !line.ready);
-    // Session holds the list only while its transcript is empty; once an entry shows, there is no list to count.
-    const counted = Boolean(view) && setupListShown(view, lines) && !transcriptEmpty.hidden;
+    // Counted whenever Session's setup list shows (empty or beside headphone-test entries), not while translating, testing, or after a call entry.
+    const counted = Boolean(view) && !hasCallEntry && setupListShown(view, lines);
     left.hidden = !counted;
     leftCount.textContent = counted ? String(unready.length) : '';
     if (followed && shownViewName() !== followed.view) followed = null;
@@ -85,6 +85,10 @@
 
   window.tpSetupReturn = {
     opened,
+    transcriptState(callEntry) {
+      hasCallEntry = Boolean(callEntry);
+      render();
+    },
     received(message) {
       if (message.type === 'view') view = message;
       render();

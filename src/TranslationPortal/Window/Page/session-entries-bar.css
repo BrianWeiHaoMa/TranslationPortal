@@ -1,0 +1,108 @@
+/* Session's guidance bar above headphone-test transcript entries and wrapped test lacks.
+   All colours come from page.css tokens. */
+
+.transcript-empty .start-reason {
+  overflow-wrap: anywhere;
+}
+
+/* Sits above the bottom-anchored transcript so hiding it never shifts entries under the pointer (G18, G21). */
+.session-entries-bar {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-height: 45%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  padding: 8px 14px 8px 18px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.session-entries-bar[hidden],
+.live-transcript-dock .session-entries-bar {
+  display: none;
+}
+
+.session-entries-heading {
+  margin: 0 0 2px;
+  font-size: var(--type-xs);
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-2);
+}
+
+.session-entries-bar #session-readiness {
+  margin: 0;
+}
+
+/* Beside transcript entries only the unready rows remain visible; ready rows step aside without drifting from the list. */
+.session-entries-bar #session-readiness li.is-ready {
+  display: none;
+}
+
+.session-entries-bar #session-readiness li {
+  padding: 4px 0;
+  border-top: 0;
+}
+
+.session-entries-bar #session-readiness li:not(.is-ready) ~ li:not(.is-ready) {
+  border-top: 1px solid var(--border);
+}
+
+.session-entries-start {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.session-entries-setup:not([hidden]) + .session-entries-start {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.session-entries-bar .start-key-line {
+  margin: 0;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 960px), (max-height: 620px) {
+  .session-entries-bar {
+    padding: 6px 10px 6px 12px;
+  }
+
+  .session-entries-start .btn {
+    height: auto;
+    min-height: 26px;
+    padding: 4px 11px;
+    font-size: var(--type-sm);
+  }
+}
+
+@container workspace (height < 250px) {
+  .session-entries-bar {
+    padding: 1px 4px;
+    max-height: none;
+    min-height: 0;
+    scrollbar-gutter: auto;
+  }
+
+  .session-entries-start .btn {
+    min-height: 24px;
+    padding: 1px 4px;
+    font-size: var(--type-xs);
+    line-height: 1.05;
+  }
+
+  .session-entries-start .btn .icon {
+    display: none;
+  }
+
+  .transcript-pane:has(> .session-entries-bar:not([hidden])) > .transcript {
+    flex-basis: 18px;
+  }
+}
