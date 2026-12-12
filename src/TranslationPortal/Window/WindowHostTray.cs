@@ -9,12 +9,48 @@ namespace TranslationPortal.Window;
 public sealed partial class WindowHost
 {
     private bool windowVisible = true;
+    private long? viewSentGeneration;
+    private string? pendingReadyEngine;
 
     /// <summary>On the window's thread: a view reached the window, in the order Directions published them.</summary>
     internal event Action<DirectionsView>? TrayViewShown;
 
     /// <summary>On the window's thread: the view last shown, or null before Directions sent one.</summary>
     internal DirectionsView? LatestView => viewSent;
+
+    /// <summary>
+    /// On the window's thread: leads the page to <paramref name="engine"/>'s readying control in Engines, as the header's
+    /// Engine menu does when an unready engine is chosen. If no page has received a view yet, waits until the next view so
+    /// every provider's detail exists in the document.
+    /// </summary>
+    internal void OpenEngineToReady(string engine)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(engine);
+        if (ListeningPageGeneration() is { } generation && viewSentGeneration == generation)
+        {
+            pendingReadyEngine = null;
+            SendIfLoaded(EngineMessages.ReadyEngine(engine));
+        }
+        else
+        {
+            pendingReadyEngine = engine;
+        }
+    }
+
+    private void OnViewSentToLoadedPage()
+    {
+        if (ListeningPageGeneration() is not { } generation)
+        {
+            return;
+        }
+
+        viewSentGeneration = generation;
+        if (pendingReadyEngine is { } engine)
+        {
+            pendingReadyEngine = null;
+            SendIfLoaded(EngineMessages.ReadyEngine(engine));
+        }
+    }
 
     /// <summary>
     /// On the window's thread: <paramref name="intent"/> from the tray menu, a settings intent saved as the page's is and

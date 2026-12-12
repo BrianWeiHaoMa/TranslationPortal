@@ -211,6 +211,7 @@ public sealed partial class WindowHost : IDirectionsListener
             }
 
             SendIfLoaded(ViewMessage(view));
+            OnViewSentToLoadedPage();
         });
     }
 
@@ -526,6 +527,7 @@ public sealed partial class WindowHost : IDirectionsListener
         if (viewSent is { } view)
         {
             SendIfLoaded(ViewMessage(view));
+            OnViewSentToLoadedPage();
         }
     }
 

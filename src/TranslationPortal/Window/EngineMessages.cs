@@ -14,11 +14,22 @@ namespace TranslationPortal.Window;
 internal static class EngineMessages
 {
     public const string CloudKeyType = "cloud-key";
+    public const string ReadyEngineType = "ready-engine";
+
+    /// <summary>Asks the page to open Engines at <paramref name="engine"/>'s readying control, as the Engine menu does.</summary>
+    public static string ReadyEngine(string engine) => new JsonObject
+    {
+        ["type"] = ReadyEngineType,
+        ["engine"] = engine,
+    }.ToJsonString();
+
+    /// <summary>Whether <paramref name="engine"/> is ready in <paramref name="view"/>: the engine in effect reads its own lacks (G21).</summary>
+    public static bool IsEngineReady(DirectionsView view, EngineLanguages engine) =>
+        engine.Engine == view.Engine ? !view.TranslatingLacks.HasFlag(OutgoingLacks.EngineNotReady) : engine.IsReady;
 
     /// <summary>Every engine in <paramref name="view"/>, the one in effect as ready as the view's own lacks say.</summary>
     public static JsonArray Engines(DirectionsView view) => new([.. view.Profiles.Engines.Select(engine => (JsonNode)Engine(
-        // Readiness is read again for the list: one message never says two things of the engine in effect (G21).
-        engine.Engine == view.Engine ? engine with { IsReady = !view.TranslatingLacks.HasFlag(OutgoingLacks.EngineNotReady) } : engine))]);
+        engine with { IsReady = IsEngineReady(view, engine) }))]);
 
     private static JsonObject Engine(EngineLanguages engine)
     {

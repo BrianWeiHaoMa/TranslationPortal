@@ -28,14 +28,21 @@ internal sealed class TrayIcon : IDisposable
 
     private readonly NotifyIcon notifyIcon;
     private readonly Icon appIcon;
+    private readonly Action leftPressed;
+    private readonly Action leftClick;
+    private readonly Action leftDoubleClick;
     private TrayLook look;
     private Icon shown;
 
     /// <param name="menu">The right-click menu.</param>
     /// <param name="leftPressed">The left button going down on the icon, before its click.</param>
     /// <param name="leftClick">A left click on the icon.</param>
-    public TrayIcon(ContextMenuStrip menu, Action leftPressed, Action leftClick)
+    /// <param name="leftDoubleClick">A left double-click on the icon; defaults to <paramref name="leftClick"/>.</param>
+    public TrayIcon(ContextMenuStrip menu, Action leftPressed, Action leftClick, Action? leftDoubleClick = null)
     {
+        this.leftPressed = leftPressed;
+        this.leftClick = leftClick;
+        this.leftDoubleClick = leftDoubleClick ?? leftClick;
         appIcon = WindowChrome.LoadAppIcon();
         look = new TrayLook(OutgoingMode.Off, false, false);
         shown = Draw(look);
@@ -46,20 +53,9 @@ internal sealed class TrayIcon : IDisposable
             ContextMenuStrip = menu,
             Visible = true,
         };
-        notifyIcon.MouseDown += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                leftPressed();
-            }
-        };
-        notifyIcon.MouseClick += (_, e) =>
-        {
-            if (e.Button == MouseButtons.Left)
-            {
-                leftClick();
-            }
-        };
+        notifyIcon.MouseDown += (_, e) => HandleMouseDown(e.Button);
+        notifyIcon.MouseClick += (_, e) => HandleMouseClick(e.Button);
+        notifyIcon.MouseDoubleClick += (_, e) => HandleMouseDoubleClick(e.Button);
     }
 
     internal TrayLook Look => look;
@@ -67,6 +63,30 @@ internal sealed class TrayIcon : IDisposable
     internal Icon ShownIcon => shown;
 
     internal string Text => notifyIcon.Text;
+
+    internal void HandleMouseDown(MouseButtons button)
+    {
+        if (button == MouseButtons.Left)
+        {
+            leftPressed();
+        }
+    }
+
+    internal void HandleMouseClick(MouseButtons button)
+    {
+        if (button == MouseButtons.Left)
+        {
+            leftClick();
+        }
+    }
+
+    internal void HandleMouseDoubleClick(MouseButtons button)
+    {
+        if (button == MouseButtons.Left)
+        {
+            leftDoubleClick();
+        }
+    }
 
     /// <summary>Shows <paramref name="view"/>: a new glyph only when its look changed, the earlier one disposed.</summary>
     public void Show(DirectionsView view)

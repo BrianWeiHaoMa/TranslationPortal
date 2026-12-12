@@ -451,6 +451,8 @@
       microphoneMeters.read(message);
     } else if (message.type === 'quit-question') {
       quitQuestion.ask(message);
+    } else if (message.type === 'ready-engine') {
+      openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
     for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, closeToTrayQuestion]) part.received(message);

@@ -48,7 +48,7 @@ internal static class VoiceMessages
     /// How the page shows <paramref name="voice"/>: a readable name, and for a local voice a second line; the wire and
     /// every saved choice keep the engine's own name (Composition Engines).
     /// </summary>
-    private static (string Name, string? Detail) Shown(EngineName engine, string voice) =>
+    internal static (string Name, string? Detail) Shown(EngineName engine, string voice) =>
         engine.IsLocal() && LocalVoices.Describe(voice) is var (name, detail) ? (name, detail) : (voice, null);
 
     private static JsonObject Name(EngineName engine, string voice)

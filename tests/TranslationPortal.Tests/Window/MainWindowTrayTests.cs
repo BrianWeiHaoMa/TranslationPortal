@@ -22,7 +22,9 @@ public sealed class MainWindowTrayTests
         using var folder = new ScratchFolder();
         WindowCall.RunOnSta(() =>
         {
-            using var call = WindowCall.Open(folder);
+            // Keep running when I close the window on: a click with the setting on still hides when in front, and
+            // records nothing in startup.json.
+            using var call = WindowCall.Open(folder, keepRunningOnClose: true);
             call.Window.Show();
             call.Window.WindowState = state;
             var bounds = call.Window.Bounds;
@@ -34,6 +36,7 @@ public sealed class MainWindowTrayTests
             Assert.False(call.Window.IsDisposed);
             Assert.Equal(handle, call.Window.Handle);
             Assert.Equal(state, call.Window.WindowState);
+            Assert.False(File.Exists(Path.Combine(call.Settings.Folder, "startup.json")));
             Assert.True(File.Exists(folder.File("window.json")));
             Assert.Contains($"\"maximized\":{(state == FormWindowState.Maximized ? "true" : "false")}", File.ReadAllText(folder.File("window.json")),
                 StringComparison.OrdinalIgnoreCase);
@@ -43,6 +46,106 @@ public sealed class MainWindowTrayTests
             Assert.True(call.Window.Visible);
             Assert.Equal(state, call.Window.WindowState);
             Assert.Equal(bounds, call.Window.Bounds);
+        });
+    }
+
+    [Fact]
+    public void A_click_with_keep_running_off_never_hides_and_shows_from_every_state()
+    {
+        using var folder = new ScratchFolder();
+        WindowCall.RunOnSta(() =>
+        {
+            using var call = WindowCall.Open(folder, keepRunningOnClose: false);
+            call.Window.StartHidden();
+            Assert.False(call.Window.Visible);
+
+            // Hidden since a start at sign-in: clicking shows the window.
+            call.Window.ToggleFromTray(wasInFront: false);
+            Assert.True(call.Window.Visible);
+            Assert.Equal(FormWindowState.Normal, call.Window.WindowState);
+
+            // In front: a click and two clicks in a row leave it shown.
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.True(call.Window.Visible);
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.True(call.Window.Visible);
+
+            // Behind another window: stays shown.
+            call.Window.ToggleFromTray(wasInFront: false);
+            Assert.True(call.Window.Visible);
+
+            // Minimized: restores and stays shown regardless of the press heuristic.
+            call.Window.WindowState = FormWindowState.Minimized;
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.True(call.Window.Visible);
+            Assert.Equal(FormWindowState.Normal, call.Window.WindowState);
+        });
+    }
+
+    [Fact]
+    public void The_tray_click_follows_keep_running_when_switched_on_and_off_in_the_same_run()
+    {
+        using var folder = new ScratchFolder();
+        WindowCall.RunOnSta(() =>
+        {
+            using var call = WindowCall.Open(folder, keepRunningOnClose: false);
+            call.Window.Show();
+
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.True(call.Window.Visible);
+
+            Assert.True(call.Settings.SetCloseToTray(true).IsSaved);
+            call.Settle();
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.False(call.Window.Visible);
+            Assert.False(File.Exists(Path.Combine(call.Settings.Folder, "startup.json")));
+
+            call.Window.ToggleFromTray(wasInFront: false);
+            Assert.True(call.Window.Visible);
+
+            Assert.True(call.Settings.SetCloseToTray(false).IsSaved);
+            call.Settle();
+            call.Window.ToggleFromTray(wasInFront: true);
+            Assert.True(call.Window.Visible);
+        });
+    }
+
+    [Fact]
+    public void A_left_double_click_on_the_tray_icon_always_brings_the_window_forward()
+    {
+        using var folder = new ScratchFolder();
+        WindowCall.RunOnSta(() =>
+        {
+            using var call = WindowCall.Open(folder, keepRunningOnClose: true);
+            call.Window.Show();
+
+            // Even with Keep running on and the window in front, double-clicking matches Open TranslationPortal.
+            call.Window.Tray!.HandleMouseDoubleClick(MouseButtons.Left);
+            Assert.True(call.Window.Visible);
+
+            call.Window.HideToTray();
+            Assert.False(call.Window.Visible);
+            call.Window.Tray.HandleMouseDoubleClick(MouseButtons.Left);
+            Assert.True(call.Window.Visible);
+        });
+    }
+
+    [Fact]
+    public void Choosing_an_unready_engine_from_the_tray_brings_the_hidden_window_forward_and_leads_to_engines()
+    {
+        using var folder = new ScratchFolder();
+        WindowCall.RunOnSta(() =>
+        {
+            using var call = WindowCall.Open(folder, keepRunningOnClose: true);
+            call.Window.Show();
+            call.Window.HideToTray();
+            var unready = new TrayMenuItem("Gemini", TrayMenuAct.ReadyEngine, Engine: "gemini");
+
+            call.Window.TrayMenu!.Choose(unready);
+
+            call.PumpUntil(() => call.Window.Visible, "Choosing an unready engine did not bring the window forward.");
+            Assert.Contains(call.Sent, text => text.Contains($"\"type\":\"{EngineMessages.ReadyEngineType}\"", StringComparison.Ordinal)
+                && text.Contains("\"engine\":\"gemini\"", StringComparison.Ordinal));
         });
     }
 
@@ -90,7 +193,8 @@ public sealed class MainWindowTrayTests
         using var folder = new ScratchFolder();
         WindowCall.RunOnSta(() =>
         {
-            using var call = WindowCall.Open(folder);
+            // Keep running on for the tray-click hide branch; a click with it off never hides the window.
+            using var call = WindowCall.Open(folder, keepRunningOnClose: !minimize);
             call.Window.Show();
             Assert.True(call.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Off)).GetAwaiter().GetResult().Accepted);
             call.Host.Receive("""{"type":"microphone-chooser","visit":1}""");

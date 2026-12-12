@@ -22,7 +22,10 @@ function renderImportTable(table, differences) {
     cell.colSpan = 3;
     cell.textContent = group + ' · ' + rows.length;
     heading.append(cell);
-    body.append(heading, ...rows.map((row) => importTableRow([row.label, row.before, row.after], 'td', 'row')));
+    body.append(heading);
+    for (const row of rows) {
+      body.append(importTableRow([row.label, row.before, row.after], 'td', 'row'));
+    }
     return body;
   });
   table.replaceChildren(head, ...bodies);

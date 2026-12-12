@@ -1,4 +1,5 @@
 using TranslationPortal.Directions;
+using TranslationPortal.Engines;
 
 namespace TranslationPortal.Window;
 
@@ -8,11 +9,16 @@ internal enum TrayMenuAct
     None,
     Open,
     Ask,
+    ReadyEngine,
     Quit,
 }
 
+/// <summary>One engine offered in the tray menu: its stored name, what the header calls it, and whether it is ready.</summary>
+internal sealed record TrayEngineChoice(string Name, string Label, bool IsReady);
+
 /// <summary>One line of the tray menu: a separator when <see cref="Text"/> is empty; a heading when it does nothing.</summary>
-internal sealed record TrayMenuItem(string Text, TrayMenuAct Act, Intent? Intent = null, bool Checked = false, bool IsDefault = false)
+internal sealed record TrayMenuItem(
+    string Text, TrayMenuAct Act, Intent? Intent = null, bool Checked = false, bool IsDefault = false, string? Engine = null)
 {
     public IReadOnlyList<TrayMenuItem> Children { get; init; } = [];
 
@@ -20,10 +26,11 @@ internal sealed record TrayMenuItem(string Text, TrayMenuAct Act, Intent? Intent
 }
 
 /// <summary>
-/// The tray icon's right-click menu: open the window, the outgoing mode, Incoming on, the profiles governing each
-/// direction as the header's chip selects them, Start with Windows as Windows' startup entry reads, and quit. Mode
-/// switches go to Directions and profile selections to Settings as the page's own intents do (G16, G24, G30, R1); a
-/// refused one brings the window forward to say why (G21). Built from the latest view each time it opens. Runs on the
+/// The tray icon's right-click menu: open the window, the outgoing mode, Incoming, the engine, the profiles governing
+/// each direction as the header's chips select them, Start with Windows as Windows' startup entry reads, and quit. Mode
+/// switches go to Directions and engine or profile selections to Settings as the page's own intents do (G1, G16, G24,
+/// G30, R1); choosing an unready engine brings the window forward at its readying control in Engines, and any refused
+/// choice brings the window forward to say why (G21). Built from the latest view each time it opens. Runs on the
 /// window's thread.
 /// </summary>
 internal sealed class TrayMenu : IDisposable
@@ -63,7 +70,8 @@ internal sealed class TrayMenu : IDisposable
     /// The menu for <paramref name="shown"/> and the startup entry as <paramref name="startWithWindows"/> reads; before
     /// Directions sends a view, only opening and quitting. Start with Windows is left out where there is no entry to read.
     /// </summary>
-    public static IReadOnlyList<TrayMenuItem> ItemsFor(DirectionsView? shown, WindowsStartupStatus? startWithWindows)
+    public static IReadOnlyList<TrayMenuItem> ItemsFor(
+        DirectionsView? shown, WindowsStartupStatus? startWithWindows, IReadOnlyList<TrayEngineChoice>? engines = null)
     {
         var open = new TrayMenuItem(OpenText, TrayMenuAct.Open, IsDefault: true);
         var quitItem = new TrayMenuItem(QuitText, TrayMenuAct.Quit);
@@ -85,13 +93,59 @@ internal sealed class TrayMenu : IDisposable
                     ModeItem("Translating", OutgoingMode.Translating, shown),
                 ],
             },
-            new TrayMenuItem("Incoming on", TrayMenuAct.Ask, Intent.SwitchIncoming(!shown.Incoming.On), shown.Incoming.On),
+            new TrayMenuItem("Incoming", TrayMenuAct.None)
+            {
+                Children =
+                [
+                    new TrayMenuItem("Off", TrayMenuAct.Ask, Intent.SwitchIncoming(false), !shown.Incoming.On),
+                    new TrayMenuItem("On", TrayMenuAct.Ask, Intent.SwitchIncoming(true), shown.Incoming.On),
+                ],
+            },
+            new TrayMenuItem("Engine", TrayMenuAct.None) { Children = EngineItems(shown, engines ?? EnginesFrom(shown)) },
             new TrayMenuItem("Profile", TrayMenuAct.None) { Children = ProfileItems(shown.Profiles) },
             TrayMenuItem.Separator,
             .. StartWithWindowsItems(startWithWindows),
             quitItem,
         ];
     }
+
+    private static IReadOnlyList<TrayEngineChoice> EnginesFrom(DirectionsView view) =>
+        [.. view.Profiles.Engines.Select(engine => new TrayEngineChoice(
+            engine.Engine.Name(),
+            WindowMessages.EngineLabel(engine.Engine),
+            EngineMessages.IsEngineReady(view, engine)))];
+
+    private static IReadOnlyList<TrayMenuItem> EngineItems(DirectionsView shown, IReadOnlyList<TrayEngineChoice> engines)
+    {
+        if (engines.Count == 0)
+        {
+            return [new TrayMenuItem("No engines", TrayMenuAct.None)];
+        }
+
+        var effective = shown.Engine.Name();
+        var saved = shown.SavedEngine.Name();
+        return
+        [
+            .. engines.Select(engine =>
+            {
+                var selected = engine.Name == effective;
+                var keepSelected = selected && engine.Name != saved;
+                // Matches the header Engine menu: a ready engine already saved is disabled (no redundant save), another
+                // ready engine or the effective one while another prepares sends choose-engine, and an unready engine
+                // opens its readying control in Engines.
+                if (engine.IsReady && engine.Name == saved)
+                {
+                    return new TrayMenuItem(engine.Label, TrayMenuAct.None, Checked: selected);
+                }
+
+                return engine.IsReady || keepSelected
+                    ? new TrayMenuItem(engine.Label, TrayMenuAct.Ask, ChooseEngine(engine.Name), selected)
+                    : new TrayMenuItem(engine.Label, TrayMenuAct.ReadyEngine, Checked: selected, Engine: engine.Name);
+            }),
+        ];
+    }
+
+    private static Intent ChooseEngine(string engine) => new("choose-engine", new Dictionary<string, string> { ["engine"] = engine });
 
     private static IEnumerable<TrayMenuItem> StartWithWindowsItems(WindowsStartupStatus? status)
     {
@@ -118,6 +172,10 @@ internal sealed class TrayMenu : IDisposable
             case TrayMenuAct.Ask when item.Intent is not null:
                 var request = requests.Asked(item.Intent, host.LatestView);
                 host.AskFromTray(item.Intent, answer => requests.Answered(request, answer, host.LatestView));
+                break;
+            case TrayMenuAct.ReadyEngine when item.Engine is not null:
+                bringForward();
+                host.OpenEngineToReady(item.Engine);
                 break;
             case TrayMenuAct.Quit:
                 host.QuitFromTray();
@@ -224,31 +282,49 @@ internal sealed class TrayMenu : IDisposable
 internal sealed class TrayRequestWatch(Action bringForward)
 {
     private readonly Dictionary<Watched, Pending> pending = [];
+    private readonly HashSet<long> pendingAnswers = [];
     private long requests;
 
     private enum Watched
     {
         Outgoing,
         Incoming,
-        Answer,
     }
 
     /// <summary><paramref name="intent"/> is being handed on; <paramref name="latest"/> is the view last shown. Returns its number.</summary>
     public long Asked(Intent intent, DirectionsView? latest)
     {
-        var watched = intent.Name switch
+        var number = ++requests;
+        if (intent.Name == Intent.OutgoingModeName)
         {
-            Intent.OutgoingModeName => Watched.Outgoing,
-            Intent.IncomingModeName => Watched.Incoming,
-            _ => Watched.Answer,
-        };
-        pending[watched] = new Pending(++requests, Occurrence(watched, latest), Answered: false);
-        return requests;
+            pending[Watched.Outgoing] = new Pending(number, Occurrence(Watched.Outgoing, latest), Answered: false);
+        }
+        else if (intent.Name == Intent.IncomingModeName)
+        {
+            pending[Watched.Incoming] = new Pending(number, Occurrence(Watched.Incoming, latest), Answered: false);
+        }
+        else
+        {
+            // Independent non-direction requests (engine, profile, startup) each keep their own refusal watch.
+            pendingAnswers.Add(number);
+        }
+
+        return number;
     }
 
     /// <summary>Request <paramref name="number"/> was answered; <paramref name="latest"/> is the view last shown.</summary>
     public void Answered(long number, IntentAnswer answer, DirectionsView? latest)
     {
+        if (pendingAnswers.Remove(number))
+        {
+            if (!answer.Accepted)
+            {
+                bringForward();
+            }
+
+            return;
+        }
+
         if (pending.FirstOrDefault(entry => entry.Value.Number == number) is not { Value: not null } entry)
         {
             return;
@@ -261,11 +337,7 @@ internal sealed class TrayRequestWatch(Action bringForward)
         }
 
         pending[entry.Key] = entry.Value with { Answered = true };
-        if (entry.Key == Watched.Answer)
-        {
-            pending.Remove(entry.Key);
-        }
-        else if (latest is not null)
+        if (latest is not null)
         {
             Seen(latest);
         }
@@ -276,11 +348,6 @@ internal sealed class TrayRequestWatch(Action bringForward)
     {
         foreach (var (watched, request) in pending.ToList())
         {
-            if (watched == Watched.Answer)
-            {
-                continue;
-            }
-
             if (Occurrence(watched, view) > request.Occurrence)
             {
                 Foreground(watched);

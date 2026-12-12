@@ -71,26 +71,26 @@ public sealed class OutgoingTimingPageTests
         var page = RunPage(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-outgoing")]);
         string Label(string control) => page.Dom.Split($"for=\"{control}\"")[1].Split('>', 2)[1].Split('<')[0];
         var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion);
-        // Each field alone changed gives the import's one row for it; Incoming's rows carry the direction first.
-        (string Control, SettingsDocument File, bool Incoming)[] fields =
+        // Each field alone changed gives the import's one row for it; fields shared across directions carry their direction first.
+        (string Control, SettingsDocument File, string? Prefix)[] fields =
         [
-            ("open-mic-pause", saved with { OpenMicPauseMilliseconds = 1500 }, false),
-            ("open-mic-maximum", saved with { OpenMicMaximumMilliseconds = 9000 }, false),
-            ("outgoing-voice-volume", saved with { OutgoingVoiceVolume = 0.5 }, false),
-            ("outgoing-original-volume", saved with { OutgoingOriginalVolume = 0.5 }, false),
-            ("monitor-volume", saved with { MonitorVolume = 0.5 }, false),
-            ("outgoing-lag-limit", saved with { OutgoingLagLimitMilliseconds = 3000 }, false),
-            ("incoming-pause", saved with { IncomingPauseMilliseconds = 1500 }, true),
-            ("incoming-maximum", saved with { IncomingMaximumMilliseconds = 9000 }, true),
-            ("incoming-voice-volume", saved with { IncomingVoiceVolume = 0.5 }, true),
-            ("incoming-lag-limit", saved with { IncomingLagLimitMilliseconds = 3000 }, true),
+            ("open-mic-pause", saved with { OpenMicPauseMilliseconds = 1500 }, null),
+            ("open-mic-maximum", saved with { OpenMicMaximumMilliseconds = 9000 }, null),
+            ("outgoing-voice-volume", saved with { OutgoingVoiceVolume = 0.5 }, "Outgoing"),
+            ("outgoing-original-volume", saved with { OutgoingOriginalVolume = 0.5 }, null),
+            ("monitor-volume", saved with { MonitorVolume = 0.5 }, null),
+            ("outgoing-lag-limit", saved with { OutgoingLagLimitMilliseconds = 3000 }, "Outgoing"),
+            ("incoming-pause", saved with { IncomingPauseMilliseconds = 1500 }, "Incoming"),
+            ("incoming-maximum", saved with { IncomingMaximumMilliseconds = 9000 }, "Incoming"),
+            ("incoming-voice-volume", saved with { IncomingVoiceVolume = 0.5 }, "Incoming"),
+            ("incoming-lag-limit", saved with { IncomingLagLimitMilliseconds = 3000 }, "Incoming"),
         ];
 
-        foreach (var (control, file, incoming) in fields)
+        foreach (var (control, file, prefix) in fields)
         {
             var label = Label(control);
             var row = Assert.Single(SettingsComparison.Differences(saved, file, hotkey => hotkey.ToString()));
-            Assert.Equal(incoming ? $"Incoming {char.ToLowerInvariant(label[0])}{label[1..]}" : label, row.Label);
+            Assert.Equal(prefix is not null ? $"{prefix} {char.ToLowerInvariant(label[0])}{label[1..]}" : label, row.Label);
         }
     }
 

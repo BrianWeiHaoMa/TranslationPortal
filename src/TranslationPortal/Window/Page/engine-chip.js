@@ -3,6 +3,16 @@
 // The header's Engine chip and its menu (G1): the selected engine and whether it is local or cloud are always shown, and
 // an engine that is not ready says its short cause after that kind on the same line, so the kind tag means only the kind.
 
+// Leads to an engine's readying control in Engines (its key entry, check/replace button, model download, or row),
+// shared by the header Engine menu and the tray menu's Engine submenu.
+function openEngineToReady(engineName) {
+  if (typeof engineName !== 'string' || !engineStates.list().some((item) => item.name === engineName)) {
+    return;
+  }
+  openViewAtControl('engines-view', ['#' + engineName + '-key', '#check-' + engineName + '-key',
+    '#replace-' + engineName + '-key', '#download-' + engineName + '-models', '#' + engineName + '-engine-row']);
+}
+
 // `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing }. Each
 // engine's readiness, cause and caution come from engineStates, in the host's order.
 function makeEngineChip(choose) {
@@ -104,8 +114,7 @@ function makeEngineChip(choose) {
             return;
           }
           menuControl.close(false);
-          openViewAtControl('engines-view', ['#' + item.name + '-key', '#check-' + item.name + '-key',
-            '#replace-' + item.name + '-key', '#download-' + item.name + '-models', '#' + item.name + '-engine-row']);
+          openEngineToReady(item.name);
         },
         choosing && !disabled,
       ));

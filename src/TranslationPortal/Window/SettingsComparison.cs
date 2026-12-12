@@ -20,6 +20,7 @@ internal static class SettingsComparison
     public const string VoicesGroup = "Voices";
     public const string SettingsGroup = "Settings";
     private const string None = "None";
+    private const string DefaultVoice = "The engine's default";
 
     /// <summary>Each difference, group by group in the order the table shows them; empty when the file holds what is saved here.</summary>
     public static IReadOnlyList<SettingsDifference> Differences(SettingsDocument saved, SettingsDocument file, Func<Hotkey, string> say)
@@ -43,8 +44,7 @@ internal static class SettingsComparison
         // Only a voice chosen on one side can differ, and a voice is chosen only for a language its engine offers.
         foreach (var (engine, language) in saved.Voices.Keys.Union(file.Voices.Keys).OrderBy(slot => slot.Engine).ThenBy(slot => slot.Language))
         {
-            Add(rows, VoicesGroup, $"{WindowMessages.EngineLabel(engine)} voice for {language.Words()}",
-                saved.VoiceFor(engine, language) ?? "The engine's default", file.VoiceFor(engine, language) ?? "The engine's default");
+            AddVoice(rows, engine, language, saved.VoiceFor(engine, language), file.VoiceFor(engine, language));
         }
 
         Add(rows, SettingsGroup, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
@@ -52,19 +52,19 @@ internal static class SettingsComparison
         Add(rows, SettingsGroup, "Text size", TextSizePercent(saved.TextSize), TextSizePercent(file.TextSize));
         // Named as General's Window card labels it.
         Add(rows, SettingsGroup, "Keep running when I close the window", saved.CloseToTray ? "On" : "Off", file.CloseToTray ? "On" : "Off");
-        Add(rows, SettingsGroup, "Capture style", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
+        Add(rows, SettingsGroup, "Capture", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
         Add(rows, SettingsGroup, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));
         Add(rows, SettingsGroup, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
-        // Named as the Outgoing view labels them.
-        AddVolume(rows, "Translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
+        // Named as the Outgoing view labels them, carrying Outgoing where Incoming shares a label.
+        AddVolume(rows, "Outgoing translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
         AddVolume(rows, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
         AddVolume(rows, "Hear the translation", saved.MonitorVolume, file.MonitorVolume);
-        Add(rows, SettingsGroup, "Lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
+        Add(rows, SettingsGroup, "Outgoing lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
         Add(rows, SettingsGroup, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
         Add(rows, SettingsGroup, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
         AddVolume(rows, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
         Add(rows, SettingsGroup, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
-        Add(rows, SettingsGroup, "Listening", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
+        Add(rows, SettingsGroup, "Listen while Incoming is off", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
         // Named as the Sounds card on Hotkeys & sounds labels them.
         Add(rows, SettingsGroup, "Sound effects", Sounds(saved.SoundEffectsSilenced), Sounds(file.SoundEffectsSilenced));
         AddVolume(rows, "Cue volume", saved.CueVolume, file.CueVolume);
@@ -184,7 +184,8 @@ internal static class SettingsComparison
             }
             else if (saved is not null && file is not null)
             {
-                rows.Add(new(DevicesGroup, "Call app", $"{before} ({CallAppDetails(saved)})", $"{after} ({CallAppDetails(file)})"));
+                var includeProduct = !string.Equals(saved.ProductName, file.ProductName, StringComparison.Ordinal);
+                rows.Add(new(DevicesGroup, "Call app", $"{before} ({CallAppDetails(saved, includeProduct)})", $"{after} ({CallAppDetails(file, includeProduct)})"));
             }
             else
             {
@@ -197,9 +198,14 @@ internal static class SettingsComparison
         rows.Add(new(DevicesGroup, "Call app", before, after));
     }
 
-    private static string CallAppDetails(CallAppChoice callApp)
+    private static string CallAppDetails(CallAppChoice callApp, bool includeProduct)
     {
         var parts = new List<string>();
+        if (includeProduct)
+        {
+            parts.Add(string.IsNullOrWhiteSpace(callApp.ProductName) ? "no product name" : $"product “{callApp.ProductName}”");
+        }
+
         if (!string.IsNullOrWhiteSpace(callApp.CompanyName))
         {
             parts.Add(callApp.CompanyName.Trim());
@@ -221,7 +227,57 @@ internal static class SettingsComparison
         rows.Add(new(HotkeysGroup, label, before, after == before ? $"Another key also shown as {after}" : after));
     }
 
-    // A difference finer than the views round to, or a volume above nothing that rounds to nothing, is said with the stored values in full.
+    // Voices are compared by stored id so two distinct ids that look alike after HTML whitespace collapsing never vanish
+    // or read identically (G31). Catalogued local voices disambiguate with Voices' readable detail before falling back.
+    private static void AddVoice(List<SettingsDifference> rows, EngineName engine, Language language, string? saved, string? file)
+    {
+        if (string.Equals(saved, file, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var label = $"{WindowMessages.EngineLabel(engine)} voice for {language.Words()}";
+        var (before, beforeDetail) = VoiceDisplay(engine, saved);
+        var (after, afterDetail) = VoiceDisplay(engine, file);
+        if (LooksSameInHtml(before, after))
+        {
+            before = DisambiguateVoice(saved, before, beforeDetail);
+            after = DisambiguateVoice(file, after, afterDetail);
+            if (LooksSameInHtml(before, after))
+            {
+                before = QuoteVoice(saved, before);
+                after = QuoteVoice(file, after);
+            }
+        }
+
+        rows.Add(new(VoicesGroup, label, before, after));
+    }
+
+    private static (string Name, string? Detail) VoiceDisplay(EngineName engine, string? voice) =>
+        voice is null ? (DefaultVoice, null) : VoiceMessages.Shown(engine, voice);
+
+    private static string DisambiguateVoice(string? raw, string shown, string? detail) => raw switch
+    {
+        null => DefaultVoice,
+        _ when detail is not null => $"{shown} ({detail})",
+        _ when LooksSameInHtml(shown, DefaultVoice) => $"Voice “{PreserveSpaces(raw)}”",
+        _ when !string.Equals(raw, NormalizeHtmlWhitespace(raw), StringComparison.Ordinal) => $"“{PreserveSpaces(raw)}”",
+        _ => shown,
+    };
+
+    private static string QuoteVoice(string? raw, string shown) => raw is null
+        ? DefaultVoice
+        : string.Equals(raw, shown, StringComparison.Ordinal) ? $"“{PreserveSpaces(raw)}”" : $"{shown} ({PreserveSpaces(raw)})";
+
+    private static string PreserveSpaces(string text) => text.Replace(' ', '\u00A0');
+
+    private static bool LooksSameInHtml(string one, string other) =>
+        string.Equals(NormalizeHtmlWhitespace(one), NormalizeHtmlWhitespace(other), StringComparison.Ordinal);
+
+    private static string NormalizeHtmlWhitespace(string text) =>
+        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+    // Volumes match Settings' percentage readouts while keeping every distinct stored double distinct (G31).
     private static void AddVolume(List<SettingsDifference> rows, string label, double saved, double file)
     {
         if (saved == file)
@@ -229,10 +285,7 @@ internal static class SettingsComparison
             return;
         }
 
-        var (before, after) = (Percent(saved), Percent(file));
-        rows.Add(before == after || (saved != 0 && before == Percent(0)) || (file != 0 && after == Percent(0))
-            ? new(SettingsGroup, label, $"{(saved * 100).ToString("R", CultureInfo.InvariantCulture)} %", $"{(file * 100).ToString("R", CultureInfo.InvariantCulture)} %")
-            : new(SettingsGroup, label, before, after));
+        rows.Add(new(SettingsGroup, label, Percent(saved), Percent(file)));
     }
 
     private static void Add(List<SettingsDifference> rows, string group, string label, string saved, string file)
@@ -260,12 +313,83 @@ internal static class SettingsComparison
 
     private static string CaptureStyle(OutgoingCaptureStyle style) => style == OutgoingCaptureStyle.OpenMic ? "Open mic" : "Push-to-talk";
 
-    private static string Seconds(int milliseconds) => (milliseconds / 1000.0).ToString("0.0## s", CultureInfo.InvariantCulture);
+    private static string Seconds(int milliseconds) => (milliseconds / 1000m).ToString("0.### s", CultureInfo.InvariantCulture);
 
-    // Two decimals of a percent, so two volumes the views would round alike still show as different.
-    private static string Percent(double volume) => (volume * 100).ToString("0.## '%'", CultureInfo.InvariantCulture);
+    // Exact base-10 shift by two decimal places of the shortest round-trip string, so Settings' percentages ("75%", "0%")
+    // hold while differing doubles never collide through binary multiplication (0.7 vs 0.7000000000000001).
+    private static string Percent(double volume)
+    {
+        if (volume == 0)
+        {
+            return "0%";
+        }
 
-    private static string LagLimit(int? milliseconds) => milliseconds is { } limit ? Seconds(limit) : None;
+        if (!double.IsFinite(volume))
+        {
+            return volume.ToString("G", CultureInfo.InvariantCulture) + "%";
+        }
+
+        var text = volume.ToString("G", CultureInfo.InvariantCulture);
+        var sign = "";
+        if (text[0] == '-')
+        {
+            sign = "-";
+            text = text[1..];
+        }
+
+        var exponent = 0;
+        var eIndex = text.IndexOfAny(['e', 'E']);
+        if (eIndex >= 0)
+        {
+            exponent = int.Parse(text[(eIndex + 1)..], CultureInfo.InvariantCulture);
+            text = text[..eIndex];
+        }
+
+        var dotIndex = text.IndexOf('.', StringComparison.Ordinal);
+        string digits;
+        if (dotIndex >= 0)
+        {
+            exponent -= text.Length - dotIndex - 1;
+            digits = text[..dotIndex] + text[(dotIndex + 1)..];
+        }
+        else
+        {
+            digits = text;
+        }
+
+        digits = digits.TrimStart('0');
+        if (digits.Length == 0)
+        {
+            return "0%";
+        }
+
+        exponent += 2;
+        var point = digits.Length + exponent;
+        if (point >= digits.Length)
+        {
+            return sign + digits + new string('0', point - digits.Length) + "%";
+        }
+
+        if (point > 0)
+        {
+            var fractional = digits[point..].TrimEnd('0');
+            return fractional.Length == 0
+                ? sign + digits[..point] + "%"
+                : sign + digits[..point] + "." + fractional + "%";
+        }
+
+        var leadingZeros = -point;
+        if (leadingZeros <= 20)
+        {
+            return sign + "0." + new string('0', leadingZeros) + digits.TrimEnd('0') + "%";
+        }
+
+        var mantissa = digits.Length == 1 ? digits : digits[0] + "." + digits[1..].TrimEnd('0');
+        return $"{sign}{mantissa}e{(point - 1).ToString(CultureInfo.InvariantCulture)}%";
+    }
+
+    private static string LagLimit(int? milliseconds) =>
+        milliseconds is { } limit ? $"{(limit / 1000m).ToString("0.###", CultureInfo.InvariantCulture)} seconds" : None;
 
     private static string Sounds(bool silenced) => silenced ? "Off" : "On";
 }

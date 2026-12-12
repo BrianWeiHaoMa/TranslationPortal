@@ -241,6 +241,34 @@ public sealed class TrayIconTests
         });
     }
 
+    [Fact]
+    public void Left_press_click_and_double_click_invoke_only_their_left_button_handlers()
+    {
+        WindowCall.RunOnSta(() =>
+        {
+            var pressed = 0;
+            var clicked = 0;
+            var doubleClicked = 0;
+            using var menu = new ContextMenuStrip();
+            using var tray = new TrayIcon(menu, () => pressed++, () => clicked++, () => doubleClicked++);
+
+            tray.HandleMouseDown(MouseButtons.Right);
+            tray.HandleMouseClick(MouseButtons.Right);
+            tray.HandleMouseDoubleClick(MouseButtons.Right);
+            Assert.Equal((0, 0, 0), (pressed, clicked, doubleClicked));
+
+            tray.HandleMouseDown(MouseButtons.Left);
+            tray.HandleMouseClick(MouseButtons.Left);
+            tray.HandleMouseDoubleClick(MouseButtons.Left);
+            Assert.Equal((1, 1, 1), (pressed, clicked, doubleClicked));
+        });
+
+        var source = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "TrayIcon.cs"));
+        Assert.Contains("notifyIcon.MouseDown +=", source, StringComparison.Ordinal);
+        Assert.Contains("notifyIcon.MouseClick +=", source, StringComparison.Ordinal);
+        Assert.Contains("notifyIcon.MouseDoubleClick +=", source, StringComparison.Ordinal);
+    }
+
     private static DirectionsView View(AppRig app)
     {
         app.Settle();

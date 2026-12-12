@@ -69,10 +69,14 @@ public sealed partial class MainWindow
         HideToTray();
     }
 
-    /// <summary>On the window's thread: a left click on the icon, as if the window was in front when it was pressed or not.</summary>
+    /// <summary>
+    /// On the window's thread: a left click on the icon, as if the window was in front when it was pressed or not.
+    /// While <c>Keep running when I close the window</c> is off, a click never hides the window; while it is on, clicking
+    /// a visible window in front hides it without asking or writing <c>startup.json</c>.
+    /// </summary>
     internal void ToggleFromTray(bool wasInFront)
     {
-        if (wasInFront && Visible && WindowState != FormWindowState.Minimized)
+        if (host.ClosesToTray && wasInFront && Visible && WindowState != FormWindowState.Minimized)
         {
             HideToTray();
         }
@@ -99,8 +103,10 @@ public sealed partial class MainWindow
         trayMenu = new TrayMenu(host, BringForward);
         tray = new TrayIcon(
             trayMenu.Strip,
-            () => inFrontAtPress = ContainsFocus || Environment.TickCount64 - deactivatedAt < InFrontAtPressMilliseconds,
-            () => ToggleFromTray(inFrontAtPress));
+            () => inFrontAtPress = host.ClosesToTray
+                && (ContainsFocus || Environment.TickCount64 - deactivatedAt < InFrontAtPressMilliseconds),
+            () => ToggleFromTray(inFrontAtPress),
+            BringForward);
         host.TrayViewShown += ShowInTray;
     }
 

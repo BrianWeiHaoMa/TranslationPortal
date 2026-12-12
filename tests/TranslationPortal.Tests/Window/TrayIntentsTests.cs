@@ -1,3 +1,4 @@
+using System.Text.Json.Nodes;
 using TranslationPortal.Audio;
 using TranslationPortal.Audio.Edge;
 using TranslationPortal.Directions;
@@ -5,6 +6,7 @@ using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
+using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.HeardCues;
 
 namespace TranslationPortal.Tests.Window;
@@ -35,8 +37,8 @@ public sealed class TrayIntentsTests
             (new[] { "Outgoing", "Translating" }, ProductSound.EnteredTranslating),
             (["Outgoing", "Pass-through"], ProductSound.EnteredPassThrough),
             (["Outgoing", "Off"], ProductSound.WentOff),
-            (["Incoming on"], ProductSound.IncomingTurnedOn),
-            (["Incoming on"], ProductSound.IncomingTurnedOff),
+            (["Incoming", "On"], ProductSound.IncomingTurnedOn),
+            (["Incoming", "Off"], ProductSound.IncomingTurnedOff),
         })
         {
             app.Advance(TimeSpan.FromSeconds(1));
@@ -133,7 +135,7 @@ public sealed class TrayIntentsTests
         app.PageLoaded();
         using var tray = Tray.Open(app);
 
-        tray.Choose("Incoming on");
+        tray.Choose("Incoming", "On");
 
         Assert.False(View(app).Incoming.On);
         Assert.Equal(1, tray.Forwards);
@@ -175,7 +177,7 @@ public sealed class TrayIntentsTests
         tray.Choose("Outgoing", "Translating");
 
         // No call app is chosen: Incoming is refused at once.
-        tray.Choose("Incoming on");
+        tray.Choose("Incoming", "On");
         Assert.Equal(1, tray.Forwards);
 
         microphone.Remove();
@@ -270,6 +272,178 @@ public sealed class TrayIntentsTests
         Assert.Equal("voiced", (string?)app.EntriesSent[^1]["outcome"]);
     }
 
+    [Fact]
+    public async Task Engine_selection_from_the_tray_uses_choose_engine_marks_effective_until_prepared_and_empties_conversation()
+    {
+        using var app = new AppRig { AcknowledgeEachEntry = true };
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", 10)["accepted"]!);
+        VoiceOneUtterance(app);
+        Assert.True(View(app).RecentConversationCount > 0);
+        using var tray = Tray.Open(app);
+
+        var geminiItem = Tray.Item(View(app), "Engine", "Gemini");
+        Assert.Equal(TrayMenuAct.Ask, geminiItem.Act);
+        Assert.Equal("choose-engine", geminiItem.Intent?.Name);
+        Assert.Equal("gemini", geminiItem.Intent?.Arguments.GetValueOrDefault("engine"));
+        Assert.False(geminiItem.Checked);
+        // The already-selected ready engine is checked and disabled, matching the header Engine menu (no redundant save).
+        var localItem = Tray.Item(View(app), "Engine", "Local engine");
+        Assert.True(localItem.Checked);
+        Assert.Equal(TrayMenuAct.None, localItem.Act);
+
+        using var preparation = app.Gemini.HoldPreparation();
+        tray.Choose("Engine", "Gemini");
+        SavedWhen(app, () => app.Settings.Current.Engine == EngineName.Gemini);
+        await preparation.Entered.WaitAsync(EventWait.Limit);
+
+        // While prepare() is still running, both the header and the tray menu still mark Local engine (G5).
+        var during = View(app);
+        Assert.Equal(EngineName.Local, during.Engine);
+        Assert.Equal(EngineName.Gemini, during.SavedEngine);
+        Assert.True(Tray.Item(during, "Engine", "Local engine").Checked);
+        Assert.False(Tray.Item(during, "Engine", "Gemini").Checked);
+        var pendingPage = Run([.. app.Sent.Select(Deliver)]);
+        Assert.Equal("Local engine", pendingPage.TextOf("engine-name"));
+
+        preparation.Finish();
+        app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        var after = View(app);
+        Assert.False(Tray.Item(after, "Engine", "Local engine").Checked);
+        Assert.True(Tray.Item(after, "Engine", "Gemini").Checked);
+        Assert.Equal(0, after.RecentConversationCount);
+        Assert.Single(app.Sent, text => text.Contains("\"type\":\"conversation-emptied\"", StringComparison.Ordinal));
+        Assert.Equal(0, tray.Forwards);
+    }
+
+    [Fact]
+    public async Task Keeping_the_effective_engine_from_the_tray_while_another_prepares_cancels_preparation()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        using var tray = Tray.Open(app);
+        using var held = app.Gemini.HoldPreparation();
+
+        tray.Choose("Engine", "Gemini");
+        SavedWhen(app, () => app.Settings.Current.Engine == EngineName.Gemini);
+        var cancellation = await held.Entered.WaitAsync(EventWait.Limit);
+
+        // Even if the effective engine stops being ready meanwhile, choosing it keeps it and cancels preparation.
+        app.Local.SetReady(false);
+        app.Settle();
+        var keepLocal = Tray.Item(View(app), "Engine", "Local engine");
+        Assert.Equal(TrayMenuAct.Ask, keepLocal.Act);
+        Assert.True(keepLocal.Checked);
+
+        tray.Choose("Engine", "Local engine");
+        SavedWhen(app, () => app.Settings.Current.Engine == EngineName.Local);
+        Assert.True(cancellation.IsCancellationRequested);
+        held.Finish();
+        app.Settle();
+        Assert.Equal(EngineName.Local, View(app).Engine);
+        Assert.Equal(0, tray.Forwards);
+    }
+
+    [Theory]
+    [InlineData(EngineName.Gemini, "Gemini", "gemini-key")]
+    [InlineData(EngineName.Local, "Local engine", "download-local-models")]
+    public void Choosing_an_unready_engine_from_the_tray_brings_the_window_forward_at_its_readying_control(
+        EngineName unready, string label, string expectedControl)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.Local.SetReady(unready != EngineName.Local);
+        app.Gemini.SetReady(unready != EngineName.Gemini);
+        if (unready == EngineName.Local)
+        {
+            Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        }
+
+        app.PageLoaded();
+        using var tray = Tray.Open(app);
+
+        var item = Tray.Item(View(app), "Engine", label);
+        Assert.Equal(TrayMenuAct.ReadyEngine, item.Act);
+        Assert.Equal(unready.Name(), item.Engine);
+
+        tray.Choose("Engine", label);
+
+        Assert.Equal(1, tray.Forwards);
+        Assert.DoesNotContain(app.Sent, text => text.Contains("\"type\":\"save-feedback\"", StringComparison.Ordinal));
+        Assert.Equal(unready == EngineName.Local ? EngineName.Gemini : EngineName.Local, app.Settings.Current.Engine);
+
+        var stateMessages = new[]
+        {
+            EngineMessages.CloudKey(EngineName.Gemini, new CloudKeyStatus(IsStored: unready != EngineName.Gemini, IsChecked: unready != EngineName.Gemini, LastFour: unready != EngineName.Gemini ? "AB12" : null), busy: false, feedback: null),
+            WindowMessages.LocalModels(new LocalModelsState(unready != EngineName.Local, unready != EngineName.Local, 4L * 1024 * 1024, null, null), removing: false),
+        };
+        var page = Run([.. stateMessages.Select(Deliver), .. app.Sent.Select(Deliver)]);
+        Assert.False(page.IsHidden("engines-view"));
+        Assert.Equal(expectedControl, page.FocusedId);
+    }
+
+    [Fact]
+    public void Choosing_an_unready_engine_before_the_page_loads_lands_on_its_readying_control_once_loaded()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.Gemini.SetReady(false);
+        using var tray = Tray.Open(app);
+        app.WindowThread.Run(() => app.Host.OpenEngineToReady("gemini"));
+
+        app.PageLoaded();
+        app.WindowThread.Drain();
+
+        var keyState = EngineMessages.CloudKey(EngineName.Gemini, new CloudKeyStatus(IsStored: false, IsChecked: false, LastFour: null), busy: false, feedback: null);
+        var page = Run([Deliver(keyState), .. app.Sent.Select(Deliver)]);
+        Assert.False(page.IsHidden("engines-view"));
+        Assert.Equal("gemini-key", page.FocusedId);
+    }
+
+    [Fact]
+    public void A_refused_engine_choice_from_the_tray_brings_the_window_forward_with_the_reason_shown()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.Gemini.SetReady(true);
+        app.PageLoaded();
+        using var tray = Tray.Open(app);
+        var geminiItem = Tray.Item(View(app), "Engine", "Gemini");
+        Assert.Equal(TrayMenuAct.Ask, geminiItem.Act);
+
+        using (app.DenyCreatingSettingsFiles())
+        {
+            app.WindowThread.Run(() => tray.ChooseItem(geminiItem));
+            Assert.True(SpinWait.SpinUntil(() => tray.Forwards == 1, EventWait.Limit), "The refused engine choice did not bring the window forward.");
+        }
+
+        app.WindowThread.Drain();
+        Assert.Equal(EngineName.Local, app.Settings.Current.Engine);
+        var page = Run([.. app.Sent.Select(Deliver)]);
+        Assert.False(page.IsHidden("save-feedback"));
+        Assert.Contains("could not be saved", page.TextOf("save-feedback"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_overlapping_unrelated_tray_request_does_not_suppress_foregrounding_a_refused_engine_choice()
+    {
+        var forwards = 0;
+        var watch = new TrayRequestWatch(() => forwards++);
+        var engineRequest = watch.Asked(new Intent("choose-engine", new Dictionary<string, string> { ["engine"] = "gemini" }), latest: null);
+        var startupRequest = watch.Asked(StartupIntents.StartWithWindows(true), latest: null);
+
+        watch.Answered(startupRequest, IntentAnswer.Yes, latest: null);
+        Assert.Equal(0, forwards);
+
+        watch.Answered(engineRequest, IntentAnswer.No("The change could not be saved."), latest: null);
+        Assert.Equal(1, forwards);
+    }
+
     // Saves run on Settings' own thread and answer once Directions took the new document.
     private static void SavedWhen(AppRig app, Func<bool> saved)
     {
@@ -361,6 +535,8 @@ public sealed class TrayIntentsTests
 
             return found!;
         }
+
+        public void ChooseItem(TrayMenuItem item) => menu!.Choose(item);
 
         /// <summary>Chooses the item at <paramref name="path"/> in the menu as it opens now, and waits until Directions settled it.</summary>
         public void Choose(params string[] path)
