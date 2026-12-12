@@ -28,7 +28,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     <div class="engine-details">
       <div class="field" id="${name}-stored-key-box" hidden>
         <span class="field-label">Stored API key</span>
-        <div class="row stored-key-row"><div class="input grow stored-key-display"><i class="icon i-lock" aria-hidden="true"></i><span class="secret" id="${name}-key-mask"></span></div><button type="button" class="btn" id="check-${name}-key" hidden>Check again</button><button type="button" class="btn" id="replace-${name}-key" disabled>Replace</button><button type="button" class="btn btn-ghost" id="remove-${name}-key" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove</button></div>
+        <div class="row stored-key-row"><div class="input grow stored-key-display"><i class="icon i-lock" aria-hidden="true"></i><span class="secret" id="${name}-key-mask"></span></div></div>
         <span class="hint dim">Your saved key is readable only by your Windows account.</span>
       </div>
       <div class="engine-confirm" id="${name}-remove-confirm" role="group" aria-labelledby="${name}-remove-question" hidden>
@@ -44,6 +44,9 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     <div class="row engine-actions">
       <button type="submit" form="${name}-key-form" class="btn btn-primary" id="save-${name}-key" disabled>Check and save key</button>
       <button type="button" class="btn btn-ghost" id="cancel-${name}-key-replacement" hidden>Cancel</button>
+      <button type="button" class="btn" id="check-${name}-key" hidden>Check again</button>
+      <button type="button" class="btn" id="replace-${name}-key" disabled>Replace</button>
+      <button type="button" class="btn btn-ghost engine-action-end" id="remove-${name}-key" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove</button>
     </div>`;
   const part = (id) => card.querySelector('#' + id);
   part(name + '-title').textContent = engine.label;
@@ -96,12 +99,10 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     form.hidden = !formOpen;
     replace.hidden = !stored || formOpen;
     replace.disabled = busy;
-    // Both sit in the card's action row; the save button stays the key form's own submit button, so Enter submits.
+    // All key actions sit in the detail's footer row beside local models' actions; hide it only when nothing stands in it.
     save.hidden = !formOpen;
     cancelReplacement.hidden = !stored || !formOpen;
     cancelReplacement.disabled = busy;
-    // With a key stored and no form open the row holds nothing, and an empty row would leave a gap under the key.
-    save.parentElement.hidden = save.hidden && cancelReplacement.hidden;
     remove.hidden = !stored || removal.isOpen();
     remove.disabled = busy;
     // Replacing and removing are two answers to one key: the open form ends the removal question.

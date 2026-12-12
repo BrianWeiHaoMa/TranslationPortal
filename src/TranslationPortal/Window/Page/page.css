@@ -82,6 +82,7 @@
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 12px;
+  --scroll-bar-size: 8px;
   --font: "Segoe UI Variable Text", "Segoe UI", "Yu Gothic UI", "Microsoft YaHei UI", sans-serif;
   --mono: "Cascadia Mono", "Consolas", monospace;
 
@@ -195,7 +196,7 @@
   --shadow-dialog: 0 20px 48px rgba(23, 32, 43, .2);
 }
 
-::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar { width: var(--scroll-bar-size); height: var(--scroll-bar-size); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: var(--scroll-track); }
 ::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
@@ -208,8 +209,7 @@
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 
 .rail, .chip-menu, .setbacks, .view-chrome > .note, .side, .transcript, .transcript-empty,
-.view-content > [data-panel] > .page,
-.dialog-body { scrollbar-gutter: stable; }
+.view-content > [data-panel] > .page, .dialog-body { scrollbar-gutter: stable; }
 
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
@@ -265,13 +265,14 @@ a { color: var(--teal); }
 /* Persistent status header */
 .status {
   --outgoing-width: 264px;
+  --incoming-width: 196px;
   --engine-width: 192px;
   --profile-width: 208px;
   grid-column: 2;
   display: grid;
-  /* Reserve the Incoming switch and Listening paused action even before they appear. */
-  /* The Profile column is as wide as the chip can grow, so a longer name moves no other control. */
-  grid-template-columns: var(--outgoing-width) minmax(172px, 1fr) var(--engine-width) minmax(0, 400px);
+  /* Two groups: Outgoing and Incoming together at the left, Engine and Profile together at the right; Incoming's
+     flexible track holds the one gap between them so no second gap follows Profile and no state shifts another control. */
+  grid-template-columns: var(--outgoing-width) minmax(var(--incoming-width), 1fr) var(--engine-width) minmax(0, var(--profile-width));
   align-items: start;
   align-content: center;
   gap: 8px;
@@ -319,8 +320,9 @@ a { color: var(--teal); }
 .engine-cause::before { content: ""; flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .engine-cause:has(> [hidden]) { display: none; }
 #engine-readiness { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-/* The Profile chip grows with its names up to 400px, and never below the width it had before they fit. */
-.chip.profile { width: auto; min-width: min(var(--profile-width), 100%); max-width: min(400px, 100%); }
+/* The Profile chip fills its fixed column flush with the header's right edge, so a name change never shifts Engine. */
+.chip.profile { width: 100%; }
+.chip.profile > .i-chevron { margin-inline-start: auto; }
 .chip-menu { position: fixed; z-index: 25; width: min(312px, calc(100vw - 16px)); max-height: calc(100vh - 80px); overflow-y: auto; }
 .chip-menu .menu { margin-top: 0; }
 .tag { display: inline-block; padding: 1px 6px; border-radius: var(--radius-sm); font-size: var(--type-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
@@ -373,7 +375,7 @@ a { color: var(--teal); }
   min-width: 0;
 }
 .view-main.has-dock {
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 42%);
+  grid-template-columns: minmax(0, 1fr) clamp(280px, 34%, 440px);
 }
 .view-content {
   container: view-content / size;
@@ -391,7 +393,8 @@ a { color: var(--teal); }
   grid-template-columns: minmax(0, 1fr);
 }
 .view-content > [data-panel] { position: relative; min-height: 0; }
-.view-content > [data-panel] > .page { height: 100%; overflow-y: auto; }
+/* Left padding adds the reserved right scrollbar gutter so centred columns sit symmetric and never shift on overflow. */
+.view-content > [data-panel] > .page { height: 100%; overflow-y: auto; padding-inline: calc(4px + var(--scroll-bar-size)) 4px; }
 .live-transcript-dock {
   display: flex;
   flex-direction: column;
@@ -404,14 +407,14 @@ a { color: var(--teal); }
    groups give their labels and controls to the header's grid, and the Incoming label runs over the chips' empty
    caption space. Labels never size a column. */
 @media (800px <= width < 1080px) {
-  .status { grid-template-columns: minmax(var(--outgoing-width), auto) auto auto minmax(0, 1fr); grid-template-rows: 18px auto; row-gap: 4px; align-items: center; }
+  .status { grid-template-columns: var(--outgoing-width) minmax(max-content, 1fr) var(--engine-width) minmax(0, var(--profile-width)); grid-template-rows: 18px auto; row-gap: 4px; align-items: center; }
   .status > .status-group { display: contents; }
   .status > .status-group > .status-label { grid-row: 1; contain: inline-size; }
   .status > .status-group:nth-child(2) > .status-label { grid-column: 2 / -1; }
   .status > .has-menu > .status-label { display: none; }
   .status .incoming-controls { display: contents; }
   .status .mode, .status .incoming-mode, .status .chip { grid-row: 2; }
-  .status .chip.profile { justify-self: start; }
+  .status .incoming-mode { justify-self: start; }
   /* The name has the chip's room; its language pair stays in the menu and on Profiles. */
   .status .chip.profile .pair { display: none; }
   /* Listening and Listening paused join the label row at its end, so they take no width from the chips. */

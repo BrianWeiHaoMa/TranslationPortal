@@ -199,7 +199,8 @@ public sealed class DockedTranscriptAndContainersPageTests
             ]);
         Assert.False(docked.IsHidden("live-transcript-dock"));
         Assert.Equal(1, TrackCount(docked.Styles[".audio-columns grid-template-columns"]));
-        Assert.Equal(1, TrackCount(docked.Styles[".engine-browser grid-template-columns"]));
+        // At 1280 px the 34 % dock leaves ~664 px for the view, above Engines' 600 px list-beside-detail threshold.
+        Assert.Equal(2, TrackCount(docked.Styles[".engine-browser grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(1, TrackCount(docked.Styles[".general-columns grid-template-columns"]));
     }
@@ -543,15 +544,16 @@ public sealed class DockedTranscriptAndContainersPageTests
 
         var expectedColumns = expectTwoColumns ? 2 : 1;
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".audio-columns grid-template-columns"]));
-        // Engines' narrow list stays beside its detail down to 600 px of pane, which the 800 px window's docked pane exceeds.
-        Assert.Equal(expectTwoColumns || cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".engine-browser grid-template-columns"]));
+        // Engines' narrow list stays beside its detail down to 600 px of pane, which the 800 px and 1280 px docked panes exceed.
+        Assert.Equal(expectTwoColumns || cssWidth is 800 or 1280 ? 2 : 1, TrackCount(run.Styles[".engine-browser grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".outgoing-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".incoming-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".voices-columns grid-template-columns"]));
         Assert.Equal(expectedColumns, TrackCount(run.Styles[".general-columns grid-template-columns"]));
         Assert.Equal(expectTwoColumns ? "sticky" : "static", run.Styles[".voices-summary-card position"].Trim());
 
-        Assert.Equal(cssWidth == 800 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
+        // Outgoing's two-choice grid collapses below 600 px of pane, which the 800 px and 1280 px docked panes exceed.
+        Assert.Equal(cssWidth is 800 or 1280 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
         // The name has a row of its own above the two languages, which share one row while the dialog's content box (its
         // width less 16 px padding and a 1 px border each side) is at least 360 px wide, and stack in a narrower one.
         var editorWidth = double.Parse(run.Styles["#profile-editor width"].Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);

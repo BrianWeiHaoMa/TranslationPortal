@@ -23,9 +23,9 @@
   min-height: 0;
   padding: 8px 4px 16px;
 }
-/* Keep the scroll owner full width, including on pages behind panel dialogs; the capped content keeps one left edge
-   in every view. */
-.page > * { flex-shrink: 0; width: min(100%, 1120px); align-self: flex-start; }
+/* Keep the scroll owner full width, including on pages behind panel dialogs; the capped content sits centred in the
+   room its pane has, with or without the transcript dock beside it. */
+.page > * { flex-shrink: 0; width: min(100%, 1120px); align-self: center; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { font-size: var(--type-xl); font-weight: 600; letter-spacing: -.01em; margin: 0; }
 .page-title { flex: 1 1 16rem; min-width: 0; }

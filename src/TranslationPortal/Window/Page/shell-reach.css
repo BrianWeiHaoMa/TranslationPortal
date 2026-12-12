@@ -13,13 +13,14 @@
 @media (800px <= width <= 960px) {
   .status { padding-block: 5px 6px; row-gap: 2px; }
 }
-/* From 1080 px up the Incoming column holds the larger switch with Listening paused whole beside it. Up to 1124 px the
-   wide rail leaves too little room for that and a 208 px Profile chip, so the Engine chip narrows there. */
+/* From 1080 px up the Incoming column holds the larger switch with Listening paused whole beside it, and the Profile
+   column grows up to 320 px so two separate profile names fit whole while keeping Engine and Profile grouped right. Up
+   to 1124 px the wide rail leaves too little room for that and a 208 px Profile chip, so the Engine chip narrows there. */
 @media (width >= 1080px) {
-  .status { grid-template-columns: var(--outgoing-width) minmax(200px, 1fr) var(--engine-width) minmax(0, 400px); }
+  .status { --incoming-width: 200px; --profile-width: 320px; }
 }
 @media (1080px <= width < 1124px) {
-  .status { --engine-width: 171px; grid-template-columns: var(--outgoing-width) minmax(196px, 1fr) var(--engine-width) minmax(0, 400px); }
+  .status { --incoming-width: 196px; --engine-width: 171px; }
   .status .incoming-controls { gap: 3px; }
 }
 /* The Engine chip widens where the header has room, up to its name, kind and longest cause on one line, leaving the

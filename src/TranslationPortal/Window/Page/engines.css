@@ -81,10 +81,14 @@
   gap: 10px;
 }
 .engine-card .engine-actions {
-  margin-top: 16px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
   flex-wrap: wrap;
 }
-.engine-card .engine-actions[hidden] { display: none; }
+.engine-card .engine-actions > .engine-action-end { margin-inline-start: auto; }
+/* Hide the footer whenever no action button stands in it, one rule for local and cloud details alike. */
+.engine-card .engine-actions:not(:has(> button:not([hidden]))) { display: none; }
 .engine-card .is-selected-badge { height: 32px; }
 /* Four rows that tell the engines apart, label beside words; the words wrap, never the label. */
 .engine-compare {
@@ -242,6 +246,7 @@
   }
   .engine-card .engine-actions {
     margin-top: 8px;
+    padding-top: 8px;
   }
   .engine-compare {
     gap: 3px 10px;
