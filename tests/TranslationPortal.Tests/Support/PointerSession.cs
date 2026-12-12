@@ -99,6 +99,31 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
             ["deltaY"] = 0,
         });
 
+    /// <summary>
+    /// Waits until <paramref name="elementId"/>'s scroll position matches <paramref name="conditionExpression"/>
+    /// (with <c>list</c> bound to the element) and stays unchanged for three consecutive animation frames.
+    /// </summary>
+    public bool WaitForScrollSettled(string elementId, string conditionExpression = "true") =>
+        Evaluate<bool>($$"""
+            new Promise(resolve => {
+              const list = document.getElementById({{JsonSerializer.Serialize(elementId)}});
+              let last = -1;
+              let still = 0;
+              let frames = 0;
+              function tick() {
+                if (({{conditionExpression}}) && list.scrollTop === last) {
+                  if (++still >= 3) { resolve(true); return; }
+                } else {
+                  still = 0;
+                  last = list.scrollTop;
+                }
+                if (++frames >= 120) { resolve(false); return; }
+                requestAnimationFrame(tick);
+              }
+              requestAnimationFrame(tick);
+            })
+            """);
+
     /// <summary>A key pressed and released as the keyboard sends it, with Ctrl/Shift held when requested.</summary>
     public void Key(string key, int virtualKey, bool control = false, bool shift = false)
     {

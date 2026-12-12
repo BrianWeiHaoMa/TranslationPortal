@@ -235,6 +235,137 @@ public sealed class TranscriptScrollHoldPageTests
         ], InspectHold);
     }
 
+    [Theory]
+    [InlineData(false, 1280, 800, 900, 800)]
+    [InlineData(false, 800, 580, 1280, 800)]
+    [InlineData(true, 1280, 800, 900, 800)]
+    public void Scrolling_back_to_the_bottom_after_a_width_resize_ends_the_hold_and_hides_the_pinned_strip(
+        bool dock, int startWidth, int startHeight, int nextWidth, int nextHeight)
+    {
+        PageStep[] initial = [
+            .. ReadySession(),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(WindowMessages.Entry(Earlier(number)))),
+            .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
+            Deliver(WindowMessages.Entry(Arriving(17, 1))),
+        ];
+
+        OperateAtCssViewport(startWidth, startHeight, initial, "", page =>
+        {
+            // Wheel up into history with real pointer input so the transcript enters hold.
+            var list = page.Evaluate<Rect>("(() => { const r = document.getElementById('transcript').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            page.Wheel(list.Left + list.Width / 2, list.Top + list.Height / 2, -1600);
+            Assert.True(page.WaitForScrollSettled("transcript", "list.scrollTop < (list.scrollHeight - list.clientHeight) - 100"));
+
+            // New activity while held shows the pinned strip.
+            page.Deliver(WindowMessages.Entry(Arriving(17, 2, "右に敵が二人いる", Translation)));
+            page.Deliver(WindowMessages.Entry(Arriving(18, 1)));
+            Assert.False(page.Evaluate<bool>("document.getElementById('transcript-pinned').hidden"));
+            Assert.Equal("↓ 2 new", page.TextOf("transcript-jump"));
+
+            // Resize viewport width (and height when maximizing/snapping) and let ResizeObserver settle on a painted frame.
+            page.ResizeViewport(nextWidth, nextHeight);
+            page.Evaluate<bool>("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
+            Assert.False(page.Evaluate<bool>("document.getElementById('transcript-pinned').hidden"));
+            var gapAfterResize = page.Evaluate<double>("(() => { const l = document.getElementById('transcript'); return l.scrollHeight - l.clientHeight - l.scrollTop; })()");
+            Assert.True(gapAfterResize > 100, $"Expected transcript to remain scrolled above the bottom after resize, but gap was {gapAfterResize} px.");
+
+            // Wheel back to the bottom with real wheel input; the pinned strip must dismiss and end the hold.
+            var resized = page.Evaluate<Rect>("(() => { const r = document.getElementById('transcript').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            for (var attempt = 0; attempt < 6; attempt++)
+            {
+                if (page.Evaluate<double>("(() => { const l = document.getElementById('transcript'); return l.scrollHeight - l.clientHeight - l.scrollTop; })()") <= 1)
+                    break;
+                page.Wheel(resized.Left + resized.Width / 2, resized.Top + resized.Height / 2, 2400);
+                page.WaitForScrollSettled("transcript");
+            }
+
+            var gap = page.Evaluate<double>("(() => { const l = document.getElementById('transcript'); return l.scrollHeight - l.clientHeight - l.scrollTop; })()");
+            Assert.True(gap <= 1, $"Expected wheel to reach bottom, but gap was {gap} px.");
+            Assert.True(page.Evaluate<bool>("document.getElementById('transcript-pinned').hidden"),
+                "Pinned strip stayed visible after scrolling back to the bottom following a width resize.");
+
+            // A subsequent entry is followed automatically with no pinned strip.
+            page.Deliver(WindowMessages.Entry(Arriving(19, 1, "新しい発話", "A new utterance")));
+            Assert.True(page.Evaluate<bool>("document.getElementById('transcript-pinned').hidden"));
+            var followGap = page.Evaluate<double>("(() => { const l = document.getElementById('transcript'); return l.scrollHeight - l.clientHeight - l.scrollTop; })()");
+            Assert.True(followGap <= 1, $"Subsequent entry was not followed automatically (gap {followGap} px).");
+            return true;
+        });
+    }
+
+    [Fact]
+    public void After_a_width_resize_while_held_a_bar_shrinking_and_growing_above_the_list_keeps_hovered_Copy_steady()
+    {
+        using var app = new AppRig(withCable: false);
+        app.MakeEverythingPresent();
+        var headphones = app.MakeHeadphonesPresent();
+        app.PageLoaded();
+        app.Settle();
+        var cableMissing = app.View.ToJsonString();
+        app.Edge.AddVirtualCable();
+        app.WaitForView(view => (bool)view["virtualMicrophone"]!["present"]!);
+        var ready = app.View.ToJsonString();
+        headphones.Remove();
+        app.Settle();
+        var headphonesMissing = app.View.ToJsonString();
+
+        var entries = Enumerable.Range(1, 24).Select(number => Deliver(WindowMessages.Entry(
+            new TranscriptEntry(number, 4, Direction.Outgoing, $"テスト発話 {number}", $"Test utterance {number}",
+                UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(500), IsTest: true)))).ToArray();
+
+        OperateAtCssViewport(1280, 800, [.. app.Sent.Take(1).Select(Deliver), Deliver(cableMissing), .. entries], "", page =>
+        {
+            // Wheel up into history (leaving headroom above and below) and resize viewport width.
+            var list = page.Evaluate<Rect>("(() => { const r = document.getElementById('transcript').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            page.Wheel(list.Left + list.Width / 2, list.Top + list.Height / 2, -600);
+            Assert.True(page.WaitForScrollSettled("transcript", "list.scrollTop < (list.scrollHeight - list.clientHeight) - 100 && list.scrollTop > 120"));
+
+            page.ResizeViewport(900, 800);
+            page.Evaluate<bool>("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))");
+
+            var targetId = page.Evaluate<string>("""
+                (() => {
+                  const list = document.getElementById('transcript').getBoundingClientRect();
+                  const btn = [...document.querySelectorAll('#transcript .entry-copy')].find(el => {
+                    const r = el.getBoundingClientRect();
+                    return r.top >= list.top + 80 && r.bottom <= list.bottom - 80;
+                  });
+                  return btn?.id ?? '';
+                })()
+                """);
+            Assert.NotEqual("", targetId);
+            var barBefore = page.Evaluate<Rect>("(() => { const r = document.getElementById('session-entries-bar').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            var copyBefore = page.Evaluate<Rect>($"(() => {{ const r = document.getElementById('{targetId}').getBoundingClientRect(); return {{ left: r.left, top: r.top, width: r.width, height: r.height }}; }})()");
+            var px = copyBefore.Left + copyBefore.Width / 2;
+            var py = copyBefore.Top + copyBefore.Height / 2;
+            var hitExpr = $"document.elementFromPoint({px.ToString(System.Globalization.CultureInfo.InvariantCulture)}, {py.ToString(System.Globalization.CultureInfo.InvariantCulture)})?.closest('button')?.id ?? ''";
+            page.Move(px, py);
+
+            // Bar shrinks when VB-CABLE becomes ready: hovered Copy keeps its viewport position and remains hit-tested under the pointer.
+            page.Deliver(ready);
+            var barAfterShrink = page.Evaluate<Rect>("(() => { const r = document.getElementById('session-entries-bar').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            Assert.True(barAfterShrink.Height < barBefore.Height - 10,
+                $"Expected session-entries-bar to shrink from {barBefore.Height} px, got {barAfterShrink.Height} px.");
+            var copyAfterShrink = page.Evaluate<Rect>($"(() => {{ const r = document.getElementById('{targetId}').getBoundingClientRect(); return {{ left: r.left, top: r.top, width: r.width, height: r.height }}; }})()");
+            Assert.True(Math.Abs(copyAfterShrink.Top - copyBefore.Top) <= 1.0 && Math.Abs(copyAfterShrink.Left - copyBefore.Left) <= 1.0,
+                $"After bar shrank, {targetId} shifted from ({copyBefore.Left},{copyBefore.Top}) to ({copyAfterShrink.Left},{copyAfterShrink.Top}).");
+            Assert.Equal(targetId, page.Evaluate<string>(hitExpr));
+
+            // Bar grows when headphones disconnect: hovered Copy still keeps its viewport position and remains hit-tested under the pointer.
+            page.Deliver(headphonesMissing);
+            var barAfterGrow = page.Evaluate<Rect>("(() => { const r = document.getElementById('session-entries-bar').getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height }; })()");
+            Assert.True(barAfterGrow.Height > barAfterShrink.Height + 10,
+                $"Expected session-entries-bar to grow from {barAfterShrink.Height} px, got {barAfterGrow.Height} px.");
+            var copyAfterGrow = page.Evaluate<Rect>($"(() => {{ const r = document.getElementById('{targetId}').getBoundingClientRect(); return {{ left: r.left, top: r.top, width: r.width, height: r.height }}; }})()");
+            Assert.True(Math.Abs(copyAfterGrow.Top - copyBefore.Top) <= 1.0 && Math.Abs(copyAfterGrow.Left - copyBefore.Left) <= 1.0,
+                $"After bar grew, {targetId} shifted from ({copyBefore.Left},{copyBefore.Top}) to ({copyAfterGrow.Left},{copyAfterGrow.Top}).");
+            Assert.Equal(targetId, page.Evaluate<string>(hitExpr));
+            return true;
+        });
+    }
+
+    private sealed record Rect(double Left, double Top, double Width, double Height);
+
     private static PageStep[] ReadySession()
     {
         using var app = new AppRig();

@@ -324,25 +324,7 @@ public sealed class SessionAfterTestPageTests
             // Wheel up into the history so the list is held, wait for wheel glide to settle, then pick a Copy button cleanly inside the viewport.
             var listRect = page.Evaluate<Rect>("tpAfterTest.rect('#transcript')");
             page.Wheel(listRect.Left + listRect.Width / 2, listRect.Top + listRect.Height / 2, -600);
-            var settled = page.Evaluate<bool>("""
-                new Promise(resolve => {
-                  const list = document.getElementById('transcript');
-                  const maxScroll = list.scrollHeight - list.clientHeight;
-                  let last = -1;
-                  let still = 0;
-                  function tick() {
-                    if (list.scrollTop < maxScroll - 100 && list.scrollTop === last) {
-                      if (++still >= 3) { resolve(true); return; }
-                    } else {
-                      still = 0;
-                      last = list.scrollTop;
-                    }
-                    requestAnimationFrame(tick);
-                  }
-                  requestAnimationFrame(tick);
-                })
-                """);
-            Assert.True(settled);
+            Assert.True(page.WaitForScrollSettled("transcript", "list.scrollTop < (list.scrollHeight - list.clientHeight) - 100"));
             var targetId = page.Evaluate<string>("""
                 (() => {
                   const list = document.getElementById('transcript').getBoundingClientRect();

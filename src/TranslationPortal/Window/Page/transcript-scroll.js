@@ -58,20 +58,22 @@ function makeTranscriptScroll(transcript, shown) {
   // the row and Copy button under a stationary pointer keep their viewport position (G18, G21).
   function keepViewport() {
     if (!held || !pageSize || transcript.clientHeight === 0 || pageSize.width !== transcript.clientWidth) {
-      return;
+      return false;
     }
     const delta = pageSize.top - transcript.getBoundingClientRect().top;
     if (Math.abs(delta) >= 0.5) {
       transcript.scrollTop = Math.max(0, transcript.scrollTop - delta);
     }
     settle();
+    return true;
   }
 
   // After the list's box changed size: a following list goes back to its newest line, or to the voiced text awaiting
-  // its voicing; a held one keeps its rows steady if its top edge moved, otherwise stays where the browser keeps it.
+  // its voicing; a held one keeps its rows steady if its top edge moved at the same width, and always settles its new
+  // size so later reader scrolls are not mistaken for a resize.
   function resized() {
     if (held) {
-      keepViewport();
+      if (!keepViewport()) settle();
       return;
     }
     if (!boxResized()) settle();
