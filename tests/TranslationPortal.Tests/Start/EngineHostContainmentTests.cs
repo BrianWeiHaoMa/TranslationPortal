@@ -33,63 +33,53 @@ public sealed class EngineHostContainmentTests
         };
         start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(EngineHostContainmentTests).Assembly.Location;
         start.Environment["TRANSLATIONPORTAL_ENGINE_HOST_CHECK"] = "1";
-        using var app = Process.Start(start)!;
-        _ = app.StandardError.ReadToEndAsync();
-        string? scratch = null;
+        var app = new ChildProcess(start);
+        _ = app.Process.StandardError.ReadToEndAsync();
+        var output = app.Process.StandardOutput;
         int? host = null;
         int? before = null;
         int? opened = null;
-        try
-        {
-            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-            scratch = Said(await app.StandardOutput.ReadLineAsync(timeout.Token), "scratch ");
-            before = Started(Said(await app.StandardOutput.ReadLineAsync(timeout.Token), "before "));
-            host = int.Parse(Said(await app.StandardOutput.ReadLineAsync(timeout.Token), "host "));
-            opened = Started(Said(await app.StandardOutput.ReadLineAsync(timeout.Token), "opened "));
-            var job = Said(await app.StandardOutput.ReadLineAsync(timeout.Token), "job flags ").Split(" processes ");
-
-            // The executable's own innermost job, which no process that started it is in, holds its host and ends them
-            // when its handle closes. (Windows' console host for the host process is in it too.)
-            // Before containment, inside the launcher's job refusing breakaway, the start still started its process.
-            var members = job[1].Split(' ').Select(int.Parse).ToArray();
-            var flags = uint.Parse(job[0], System.Globalization.NumberStyles.HexNumber);
-            Assert.NotNull(before);
-            Assert.Equal(KillOnJobClose, flags & KillOnJobClose);
-            Assert.Equal(0u, flags & SilentBreakawayOk);
-            Assert.Contains(app.Id, members);
-            Assert.Contains(host.Value, members);
-            Assert.NotNull(opened);
-            Assert.DoesNotContain(opened.Value, members);
-            Assert.DoesNotContain(Environment.ProcessId, members);
-            using (var list = Registry.CurrentUser.OpenSubKey(ExcludedList))
+        await Cleanup.AfterAsync(
+            async () =>
             {
-                Assert.Contains(EngineHostWire.HostFileName, list?.GetValueNames() ?? [], StringComparer.OrdinalIgnoreCase);
-            }
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+                // The executable's scratch folders, the local engine's models among them, lie in the check's own folder.
+                var scratch = Said(await output.ReadLineAsync(timeout.Token), "scratch ");
+                Assert.StartsWith(app.TemporaryFolder + Path.DirectorySeparatorChar, scratch, StringComparison.OrdinalIgnoreCase);
+                before = Started(Said(await output.ReadLineAsync(timeout.Token), "before "));
+                host = int.Parse(Said(await output.ReadLineAsync(timeout.Token), "host "));
+                opened = Started(Said(await output.ReadLineAsync(timeout.Token), "opened "));
+                var job = Said(await output.ReadLineAsync(timeout.Token), "job flags ").Split(" processes ");
 
-            app.Kill();
-            Assert.True(RealLocalEngine.Ends(host.Value, EventWait.Limit), "The host outlived the executable that started it.");
-            Assert.False(RealLocalEngine.Ends(opened.Value, TimeSpan.Zero), "What the app opened ended with it.");
-        }
-        finally
-        {
-            if (!app.HasExited)
-            {
-                app.Kill(entireProcessTree: true);
-            }
+                // The executable's own innermost job, which no process that started it is in, holds its host and ends them
+                // when its handle closes. (Windows' console host for the host process is in it too.)
+                // Before containment, inside the launcher's job refusing breakaway, the start still started its process.
+                var members = job[1].Split(' ').Select(int.Parse).ToArray();
+                var flags = uint.Parse(job[0], System.Globalization.NumberStyles.HexNumber);
+                Assert.NotNull(before);
+                Assert.Equal(KillOnJobClose, flags & KillOnJobClose);
+                Assert.Equal(0u, flags & SilentBreakawayOk);
+                Assert.Contains(app.Process.Id, members);
+                Assert.Contains(host.Value, members);
+                Assert.NotNull(opened);
+                Assert.DoesNotContain(opened.Value, members);
+                Assert.DoesNotContain(Environment.ProcessId, members);
+                using (var list = Registry.CurrentUser.OpenSubKey(ExcludedList))
+                {
+                    Assert.Contains(EngineHostWire.HostFileName, list?.GetValueNames() ?? [], StringComparer.OrdinalIgnoreCase);
+                }
 
-            await app.WaitForExitAsync();
-            foreach (var survivor in new[] { host, before, opened })
-            {
-                EndIfRunning(survivor);
-            }
-
+                app.Process.Kill();
+                Assert.True(RealLocalEngine.Ends(host.Value, EventWait.Limit), "The host outlived the executable that started it.");
+                Assert.False(RealLocalEngine.Ends(opened.Value, TimeSpan.Zero), "What the app opened ended with it.");
+            },
+            app.End,
+            () => End(host, EngineHostWire.HostFileName),
+            () => End(before, "PING.EXE"),
+            () => End(opened, "PING.EXE"),
             // As the product leaves it, whether or not the executable got as far as excluding the host.
-            CrashReportExclusion.Exclude(EngineHostWire.HostFileName);
-            if (scratch is not null && Directory.Exists(scratch))
-            {
-                Directory.Delete(scratch, recursive: true);
-            }
-        }
+            () => CrashReportExclusion.Exclude(EngineHostWire.HostFileName),
+            app.Dispose);
     }
 
     [Fact]
@@ -102,19 +92,33 @@ public sealed class EngineHostContainmentTests
 
     private static int? Started(string said) => said == "none" ? null : int.Parse(said);
 
-    private static void EndIfRunning(int? id)
+    // Ends a process the executable started that outlived it, and waits until it has exited; an id Windows has since
+    // given another program is left alone.
+    private static void End(int? id, string fileName)
     {
-        if (id is { } running && !RealLocalEngine.Ends(running, TimeSpan.Zero))
+        if (id is not { } running)
         {
-            try
+            return;
+        }
+
+        try
+        {
+            using var process = Process.GetProcessById(running);
+            if (!string.Equals(process.ProcessName, Path.GetFileNameWithoutExtension(fileName), StringComparison.OrdinalIgnoreCase))
             {
-                using var process = Process.GetProcessById(running);
+                return;
+            }
+
+            if (!process.HasExited)
+            {
                 process.Kill();
             }
-            catch (Exception e) when (e is ArgumentException or InvalidOperationException)
-            {
-                // Ended meanwhile.
-            }
+
+            Assert.True(process.WaitForExit(EventWait.Limit), $"Process {running} did not exit when ended.");
+        }
+        catch (Exception e) when (e is ArgumentException or InvalidOperationException)
+        {
+            // Ended meanwhile.
         }
     }
 

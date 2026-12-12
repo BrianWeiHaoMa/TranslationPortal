@@ -21,11 +21,9 @@ public sealed class AppRig : IDisposable
     public const string MicrophoneId = "mic-1";
     public const string MicrophoneName = "Headset Microphone";
 
-    private readonly ScratchFolder folder;
-    private readonly ScratchFolder aboutFolder = new();
-    private readonly bool ownsFolder;
-    private readonly WindowTextSize textSize;
-    private readonly CloseToTraySetting closeToTray;
+    private readonly CleanupSteps cleanup = new();
+    private readonly ScratchFolder folder = null!;
+    private readonly ScratchFolder aboutFolder = null!;
     private readonly bool realLocal;
     private readonly List<string> sent = [];
     private bool connected;
@@ -50,41 +48,42 @@ public sealed class AppRig : IDisposable
         bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null,
         ScratchRunKey? runKey = null)
     {
-        folder = storage ?? new ScratchFolder();
-        ownsFolder = storage is null;
-        realLocal = openLocalModels is not null || openProductionKeys is not null;
-        Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
-        Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
-        Settings = SettingsStore.Open(folder.Path);
-        Local = local ?? new ScriptedEngine(EngineName.Local);
-        Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
-        // About's targets here are never there: an app folder without README.txt or the notices, and a data folder that
-        // cannot be made because a file holds its name, so no check starts Notepad or File Explorer (R8).
-        Directory.CreateDirectory(AboutAppFolder);
-        File.WriteAllText(AboutDataFolder, "");
-        textSize = new WindowTextSize(Settings);
-        closeToTray = new CloseToTraySetting(Settings);
-        Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming)
-        {
-            About = new AboutIntents(AboutAppFolder, AboutDataFolder),
-            TextSize = textSize,
-            CloseToTray = closeToTray,
-            Startup = new StartupFile(folder.Path),
-            WindowsStartup = runKey is null ? null : new WindowsStartup(runKey.Path, runKey.Executable),
-        };
-        Steps = new ScriptedSteps(Local, Gemini, Settle);
-        if (pageConnected)
-        {
-            ConnectPage();
-        }
-
-        if (beforeStart is not null)
-        {
-            WindowThread.Run(() => beforeStart(this));
-        }
-
         try
         {
+            folder = storage ?? cleanup.Own(new ScratchFolder());
+            aboutFolder = cleanup.Own(new ScratchFolder());
+            WindowThread = cleanup.Own(new StandInWindowThread());
+            realLocal = openLocalModels is not null || openProductionKeys is not null;
+            Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
+            Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
+            Settings = SettingsStore.Open(folder.Path);
+            Local = local ?? new ScriptedEngine(EngineName.Local);
+            Gemini = gemini ?? new ScriptedEngine(EngineName.Gemini);
+            // About's targets here are never there: an app folder without README.txt or the notices, and a data folder that
+            // cannot be made because a file holds its name, so no check starts Notepad or File Explorer (R8).
+            Directory.CreateDirectory(AboutAppFolder);
+            File.WriteAllText(AboutDataFolder, "");
+            var textSize = cleanup.Own(new WindowTextSize(Settings));
+            var closeToTray = cleanup.Own(new CloseToTraySetting(Settings));
+            Host = new WindowHost(WindowThread.Post, ColourMode, FileNaming)
+            {
+                About = new AboutIntents(AboutAppFolder, AboutDataFolder),
+                TextSize = textSize,
+                CloseToTray = closeToTray,
+                Startup = new StartupFile(folder.Path),
+                WindowsStartup = runKey is null ? null : new WindowsStartup(runKey.Path, runKey.Executable),
+            };
+            Steps = new ScriptedSteps(Local, Gemini, Settle);
+            if (pageConnected)
+            {
+                ConnectPage();
+            }
+
+            if (beforeStart is not null)
+            {
+                WindowThread.Run(() => beforeStart(this));
+            }
+
             AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
             Parts = openProductionKeys is null && openLocalModels is null
@@ -97,19 +96,13 @@ public sealed class AppRig : IDisposable
                             ? openProductionKeys(folder.Path)
                             : CloudKeys.Open(folder.Path, provider, SendsNothing)),
                         Host);
+            cleanup.Add(Parts.Shutdown);
+            Settle();
         }
-        catch
+        catch (Exception e)
         {
-            WindowThread.Dispose();
-            aboutFolder.Dispose();
-            if (ownsFolder)
-            {
-                folder.Dispose();
-            }
-            throw;
+            cleanup.RollBack(e);
         }
-
-        Settle();
     }
 
     public StandInClock Clock { get; } = new();
@@ -130,7 +123,7 @@ public sealed class AppRig : IDisposable
 
     public ScriptedEngine Gemini { get; }
 
-    public StandInWindowThread WindowThread { get; } = new();
+    public StandInWindowThread WindowThread { get; } = null!;
 
     /// <summary>Windows' app colour mode, light until a check says otherwise.</summary>
     public StandInColourMode ColourMode { get; } = new();
@@ -400,18 +393,8 @@ public sealed class AppRig : IDisposable
         WindowThread.Drain();
     }
 
-    public void Dispose()
-    {
-        Parts.Shutdown();
-        textSize.Dispose();
-        closeToTray.Dispose();
-        WindowThread.Dispose();
-        aboutFolder.Dispose();
-        if (ownsFolder)
-        {
-            folder.Dispose();
-        }
-    }
+    /// <summary>Shuts the parts down, then releases the rest last acquired first, attempting each whatever fails.</summary>
+    public void Dispose() => cleanup.Run();
 
     private void SettleDirections() => Parts?.Directions.Drained().GetAwaiter().GetResult();
 

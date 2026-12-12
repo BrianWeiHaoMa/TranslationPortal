@@ -23,8 +23,7 @@ internal sealed class RealLocalEngine : IDisposable
     private const string TranslationName = "translation.gguf";
     private const string VoiceModelName = "voice.onnx";
     private const string VoiceName = "af_heart";
-    private readonly ScratchFolder folder;
-    private readonly bool ownsFolder;
+    private readonly CleanupSteps cleanup = new();
     private int containments;
 
     /// <param name="present">Whether the models are downloaded at the start.</param>
@@ -39,10 +38,17 @@ internal sealed class RealLocalEngine : IDisposable
         bool present = true, bool notAModel = false, Action? contain = null, TimeSpan? abandonGrace = null, ScratchFolder? storage = null,
         string? hostPath = null, bool translationNotAModel = false, bool voiceNotAModel = false)
     {
-        folder = storage ?? new ScratchFolder();
-        ownsFolder = storage is null;
-        Models = OpenModels(folder.Path, present, notAModel, translationNotAModel, voiceNotAModel);
-        Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
+        try
+        {
+            var folder = storage ?? cleanup.Own(new ScratchFolder());
+            Models = cleanup.Own(OpenModels(folder.Path, present, notAModel, translationNotAModel, voiceNotAModel));
+            Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
+            cleanup.Add(Engine.Shutdown);
+        }
+        catch (Exception e)
+        {
+            cleanup.RollBack(e);
+        }
     }
 
     /// <summary>
@@ -92,9 +98,9 @@ internal sealed class RealLocalEngine : IDisposable
     /// <summary>The host executable built beside the checks.</summary>
     public static string HostPath => Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName);
 
-    public LocalModels Models { get; }
+    public LocalModels Models { get; } = null!;
 
-    public LocalEngine Engine { get; }
+    public LocalEngine Engine { get; } = null!;
 
     /// <summary>How many times the default containment ran.</summary>
     public int Containments => Volatile.Read(ref containments);
@@ -214,15 +220,8 @@ internal sealed class RealLocalEngine : IDisposable
         Assert.NotEqual(LocalEngineHost.CouldNotStart, translated.Failure);
     }
 
-    public void Dispose()
-    {
-        Engine.Shutdown();
-        Models.Dispose();
-        if (ownsFolder)
-        {
-            folder.Dispose();
-        }
-    }
+    /// <summary>Shuts the engine and its hosts down, then closes the store and deletes the folder, attempting each whatever fails.</summary>
+    public void Dispose() => cleanup.Run();
 
     private const uint SnapProcesses = 0x2;
 

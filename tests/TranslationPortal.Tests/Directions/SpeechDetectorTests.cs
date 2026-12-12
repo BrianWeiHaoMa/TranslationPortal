@@ -245,24 +245,19 @@ public sealed class SpeechDetectorTests
         };
         start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(SpeechDetectorTests).Assembly.Location;
         start.Environment["TRANSLATIONPORTAL_SPEECH_CHECK"] = scenario;
-        using var process = Process.Start(start)!;
-        var result = process.StandardOutput.ReadToEndAsync();
-        var errors = process.StandardError.ReadToEndAsync();
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-        try
-        {
-            await process.WaitForExitAsync(timeout.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync();
-            Assert.Fail("The packaged detector check did not exit.");
-        }
+        var detector = new ChildProcess(start);
+        await Cleanup.AfterAsync(
+            async () =>
+            {
+                var result = detector.Process.StandardOutput.ReadToEndAsync();
+                var errors = detector.Process.StandardError.ReadToEndAsync();
+                await detector.ExitsAsync(TimeSpan.FromSeconds(20), "The packaged detector check");
 
-        Assert.Empty(await errors);
-        Assert.Equal(0, process.ExitCode);
-        Assert.Equal(expected, (await result).ReplaceLineEndings("\n").TrimEnd());
+                Assert.Empty(await errors);
+                Assert.Equal(0, detector.Process.ExitCode);
+                Assert.Equal(expected, (await result).ReplaceLineEndings("\n").TrimEnd());
+            },
+            detector.Dispose);
     }
 
     private static void CopyLayout(ScratchFolder layout, string scenario)

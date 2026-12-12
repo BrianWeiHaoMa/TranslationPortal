@@ -25,7 +25,9 @@ public sealed class ScratchFolder : IDisposable
     /// <summary>A scratch folder inside <paramref name="parent"/>, as on the volume of files to be hard-linked into it.</summary>
     public ScratchFolder(string parent)
     {
-        Path = System.IO.Path.Combine(parent, Guid.NewGuid().ToString("N"));
+        // Short, so a child's scratch folder inside a check's, and a model file inside that, stay within the 260 characters
+        // native libraries accept even under a deep temporary root.
+        Path = System.IO.Path.Combine(parent, Guid.NewGuid().ToString("N")[..12]);
         Directory.CreateDirectory(Path);
     }
 

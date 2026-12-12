@@ -225,6 +225,10 @@ internal static class HeadlessEdge
                 try
                 {
                     var start = new ProcessStartInfo(EdgePath) { RedirectStandardOutput = true, RedirectStandardError = true, UseShellExecute = false };
+                    // Its temporary files go beside its profile, which the run's end deletes, not into the shared temporary root.
+                    var temporary = Directory.CreateDirectory(profile + "-temp").FullName;
+                    start.Environment["TEMP"] = temporary;
+                    start.Environment["TMP"] = temporary;
                     // Left to itself for minutes, Edge downloads its components into the profile, some 440 MB of them:
                     // the two switches after --disable-extensions keep it off the network.
                     foreach (var argument in (string[])

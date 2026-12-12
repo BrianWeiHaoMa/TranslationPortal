@@ -21,7 +21,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <summary>The format of Audio's captured blocks: a microphone in it reaches Directions sample for sample.</summary>
     public static readonly AudioFormat Mono16k = new(16_000, 1);
 
-    private readonly ScratchFolder? ownFolder;
+    private readonly CleanupSteps cleanup = new();
     private readonly List<DirectionsView> views = [];
     private readonly List<TranscriptEntry> entries = [];
     private readonly List<EngineName> released = [];
@@ -36,36 +36,39 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         string? folder = null, bool withCable = true, EngineName[]? engines = null, Func<IAudioListener, IAudioListener>? audioListener = null,
         bool startInPassThrough = false, Action<StandInAudioEdge>? beforeStart = null)
     {
-        if (folder is null)
+        try
         {
-            ownFolder = new ScratchFolder();
-            folder = ownFolder.Path;
-        }
-
-        Folder = folder;
-        Edge = new StandInAudioEdge(Clock) { AfterCapture = Settle };
-        Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
-        beforeStart?.Invoke(Edge);
-        Settings = SettingsStore.Open(folder);
-        Local = new ScriptedEngine(EngineName.Local);
-        Gemini = new ScriptedEngine(EngineName.Gemini);
-        IEngine[] all = [Local, Gemini];
-        Directions = DirectionsPart.Start(
-            Clock,
-            Settings,
-            listener => AudioRouter.Start(Edge, audioListener is null ? listener : audioListener(listener)),
-            all.Where(engine => engines is null || engines.Contains(engine.Name)),
-            this,
-            name =>
-            {
-                lock (released)
+            folder ??= cleanup.Own(new ScratchFolder()).Path;
+            Folder = folder;
+            Edge = new StandInAudioEdge(Clock) { AfterCapture = Settle };
+            Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
+            beforeStart?.Invoke(Edge);
+            Settings = SettingsStore.Open(folder);
+            Local = new ScriptedEngine(EngineName.Local);
+            Gemini = new ScriptedEngine(EngineName.Gemini);
+            IEngine[] all = [Local, Gemini];
+            Directions = DirectionsPart.Start(
+                Clock,
+                Settings,
+                listener => AudioRouter.Start(Edge, audioListener is null ? listener : audioListener(listener)),
+                all.Where(engine => engines is null || engines.Contains(engine.Name)),
+                this,
+                name =>
                 {
-                    released.Add(name);
-                }
-            },
-            startInPassThrough);
-        Steps = new ScriptedSteps(Local, Gemini, Settle);
-        Settle();
+                    lock (released)
+                    {
+                        released.Add(name);
+                    }
+                },
+                startInPassThrough);
+            cleanup.Own(Directions);
+            Steps = new ScriptedSteps(Local, Gemini, Settle);
+            Settle();
+        }
+        catch (Exception e)
+        {
+            cleanup.RollBack(e);
+        }
     }
 
     public string Folder { get; }
@@ -442,9 +445,6 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        Directions.Dispose();
-        ownFolder?.Dispose();
-    }
+    /// <summary>Stops Directions, then deletes the rig's own folder, attempting both whatever fails.</summary>
+    public void Dispose() => cleanup.Run();
 }

@@ -121,27 +121,26 @@ public sealed class ExecutableTests
     {
         using var localAppData = new ScratchFolder();
         using var runKey = new ScratchRunKey();
-        using var hidden = Process.Start(StartOf(localAppData.Path, runKey, WindowsStartup.TrayArgument))!;
+        var child = new ChildProcess(StartOf(localAppData.Path, runKey, WindowsStartup.TrayArgument), TemporaryFolderIn(localAppData.Path));
+        var hidden = child.Process;
         _ = hidden.StandardError.ReadToEndAsync();
         _ = hidden.StandardOutput.ReadToEndAsync();
-        try
-        {
-            Assert.True(SpinWait.SpinUntil(HoldsTheOneCopyPlace, Seconds), "The hidden start did not take the one copy's place.");
-            // Neither the window nor its taskbar button appears while the parts and the page start.
-            Assert.False(
-                SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), TimeSpan.FromSeconds(5)),
-                hidden.HasExited ? $"The hidden start exited with {hidden.ExitCode}." : "The hidden start showed a window.");
+        Cleanup.After(
+            () =>
+            {
+                Assert.True(SpinWait.SpinUntil(HoldsTheOneCopyPlace, Seconds), "The hidden start did not take the one copy's place.");
+                // Neither the window nor its taskbar button appears while the parts and the page start.
+                Assert.False(
+                    SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), TimeSpan.FromSeconds(5)),
+                    hidden.HasExited ? $"The hidden start exited with {hidden.ExitCode}." : "The hidden start showed a window.");
 
-            Assert.Equal(Program.Ended, RunExecutable(localAppData.Path, runKey: runKey).ExitCode);
+                Assert.Equal(Program.Ended, RunExecutable(localAppData.Path, runKey: runKey).ExitCode);
 
-            Assert.True(SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), Seconds), "Asked by a second start, it showed no window.");
-            Assert.False(hidden.HasExited, "Asked by a second start, it exited.");
-        }
-        finally
-        {
-            hidden.Kill(entireProcessTree: true);
-            hidden.WaitForExit();
-        }
+                Assert.True(SpinWait.SpinUntil(() => HasExitedOrShowsAWindow(hidden), Seconds), "Asked by a second start, it showed no window.");
+                Assert.False(hidden.HasExited, "Asked by a second start, it exited.");
+            },
+            child.Dispose,
+            () => WebView2Teardown.EndBrowsersOver(localAppData.Path));
 
         Assert.True(
             SpinWait.SpinUntil(() => TryDelete(localAppData), TimeSpan.FromSeconds(15)),
@@ -221,16 +220,19 @@ public sealed class ExecutableTests
             start.Environment["TRANSLATIONPORTAL_NO_CONTROL_CHECK"] = "1";
         }
 
-        using var process = Process.Start(start)!;
-        var words = process.StandardError.ReadToEndAsync();
-        _ = process.StandardOutput.ReadToEndAsync();
-        if (!process.WaitForExit(Seconds))
-        {
-            process.Kill(entireProcessTree: true);
-            Assert.Fail($"The executable did not exit within {Seconds.TotalSeconds} seconds.");
-        }
-
-        process.WaitForExit();
-        return (process.ExitCode, words.GetAwaiter().GetResult());
+        var child = new ChildProcess(start, TemporaryFolderIn(localAppData));
+        return Cleanup.After(
+            () =>
+            {
+                var words = child.Process.StandardError.ReadToEndAsync();
+                _ = child.Process.StandardOutput.ReadToEndAsync();
+                child.Exits(Seconds, "The executable");
+                return (child.Process.ExitCode, words.GetAwaiter().GetResult());
+            },
+            child.Dispose);
     }
+
+    // In the data folder, which the check deletes once the browser the executable started over it has ended: that
+    // browser can outlive the executable and write temporary files of its own.
+    private static string TemporaryFolderIn(string localAppData) => Path.Combine(localAppData, "Temp");
 }

@@ -292,11 +292,16 @@ public sealed partial class PublishedArchiveTests
             start.ArgumentList.Add(argument);
         }
 
-        using var powerShell = Process.Start(start)!;
-        var errors = powerShell.StandardError.ReadToEndAsync();
-        var output = powerShell.StandardOutput.ReadToEnd();
-        powerShell.WaitForExit();
-        return (output.Trim(), errors.Result.Trim());
+        var powerShell = new ChildProcess(start);
+        return Cleanup.After(
+            () =>
+            {
+                var errors = powerShell.Process.StandardError.ReadToEndAsync();
+                var output = powerShell.Process.StandardOutput.ReadToEndAsync();
+                powerShell.Exits(EventWait.Limit, "Windows PowerShell");
+                return (output.Result.Trim(), errors.Result.Trim());
+            },
+            powerShell.Dispose);
     }
 
     private static bool SameBytes(string first, string second)

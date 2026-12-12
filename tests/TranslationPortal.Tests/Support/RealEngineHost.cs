@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using TranslationPortal.Engines;
 
@@ -11,6 +12,7 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 internal sealed class RealEngineHost : IDisposable
 {
+    private readonly ChildProcess host;
     private readonly Process process;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<EngineHostAnswer>> answers = new();
     private long nextId;
@@ -30,10 +32,19 @@ internal sealed class RealEngineHost : IDisposable
         };
         // As on a PC with the display driver and no CUDA toolkit.
         start.Environment.Remove("CUDA_PATH");
-        process = Process.Start(start)!;
-        process.ErrorDataReceived += (_, _) => { };
-        process.BeginErrorReadLine();
-        _ = Task.Run(ReadAnswers);
+        host = new ChildProcess(start);
+        process = host.Process;
+        try
+        {
+            process.ErrorDataReceived += (_, _) => { };
+            process.BeginErrorReadLine();
+            _ = Task.Run(ReadAnswers);
+        }
+        catch (Exception e)
+        {
+            Cleanup.After(() => ExceptionDispatchInfo.Throw(e), host.Dispose);
+            throw;
+        }
     }
 
     /// <summary>whisper.cpp's tiny model-format file for its own tests: loads, and holds a recognition about two seconds here.</summary>
@@ -73,16 +84,8 @@ internal sealed class RealEngineHost : IDisposable
         }
     }
 
-    public void Dispose()
-    {
-        if (!process.HasExited)
-        {
-            process.Kill();
-        }
-
-        process.WaitForExit();
-        process.Dispose();
-    }
+    /// <summary>Ends the host and waits for it, then deletes its temporary folder.</summary>
+    public void Dispose() => host.Dispose();
 
     private void Write(EngineHostRequest request)
     {

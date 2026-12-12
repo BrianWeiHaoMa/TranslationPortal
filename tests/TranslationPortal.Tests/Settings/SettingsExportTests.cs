@@ -180,25 +180,33 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.CreateProfile("Kept", Language.Japanese, Language.English, "").IsSaved);
         var before = Directory.EnumerateFiles(data.Path).ToDictionary(path => Path.GetFileName(path), File.ReadAllBytes);
         var alias = elsewhere.File("alias");
-        using (var junction = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{alias}\" \"{data.Path}\"") { CreateNoWindow = true, UseShellExecute = false })!)
-        {
-            junction.WaitForExit();
-            Assert.Equal(0, junction.ExitCode);
-        }
+        Cleanup.After(
+            () =>
+            {
+                var junction = new ChildProcess(new System.Diagnostics.ProcessStartInfo("cmd.exe", $"/c mklink /J \"{alias}\" \"{data.Path}\"") { CreateNoWindow = true, UseShellExecute = false });
+                var made = Cleanup.After(
+                    () =>
+                    {
+                        junction.Exits(EventWait.Limit, "mklink");
+                        return junction.Process.ExitCode;
+                    },
+                    junction.Dispose);
+                Assert.Equal(0, made);
 
-        try
-        {
-            var result = settings.Export(Path.Combine(alias, SettingsStore.FileName));
+                var result = settings.Export(Path.Combine(alias, SettingsStore.FileName));
 
-            Assert.Equal(SettingsOutcome.Refused, result.Outcome);
-            var after = Directory.EnumerateFiles(data.Path).ToDictionary(path => Path.GetFileName(path), File.ReadAllBytes);
-            Assert.Equal(before, after);
-        }
-        finally
-        {
-            // The junction alone, never what it points to.
-            Directory.Delete(alias);
-        }
+                Assert.Equal(SettingsOutcome.Refused, result.Outcome);
+                var after = Directory.EnumerateFiles(data.Path).ToDictionary(path => Path.GetFileName(path), File.ReadAllBytes);
+                Assert.Equal(before, after);
+            },
+            () =>
+            {
+                // The junction alone, never what it points to, whether or not the check got as far as using it.
+                if (Directory.Exists(alias) && File.GetAttributes(alias).HasFlag(FileAttributes.ReparsePoint))
+                {
+                    Directory.Delete(alias);
+                }
+            });
     }
 
     [Fact]

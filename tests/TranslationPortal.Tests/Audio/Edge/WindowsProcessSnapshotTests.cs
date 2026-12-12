@@ -38,36 +38,31 @@ public sealed class WindowsProcessSnapshotTests
         Assert.NotNull(selfHandle);
         Assert.True(WindowsProcessSnapshot.IsStillActive(selfHandle));
 
-        using var child = Process.Start(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "more.com"))
+        var more = new ChildProcess(new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "more.com"))
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
             UseShellExecute = false,
             CreateNoWindow = true,
-        })!;
-        try
-        {
-            var running = Assert.Single(edge.RunningProcesses()!, p => p.ProcessId == child.Id);
-            var identity = new ProcessIdentity(running.ProcessId, running.CreatedAtTicks!.Value);
-
-            using var handle = WindowsProcessSnapshot.TryOpenVerified(identity);
-            Assert.NotNull(handle);
-            Assert.True(WindowsProcessSnapshot.IsStillActive(handle));
-
-            child.StandardInput.Close();
-            Assert.True(child.WaitForExit(5_000));
-
-            Assert.False(WindowsProcessSnapshot.IsStillActive(handle));
-            Assert.Null(WindowsProcessSnapshot.TryOpenVerified(identity));
-        }
-        finally
-        {
-            if (!child.HasExited)
+        });
+        var child = more.Process;
+        Cleanup.After(
+            () =>
             {
-                child.Kill(entireProcessTree: true);
+                var running = Assert.Single(edge.RunningProcesses()!, p => p.ProcessId == child.Id);
+                var identity = new ProcessIdentity(running.ProcessId, running.CreatedAtTicks!.Value);
+
+                using var handle = WindowsProcessSnapshot.TryOpenVerified(identity);
+                Assert.NotNull(handle);
+                Assert.True(WindowsProcessSnapshot.IsStillActive(handle));
+
+                child.StandardInput.Close();
                 Assert.True(child.WaitForExit(5_000));
-            }
-        }
+
+                Assert.False(WindowsProcessSnapshot.IsStillActive(handle));
+                Assert.Null(WindowsProcessSnapshot.TryOpenVerified(identity));
+            },
+            more.Dispose);
     }
 
     [Fact]

@@ -13,20 +13,30 @@ public sealed class ScratchRunKey : IDisposable
     public const string ValueName = "TranslationPortal";
 
     private const string Parent = @"Software\TranslationPortal.Tests";
-    private readonly ScratchFolder folder = new();
+    private readonly CleanupSteps cleanup = new();
+    private readonly ScratchFolder folder = null!;
 
     public ScratchRunKey()
     {
-        Path = $@"{Parent}\{Guid.NewGuid():N}";
-        Registry.CurrentUser.CreateSubKey(Path).Dispose();
-        Executable = folder.File("TranslationPortal.exe");
+        try
+        {
+            folder = cleanup.Own(new ScratchFolder());
+            Path = $@"{Parent}\{Guid.NewGuid():N}";
+            cleanup.Add(DeleteKey);
+            Registry.CurrentUser.CreateSubKey(Path).Dispose();
+            Executable = folder.File("TranslationPortal.exe");
+        }
+        catch (Exception e)
+        {
+            cleanup.RollBack(e);
+        }
     }
 
     /// <summary>The key, under <c>HKEY_CURRENT_USER</c>.</summary>
-    public string Path { get; }
+    public string Path { get; } = null!;
 
     /// <summary>Where this copy's executable is said to be; no file is there unless a check puts one.</summary>
-    public string Executable { get; }
+    public string Executable { get; } = null!;
 
     /// <summary>The folder <see cref="Executable"/> is in.</summary>
     public ScratchFolder Folder => folder;
@@ -64,7 +74,10 @@ public sealed class ScratchRunKey : IDisposable
         return new Undo(() => ChangeRules(security => security.RemoveAccessRule(rule)));
     }
 
-    public void Dispose()
+    /// <summary>Deletes the key, then the folder, attempting both whatever fails.</summary>
+    public void Dispose() => cleanup.Run();
+
+    private void DeleteKey()
     {
         Registry.CurrentUser.DeleteSubKeyTree(Path, throwOnMissingSubKey: false);
         try
@@ -75,8 +88,6 @@ public sealed class ScratchRunKey : IDisposable
         catch (InvalidOperationException)
         {
         }
-
-        folder.Dispose();
     }
 
     // The owner may always change the key's rules, whatever they deny.

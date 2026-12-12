@@ -107,16 +107,15 @@ public sealed class ProgramTests
             start.ArgumentList.Add(word);
         }
 
-        using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync();
-        var errors = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(Seconds))
-        {
-            process.Kill(entireProcessTree: true);
-            Assert.Fail($"The probe did not exit within {Seconds.TotalSeconds} seconds.");
-        }
-
-        process.WaitForExit();
-        return (process.ExitCode, output.GetAwaiter().GetResult(), errors.GetAwaiter().GetResult());
+        var probe = new ChildProcess(start);
+        return Cleanup.After(
+            () =>
+            {
+                var output = probe.Process.StandardOutput.ReadToEndAsync();
+                var errors = probe.Process.StandardError.ReadToEndAsync();
+                probe.Exits(Seconds, "The probe");
+                return (probe.Process.ExitCode, output.GetAwaiter().GetResult(), errors.GetAwaiter().GetResult());
+            },
+            probe.Dispose);
     }
 }
