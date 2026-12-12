@@ -19,7 +19,7 @@ internal sealed class WindowCall : IDisposable
     public const string PassThroughTitle = "Pass-through · TranslationPortal";
 
     private readonly List<string> sent = [];
-    private readonly RunningParts parts;
+    private readonly RunningParts? parts;
     private readonly string browserData;
     private readonly CloseToTraySetting closeToTray;
 
@@ -44,19 +44,28 @@ internal sealed class WindowCall : IDisposable
         browserData = folder.File($"WebView2-{Guid.NewGuid():N}");
         window = new MainWindow(Host, HeadlessPage.PageFolder, browserData, setTitleBarDarkMode: null, placementFolder: folder.Path);
         Window = window;
-        _ = Window.Handle;
-        parts = RunningParts.Start(
-            Clock, settings, (_, listener) => AudioRouter.Start(Edge, listener),
-            (startClock, startSettings, receiver) => HotkeysPart.Start(new StandInKeyboardEdge(), startClock, startSettings, receiver),
-            [], Host);
-        if (loadPage)
+        try
         {
-            Host.ConnectPage(sent.Add);
-            Host.Receive("""{"type":"loaded"}""");
-        }
+            _ = Window.Handle;
+            parts = RunningParts.Start(
+                Clock, settings, (_, listener) => AudioRouter.Start(Edge, listener),
+                (startClock, startSettings, receiver) => HotkeysPart.Start(new StandInKeyboardEdge(), startClock, startSettings, receiver),
+                [], Host);
+            if (loadPage)
+            {
+                Host.ConnectPage(sent.Add);
+                Host.Receive("""{"type":"loaded"}""");
+            }
 
-        Assert.True(parts.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.PassThrough)).GetAwaiter().GetResult().Accepted);
-        PumpUntil(() => Window.Text == PassThroughTitle, "The title did not name pass-through.");
+            Assert.True(parts.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.PassThrough)).GetAwaiter().GetResult().Accepted);
+            PumpUntil(() => Window.Text == PassThroughTitle, "The title did not name pass-through.");
+        }
+        catch (Exception failure)
+        {
+            // Nobody disposes a call that failed to open: what it started is ended here, the failure kept first.
+            Cleanup.After(() => ExceptionDispatchInfo.Throw(failure), Dispose);
+            throw;
+        }
     }
 
     public StandInClock Clock { get; }
@@ -74,7 +83,10 @@ internal sealed class WindowCall : IDisposable
 
     public MainWindow Window { get; }
 
-    public DirectionsPart Directions => parts.Directions;
+    /// <summary>The window's WebView2 data folder, inside the check's scratch folder.</summary>
+    public string BrowserData => browserData;
+
+    public DirectionsPart Directions => parts!.Directions;
 
     public int Questions => sent.Count(text => text.Contains($"\"type\":\"{QuitIntents.QuestionType}\"", StringComparison.Ordinal));
 
@@ -139,32 +151,9 @@ internal sealed class WindowCall : IDisposable
         Application.DoEvents();
     }
 
-    public void Dispose()
-    {
-        parts.Shutdown();
-        Window.Dispose();
-        closeToTray.Dispose();
-        // Wait for any in-flight ShowPage() startup to settle before removing its data folder so WebView2 cannot
-        // recreate lockfile during ScratchFolder.Dispose.
-        PumpUntil(() => Window.PageStarted.IsCompleted, "The page's startup did not settle after disposal.");
-        // A shown window starts the control, whose browser processes outlive it for a moment and hold its data folder.
-        Assert.True(SpinWait.SpinUntil(BrowserDataDeleted, EventWait.Limit), $"{browserData} stayed in use after the window closed.");
-    }
-
-    private bool BrowserDataDeleted()
-    {
-        try
-        {
-            if (Directory.Exists(browserData))
-            {
-                Directory.Delete(browserData, recursive: true);
-            }
-
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
+    public void Dispose() => Cleanup.All(
+        () => parts?.Shutdown(),
+        Window.Dispose,
+        closeToTray.Dispose,
+        () => WebView2Teardown.AfterDispose(Window, browserData));
 }

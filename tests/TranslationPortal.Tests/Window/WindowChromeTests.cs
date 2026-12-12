@@ -65,6 +65,7 @@ public sealed partial class WindowChromeTests
             colourMode.StartIn(windowsDark);
             var host = new WindowHost(action => action(), colourMode, new StandInFileNaming());
             using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.Combine(folder.Path, "WebView2"), (hwnd, dark) => titleBarCalls.Add((hwnd, dark)));
+            using var ending = WebView2Teardown.Ending(window, Path.Combine(folder.Path, "WebView2"));
             var handle = window.Handle;
             var parts = RunningParts.Start(
                 clock,
@@ -110,6 +111,7 @@ public sealed partial class WindowChromeTests
             colourMode.StartIn(false);
             var host = new WindowHost(action => action(), colourMode, new StandInFileNaming());
             using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.Combine(folder.Path, "WebView2"), (_, dark) => titleBarDarkHistory.Add(dark));
+            using var ending = WebView2Teardown.Ending(window, Path.Combine(folder.Path, "WebView2"));
             _ = window.Handle;
             var parts = RunningParts.Start(
                 clock,
@@ -178,6 +180,7 @@ public sealed partial class WindowChromeTests
             colourMode.StartIn(false);
             var host = new WindowHost(action => action(), colourMode, new StandInFileNaming());
             using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.Combine(folder.Path, "WebView2"), (_, _) => { });
+            using var ending = WebView2Teardown.Ending(window, Path.Combine(folder.Path, "WebView2"));
             _ = window.Handle;
             var parts = RunningParts.Start(
                 clock,
@@ -237,7 +240,9 @@ public sealed partial class WindowChromeTests
         RunOnSta(() =>
         {
             var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
-            using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath());
+            using var data = new ScratchFolder();
+            using var window = new MainWindow(host, HeadlessPage.PageFolder, data.File("WebView2"));
+            using var ending = WebView2Teardown.Ending(window, data.File("WebView2"));
             _ = WindowChrome.TrySetTitleBarDarkMode(window.Handle, dark: true);
             _ = WindowChrome.TrySetTitleBarDarkMode(window.Handle, dark: false);
         });
@@ -289,7 +294,9 @@ public sealed partial class WindowChromeTests
         RunOnSta(() =>
         {
             var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
-            using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath());
+            using var data = new ScratchFolder();
+            using var window = new MainWindow(host, HeadlessPage.PageFolder, data.File("WebView2"));
+            using var ending = WebView2Teardown.Ending(window, data.File("WebView2"));
             using var defaultForm = new Form();
             using var expectedIcon = WindowChrome.LoadAppIcon();
             Assert.NotNull(window.Icon);

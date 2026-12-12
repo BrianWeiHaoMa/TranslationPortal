@@ -213,7 +213,9 @@ public sealed class WindowSizingTests
             try
             {
                 var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
-                using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath());
+                using var data = new ScratchFolder();
+                using var window = new MainWindow(host, HeadlessPage.PageFolder, data.File("WebView2"));
+                using var ending = WebView2Teardown.Ending(window, data.File("WebView2"));
                 mode = window.AutoScaleMode;
                 dimensions = window.AutoScaleDimensions;
             }
@@ -322,7 +324,9 @@ public sealed class WindowSizingTests
             try
             {
                 var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
-                using (var fittingWindow = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath()))
+                using (var fittingWindowData = new ScratchFolder())
+                using (var fittingWindow = new MainWindow(host, HeadlessPage.PageFolder, fittingWindowData.File("WebView2")))
+                using (WebView2Teardown.Ending(fittingWindow, fittingWindowData.File("WebView2")))
                 {
                     var handle = fittingWindow.Handle;
                     var workingArea = Screen.FromHandle(handle).WorkingArea;
@@ -343,7 +347,9 @@ public sealed class WindowSizingTests
                 }
 
                 // Use a fresh window so e.DeviceDpiNew != e.DeviceDpiOld and WinForms executes OnDpiChanged.
-                using (var oversizedWindow = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath()))
+                using (var oversizedWindowData = new ScratchFolder())
+                using (var oversizedWindow = new MainWindow(host, HeadlessPage.PageFolder, oversizedWindowData.File("WebView2")))
+                using (WebView2Teardown.Ending(oversizedWindow, oversizedWindowData.File("WebView2")))
                 {
                     var handle = oversizedWindow.Handle;
                     var workingArea = Screen.FromHandle(handle).WorkingArea;
@@ -387,7 +393,9 @@ public sealed class WindowSizingTests
             try
             {
                 var host = new WindowHost(_ => { }, new StandInColourMode(), new StandInFileNaming());
-                using var window = new MainWindow(host, HeadlessPage.PageFolder, Path.GetTempPath());
+                using var data = new ScratchFolder();
+                using var window = new MainWindow(host, HeadlessPage.PageFolder, data.File("WebView2"));
+                using var ending = WebView2Teardown.Ending(window, data.File("WebView2"));
                 var handle = window.Handle;
                 workingArea = Screen.FromHandle(handle).WorkingArea;
                 var targetDpi = window.DeviceDpi == 96 ? 144 : 96;

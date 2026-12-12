@@ -71,7 +71,10 @@ public sealed partial class MainWindow : Form
     /// <summary>The control could not be made or the page not shown; the words say why, for the user.</summary>
     public event Action<string>? Failed;
 
-    /// <summary>Finishes once the in-flight page startup settles, so disposal checks can wait before clearing its data folder.</summary>
+    /// <summary>
+    /// Finishes once every page startup settles, the first and each after the browser's process exited, so disposal checks
+    /// can wait before clearing its data folder.
+    /// </summary>
     internal Task PageStarted => pageStarted ?? Task.CompletedTask;
 
     /// <summary>Queues <paramref name="action"/> to the window's thread and returns at once; dropped once the window is gone.</summary>
@@ -335,7 +338,7 @@ public sealed partial class MainWindow : Form
         }
 
         // The browser's process took every process of the control with it: only a new control shows the page again.
-        HandleBrowserProcessExited(() => _ = ShowPage());
+        HandleBrowserProcessExited(() => pageStarted = Task.WhenAll(PageStarted, ShowPage()));
     }
 
     internal void HandleBrowserProcessExited(Action? loadAgain = null) => host.PageFailed(() =>

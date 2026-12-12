@@ -119,7 +119,7 @@ public sealed partial class TextSizeMainWindowTests
         MainWindow? window = null;
         var host = new WindowHost(action => window!.Post(action), new StandInColourMode(), new StandInFileNaming()) { TextSize = textSize };
         window = new MainWindow(host, HeadlessPage.PageFolder, folder.File("WebView2"), setTitleBarDarkMode: null, placementFolder: folder.Path);
-        using var shown = window;
+        using var shown = WebView2Teardown.Ending(window, folder.File("WebView2"));
         _ = window.Handle;
         ExceptionDispatchInfo? failure = null;
         var done = 0;

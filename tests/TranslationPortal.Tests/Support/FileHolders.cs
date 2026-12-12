@@ -36,7 +36,7 @@ internal static class FileHolders
                     if (remaining <= TimeSpan.Zero || !holder.WaitForExit(remaining))
                     {
                         throw new IOException(
-                            $"After {limit.TotalSeconds:0} s, {string.Join(", ", holders.Select(p => $"{p.ProcessName} ({p.Id})"))} still held files in {folder}.");
+                            $"After {limit.TotalSeconds:0} s, {string.Join(", ", holders.Select(Describe))} still held files in {folder}.");
                     }
                 }
             }
@@ -47,6 +47,19 @@ internal static class FileHolders
                     holder.Dispose();
                 }
             }
+        }
+    }
+
+    // A holder can end while the failure is put in words, after which its name cannot be read.
+    private static string Describe(Process process)
+    {
+        try
+        {
+            return $"{process.ProcessName} ({process.Id})";
+        }
+        catch (InvalidOperationException)
+        {
+            return $"an ended process ({process.Id})";
         }
     }
 

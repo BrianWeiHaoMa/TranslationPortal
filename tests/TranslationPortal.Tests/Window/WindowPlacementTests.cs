@@ -95,6 +95,7 @@ public sealed class WindowPlacementTests
             var before = File.ReadAllBytes(folder.File("window.json"));
 
             using (var window = OpenWindow(folder))
+            using (WebView2Teardown.Ending(window, folder.File("WebView2")))
             {
                 window.WindowState = FormWindowState.Normal;
             }
@@ -122,6 +123,7 @@ public sealed class WindowPlacementTests
             var before = File.ReadAllBytes(folder.File("window.json"));
 
             using (var window = OpenWindow(folder))
+            using (WebView2Teardown.Ending(window, folder.File("WebView2")))
             {
                 window.Close();
             }
@@ -141,6 +143,7 @@ public sealed class WindowPlacementTests
         RunOnSta(() =>
         {
             using var window = OpenWindow(folder);
+            using var windowEnding = WebView2Teardown.Ending(window, folder.File("WebView2"));
             // Native size and state notifications are synchronous, before the page needs a message loop.
             window.Show();
             var normal = MoveAndResize(window);
@@ -156,6 +159,7 @@ public sealed class WindowPlacementTests
             window.Close();
             Assert.Equal((normal, before == FormWindowState.Maximized), ReadPlacement(folder));
             using var reopened = OpenWindow(folder);
+            using var reopenedEnding = WebView2Teardown.Ending(reopened, folder.File("WebView2"));
             reopened.Show();
             Assert.Equal(before, reopened.WindowState);
             reopened.WindowState = FormWindowState.Normal;
@@ -167,6 +171,7 @@ public sealed class WindowPlacementTests
     private static Rectangle FittingBounds(ScratchFolder folder)
     {
         using var window = OpenWindow(folder);
+        using var windowEnding = WebView2Teardown.Ending(window, folder.File("WebView2"));
         return AlternativeBounds(window);
     }
 
@@ -197,6 +202,7 @@ public sealed class WindowPlacementTests
     private static (Rectangle Bounds, FormWindowState State) ReadHiddenLayout(ScratchFolder folder)
     {
         using var window = OpenWindow(folder);
+        using var windowEnding = WebView2Teardown.Ending(window, folder.File("WebView2"));
         return (window.Bounds, window.WindowState);
     }
 
@@ -206,7 +212,16 @@ public sealed class WindowPlacementTests
         var host = new WindowHost(action => window!.Post(action), new StandInColourMode(), new StandInFileNaming());
         window = new MainWindow(host, HeadlessPage.PageFolder, folder.File("WebView2"),
             setTitleBarDarkMode: null, placementFolder: folder.Path);
-        _ = window.Handle;
+        try
+        {
+            _ = window.Handle;
+        }
+        catch
+        {
+            window.Dispose();
+            throw;
+        }
+
         return window;
     }
 
@@ -215,6 +230,7 @@ public sealed class WindowPlacementTests
         Action<MainWindow, (Rectangle Bounds, FormWindowState State)> exercise)
     {
         using var window = OpenWindow(folder);
+        using var windowEnding = WebView2Teardown.Ending(window, folder.File("WebView2"));
         var webView = Assert.Single(window.Controls.OfType<WebView2>());
         (Rectangle Bounds, FormWindowState State)? firstShown = null;
         var pageReady = false;

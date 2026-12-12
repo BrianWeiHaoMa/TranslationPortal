@@ -8,7 +8,7 @@ namespace TranslationPortal.Tests.Support;
 
 /// <summary>
 /// xUnit's own test framework, with one addition: once every check has run, what outlived single checks is ended (the
-/// shared headless browsers and their folders). xUnit 2 offers no other place after the last check and before the run
+/// shared headless browsers and their folders), then this run's own scratch folder is deleted. xUnit 2 offers no other place after the last check and before the run
 /// is reported, and the test host is killed a moment after that, too soon for a process-exit handler to finish. A
 /// failure here is reported as the run's.
 /// </summary>
@@ -36,6 +36,15 @@ public sealed class EndOfTestRun(IMessageSink messageSink) : XunitTestFramework(
         protected override Task BeforeTestAssemblyFinishedAsync()
         {
             Aggregator.Run(HeadlessEdge.EndEveryBrowser);
+            // A browser a failed window check left running writes into this run's folder as it is deleted.
+            Aggregator.Run(() =>
+            {
+                if (ScratchFolder.OwnedRunFolder is { } run)
+                {
+                    WebView2Teardown.EndBrowsersOver(run);
+                }
+            });
+            Aggregator.Run(ScratchFolder.EndRun);
             return base.BeforeTestAssemblyFinishedAsync();
         }
     }

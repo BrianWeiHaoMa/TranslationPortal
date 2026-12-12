@@ -170,6 +170,9 @@ public sealed class ExecutableTests
     {
         try
         {
+            // Even where it cannot make its control, the executable starts a WebView2 browser over its data folder,
+            // which runs on after it exits.
+            WebView2Teardown.EndBrowsersOver(folder.Path);
             folder.Dispose();
             return true;
         }

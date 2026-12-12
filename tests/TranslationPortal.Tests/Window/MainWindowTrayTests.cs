@@ -258,7 +258,7 @@ public sealed class MainWindowTrayTests
         var showPage = main[main.IndexOf("private async Task ShowPage()", StringComparison.Ordinal)..];
         Assert.True(showPage.IndexOf("ApplyMemoryTarget();", StringComparison.Ordinal)
             > showPage.IndexOf("EnsureCoreWebView2Async", StringComparison.Ordinal));
-        Assert.Contains("HandleBrowserProcessExited(() => _ = ShowPage())", main, StringComparison.Ordinal);
+        Assert.Contains("HandleBrowserProcessExited(() => pageStarted = Task.WhenAll(PageStarted, ShowPage()))", main, StringComparison.Ordinal);
         Assert.Contains("ApplyMemoryTarget();", tray, StringComparison.Ordinal);
         Assert.DoesNotContain("WebView2", tray, StringComparison.Ordinal);
         // Hidden, the page runs on: nothing suspends it or destroys the window's handle.

@@ -54,6 +54,7 @@ public sealed class MainWindowTests
             window!.Post(action);
         }, new StandInColourMode(), new StandInFileNaming());
         window = new MainWindow(host, HeadlessPage.PageFolder, Path.Combine(folder.Path, "WebView2"));
+        using var ending = WebView2Teardown.Ending(window, Path.Combine(folder.Path, "WebView2"));
         _ = window.Handle;
         var parts = RunningParts.Start(
             clock,
