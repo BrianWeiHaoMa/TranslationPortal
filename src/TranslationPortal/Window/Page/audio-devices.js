@@ -21,19 +21,18 @@ function makeAudioDevicesView(postIntent) {
   const microphone = chooser('microphone', 'Choose a microphone', 'No microphones found', ['microphone', 'microphones']);
   const headphones = chooser('headphones', 'Choose headphones', 'No playback devices found', ['playback device', 'playback devices']);
   const windowsDefaultValue = 'windows-default';
-  let pending = null;
+  let playingTest = null;
   let headphonesUnready = '';
   // Why the test button is disabled is said beside it whenever that reason changes, and taken away only while it is
   // still what the slot shows: a newer answer there stays.
   let saidReason = '';
   let showingReason = false;
 
-  function disableWhilePending() {
-    microphone.disable(Boolean(pending));
-    headphones.disable(Boolean(pending));
-    // The test sound is offered only while the chosen headphones are present (G33).
-    test.disabled = Boolean(pending) || Boolean(headphonesUnready);
-    if (pending || headphonesUnready === saidReason) {
+  function syncTestButton() {
+    // The test sound waits for any headphones choice in flight and is offered only while headphones are present (G33).
+    const waiting = playingTest !== null || headphones.waiting();
+    test.disabled = waiting || Boolean(headphonesUnready);
+    if (waiting || headphonesUnready === saidReason) {
       return;
     }
     saidReason = headphonesUnready;
@@ -46,16 +45,6 @@ function makeAudioDevicesView(postIntent) {
     }
   }
 
-  // A device choice shows as waiting only through its disabled list: its confirmation is a toast and a refusal stays
-  // above the view, so nothing opens above the cards.
-  function ask(name, args, playingTest = false) {
-    if (pending) {
-      return;
-    }
-    pending = { id: postIntent(name, args), playingTest };
-    disableWhilePending();
-  }
-
   function chooser(kind, emptyLabel, noOptionsLabel, [one, many]) {
     const select = document.getElementById(kind + '-choice');
     const status = document.getElementById(kind + '-status');
@@ -64,16 +53,11 @@ function makeAudioDevicesView(postIntent) {
     let hasOptions = false;
     let renderedOptions = '';
 
-    select.addEventListener('change', () => {
-      const requested = select.value;
-      // A saved choice is only shown once the host sends it in the view.
-      select.value = selected;
-      if (requested === windowsDefaultValue && requested !== selected) {
-        ask('choose-' + kind, { windowsDefault: 'true' });
-      } else if (requested && requested !== selected) {
-        ask('choose-' + kind, { endpointId: requested });
-      }
+    const saves = makePendingSelect(select, () => selected, (requested) => {
+      const args = requested === windowsDefaultValue ? { windowsDefault: 'true' } : { endpointId: requested };
+      return postIntent('choose-' + kind, args);
     });
+    select.addEventListener('change', syncTestButton);
 
     return {
       show(device) {
@@ -97,6 +81,9 @@ function makeAudioDevicesView(postIntent) {
         }
         select.value = selected;
         window.tpSelectTitle(select);
+        // Windows' default can be chosen even with nothing listed, so the list stays enabled and keeps focus across saves.
+        select.disabled = false;
+        select.setAttribute('aria-disabled', 'false');
         select.classList.toggle('is-missing', missing);
         status.textContent = missing ? 'Missing' : device.present ? 'Connected' : '';
         status.className = 'state' + (missing ? ' bad is-missing' : device.present ? ' ok' : '');
@@ -110,9 +97,13 @@ function makeAudioDevicesView(postIntent) {
             + (others === 0 ? '. Check the connection.' : '. Choose ' + (others === 1 ? 'it' : 'one') + ', or check the connection.');
         }
       },
-      // Windows' default can be chosen even with nothing listed: it is then missing until Windows names a device.
-      disable(waiting) {
-        select.disabled = waiting;
+      waiting: saves.waiting,
+      answer(answer) {
+        if (!saves.answer(answer)) {
+          return false;
+        }
+        syncTestButton();
+        return true;
       },
     };
   }
@@ -141,9 +132,13 @@ function makeAudioDevicesView(postIntent) {
   }
 
   test.addEventListener('click', () => {
+    if (playingTest !== null || headphones.waiting()) {
+      return;
+    }
     testFeedback.clear();
     showingReason = false;
-    ask('play-headphone-test', {}, true);
+    playingTest = postIntent('play-headphone-test', {});
+    syncTestButton();
   });
 
   return {
@@ -151,23 +146,24 @@ function makeAudioDevicesView(postIntent) {
       microphone.show(view.microphone);
       headphones.show(view.headphones);
       headphonesUnready = view.headphones.present ? '' : unreadyDeviceWords(view.headphones, 'headphones');
-      disableWhilePending();
+      syncTestButton();
     },
     answer(answer) {
-      if (pending?.id !== answer.id) {
+      if (microphone.answer(answer) || headphones.answer(answer)) {
+        return true;
+      }
+      if (playingTest !== answer.id) {
         return false;
       }
-      if (pending.playingTest && answer.accepted) {
+      if (answer.accepted) {
         testFeedback.succeeded('Test sound started.');
-      } else if (pending.playingTest) {
+      } else {
         testFeedback.failed(answer.reason);
       }
-      if (pending.playingTest) {
-        showingReason = false;
-        saidReason = headphonesUnready;
-      }
-      pending = null;
-      disableWhilePending();
+      showingReason = false;
+      saidReason = headphonesUnready;
+      playingTest = null;
+      syncTestButton();
       return true;
     },
   };

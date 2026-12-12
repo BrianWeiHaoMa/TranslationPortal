@@ -7,6 +7,7 @@ using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 
 namespace TranslationPortal.Tests.Window;
 
@@ -344,11 +345,15 @@ public sealed class IncomingPageTests
             Assert.Equal((250, 4500, 0.65, 2000),
                 (saved.IncomingPauseMilliseconds, saved.IncomingMaximumMilliseconds, saved.IncomingVoiceVolume, saved.IncomingLagLimitMilliseconds));
 
-            // Silent incoming voice volume (0%) is refused (G13).
-            var silent = Run([.. app.Sent.Select(Deliver), Click(NavIncoming), ChangeValue(Voice, "0")]);
-            Assert.Empty(Intents(silent));
-            Assert.True(silent.IsShown(Voice + "-error"));
-            Assert.True(silent.IsHidden("save-feedback"));
+            // Silent incoming voice volume (0%) is refused while focused and reverts on blur (G13).
+            var silentFocused = Run([.. app.Sent.Select(Deliver), Click(NavIncoming), FocusId(Voice), TypeIn(Voice, "0"), CommitValue(Voice, enter: true)]);
+            Assert.Empty(Intents(silentFocused));
+            Assert.True(silentFocused.IsShown(Voice + "-error"));
+            Assert.True(silentFocused.IsHidden("save-feedback"));
+            var silentBlurred = Run([.. app.Sent.Select(Deliver), Click(NavIncoming), ChangeValue(Voice, "0")]);
+            Assert.Empty(Intents(silentBlurred));
+            Assert.Equal("65", silentBlurred.FieldValues[Voice]);
+            Assert.True(silentBlurred.IsHidden(Voice + "-error"));
             app.PageSays("""{"type":"intent","id":10,"name":"set-incoming-voice-volume","arguments":{"value":"0"}}""");
             Assert.False((bool)Answer(app, 10)["accepted"]!);
             Assert.Equal(0.65, app.Settings.Current.IncomingVoiceVolume);

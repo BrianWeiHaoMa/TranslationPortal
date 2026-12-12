@@ -31,7 +31,7 @@ public sealed class NumericSettingsPageTests
     }
 
     [Fact]
-    public void A_typing_pause_saves_only_the_latest_number_while_focus_stays_in_the_field()
+    public void Typing_waits_for_Enter_instead_of_saving_on_a_timer_while_focus_stays_in_the_field()
     {
         using var storage = new ScratchFolder();
         using (var app = new AppRig(storage: storage))
@@ -39,9 +39,10 @@ public sealed class NumericSettingsPageTests
             app.PageLoaded();
             PageStep[] edit = [
                 Show(app), Click(Outgoing), FocusId(Pause), InstallClock(),
-                TypeIn(Pause, "1"), AdvanceClock(25, requests: 0),
-                TypeIn(Pause, "1.25"), AdvanceClock(25, requests: 0),
-                TypeIn(Pause, "1.275"), AdvanceClock(375, requests: 0), AdvanceClock(50, requests: 1),
+                TypeIn(Pause, "1"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+                TypeIn(Pause, "1.25"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+                TypeIn(Pause, "1.275"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+                CommitValue(Pause, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 1),
             ];
             var pending = RunAtCssViewport(800, 580, edit, NumericInspection);
             var request = SaveRequest(pending, "set-open-mic-pause", "1275");
@@ -127,7 +128,7 @@ public sealed class NumericSettingsPageTests
     [InlineData(Outgoing, Voice, "0", "1", "100", "37.5", "set-outgoing-voice-volume", "0.375", 800, 580)]
     [InlineData(Incoming, IncomingVoice, "0", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 800, 580)]
     [InlineData(Incoming, IncomingVoice, "100.00000000000001", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 680, 480)]
-    public void An_out_of_range_edit_shows_the_bounds_at_the_field_and_a_correction_clears_them(
+    public void An_out_of_range_edit_shows_the_bounds_while_focused_and_reverts_on_blur(
         string tab, string field, string invalid, string minimum, string maximum, string correction,
         string intent, string wireValue, int width, int height)
     {
@@ -137,22 +138,26 @@ public sealed class NumericSettingsPageTests
             Show(app), Click(tab), Reveal(field), FocusId(field), InstallClock(),
             TypeIn(field, invalid), AdvanceClock(TypingPauseMilliseconds, requests: 0),
             Inspect(new { field, bounds = new[] { minimum, maximum }, errorVisible = true }),
-            CommitValue(field, enter: true), CommitValue(field), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+            CommitValue(field, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 0),
             Inspect(new { field, bounds = new[] { minimum, maximum }, errorVisible = true }),
-            FocusId(field), TypeIn(field, correction), AdvanceClock(TypingPauseMilliseconds, requests: 1),
+            CommitValue(field), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+            Inspect(new { field, bounds = new[] { minimum, maximum }, errorVisible = false }),
+            FocusId(field), TypeIn(field, correction), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+            Inspect(new { field, bounds = new[] { minimum, maximum }, errorVisible = false }),
+            CommitValue(field), AdvanceClock(TypingPauseMilliseconds, requests: 1),
             Inspect(new { field, bounds = new[] { minimum, maximum }, errorVisible = false }),
         ], NumericInspection);
         SaveRequest(page, intent, wireValue);
     }
 
     [Fact]
-    public void A_successful_autosave_preserves_trailing_decimal_places_while_the_user_continues_typing()
+    public void A_successful_Enter_save_preserves_trailing_decimal_places_while_the_user_continues_typing()
     {
         using var app = new AppRig();
         app.PageLoaded();
         PageStep[] edit = [
             Show(app), Click(Outgoing), FocusId(Pause), InstallClock(), TypeIn(Pause, "1.20"),
-            AdvanceClock(TypingPauseMilliseconds, requests: 1),
+            CommitValue(Pause, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 1),
         ];
         var before = app.Sent.Count;
         var pending = RunAtCssViewport(800, 580, edit, NumericInspection);
@@ -293,15 +298,15 @@ public sealed class NumericSettingsPageTests
     }
 
     [Fact]
-    public void A_timer_from_before_blur_cannot_save_a_new_draft_early()
+    public void A_new_draft_after_blur_waits_for_commit_with_no_timer()
     {
         using var app = new AppRig();
         app.PageLoaded();
         var run = RunAtCssViewport(800, 580, [
             Show(app), Click(Outgoing), FocusId(Pause), InstallClock(),
-            TypeIn(Pause, "1.1"), AdvanceClock(300, requests: 0), CommitValue(Pause),
-            FocusId(Pause), TypeIn(Pause, "1.2"), AdvanceClock(125, requests: 1),
-            AdvanceClock(TypingPauseMilliseconds, requests: 2),
+            TypeIn(Pause, "1.1"), AdvanceClock(TypingPauseMilliseconds, requests: 0), CommitValue(Pause),
+            FocusId(Pause), TypeIn(Pause, "1.2"), AdvanceClock(TypingPauseMilliseconds, requests: 1),
+            CommitValue(Pause, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 2),
         ], NumericInspection);
         Assert.Equal(["1100", "1200"],
             Intents(run).Select(message => (string?)JsonNode.Parse(message)!["arguments"]!["value"]));
@@ -390,7 +395,7 @@ public sealed class NumericSettingsPageTests
         app.PageLoaded();
         var page = RunAtCssViewport(800, 580, [
             Show(app), Click(Outgoing), FocusId(Pause), InstallClock(),
-            TypeIn(Pause, "1.2"), AdvanceClock(TypingPauseMilliseconds, requests: 1),
+            TypeIn(Pause, "1.2"), CommitValue(Pause, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 1),
             PointerClick("[data-step-target='open-mic-pause'][data-step-dir='1']"),
             TypeIn(Pause, "0.8"), CommitValue(Pause, enter: true), CommitValue(Pause),
             Click(Incoming), AdvanceClock(TypingPauseMilliseconds, requests: 3),
@@ -431,8 +436,8 @@ public sealed class NumericSettingsPageTests
         app.PageLoaded();
         var page = RunAtCssViewport(800, 580, [
             Show(app), Click(Outgoing), FocusId(Original), InstallClock(),
-            TypeIn(Original, "60"), AdvanceClock(TypingPauseMilliseconds, requests: 1),
-            CommitValue(Original), Click("nav-session"), ChangeValue("session-original-volume", "70"),
+            TypeIn(Original, "60"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+            CommitValue(Original), AdvanceClock(0, requests: 1), Click("nav-session"), ChangeValue("session-original-volume", "70"),
             Click(Outgoing), FocusId(Original), TypeIn(Original, "60"), CommitValue(Original, enter: true),
             AdvanceClock(TypingPauseMilliseconds, requests: 3),
         ], NumericInspection);

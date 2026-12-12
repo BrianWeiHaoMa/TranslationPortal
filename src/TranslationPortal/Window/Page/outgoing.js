@@ -20,7 +20,8 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
     document.getElementById('outgoing-lag-limit'),
     'set-outgoing-lag-limit',
     getSettings,
-    postConfirmedSetting);
+    postConfirmedSetting,
+    pendingSettingValue);
 
   function renderCaptureStyle(value) {
     for (const button of captureButtons) {

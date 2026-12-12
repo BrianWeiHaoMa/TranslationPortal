@@ -209,7 +209,7 @@ public sealed class ToastPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        PageStep[] edit = [Show(app), Click(Outgoing), FocusId(Pause), InstallPageTimers(), TypeIn(Pause, "1.275"), AdvancePageTimers(2000)];
+        PageStep[] edit = [Show(app), Click(Outgoing), FocusId(Pause), InstallPageTimers(), TypeIn(Pause, "1.275"), CommitValue(Pause, enter: true)];
         var request = Assert.Single(Intents(RunAtCssViewport(800, 580, edit, ToastInspection)));
         var before = app.Sent.Count;
         app.PageSays(request);

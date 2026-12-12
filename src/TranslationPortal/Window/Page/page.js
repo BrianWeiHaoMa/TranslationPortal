@@ -173,6 +173,7 @@
   // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
   function openView(view, focusPanel = false, leadsIn = false) {
     const arriving = activeView !== view;
+    if (arriving) window.tpNumericDrafts.settle();
     if (arriving && activeView === 'general-view') general.leave();
     // A profile dialog opens over any view and ends with it.
     if (arriving || leadsIn) profiles.leave();

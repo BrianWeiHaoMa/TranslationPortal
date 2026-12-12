@@ -36,6 +36,75 @@ function setSliderFill(slider, value) {
   slider.style.setProperty('--v', (span > 0 ? (value - min) * 100 / span : 0) + '%');
 }
 
+// A select that shows only the confirmed choice still steps by keyboard from the newest in-flight request.
+function bindPendingSelectKeys(select, getLatest, getConfirmed) {
+  let snapped = false;
+  select.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+    const latest = getLatest();
+    if (latest === null || latest === undefined) return;
+    const down = ['ArrowDown', 'ArrowRight', 'PageDown', 'End'].includes(event.key);
+    const up = ['ArrowUp', 'ArrowLeft', 'PageUp', 'Home'].includes(event.key);
+    if (!down && !up) return;
+    const options = Array.from(select.options);
+    const enabled = options.map((option, index) => option.disabled ? -1 : index).filter(index => index >= 0);
+    const current = options.findIndex(option => option.value === latest && !option.disabled);
+    if (current < 0 || enabled.length === 0) return;
+    if ((down && current >= enabled[enabled.length - 1]) || (up && current <= enabled[0])) {
+      // At an endpoint Edge emits no change to restore the confirmed option.
+      event.preventDefault();
+      return;
+    }
+    select.value = latest;
+    snapped = true;
+  });
+  select.addEventListener('keyup', () => {
+    if (!snapped) return;
+    snapped = false;
+    const confirmed = getConfirmed();
+    if (select.value !== confirmed) {
+      select.value = confirmed;
+      window.tpSelectTitle?.(select);
+    }
+  });
+  select.addEventListener('change', () => {
+    snapped = false;
+  });
+}
+
+// One home for ordered, deduplicated <select> saves: keeps the confirmed choice shown and focus on the list while
+// stepping from the newest in-flight request.
+function makePendingSelect(select, getConfirmed, onRequest) {
+  const inFlight = new Map();
+  let latestRequested = null;
+  bindPendingSelectKeys(select, () => latestRequested, getConfirmed);
+  select.addEventListener('change', () => {
+    const requested = select.value;
+    select.value = getConfirmed();
+    window.tpSelectTitle?.(select);
+    const current = latestRequested ?? getConfirmed();
+    if (!requested || requested === current) {
+      return;
+    }
+    const id = onRequest(requested);
+    if (id !== null && id !== undefined) {
+      inFlight.set(id, requested);
+      latestRequested = requested;
+    }
+  });
+  return {
+    waiting: () => inFlight.size > 0,
+    answer(answer) {
+      if (!inFlight.has(answer.id)) {
+        return false;
+      }
+      inFlight.delete(answer.id);
+      latestRequested = inFlight.size > 0 ? Array.from(inFlight.values()).at(-1) : null;
+      return true;
+    },
+  };
+}
+
 function syncConfirmedSlider({ input, slider, sliderWrap, ownVoiceDisclosure }, value) {
   if (!slider) return;
   input.title = String(value) + '%';
@@ -87,6 +156,24 @@ function validNumericDraft(input) {
   return value;
 }
 
+// Registered number fields: an in-page leave settles drafts once before hiding; a window hide discards drafts unsaved.
+const numericFields = [];
+window.tpNumericDrafts = {
+  settle() {
+    for (const field of numericFields) {
+      if (field.edit !== 'none') field.commit(false);
+    }
+  },
+  discard() {
+    for (const field of numericFields) {
+      if (field.edit === 'draft') field.reset();
+    }
+  },
+};
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) window.tpNumericDrafts.discard();
+});
+
 // Outgoing and Incoming have the same edit lifecycle. Only the focused number shows an
 // outstanding proposal; the slider, audio disclosures and other views use the saved setting.
 class NumericSettingField {
@@ -98,7 +185,7 @@ class NumericSettingField {
     this.stepButtons = document.querySelectorAll('[data-step-target="' + input.id + '"]');
     this.showError = bindNumericError(input, slider ? '%' : ' seconds');
     this.edit = 'none';
-    this.timer = null;
+    numericFields.push(this);
 
     input.addEventListener('input', () => this.typed());
     input.addEventListener('blur', () => this.commit(false));
@@ -107,9 +194,13 @@ class NumericSettingField {
       if (document.activeElement !== input) this.commit(false);
     });
     input.addEventListener('keydown', event => {
+      if (event.isComposing || event.keyCode === 229) return;
       if (event.key === 'Enter') {
         event.preventDefault();
         this.commit(document.activeElement === input);
+      } else if (this.config.stepDelta && (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        this.nudge(event.key === 'ArrowUp' ? 1 : -1);
       }
     });
     for (const button of this.stepButtons) {
@@ -118,6 +209,7 @@ class NumericSettingField {
       button.addEventListener('click', () => this.step(Number(button.dataset.stepDir)));
     }
     if (slider) {
+      bindPendingVolumeKeys(slider, saves.pendingSettingValue, config.intent);
       slider.addEventListener('input', () => {
         this.reset();
         const proposed = Math.round(slider.valueAsNumber);
@@ -147,25 +239,37 @@ class NumericSettingField {
     return this.edit === 'draft' && Number.isFinite(draft) ? draft : inUnits(this.latest, this.config.units);
   }
 
-  step(direction) {
+  clampedStep(direction) {
     const next = Math.round((this.stepBase + direction * this.config.stepDelta) * 1000) / 1000;
-    this.submit(Math.min(Number(this.input.max), Math.max(Number(this.input.min), next)), false, this.edit === 'draft');
+    return Math.min(Number(this.input.max), Math.max(Number(this.input.min), next));
+  }
+
+  nudge(direction) {
+    if (this.saved === undefined) return;
+    const next = String(this.clampedStep(direction));
+    if (next !== this.input.value) {
+      this.input.value = next;
+      this.typed();
+    }
+  }
+
+  step(direction) {
+    this.submit(this.clampedStep(direction), false, this.edit === 'draft');
   }
 
   syncSteps() {
     for (const button of this.stepButtons) {
-      button.disabled = Number(button.dataset.stepDir) < 0
+      const atLimit = Number(button.dataset.stepDir) < 0
         ? this.stepBase <= Number(this.input.min) : this.stepBase >= Number(this.input.max);
+      if (atLimit && button === document.activeElement && !this.input.disabled) {
+        this.input.focus({ preventScroll: true });
+      }
+      button.disabled = atLimit;
     }
   }
 
-  cancelTimer() {
-    clearTimeout(this.timer);
-    this.timer = null;
-  }
-
   reset() {
-    this.cancelTimer();
+    if (this.saved === undefined) return;
     this.edit = 'none';
     const value = this.savedDisplay;
     const text = String(value);
@@ -174,31 +278,30 @@ class NumericSettingField {
       ? value.toLocaleString('en-US', { useGrouping: false, maximumSignificantDigits: 21 })
       : text;
     this.showError(false);
+    this.syncSteps();
   }
 
   typed() {
-    this.cancelTimer();
     this.edit = 'draft';
     const valid = validNumericDraft(this.input) !== null;
     this.showError(!valid);
     this.syncSteps();
-    if (valid) {
-      this.timer = setTimeout(() => this.commit(document.activeElement === this.input), 400);
-    }
   }
 
   commit(focused) {
-    this.cancelTimer();
     if (this.edit === 'draft') {
       const proposed = validNumericDraft(this.input);
-      if (proposed !== null) this.submit(proposed, focused, true);
+      if (proposed !== null) {
+        this.submit(proposed, focused, true);
+      } else if (!focused) {
+        this.reset();
+      }
     } else if (!focused && (this.edit === 'submitted' || this.config.slider)) {
       this.reset();
     }
   }
 
   submit(proposed, focused, typed = false) {
-    this.cancelTimer();
     const converted = proposed === this.savedDisplay ? this.saved : inUnits(proposed, -this.config.units);
     // Edge's step tolerance can admit rounding noise; timing settings use whole milliseconds.
     const value = this.config.units === -3 ? Math.round(converted) : converted;
@@ -240,7 +343,7 @@ class NumericSettingField {
     // Preserve an active edit or gesture. An unfocused control follows the host even
     // when the update came from another writer, such as a Session slider or import.
     const focused = document.activeElement === this.input;
-    const editing = this.edit !== 'none' && (focused || this.timer !== null);
+    const editing = this.edit !== 'none' && focused;
     if (!editing && !slider?.matches(':active') && (changed || this.edit === 'submitted')) {
       this.reset();
     }
@@ -250,15 +353,28 @@ class NumericSettingField {
 }
 
 // Shared lag-limit stepper binding for Outgoing and Incoming (G15, G27).
-function bindConfirmedLagLimit(select, intent, getSettings, postConfirmedSetting) {
+function bindConfirmedLagLimit(select, intent, getSettings, postConfirmedSetting, pendingSettingValue) {
   const stepButtons = Array.from(document.querySelectorAll('[data-lag-target="' + select.id + '"]'));
 
+  function effectiveIndex() {
+    const pending = pendingSettingValue?.(intent);
+    if (pending !== undefined) {
+      const idx = Array.from(select.options).findIndex(option => option.value === pending);
+      if (idx >= 0) return idx;
+    }
+    return select.selectedIndex;
+  }
+
   function syncButtons() {
-    const idx = select.selectedIndex;
+    const idx = effectiveIndex();
     const count = select.options.length;
     for (const button of stepButtons) {
       const dir = Number(button.dataset.stepDir);
-      button.disabled = select.disabled || count === 0 || (dir < 0 ? idx <= 0 : idx >= count - 1);
+      const atLimit = select.disabled || count === 0 || (dir < 0 ? idx <= 0 : idx >= count - 1);
+      if (atLimit && button === document.activeElement && !select.disabled) {
+        select.focus({ preventScroll: true });
+      }
+      button.disabled = atLimit;
     }
   }
 
@@ -268,17 +384,20 @@ function bindConfirmedLagLimit(select, intent, getSettings, postConfirmedSetting
       return;
     }
     const confirmed = lagLimitValue(current.lagLimitMilliseconds);
+    const latest = pendingSettingValue?.(intent) ?? confirmed;
     select.value = confirmed;
-    syncButtons();
-    if (proposed !== confirmed) {
-      postConfirmedSetting(intent, { value: String(proposed) });
+    if (proposed !== latest) {
+      postConfirmedSetting(intent, { value: String(proposed) }, syncButtons);
     }
+    syncButtons();
   }
 
+  bindPendingSelectKeys(select, () => pendingSettingValue?.(intent) ?? null,
+    () => lagLimitValue(getSettings()?.lagLimitMilliseconds ?? null));
   select.addEventListener('change', () => submit(select.value));
   for (const button of stepButtons) {
     button.addEventListener('click', () => {
-      const nextIndex = select.selectedIndex + Number(button.dataset.stepDir);
+      const nextIndex = effectiveIndex() + Number(button.dataset.stepDir);
       if (nextIndex >= 0 && nextIndex < select.options.length) {
         submit(select.options[nextIndex].value);
       }

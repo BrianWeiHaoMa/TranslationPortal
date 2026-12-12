@@ -42,6 +42,7 @@ function makeQuitQuestion(postIntent) {
       }
       return;
     }
+    window.tpNumericDrafts?.discard();
     window.tpOverlays.closeChipMenus();
     if (scrim.hidden) returnFocus = document.activeElement;
     request = message.request;

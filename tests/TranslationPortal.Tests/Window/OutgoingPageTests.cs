@@ -5,6 +5,7 @@ using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
 using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
+using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 using static TranslationPortal.Tests.Support.OutgoingControlsPage;
 
 namespace TranslationPortal.Tests.Window;
@@ -67,7 +68,7 @@ public sealed class OutgoingPageTests
         var save = ChangeValue(Pause, "0.201");
         Assert.Equal(1, SendIntents(app, Run(firstView, Click(Outgoing), save)));
 
-        var page = Run([firstView, Click(Outgoing), save, TypeIn(Pause, "0.350"),
+        var page = Run([firstView, Click(Outgoing), save, FocusId(Pause), TypeIn(Pause, "0.350"),
             .. app.Sent.Skip(before).Select(Deliver), CommitValue(Pause)]);
         Assert.Equal(["201", "350"], Intents(page).Select(message => (string?)JsonNode.Parse(message)!["arguments"]!["value"]));
         app.PageSays(Intents(page).Last());
@@ -120,14 +121,27 @@ public sealed class OutgoingPageTests
         using var app = new AppRig();
         app.PageLoaded();
         Assert.Equal(2, SendIntents(app, Run(Show(app), Click(Outgoing), ChangeValue(Original, "50"), ChangeValue(Voice, "40")), 10));
-        PageStep[] attempt = [Show(app), Click(Outgoing), ChangeValue(Original, "-1e-322"), ChangeValue(Voice, "100.00000000000001")];
-        var invalid = Run(attempt);
-        Assert.Empty(Intents(invalid));
-        Assert.True(invalid.IsShown(Original + "-error"));
-        Assert.True(invalid.IsShown(Voice + "-error"));
-        Assert.True(invalid.IsHidden("save-feedback"));
+        // Out-of-range percentages show their error while focused and revert cleanly on blur.
+        var invalidOriginal = Run(Show(app), Click(Outgoing), FocusId(Original), TypeIn(Original, "-1e-322"), CommitValue(Original, enter: true));
+        Assert.Empty(Intents(invalidOriginal));
+        Assert.True(invalidOriginal.IsShown(Original + "-error"));
+        Assert.True(invalidOriginal.IsHidden("save-feedback"));
 
-        var corrected = Run([.. attempt, ChangeValue(Original, "50.0"), ChangeValue(Voice, "40.0")]);
+        var invalidVoice = Run(Show(app), Click(Outgoing), FocusId(Voice), TypeIn(Voice, "100.00000000000001"), CommitValue(Voice, enter: true));
+        Assert.Empty(Intents(invalidVoice));
+        Assert.True(invalidVoice.IsShown(Voice + "-error"));
+        Assert.True(invalidVoice.IsHidden("save-feedback"));
+
+        var blurred = Run(Show(app), Click(Outgoing), ChangeValue(Original, "-1e-322"), ChangeValue(Voice, "100.00000000000001"));
+        Assert.Empty(Intents(blurred));
+        Assert.Equal("50", blurred.FieldValues[Original]);
+        Assert.Equal("40", blurred.FieldValues[Voice]);
+        Assert.True(blurred.IsHidden(Original + "-error"));
+        Assert.True(blurred.IsHidden(Voice + "-error"));
+
+        var corrected = Run(Show(app), Click(Outgoing),
+            FocusId(Original), TypeIn(Original, "-1e-322"), TypeIn(Original, "50.0"), CommitValue(Original),
+            FocusId(Voice), TypeIn(Voice, "100.00000000000001"), TypeIn(Voice, "40.0"), CommitValue(Voice));
         Assert.Equal(2, SendIntents(app, corrected, firstId: 20));
         Assert.True(corrected.IsHidden(Original + "-error"));
         Assert.True(corrected.IsHidden(Voice + "-error"));

@@ -31,6 +31,9 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
 
     public void Move(double x, double y) => Mouse("mouseMoved", x, y, "none", 0);
 
+    /// <summary>Moves the pointer to (<paramref name="x"/>, <paramref name="y"/>) while holding the left button down.</summary>
+    public void DragTo(double x, double y) => Mouse("mouseMoved", x, y, "left", 1);
+
     /// <summary>The page's CSS viewport made <paramref name="width"/> × <paramref name="height"/>, as a resized window makes it.</summary>
     public void ResizeViewport(int width, int height) =>
         page("Emulation.setDeviceMetricsOverride", new JsonObject { ["width"] = width, ["height"] = height, ["deviceScaleFactor"] = 1, ["mobile"] = false });

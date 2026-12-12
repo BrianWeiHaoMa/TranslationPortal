@@ -103,12 +103,13 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const vmName = document.createElement('b');
   vmName.id = 'audio-virtual-mic-name';
 
-  let choosingCallApp = null;
   let selectedCallAppPath = '';
   let hasCallAppOptions = false;
   let renderedCallAppOptions = '';
   let currentVirtualMicName = '';
   let renderedSteps = '';
+  const callAppSaves = makePendingSelect(callAppSelect, () => selectedCallAppPath,
+    (requested) => postIntent('choose-call-app', { path: requested }));
 
   function showCallApp(callApp) {
     // Only treat the running option as selected when Audio confirmed the saved identity is present (P2, G31).
@@ -129,7 +130,13 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     }
     callAppSelect.value = selectedCallAppPath;
     window.tpSelectTitle(callAppSelect);
-    callAppSelect.disabled = choosingCallApp !== null || !hasCallAppOptions;
+    // Keep the list enabled across saves so keyboard focus never drops; if the last running program exits while
+    // focused, hand focus to the card's heading before disabling.
+    if (!hasCallAppOptions && callAppSelect === document.activeElement) {
+      document.getElementById('call-app-title')?.focus({ preventScroll: true });
+    }
+    callAppSelect.disabled = !hasCallAppOptions;
+    callAppSelect.setAttribute('aria-disabled', String(!hasCallAppOptions));
     renderCallAppStatus(callApp, callAppStatus);
   }
 
@@ -192,15 +199,6 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     railMicrophone.title = use.text;
   }
 
-  callAppSelect.addEventListener('change', () => {
-    const requested = callAppSelect.value;
-    callAppSelect.value = selectedCallAppPath;
-    window.tpSelectTitle(callAppSelect);
-    if (requested && requested !== selectedCallAppPath && choosingCallApp === null) {
-      choosingCallApp = postIntent('choose-call-app', { path: requested });
-      callAppSelect.disabled = true;
-    }
-  });
   vmCopy.addEventListener('click', () => {
     if (!currentVirtualMicName) {
       return;
@@ -227,13 +225,6 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       }
       showSteps(callApp, view);
     },
-    answer(answer) {
-      if (choosingCallApp !== answer.id) {
-        return false;
-      }
-      choosingCallApp = null;
-      callAppSelect.disabled = !hasCallAppOptions;
-      return true;
-    },
+    answer: callAppSaves.answer,
   };
 }

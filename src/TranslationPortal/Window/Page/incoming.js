@@ -101,7 +101,6 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   });
 
   const volumeSlider = document.getElementById('slider-incoming-voice-volume');
-  bindPendingVolumeKeys(volumeSlider, pendingSettingValue, incomingVolumeIntent);
   const numericControls = [
     { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
     { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
@@ -112,7 +111,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
     document.getElementById('incoming-lag-limit'),
     'set-incoming-lag-limit',
     getSettings,
-    postConfirmedSetting);
+    postConfirmedSetting,
+    pendingSettingValue);
 
   for (const button of switchButtons) {
     button.addEventListener('click', () => {

@@ -224,4 +224,171 @@ public sealed class UnavailableControlsPageTests
         ]);
         Assert.EndsWith("Choose headphones first.", voices.TextOf("voices-used-now-engine"), StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("nav-outgoing", "open-mic-pause", "[data-step-target='open-mic-pause'][data-step-dir='-1']", "set-open-mic-pause", "100")]
+    [InlineData("nav-outgoing", "open-mic-maximum", "[data-step-target='open-mic-maximum'][data-step-dir='-1']", "set-open-mic-maximum", "1000")]
+    [InlineData("nav-incoming", "incoming-pause", "[data-step-target='incoming-pause'][data-step-dir='-1']", "set-incoming-pause", "100")]
+    [InlineData("nav-incoming", "incoming-maximum", "[data-step-target='incoming-maximum'][data-step-dir='-1']", "set-incoming-maximum", "1000")]
+    [InlineData("nav-outgoing", "outgoing-lag-limit", "[data-lag-target='outgoing-lag-limit'][data-step-dir='-1']", "set-outgoing-lag-limit", "none")]
+    [InlineData("nav-incoming", "incoming-lag-limit", "[data-lag-target='incoming-lag-limit'][data-step-dir='-1']", "set-incoming-lag-limit", "none")]
+    public void Stepping_any_of_the_six_steppers_down_to_its_bound_with_Space_keeps_focus_in_its_group_and_sends_nothing_more(
+        string navId, string fieldId, string minusSelector, string intent, string expectedBoundWire)
+    {
+        using var rig = new AppRig();
+        Assert.True(rig.Settings.SetOpenMicPauseMilliseconds(200).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicMaximumMilliseconds(2000).IsSaved);
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        Assert.True(rig.Settings.SetIncomingMaximumMilliseconds(2000).IsSaved);
+        Assert.True(rig.Settings.SetOutgoingLagLimitMilliseconds(2000).IsSaved);
+        Assert.True(rig.Settings.SetIncomingLagLimitMilliseconds(2000).IsSaved);
+        rig.PageLoaded();
+
+        OperateAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver)], "", page =>
+        {
+            page.ClickId(navId);
+            page.Evaluate<bool>($"(document.querySelector({System.Text.Json.JsonSerializer.Serialize(minusSelector)}).focus(), true)");
+            page.KeyWithText(" ", 32, " ");
+
+            var first = Assert.Single(page.Intents());
+            var json = JsonNode.Parse(first)!;
+            Assert.Equal(intent, (string?)json["name"]);
+            Assert.Equal(expectedBoundWire, (string?)json["arguments"]!["value"]);
+
+            // The host confirms; the minus button is disabled for assistive tech, focus stays in its group, and Tab moves in order.
+            var before = rig.Sent.Count;
+            rig.PageSays(first);
+            rig.Settle();
+            foreach (var message in rig.Sent.Skip(before))
+            {
+                page.Deliver(message);
+            }
+
+            Assert.True(page.Evaluate<bool>($"document.querySelector({System.Text.Json.JsonSerializer.Serialize(minusSelector)}).disabled"));
+            Assert.Equal(fieldId, page.Evaluate<string>("document.activeElement.id"));
+            Assert.True(page.Evaluate<bool>("Boolean(document.activeElement.closest('.stepper-input'))"));
+
+            // Attempting to act on the disabled minus button sends nothing more.
+            page.Evaluate<bool>($"(document.querySelector({System.Text.Json.JsonSerializer.Serialize(minusSelector)}).click(), true)");
+            Assert.Single(page.Intents());
+
+            // Tab continues in order inside the stepper's own group (to the + button).
+            page.Key("Tab", 9);
+            Assert.Equal("1", page.Evaluate<string>("document.activeElement.dataset.stepDir || ''"));
+            Assert.True(page.Evaluate<bool>("Boolean(document.activeElement.closest('.stepper-input'))"));
+            return true;
+        });
+    }
+
+    [Theory]
+    [InlineData("microphone-choice", "choose-microphone")]
+    [InlineData("headphones-choice", "choose-headphones")]
+    [InlineData("call-app-choice", "choose-call-app")]
+    public void Keyboard_selection_in_an_Audio_list_keeps_focus_and_handles_a_second_choice_while_waiting(string selectId, string intentName)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        var mic2 = rig.Edge.AddMicrophone("mic-2", "Second microphone");
+        var mic3 = rig.Edge.AddMicrophone("mic-3", "Third microphone");
+        var hp2 = rig.Edge.AddHeadphones("hp-2", "Second headphones", StandInAudioEdge.Mono48k);
+        var hp3 = rig.Edge.AddHeadphones("hp-3", "Third headphones", StandInAudioEdge.Mono48k);
+        var app1 = new CallAppChoice(@"C:\Apps\Alpha\Alpha.exe", "Alpha", "Alpha Inc.");
+        var app2 = new CallAppChoice(@"C:\Apps\Beta\Beta.exe", "Beta", "Beta Inc.");
+        var app3 = new CallAppChoice(@"C:\Apps\Gamma\Gamma.exe", "Gamma", "Gamma Inc.");
+        rig.Edge.AddProcess(101, 0, 201, app1.Path, app1.ProductName, app1.CompanyName);
+        rig.Edge.AddProcess(102, 0, 202, app2.Path, app2.ProductName, app2.CompanyName);
+        rig.Edge.AddProcess(103, 0, 203, app3.Path, app3.ProductName, app3.CompanyName);
+        Assert.True(rig.Settings.ChooseCallApp(app1).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+
+        var expectedSecond = selectId switch
+        {
+            "microphone-choice" => mic2.Endpoint.Id,
+            "headphones-choice" => hp2.Endpoint.Id,
+            _ => app2.Path,
+        };
+        var expectedThird = selectId switch
+        {
+            "microphone-choice" => mic3.Endpoint.Id,
+            "headphones-choice" => hp3.Endpoint.Id,
+            _ => app3.Path,
+        };
+        var argKey = selectId == "call-app-choice" ? "path" : "endpointId";
+
+        OperateAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver)], "", page =>
+        {
+            page.ClickId("nav-audio-devices");
+            page.Evaluate<bool>($"(document.getElementById('{selectId}').focus(), true)");
+            page.Key("ArrowDown", 40);
+
+            // Focus stays on the list while save #1 waits.
+            Assert.Equal(selectId, page.Evaluate<string>("document.activeElement.id"));
+            var first = Assert.Single(page.Intents());
+            Assert.Equal(intentName, (string?)JsonNode.Parse(first)!["name"]);
+            Assert.Equal(expectedSecond, (string?)JsonNode.Parse(first)!["arguments"]![argKey]);
+
+            // Choosing the same option again while it waits does not send it twice.
+            page.Evaluate<bool>($"(() => {{ const s = document.getElementById('{selectId}'); s.value = {System.Text.Json.JsonSerializer.Serialize(expectedSecond)}; s.dispatchEvent(new Event('change', {{ bubbles: true }})); return true; }})()");
+            Assert.Single(page.Intents());
+
+            // A second distinct choice made by keyboard meanwhile is sent once in order, not dropped unseen.
+            page.Key("ArrowDown", 40);
+            Assert.Equal(selectId, page.Evaluate<string>("document.activeElement.id"));
+            var intents = page.Intents();
+            Assert.Equal(2, intents.Length);
+            Assert.Equal(expectedThird, (string?)JsonNode.Parse(intents[1])!["arguments"]![argKey]);
+
+            // Stepping past the end while waiting does not send the last option twice.
+            page.Key("ArrowDown", 40);
+            Assert.Equal(2, page.Intents().Length);
+
+            var before = rig.Sent.Count;
+            foreach (var intent in intents)
+            {
+                rig.PageSays(intent);
+            }
+
+            rig.Settle();
+            foreach (var message in rig.Sent.Skip(before))
+            {
+                page.Deliver(message);
+            }
+
+            Assert.Equal(selectId, page.Evaluate<string>("document.activeElement.id"));
+            Assert.Equal(expectedThird, page.Evaluate<string>($"document.getElementById('{selectId}').value"));
+            return true;
+        });
+    }
+
+    [Fact]
+    public void Call_app_list_with_no_running_programs_tells_assistive_tech_it_is_unavailable_and_keeps_focus_out_of_body()
+    {
+        using var rig = new AppRig();
+        var app1 = new CallAppChoice(@"C:\Apps\Alpha\Alpha.exe", "Alpha", "Alpha Inc.");
+        var process = rig.Edge.AddProcess(101, 0, 201, app1.Path, app1.ProductName, app1.CompanyName);
+        rig.Settle();
+        rig.PageLoaded();
+
+        OperateAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver)], "", page =>
+        {
+            page.ClickId("nav-audio-devices");
+            page.Evaluate<bool>("(document.getElementById('call-app-choice').focus(), true)");
+            Assert.Equal("call-app-choice", page.Evaluate<string>("document.activeElement.id"));
+
+            var before = rig.Sent.Count;
+            rig.Edge.RemoveProcess(process);
+            rig.Settle();
+            foreach (var message in rig.Sent.Skip(before))
+            {
+                page.Deliver(message);
+            }
+
+            Assert.True(page.Evaluate<bool>("document.getElementById('call-app-choice').disabled"));
+            Assert.Equal("true", page.Evaluate<string>("document.getElementById('call-app-choice').getAttribute('aria-disabled')"));
+            Assert.Equal("call-app-title", page.Evaluate<string>("document.activeElement.id"));
+            return true;
+        });
+    }
 }

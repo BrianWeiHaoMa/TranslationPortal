@@ -112,6 +112,7 @@ window.tpOverlays = (() => {
     let returnFocusId = null;
     let covered = [];
     function open(focusTarget, triggerId) {
+      window.tpNumericDrafts?.settle();
       returnFocusId = triggerId || document.activeElement?.id || null;
       dismissDialog = onDismiss;
       for (const each of covered) each.inert = false;

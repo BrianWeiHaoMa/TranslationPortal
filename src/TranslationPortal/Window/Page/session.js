@@ -6,13 +6,6 @@ function captureStyleName(style) {
   return style === 'open-mic' ? 'Open mic' : 'Push-to-talk';
 }
 
-// A Session volume read-out holds its width: one decimal at most, a nonzero value never shown as nothing
-// (G26, G28); the exact percentage goes in its title and the slider's value text.
-function sessionPercentWords(percent) {
-  const shown = Number(percent.toFixed(1));
-  return percent > 0 && shown === 0 ? '<0.1%' : shown + '%';
-}
-
 function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, downloadModels, postIntent, languageCode, languageLabel) {
   const cards = makeSessionCards(postIntent, languageCode, languageLabel);
   const emptyHint = document.getElementById('transcript-empty-hint');
@@ -115,82 +108,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   let newestEntryNumber = 0;
   const hotkeyWords = new Map();
 
-  function renderSlider(slider, valueLabel, volume, zeroWord, ownVoice) {
-    const percent = inUnits(volume, 2);
-    // Keep the user's live pointer drag intact if a view update arrives mid-gesture.
-    if (!slider.matches(':active')) {
-      slider.value = String(percent);
-    }
-    slider.style.setProperty('--v', percent + '%');
-    const exact = percent === 0 ? zeroWord : percent + '%';
-    slider.setAttribute('aria-valuetext', exact);
-    valueLabel.title = exact;
-    valueLabel.textContent = percent === 0 ? zeroWord : sessionPercentWords(percent);
-    if (ownVoice) {
-      valueLabel.classList.toggle('is-own-voice', percent > 0);
-    }
-  }
-
-  // A translated voice's volume, never silent (G7, G13): it previews while moved and saves when let go; otherwise it
-  // shows the saved value, so a refused save leaves the saved value in view (State: Settings).
-  function bindVoiceVolume(slider, valueLabel, intent) {
-    let confirmed = null;
-    let previewing = false;
-    function render(percent) {
-      setSliderFill(slider, percent);
-      const words = percent + '%';
-      slider.setAttribute('aria-valuetext', words);
-      valueLabel.title = words;
-      valueLabel.textContent = sessionPercentWords(percent);
-    }
-    function restore() {
-      previewing = false;
-      if (confirmed !== null) {
-        slider.value = String(confirmed);
-        render(confirmed);
-      }
-    }
-    function submit() {
-      const proposed = Math.round(slider.valueAsNumber);
-      const pending = pendingSettingValue(intent);
-      const latest = pending === undefined ? confirmed : inUnits(Number(pending), 2);
-      if (latest !== null && Number.isFinite(proposed) && proposed !== latest) {
-        postConfirmedSetting(intent, { value: String(inUnits(proposed, -2)) });
-      }
-    }
-    slider.addEventListener('input', () => {
-      previewing = true;
-      render(Math.round(slider.valueAsNumber));
-    });
-    slider.addEventListener('change', () => {
-      submit();
-      restore();
-    });
-    bindPendingVolumeKeys(slider, pendingSettingValue, intent);
-    slider.addEventListener('pointerup', () => {
-      // Edge omits change when a drag ends at its starting value, even if another save arrived mid-drag.
-      if (previewing) submit();
-      requestAnimationFrame(() => {
-        if (!slider.matches(':active')) {
-          restore();
-        }
-      });
-    });
-    slider.addEventListener('blur', restore);
-    slider.addEventListener('pointercancel', restore);
-    return (volume, minimum) => {
-      confirmed = inUnits(volume, 2);
-      if (minimum !== undefined) {
-        slider.min = String(inUnits(minimum, 2));
-      }
-      slider.disabled = false;
-      if (!previewing && !slider.matches(':active')) {
-        restore();
-      }
-    };
-  }
-  const showOutgoingVoiceVolume = bindVoiceVolume(outgoingVoiceSlider, outgoingVoiceValue, 'set-outgoing-voice-volume');
-  const showIncomingVoiceVolume = bindVoiceVolume(incomingVoiceSlider, incomingVoiceValue, incomingVolumeIntent);
+  const showOutgoingVoiceVolume = bindSessionVolume(outgoingVoiceSlider, outgoingVoiceValue, 'set-outgoing-voice-volume', postConfirmedSetting, pendingSettingValue);
+  const showOwnVoiceVolume = bindSessionVolume(ownVoiceSlider, ownVoiceValue, 'set-outgoing-original-volume', postConfirmedSetting, pendingSettingValue, { zeroWord: 'Off', ownVoice: true });
+  const showMonitorVolume = bindSessionVolume(monitorSlider, monitorValue, 'set-monitor-volume', postConfirmedSetting, pendingSettingValue, { zeroWord: 'Off' });
+  const showIncomingVoiceVolume = bindSessionVolume(incomingVoiceSlider, incomingVoiceValue, incomingVolumeIntent, postConfirmedSetting, pendingSettingValue);
 
   // A device's name and its state are separate parts, so the compact form can cut the name and keep the state (G21).
   // Unchosen words given as [kept, more] let the compact form leave out `more` and still name the device.
@@ -378,32 +299,6 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     });
   }
 
-  ownVoiceSlider.addEventListener('change', () => {
-    if (!confirmedOutgoing) {
-      return;
-    }
-    const proposed = Math.round(ownVoiceSlider.valueAsNumber);
-    ownVoiceSlider.value = String(inUnits(confirmedOutgoing.originalVolume, 2));
-    renderSlider(ownVoiceSlider, ownVoiceValue, confirmedOutgoing.originalVolume, 'Off', true);
-    if (!Number.isFinite(proposed)) {
-      return;
-    }
-    postConfirmedSetting('set-outgoing-original-volume', { value: String(inUnits(proposed, -2)) });
-  });
-
-  monitorSlider.addEventListener('change', () => {
-    if (!confirmedOutgoing) {
-      return;
-    }
-    const proposed = Math.round(monitorSlider.valueAsNumber);
-    monitorSlider.value = String(inUnits(confirmedOutgoing.monitorVolume, 2));
-    renderSlider(monitorSlider, monitorValue, confirmedOutgoing.monitorVolume, 'Off', false);
-    if (!Number.isFinite(proposed)) {
-      return;
-    }
-    postConfirmedSetting('set-monitor-volume', { value: String(inUnits(proposed, -2)) });
-  });
-
   return {
     show(view) {
       lastView = view;
@@ -421,10 +316,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
           button.setAttribute('aria-pressed', String(button.dataset.sessionCaptureStyle === settings.captureStyle));
         }
         showOutgoingVoiceVolume(settings.voiceVolume, settings.minVoiceVolume);
-        ownVoiceSlider.disabled = false;
-        renderSlider(ownVoiceSlider, ownVoiceValue, settings.originalVolume, 'Off', true);
-        monitorSlider.disabled = false;
-        renderSlider(monitorSlider, monitorValue, settings.monitorVolume, 'Off', false);
+        showOwnVoiceVolume(settings.originalVolume);
+        showMonitorVolume(settings.monitorVolume);
       }
       // The monitor copy plays only while the headphones are present (G28): its line keeps its place, unseen, without them.
       monitorSlider.closest('.ctl').classList.toggle('is-unheard', !view.headphones?.present);
