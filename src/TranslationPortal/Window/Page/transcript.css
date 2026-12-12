@@ -36,14 +36,15 @@
 /* Rich empty state */
 .transcript-empty { flex: 1; display: grid; place-items: center; min-height: 0; overflow-y: auto; text-align: center; color: var(--text-2); padding: 20px 24px; }
 .transcript-empty-inner { max-width: 420px; }
-.transcript-empty:has(#session-readiness:not([hidden])) { align-items: safe center; grid-template-columns: minmax(0, 1fr); }
+.transcript-empty:has(#session-readiness:not([hidden])) { align-items: safe center; grid-template-columns: minmax(0, 1fr); scrollbar-gutter: stable; }
 .transcript-empty-inner:has(#session-readiness:not([hidden])) { width: 100%; min-width: 0; }
 .transcript-empty-inner:has(#session-readiness:not([hidden])) > .empty-icon { display: none; }
 #session-readiness { padding: 0; margin: 6px 0 0; list-style: none; text-align: left; }
 /* A row's buttons wrap under its words when both do not fit beside them, as the Engine row's two can at large text sizes. */
 #session-readiness li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; padding: 6px 0; border-top: 1px solid var(--border); }
 #session-readiness li > div { flex: 1 1 10em; min-width: 0; }
-#session-readiness strong, #session-readiness span { display: block; overflow-wrap: anywhere; }
+#session-readiness strong, #session-readiness span, #session-readiness p { display: block; overflow-wrap: anywhere; }
+#session-readiness p { margin: 4px 0 0; }
 #session-readiness strong { color: var(--text); }
 #session-readiness span { font-size: var(--type-sm); }
 #session-readiness .is-ready span { color: var(--teal); }

@@ -156,6 +156,73 @@ public sealed class SetupRefusalPageTests
         Assert.Equal((string?)answer["reason"], page.TextOf("note-text"));
     }
 
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void Download_models_refusal_stays_where_pressed_keeps_focus_and_clears_when_accepted(int width, int height)
+    {
+        using var app = new AppRig();
+        app.Local.SetReady(false);
+        app.PageLoaded();
+        app.Settle();
+        // With no local model store attached, the composed host refuses download-local-models.
+        var refusalAnswer = app.PageAsks(901, "download-local-models");
+        Assert.False((bool)refusalAnswer["accepted"]!);
+        var reason = (string)refusalAnswer["reason"]!;
+        var notDownloaded = WindowMessages.LocalModels(new LocalModelsState(false, false, 5_000_000_000L, null, null), removing: false, keptBytes: 0);
+
+        OperateAtCssViewport(width, height, [.. app.Sent.Select(Deliver), Deliver(notDownloaded)], "", page =>
+        {
+            double[][] RowButtonEdges() => page.Evaluate<double[][]>(
+                "['setup-devices', 'setup-profile', 'setup-virtual-microphone'].map(id => { const r = document.getElementById(id).getBoundingClientRect(); return [r.left, r.right]; })");
+
+            var beforeEdges = RowButtonEdges();
+            page.ClickId("setup-engine");
+            var firstId = (long)JsonNode.Parse(page.Intents().Last())!["id"]!;
+            page.Deliver(WindowMessages.Answer(firstId, new IntentAnswer(false, reason)));
+
+            // Shown beside the Engine row, tied to its button, focus kept, Engines' hidden note untouched (one live region), no toast.
+            Assert.False(page.Evaluate<bool>("document.getElementById('setup-engine-refusal').hidden"));
+            Assert.Equal(reason, page.TextOf("setup-engine-refusal"));
+            Assert.Equal("status", page.Evaluate<string>("document.getElementById('setup-engine-refusal').getAttribute('role') ?? ''"));
+            Assert.Contains("setup-engine-refusal", page.Evaluate<string>("document.getElementById('setup-engine').getAttribute('aria-describedby') ?? ''"), StringComparison.Ordinal);
+            Assert.Equal("setup-engine", page.Evaluate<string>("document.activeElement?.id ?? ''"));
+            Assert.True(page.Evaluate<bool>("document.getElementById('local-model-note').hidden && document.getElementById('local-model-note').textContent === ''"));
+            Assert.True(page.Evaluate<bool>("!document.querySelector('#toasts > *')"));
+
+            var afterEdges = RowButtonEdges();
+            for (var i = 0; i < beforeEdges.Length; i++)
+            {
+                Assert.True(Math.Abs(beforeEdges[i][0] - afterEdges[i][0]) <= 0.5 && Math.Abs(beforeEdges[i][1] - afterEdges[i][1]) <= 0.5,
+                    $"Row {i} button shifted horizontally from [{beforeEdges[i][0]}, {beforeEdges[i][1]}] to [{afterEdges[i][0]}, {afterEdges[i][1]}].");
+            }
+
+            // Retrying from the still-focused button by Enter, when accepted, clears the refusal in both places.
+            page.KeyWithText("Enter", 13, "\r");
+            var secondId = (long)JsonNode.Parse(page.Intents().Last())!["id"]!;
+            Assert.NotEqual(firstId, secondId);
+            page.Deliver(WindowMessages.Answer(secondId, new IntentAnswer(true, "The local models are downloading.")));
+            Assert.True(page.Evaluate<bool>("document.getElementById('setup-engine-refusal').hidden && document.getElementById('setup-engine-refusal').textContent === ''"));
+            Assert.DoesNotContain("setup-engine-refusal", page.Evaluate<string>("document.getElementById('setup-engine').getAttribute('aria-describedby') ?? ''"), StringComparison.Ordinal);
+
+            // Pressing on Engines shows the refusal on Engines only, and a later accepted press clears both.
+            page.ClickId("nav-engines");
+            page.ClickId("download-local-models");
+            var thirdId = (long)JsonNode.Parse(page.Intents().Last())!["id"]!;
+            page.Deliver(WindowMessages.Answer(thirdId, new IntentAnswer(false, reason)));
+            Assert.False(page.Evaluate<bool>("document.getElementById('local-model-note').hidden"));
+            Assert.Equal(reason, page.TextOf("local-model-note"));
+            Assert.True(page.Evaluate<bool>("document.getElementById('setup-engine-refusal').hidden && document.getElementById('setup-engine-refusal').textContent === ''"));
+
+            page.ClickId("download-local-models");
+            var fourthId = (long)JsonNode.Parse(page.Intents().Last())!["id"]!;
+            page.Deliver(WindowMessages.Answer(fourthId, new IntentAnswer(true, "The local models are downloading.")));
+            Assert.True(page.Evaluate<bool>("document.getElementById('local-model-note').hidden && document.getElementById('local-model-note').textContent === ''"));
+            Assert.True(page.Evaluate<bool>("document.getElementById('setup-engine-refusal').hidden"));
+            return true;
+        });
+    }
+
     private const string Inspection = """
         function inspectPage(expected) {
           const require = (condition, message) => { if (!condition) throw new Error(message); };

@@ -115,12 +115,12 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     settle();
     const [view] = fixingView('engine-not-ready');
     if (!toKey) {
-      openViewAtControl(view, fixingControlSelectors('engine-not-ready'));
+      openViewAtControl(view, fixingControlSelectors('engine-not-ready'), undefined, 'engine');
       return;
     }
     // The key's entry opens as its own Replace key opens it, ready for a paste.
     window.tpShell.leaveView(() => {
-      window.tpShell.openView(view, false, true);
+      window.tpShell.openView(view, false, true, 'engine');
       const field = engines.openKeyEntry(engine);
       if (!field || !focusFirstControl(['#' + field.id])) {
         document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();

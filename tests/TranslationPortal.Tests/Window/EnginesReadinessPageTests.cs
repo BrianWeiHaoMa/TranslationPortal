@@ -28,9 +28,10 @@ public sealed class EnginesReadinessPageTests
         app.PageLoaded();
 
         // One engine's detail is shown at a time: each is chosen in the list before its row is read.
+        // Only the selected unready engine's readying button is primary; an unselected engine's stays plain.
         var neither = RunAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click(OpenEngines), Click("gemini-engine-row"),
-            Inspect(new { Action = "action-row", Card = "gemini-engine-card", Lead = "save-gemini-key" }), Click("local-engine-row"),
-            Inspect(new { Action = "action-row", Card = "local-engine-card", Lead = "download-local-models" })], Inspection);
+            Inspect(new { Action = "action-row", Card = "gemini-engine-card", Lead = "save-gemini-key", Primary = false }), Click("local-engine-row"),
+            Inspect(new { Action = "action-row", Card = "local-engine-card", Lead = "download-local-models", Primary = true })], Inspection);
         Assert.True(neither.IsHidden("select-gemini"));
         Assert.False(neither.IsHidden("save-gemini-key"));
         Assert.True(neither.IsShown("download-local-models"));
@@ -196,7 +197,7 @@ public sealed class EnginesReadinessPageTests
             const row = byId(expected.Card).querySelector('.engine-actions');
             const shown = [...row.querySelectorAll('button')].filter(isRenderedVisible);
             check(shown.length > 0 && shown[0].id === expected.Lead, expected.Card + ' leads its action row with ' + (shown[0]?.id || 'nothing'));
-            check(shown[0].classList.contains('btn-primary'), expected.Lead + ' is not the primary action');
+            check(shown[0].classList.contains('btn-primary') === expected.Primary, expected.Lead + (expected.Primary ? ' is not' : ' should not be') + ' the primary action');
           } else if (Action === 'enter-submits') {
             const form = byId('gemini-key-form');
             const save = byId('save-gemini-key');

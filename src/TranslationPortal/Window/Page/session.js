@@ -22,6 +22,9 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     button.setAttribute('aria-describedby', state.id);
     words.append(makeEl('strong', null, label), state);
     const engineRow = id === 'engine' ? makeEngineSetupRow(words, state, button) : null;
+    if (engineRow) {
+      engineSetupRow = engineRow;
+    }
     // Both devices as Windows' defaults, saved as one change; offered only while neither is chosen.
     const defaultsButton = id === 'devices' ? makeEl('button', 'btn btn-small', 'Use Windows defaults') : null;
     if (defaultsButton) {
@@ -42,20 +45,19 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       else if (address) window.open(address, '_blank', 'noopener');
       // A ready virtual microphone still has its step in the call app, which Audio's steps tell (N1: they only instruct).
       else if (id === 'virtual-microphone' && row.classList.contains('is-ready')) {
-        openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start');
+        openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start', 'virtual-microphone');
       } else openFix(button.dataset.lack, button.dataset.offeredBy || null);
     });
     row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.useProvider] : []));
     readiness.append(row);
     return (line, shown) => {
-      const [view, name] = fixingView(line.lack, line.offeredBy);
+      const [, name] = fixingView(line.lack, line.offeredBy);
       address = line.address ?? null;
       state.textContent = line.detail;
       state.classList.toggle('is-caution', Boolean(line.caution));
       row.classList.toggle('is-ready', line.ready);
       const steps = id === 'virtual-microphone' && line.ready;
       button.textContent = address ? 'Get VB-CABLE' : steps ? 'Call app steps' : name;
-      button.dataset.destination = address ? '' : view;
       button.dataset.lack = line.lack;
       button.dataset.offeredBy = line.offeredBy ?? '';
       button.setAttribute('aria-label', address ? 'Get VB-CABLE in your browser · ' + label
@@ -69,6 +71,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   }
   // One row per setup line (setup-lines.js), made the first time the list shows, in the lines' order.
   const readinessRows = {};
+  let engineSetupRow = null;
   let defaultsPending = null;
   let localModels = null;
 
@@ -366,9 +369,13 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     },
     showModels(models) {
       localModels = models;
+      engineSetupRow?.observeModels(models);
       if (lastView) {
         renderReadiness(lastView);
       }
+    },
+    showModelRefusal(reason) {
+      engineSetupRow?.setRefusal(reason);
     },
     // A key's state rewords the Engine row's caution (engineStates holds it).
     showKey() {

@@ -99,6 +99,41 @@ public sealed class TextSizeStageFitPageTests
         ]);
     }
 
+    [Theory]
+    [MemberData(nameof(Viewports))]
+    public void The_longest_setup_strip_and_Engine_row_refusal_fit_and_shift_no_other_row_button(int width, int height, bool framed, ThemeChoice theme)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        Assert.True(app.Settings.ChooseTheme(theme).IsSaved);
+        app.Local.SetReady(false);
+        app.Edge.CableRecording!.Remove();
+        app.PageLoaded();
+        app.WaitForView(view => !(bool)view["virtualMicrophone"]!["present"]!);
+        var devicesAndCableMissing = app.View.ToJsonString();
+        app.MakeHeadphonesPresent();
+        app.Settle();
+        var cableMissing = app.View.ToJsonString();
+        var notDownloaded = WindowMessages.LocalModels(new LocalModelsState(false, false, 5_000_000_000L, null, null), removing: false, keptBytes: 0);
+        var refusal = app.PageAsks(901, "download-local-models");
+        Assert.False((bool)refusal["accepted"]!);
+        var reason = (string)refusal["reason"]!;
+
+        Run(width, height, framed, [
+            .. app.Sent.Select(Deliver),
+            Deliver(devicesAndCableMissing),
+            Deliver(notDownloaded),
+            Inspect(new { view = "session-view", refusalCheck = "before" }),
+            Click("setup-engine"),
+            Deliver(WindowMessages.Answer(1, new IntentAnswer(false, reason))),
+            NoHorizontalOverflow(), Inspect(new { view = "session-view", refusalCheck = "after", reason }),
+            // Longest strip labels: "Microphone & headphones ready" + "Next: Virtual microphone" + "Back to Session".
+            Click("nav-audio-devices"),
+            Deliver(cableMissing),
+            NoHorizontalOverflow(), Inspect(new { view = "audio-devices-view", strip = true }),
+        ]);
+    }
+
     private static void Run(int width, int height, bool framed, PageStep[] steps)
     {
         if (framed)
@@ -112,7 +147,7 @@ public sealed class TextSizeStageFitPageTests
     }
 
     private const string Inspection = """
-        function inspectPage({ view, recorder, strip, sideways }) {
+        function inspectPage({ view, recorder, strip, sideways, refusalCheck, reason }) {
           const where = () => ' on ' + view + ' at ' + innerWidth + 'x' + innerHeight;
           const fail = (message) => { throw new Error(message + where()); };
           const box = (element) => element.getBoundingClientRect();
@@ -176,6 +211,19 @@ public sealed class TextSizeStageFitPageTests
             for (const id of ['setup-return-done', 'setup-return-next', 'setup-return-session']) {
               const element = document.getElementById(id);
               if (!shown(element) || !across(element)) fail('#' + id + ' is cut off: ' + JSON.stringify(box(element)));
+            }
+          }
+          if (refusalCheck === 'before') {
+            window.__rowEdges = ['setup-devices', 'setup-profile', 'setup-virtual-microphone']
+              .map(id => { const r = box(document.getElementById(id)); return [id, r.left, r.right]; });
+          } else if (refusalCheck === 'after') {
+            const note = document.getElementById('setup-engine-refusal');
+            if (!shown(note) || note.textContent !== reason || !across(note)) fail('Engine row refusal missing or cut off');
+            for (const [id, left, right] of window.__rowEdges) {
+              const r = box(document.getElementById(id));
+              if (Math.abs(r.left - left) > 0.5 || Math.abs(r.right - right) > 0.5) {
+                fail('#' + id + ' moved horizontally from [' + left + ',' + right + '] to [' + r.left + ',' + r.right + ']');
+              }
             }
           }
         }

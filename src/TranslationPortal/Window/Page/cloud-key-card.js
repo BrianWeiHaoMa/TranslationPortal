@@ -42,7 +42,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
       </form>
     </div>
     <div class="row engine-actions">
-      <button type="submit" form="${name}-key-form" class="btn btn-primary" id="save-${name}-key" disabled>Check and save key</button>
+      <button type="submit" form="${name}-key-form" class="btn" id="save-${name}-key" disabled>Check and save key</button>
       <button type="button" class="btn btn-ghost" id="cancel-${name}-key-replacement" hidden>Cancel</button>
       <button type="button" class="btn" id="check-${name}-key" hidden>Check again</button>
       <button type="button" class="btn" id="replace-${name}-key" disabled>Replace</button>
@@ -182,6 +182,9 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
       showControls();
     },
     refresh: showControls,
+    setPrimary(primary) {
+      save.classList.toggle('btn-primary', Boolean(primary));
+    },
     revealVerdict,
     // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
     sayRemovalEffects(view) {

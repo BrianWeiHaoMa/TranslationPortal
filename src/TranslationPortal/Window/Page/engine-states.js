@@ -38,6 +38,10 @@ const engineStates = (() => {
     label: (name) => find(name)?.label ?? '',
     key: (name) => keys.get(name) ?? null,
     isReady,
+    // Whether the local engine is actively downloading its models (arriving now, not ready, paused, failed or removing).
+    isDownloading(name) {
+      return Boolean(find(name)?.isLocal && models !== null && !models.ready && !models.removing && models.arrivedBytes !== null);
+    },
     // The short unready cause (G21: local models downloaded, or a cloud key stored); empty when ready or not yet known.
     cause(name) {
       const engine = find(name);

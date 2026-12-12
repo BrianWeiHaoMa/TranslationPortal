@@ -44,7 +44,7 @@
   let listeningActive = false;
   const audioDevices = makeAudioDevicesView(postIntent);
   const callAppCard = makeCallAppCard(postIntent, fillRemedy, copyToClipboard);
-  const engines = makeEnginesView(postIntent);
+  const engines = makeEnginesView(postIntent, (reason) => session.showModelRefusal(reason));
   const engineFallback = makeEngineFallback(engines, shown, () => activeView, syncSetbacks);
   const profiles = makeProfilesView(postIntent, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
@@ -172,7 +172,8 @@
   }
 
   // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
-  function openView(view, focusPanel = false, leadsIn = false) {
+  // `setupLine`: the setup line this lead targets, or null for a view visit that follows whichever unready lines sit there.
+  function openView(view, focusPanel = false, leadsIn = false, setupLine = null) {
     const arriving = activeView !== view;
     if (arriving) window.tpNumericDrafts.settle();
     if (arriving && activeView === 'general-view') general.leave();
@@ -198,6 +199,7 @@
     for (const panel of viewPanels) {
       panel.hidden = panel.dataset.panel !== view;
     }
+    window.tpSetupReturn?.opened(view, arriving, setupLine, leadsIn);
     syncLiveDock();
     if (view === 'engines-view') {
       engines.revealKeyVerdict();

@@ -4,6 +4,11 @@
 // reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
 // download's progress, beside which setup goes on; and beside them the way to a cloud provider instead (G3).
 function makeEngineSetupRow(words, state, button) {
+  const refusal = document.createElement('p');
+  refusal.className = 'hint is-error';
+  refusal.id = 'setup-engine-refusal';
+  refusal.setAttribute('role', 'status');
+  refusal.hidden = true;
   const progress = document.createElement('progress');
   progress.className = 'local-model-progress';
   progress.id = 'setup-engine-progress';
@@ -14,8 +19,18 @@ function makeEngineSetupRow(words, state, button) {
   note.className = 'hint';
   note.id = 'setup-engine-note';
   note.hidden = true;
-  words.append(progress, note);
+  words.append(refusal, progress, note);
   let downloads = false;
+  let refusalText = '';
+  function syncRefusal() {
+    const text = downloads && refusalText ? refusalText : '';
+    refusal.hidden = !text;
+    // Leave unchanged text alone so unrelated view updates do not re-announce the status region.
+    if (refusal.textContent !== text) {
+      refusal.textContent = text;
+    }
+    button.setAttribute('aria-describedby', text ? state.id + ' ' + refusal.id : state.id);
+  }
   // One click to a cloud provider instead. With one registered, to what comes next for it: the control selecting it
   // once a key is stored (a replacement form left open is not the next step), else its key field. With several, to the
   // first provider's row in Engines' list, where the user chooses among them. It follows the Engine line, so the setup
@@ -23,8 +38,6 @@ function makeEngineSetupRow(words, state, button) {
   const useProvider = document.createElement('button');
   useProvider.type = 'button';
   useProvider.className = 'btn btn-small';
-  useProvider.dataset.line = 'engine';
-  useProvider.dataset.destination = 'engines-view';
   useProvider.setAttribute('aria-describedby', state.id);
   useProvider.hidden = true;
   let providers = [];
@@ -32,14 +45,28 @@ function makeEngineSetupRow(words, state, button) {
     const [first] = providers;
     if (first) {
       openViewAtControl('engines-view', providers.length === 1 ? ['#select-' + first.name, '#' + first.name + '-key']
-        : ['#' + first.name + '-engine-row']);
+        : ['#' + first.name + '-engine-row'], undefined, 'engine');
     }
   });
+
+  function clearRefusalFor(models) {
+    if (models !== null && (models.ready || models.arrivedBytes !== null || models.removing)) {
+      refusalText = '';
+    }
+  }
 
   return {
     useProvider,
     // Whether the row's button starts the download rather than opening Engines.
     downloads: () => downloads,
+    setRefusal(reason) {
+      refusalText = reason || '';
+      syncRefusal();
+    },
+    observeModels(models) {
+      clearRefusalFor(models);
+      syncRefusal();
+    },
     update(lack, view, models) {
       providers = engineStates.list().filter((engine) => !engine.isLocal);
       const only = providers.length === 1 ? providers[0] : null;
@@ -49,6 +76,8 @@ function makeEngineSetupRow(words, state, button) {
       const local = lack === 'engine-not-ready' && view.engine.name === 'local' && models !== null && !models.ready;
       const downloading = local && models.arrivedBytes !== null;
       downloads = local && !downloading && !models.removing;
+      clearRefusalFor(models);
+      syncRefusal();
       progress.hidden = !downloading;
       progress.value = downloading ? localModelsPercentValue(models) : 0;
       // A failed download says why and what to do where it was started, before the hardware for the next try.

@@ -225,6 +225,176 @@ public sealed class FirstRunSetupFlowPageTests
         ], Script);
     }
 
+    private static void ChooseBothDevices(AppRig app)
+    {
+        app.Edge.AddMicrophone(AppRig.MicrophoneId, AppRig.MicrophoneName, StandInAudioEdge.Stereo48k);
+        Assert.True(app.Settings.ChooseMicrophone(new(AppRig.MicrophoneId, AppRig.MicrophoneName)).IsSaved);
+        app.MakeHeadphonesPresent();
+    }
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void The_setup_strip_appears_on_every_route_operates_by_pointer_and_Enter_and_leaves_with_the_view(int width, int height)
+    {
+        using var app = new AppRig();
+        app.Local.SetReady(false);
+        app.PageLoaded();
+        app.Settle();
+        var fresh = app.View.ToJsonString();
+        var noKey = EngineMessages.CloudKey(EngineName.Gemini, default, false, null);
+        var checkedKey = EngineMessages.CloudKey(EngineName.Gemini, new(true, true, "wxyz"), false, null);
+        ChooseBothDevices(app);
+        var devicesReady = app.View.ToJsonString();
+        Assert.False((bool)app.PageAsks("translating", 901)["accepted"]!);
+        app.Settle();
+        var withBanner = app.View.ToJsonString();
+        app.Gemini.SetReady(true);
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini" && (bool)view["engine"]!["ready"]!);
+        var engineReady = app.View.ToJsonString();
+        var profileId = app.Settings.CreateProfile("Call", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(profileId).IsSaved);
+        app.Settle();
+        var allReady = app.View.ToJsonString();
+
+        OperateAtCssViewport(width, height, [Deliver(fresh), Deliver(noKey)], "", page =>
+        {
+            string StripState() => page.Evaluate<string>(
+                "(() => { const s = document.getElementById('setup-return'); if (s.hidden) return 'hidden';"
+                + " const n = document.getElementById('setup-return-next');"
+                + " return document.getElementById('setup-return-done').textContent + '|' + (n.hidden ? '' : n.textContent); })()");
+            string View() => page.Evaluate<string>("document.querySelector('[data-panel]:not([hidden])')?.dataset.panel ?? ''");
+
+            // 1. Rail press into Audio (virtual-microphone already ready -> no premature strip); Enter on Next.
+            page.ClickId("nav-audio-devices"); Assert.Equal("hidden", StripState());
+            page.Deliver(devicesReady); Assert.Equal("Microphone & headphones ready|Next: Engine", StripState());
+            page.Evaluate<bool>("(document.getElementById('setup-return-next').focus(), true)");
+            page.KeyWithText("Enter", 13, "\r"); Assert.Equal(("engines-view", "hidden"), (View(), StripState()));
+
+            // 2. Banner's lead from another view, and Go to fix while already on Engines (real pointer clicks).
+            void ClickBannerFix(string lack)
+            {
+                var pt = page.Evaluate<double[]>("(() => { const b = [...document.querySelectorAll('button[data-fix-lack=\"" + lack + "\"]')].find(e => e.getClientRects().length);"
+                    + " b.scrollIntoView({ block: 'nearest' }); const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()");
+                page.Move(pt[0], pt[1]); page.Press(pt[0], pt[1]); page.Release(pt[0], pt[1]);
+            }
+            page.ClickId("nav-voices"); page.Deliver(withBanner); ClickBannerFix("engine-not-ready");
+            Assert.Equal(("engines-view", "hidden"), (View(), StripState()));
+            page.ClickId("nav-engines"); ClickBannerFix("engine-not-ready");
+            page.Deliver(checkedKey); page.Deliver(engineReady);
+            Assert.Equal("Engine ready|Next: Profile", StripState());
+
+            // 3. Header Engine chip route into Engines.
+            page.ClickId("nav-session");
+            page.Deliver(devicesReady);
+            page.Deliver(noKey);
+            page.ClickId("engine-chip");
+            page.ClickId("engine-menu-gemini");
+            Assert.Equal(("engines-view", "hidden"), (View(), StripState()));
+            page.Deliver(checkedKey);
+            page.Deliver(engineReady);
+            Assert.Equal("Engine ready|Next: Profile", StripState());
+
+            // 4. Strip's Next into Profiles, held profile draft (tpShell.leaveView), and Enter on Back to Session.
+            page.ClickId("setup-return-next");
+            Assert.Equal(("profiles-view", "hidden"), (View(), StripState()));
+            page.Deliver(allReady);
+            Assert.Equal("Profile ready|", StripState());
+            page.ClickId("edit-profile-0");
+            page.ClickId("profile-context");
+            page.TypeText("unsaved draft");
+            page.ClickId("setup-return-session");
+            Assert.Equal(("profiles-view", "Profile ready|"), (View(), StripState()));
+            page.ClickId("keep-profile-draft");
+            Assert.Equal("Profile ready|", StripState());
+            page.ClickId("setup-return-session");
+            page.ClickId("discard-profile-draft");
+            Assert.Equal(("session-view", "hidden"), (View(), StripState()));
+
+            page.Deliver(engineReady);
+            page.ClickId("nav-profiles");
+            page.Deliver(allReady);
+            Assert.Equal("Profile ready|", StripState());
+            page.Evaluate<bool>("(document.getElementById('setup-return-session').focus(), true)");
+            page.KeyWithText("Enter", 13, "\r");
+            Assert.Equal(("session-view", "hidden"), (View(), StripState()));
+
+            // 5. Ready user: visiting fixing views never shows the strip.
+            foreach (var nav in new[] { "nav-audio-devices", "nav-profiles", "nav-engines" })
+            {
+                page.ClickId(nav); Assert.Equal("hidden", StripState());
+            }
+            return true;
+        });
+    }
+
+    [Fact]
+    public void Next_skips_a_running_local_download_and_still_leads_to_Engine_in_every_actionable_state()
+    {
+        using var app = new AppRig();
+        app.Local.SetReady(false);
+        app.Gemini.SetLanguages(Enum.GetValues<Language>());
+        app.PageLoaded(); app.Settle();
+        var fresh = app.View.ToJsonString();
+        ChooseBothDevices(app);
+        var devicesReadyProfileMissing = app.View.ToJsonString();
+        var profileId = app.Settings.CreateProfile("Call", Language.Japanese, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(profileId).IsSaved); app.Settle();
+        var onlyEngineMissing = app.View.ToJsonString();
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        var geminiNoKey = app.View.ToJsonString();
+        app.Local.SetReady(true); app.Gemini.SetReady(true);
+        Assert.True(app.Settings.ChooseEngine(EngineName.Local).IsSaved);
+        app.WaitForView(view => (string?)view["engine"]!["name"] == "local" && (bool)view["engine"]!["ready"]!);
+        var koreanId = app.Settings.CreateProfile("Seoul", Language.Korean, Language.English, "").ProfileId!;
+        Assert.True(app.Settings.SelectProfile(koreanId).IsSaved);
+        app.WaitForView(view => view["outgoing"]!["translatingLacks"]!.AsArray().Any(lack => (string?)lack == "engine-language"));
+        var languageLacked = app.View.ToJsonString();
+
+        const long total = 5_000_000_000L;
+        var downloading = WindowMessages.LocalModels(new LocalModelsState(false, true, total, 2_000_000_000L, null), removing: false);
+        var notStarted = WindowMessages.LocalModels(new LocalModelsState(false, false, total, null, null), removing: false, keptBytes: 0);
+        var failed = WindowMessages.LocalModels(new LocalModelsState(false, true, total, null, LocalModelDownloadFailure.Network), removing: false, keptBytes: 0);
+        var paused = WindowMessages.LocalModels(new LocalModelsState(false, true, total, null, null), removing: false, keptBytes: 1_000_000_000L);
+        var localReady = WindowMessages.LocalModels(new LocalModelsState(true, true, total, null, null), removing: false, keptBytes: total);
+        var noKey = EngineMessages.CloudKey(EngineName.Gemini, default, false, null);
+        var hasKey = EngineMessages.CloudKey(EngineName.Gemini, new(true, true, "k9k9"), false, null);
+
+        OperateAtCssViewport(800, 580, [Deliver(fresh), Deliver(downloading), Deliver(noKey)], "", page =>
+        {
+            string NextText() => page.Evaluate<string>("(() => { const n = document.getElementById('setup-return-next'); return n.hidden ? '' : n.textContent; })()");
+            string Count() => page.Evaluate<string>("document.getElementById('nav-session-left-count').textContent");
+            page.ClickId("setup-devices");
+            page.Deliver(devicesReadyProfileMissing);
+            Assert.Equal(("Next: Profile", "2"), (NextText(), Count()));
+            Assert.False(page.Evaluate<bool>("document.querySelector('#session-readiness li[data-setup-line=\"engine\"]').classList.contains('is-ready')"));
+            page.Deliver(onlyEngineMissing);
+            Assert.Equal(("", "1"), (NextText(), Count()));
+            foreach (var (modelsMsg, viewMsg, keyMsg, expectedFocus) in new[]
+            {
+                (notStarted, onlyEngineMissing, noKey, "download-local-models"),
+                (failed, onlyEngineMissing, noKey, "download-local-models"),
+                (paused, onlyEngineMissing, noKey, "download-local-models"),
+                (notStarted, geminiNoKey, noKey, "gemini-key"),
+                (localReady, languageLacked, hasKey, "select-gemini"),
+            })
+            {
+                page.ClickId("nav-session");
+                page.Deliver(fresh);
+                page.Deliver(modelsMsg);
+                page.Deliver(keyMsg);
+                page.ClickId("setup-devices");
+                page.Deliver(viewMsg);
+                Assert.Equal("Next: Engine", NextText());
+                page.ClickId("setup-return-next");
+                Assert.Equal(expectedFocus, page.Evaluate<string>("document.activeElement?.id ?? ''"));
+            }
+            return true;
+        });
+    }
+
     // A finished test entry: the transcript is no longer empty.
     private static readonly string TestEntry = WindowMessages.Entry(new(1, 4, Direction.Outgoing, "右に敵", "Enemy on the right",
         UtteranceOutcome.Voiced, null, TimeSpan.FromMilliseconds(900), IsTest: true,

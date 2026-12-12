@@ -111,6 +111,68 @@ public sealed class EnginesListKeysPageTests
         Assert.Equal("gemini-key", page.FocusedId);
     }
 
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void With_five_engines_primary_belongs_only_to_the_selected_unready_engine_and_moves_with_selection(int width, int height)
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.Local.SetReady(false);
+        rig.PageLoaded();
+        rig.Settle();
+        var catalogue = StandInEngineCatalogue.Messages(rig.Sent).Select(Deliver).ToArray();
+        var baseView = JsonNode.Parse(StandInEngineCatalogue.WithCatalogue(rig.View.ToJsonString()))!.AsObject();
+        string ViewFor(string name, string label, bool isLocal, bool ready)
+        {
+            var copy = baseView.DeepClone().AsObject();
+            copy["engine"]!["name"] = name;
+            copy["engine"]!["label"] = label;
+            copy["engine"]!["isLocal"] = isLocal;
+            copy["engine"]!["ready"] = ready;
+            copy["engine"]!["savedName"] = name;
+            return copy.ToJsonString();
+        }
+
+        var localNotDownloaded = WindowMessages.LocalModels(new LocalModelsState(false, false, 3_000_000, null, null), removing: false);
+        OperateAtCssViewport(width, height, [.. catalogue, Deliver(localNotDownloaded), Click("nav-engines")], "", page =>
+        {
+            string[] Primaries() => page.Evaluate<string[]>(
+                "[...document.querySelectorAll('#engines-view button.btn-primary')].map(b => b.id).sort()");
+
+            // Local selected and unready -> only download-local-models is primary across all five engines.
+            Assert.Equal(["download-local-models"], Primaries());
+            foreach (var row in new[] { "aurora-engine-row", "brightwave-engine-row", "cirrus-engine-row", "dovetail-engine-row" })
+            {
+                page.ClickId(row);
+                Assert.Equal(["download-local-models"], Primaries());
+            }
+
+            // Selecting ready Aurora demotes Local and every unready provider (Cirrus, Dovetail).
+            page.ClickId("aurora-engine-row");
+            page.ClickId("select-aurora");
+            var auroraIntent = JsonNode.Parse(page.Intents().Last())!;
+            Assert.Equal("aurora", (string?)auroraIntent["arguments"]!["engine"]);
+            page.Deliver(WindowMessages.Answer((long)auroraIntent["id"]!, new IntentAnswer(true, "Aurora selected.")));
+            page.Deliver(ViewFor("aurora", "Aurora", false, true));
+            Assert.Empty(Primaries());
+
+            // Switching to unready Cirrus makes save-cirrus-key the sole primary; Dovetail and Local stay plain.
+            page.Deliver(ViewFor("cirrus", "Cirrus", false, false));
+            Assert.Equal(["save-cirrus-key"], Primaries());
+
+            // Selecting ready unchecked Brightwave posts choose-engine and clears all readying primaries.
+            page.ClickId("brightwave-engine-row");
+            page.ClickId("select-brightwave");
+            var brightwaveIntent = JsonNode.Parse(page.Intents().Last())!;
+            Assert.Equal("brightwave", (string?)brightwaveIntent["arguments"]!["engine"]);
+            page.Deliver(WindowMessages.Answer((long)brightwaveIntent["id"]!, new IntentAnswer(true, "Brightwave selected.")));
+            page.Deliver(ViewFor("brightwave", "Brightwave", false, true));
+            Assert.Empty(Primaries());
+            return true;
+        });
+    }
+
     // Every provider's key field's value, by id.
     private static Dictionary<string, string> FieldValues(PointerSession page) => page.Evaluate<Dictionary<string, string>>(
         "Object.fromEntries([...document.querySelectorAll('.cloud-key-form input')].map((input) => [input.id, input.value]))");

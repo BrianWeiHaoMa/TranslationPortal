@@ -102,9 +102,9 @@ function focusFirstControl(selectors, block = 'center') {
 
 // Opens `view` and focuses the first reachable of `selectors`, else the view's rail item.
 // Like every press that leaves the view, it waits whole for a changed profile draft to be let go.
-function openViewAtControl(view, selectors, block) {
+function openViewAtControl(view, selectors, block, setupLine = null) {
   window.tpShell.leaveView(() => {
-    window.tpShell.openView(view, false, true);
+    window.tpShell.openView(view, false, true, setupLine);
     if (!focusFirstControl(selectors, block)) {
       document.querySelector(`[data-view="${view}"][aria-current="page"]`)?.focus();
     }
@@ -114,7 +114,7 @@ function openViewAtControl(view, selectors, block) {
 // The press that leads to a lack's fix: its view opened, or kept when it is the one in sight, and its control focused.
 function openFix(lack, offeredBy = null) {
   const [view] = fixingView(lack, offeredBy) ?? [];
-  if (view) openViewAtControl(view, fixingControlSelectors(lack, offeredBy));
+  if (view) openViewAtControl(view, fixingControlSelectors(lack, offeredBy), undefined, setupLineOfLack(lack));
 }
 
 // A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the

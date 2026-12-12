@@ -1,6 +1,6 @@
 'use strict';
 
-function makeEnginesView(postIntent) {
+function makeEnginesView(postIntent, onModelRefusal = () => {}) {
   const choices = {};
   const chosenBadges = {};
   const cards = {};
@@ -45,6 +45,7 @@ function makeEnginesView(postIntent) {
 
   let models = null;
   let changingModels = null;
+  let changingModelsFrom = null;
   let effective = null;
   let saved = null;
   let choosing = null;
@@ -216,6 +217,13 @@ function makeEnginesView(postIntent) {
       cards[name].classList.toggle('is-selected', selected);
       switchHints[name].hidden = button.hidden || selected || pending;
     }
+    // The one filled primary button on Engines is the selected engine's own readying button while it is not ready;
+    // once the selected engine is ready, no other engine's readying button is primary.
+    const selectedReady = effective !== null && isReady(effective);
+    modelControls.download.classList.toggle('btn-primary', effective === 'local' && !selectedReady && !modelControls.download.hidden);
+    for (const [name, provider] of providers) {
+      provider.setPrimary(name === effective && !selectedReady);
+    }
     list.show(effective);
     chip.show({ engine: engineView, effective, saved, choosing: choosing !== null });
     if (shownView) comparison.refresh(shownView);
@@ -284,8 +292,9 @@ function makeEnginesView(postIntent) {
       + stopsClause(engineRunsNow(shownView, 'local'));
   }
 
-  function askModels(name) {
+  function askModels(name, from = 'engines') {
     changingModels = postIntent(name, {});
+    changingModelsFrom = from;
     showModelControls();
   }
 
@@ -382,18 +391,23 @@ function makeEnginesView(postIntent) {
     // Session's Engine row starts the download through the card's own request, so one answer serves both.
     downloadModels() {
       if (changingModels === null && models !== null && !models.ready && models.arrivedBytes === null && !models.removing) {
-        askModels('download-local-models');
+        askModels('download-local-models', 'session');
       }
     },
     answer(answer) {
       if (changingModels === answer.id) {
+        const fromSession = changingModelsFrom === 'session';
         changingModels = null;
-        modelNote.hidden = answer.accepted;
-        modelNote.textContent = answer.accepted ? '' : answer.reason;
+        changingModelsFrom = null;
+        // Say a refusal only where the button was pressed (one live region at a time); an accepted press clears both.
+        const showOnEngines = !answer.accepted && !fromSession;
+        modelNote.hidden = !showOnEngines;
+        modelNote.textContent = showOnEngines ? answer.reason : '';
+        onModelRefusal(!answer.accepted && fromSession ? answer.reason : '');
         showModelControls();
         // The confirming button folded away or was disabled: hand focus to what the card now offers first.
         const active = document.activeElement;
-        if (!active || active === document.body || (cards.local.contains(active) && (active.disabled || !active.getClientRects().length))) {
+        if (!fromSession && (!active || active === document.body || (cards.local.contains(active) && (active.disabled || !active.getClientRects().length)))) {
           [...cards.local.querySelectorAll('.engine-actions button')].find(button => !button.hidden && !button.disabled)?.focus();
         }
         return true;

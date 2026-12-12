@@ -126,4 +126,62 @@ public sealed class EnginesDetailActionsPageTests
 
         Assert.True(seen.replaceWorked, "Replace/Cancel in Gemini's footer did not operate cleanly.");
     }
+
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void The_one_primary_button_on_Engines_is_the_selected_unready_engines_readying_button_and_clears_once_ready(int width, int height)
+    {
+        using var rig = new AppRig(gemini: new ScriptedGeminiEngine());
+        rig.MakeEverythingPresent();
+        rig.Local.SetReady(false);
+        rig.PageLoaded();
+        rig.Settle();
+        var localUnreadyView = rig.View.ToJsonString();
+
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        rig.Settle();
+        var geminiUnreadyView = rig.View.ToJsonString();
+
+        rig.Gemini.SetReady(true);
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini" && (bool)view["engine"]!["ready"]!);
+        var geminiReadyView = rig.View.ToJsonString();
+
+        rig.Local.SetReady(true);
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "local" && (bool)view["engine"]!["ready"]!);
+        var localReadyView = rig.View.ToJsonString();
+
+        OperateAtCssViewport(width, height, [Deliver(localUnreadyView), Deliver(Models(false)), Deliver(Key(false, false)), Click("nav-engines")], "", page =>
+        {
+            string[] Primaries() => page.Evaluate<string[]>(
+                "[...document.querySelectorAll('#engines-view button.btn-primary')].map(b => b.id).sort()");
+
+            // Local selected and unready -> download-local-models is the sole primary; inspecting Gemini adds none.
+            Assert.Equal(["download-local-models"], Primaries());
+            page.ClickId("gemini-engine-row");
+            Assert.Equal(["download-local-models"], Primaries());
+
+            // Gemini selected and unready -> save-gemini-key is the sole primary; Local's download is demoted.
+            page.Deliver(geminiUnreadyView);
+            Assert.Equal(["save-gemini-key"], Primaries());
+            page.ClickId("local-engine-row");
+            Assert.Equal(["save-gemini-key"], Primaries());
+
+            // Gemini selected and ready (checked or unchecked) -> no primary readying button anywhere on Engines.
+            page.Deliver(Key(true, isChecked: false));
+            page.Deliver(geminiReadyView);
+            Assert.Empty(Primaries());
+            page.Deliver(Key(true, isChecked: true));
+            Assert.Empty(Primaries());
+
+            // Local selected and ready, Gemini unready -> no primary readying button anywhere on Engines.
+            page.Deliver(Models(true));
+            page.Deliver(Key(false, isChecked: false));
+            page.Deliver(localReadyView);
+            page.ClickId("gemini-engine-row");
+            Assert.Empty(Primaries());
+            return true;
+        });
+    }
 }

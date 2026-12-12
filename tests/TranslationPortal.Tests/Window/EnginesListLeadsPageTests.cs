@@ -97,6 +97,50 @@ public sealed class EnginesListLeadsPageTests
         Assert.Equal(("gemini-key", true, true), landed);
     }
 
+    [Theory]
+    [InlineData(1280, 800)]
+    [InlineData(800, 580)]
+    public void The_Engine_chip_and_setup_Next_leave_a_missing_cloud_key_field_in_view_and_focused(int width, int height)
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        app.PageLoaded();
+        app.Settle();
+        var devicesMissing = app.Sent.Select(Deliver).ToList();
+        app.MakeHeadphonesPresent();
+        app.Settle();
+        var onlyEngineMissing = app.View.ToJsonString();
+
+        OperateAtCssViewport(width, height, [.. devicesMissing, Deliver(NoKey)], "", page =>
+        {
+            void AssertKeyVisibleAndFocused()
+            {
+                var info = page.Evaluate<bool[]>(
+                    "(() => { const f = document.activeElement; const box = f.getBoundingClientRect();"
+                    + " const head = f.closest('.engine-card')?.querySelector('.card-head')?.getBoundingClientRect();"
+                    + " return [f?.id === 'gemini-key', box.width > 0 && box.top >= 0 && box.bottom <= innerHeight && box.left >= 0 && box.right <= innerWidth,"
+                    + " !head || box.top >= head.bottom - 1]; })()");
+                Assert.True(info[0], "Focus did not land on #gemini-key.");
+                Assert.True(info[1], "#gemini-key landed outside the viewport.");
+                Assert.True(info[2], "#gemini-key landed behind the sticky card head.");
+            }
+
+            // Header Engine chip -> unready Gemini.
+            page.ClickId("engine-chip");
+            page.ClickId("engine-menu-gemini");
+            AssertKeyVisibleAndFocused();
+
+            // Setup strip's Next from Audio after fixing devices.
+            page.ClickId("nav-session");
+            page.ClickId("setup-devices");
+            page.Deliver(onlyEngineMissing);
+            page.ClickId("setup-return-next");
+            AssertKeyVisibleAndFocused();
+            return true;
+        });
+    }
+
     // With the local engine's detail the one last shown, `from` in sight, the first lead in sight matching `lead` clicked
     // with the pointer: the focused control, whether it lies inside the window, and whether its detail is the one shown.
     // Session names an engine's lack in its setup list's Engine row, whose button is the lead there.

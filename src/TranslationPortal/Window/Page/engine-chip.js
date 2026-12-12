@@ -10,7 +10,7 @@ function openEngineToReady(engineName) {
     return;
   }
   openViewAtControl('engines-view', ['#' + engineName + '-key', '#check-' + engineName + '-key',
-    '#replace-' + engineName + '-key', '#download-' + engineName + '-models', '#' + engineName + '-engine-row']);
+    '#replace-' + engineName + '-key', '#download-' + engineName + '-models', '#' + engineName + '-engine-row'], undefined, 'engine');
 }
 
 // `choose(name)` selects an engine; `show(state)` takes { engine: the view's engine, effective, saved, choosing }. Each

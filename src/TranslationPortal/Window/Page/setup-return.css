@@ -19,7 +19,7 @@
 .setup-return[hidden] { display: none; }
 .setup-return > .icon { --icon-size: var(--icon-md); color: var(--green); }
 #setup-return-done { flex: 1 1 10rem; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
-.setup-return-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; }
+.setup-return-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-left: auto; max-width: 100%; }
 
 /* Session's rail item: "N left" after the label, or the number alone on the icon rail. */
 .nav-left {
