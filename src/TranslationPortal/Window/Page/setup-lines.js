@@ -61,6 +61,25 @@ function setupListShown(view, lines = setupLines(view)) {
   return !view.headphoneTest.active && view.outgoing.mode !== 'translating' && lines.some(line => !line.ready);
 }
 
+// Session's one primary button: the first visible button of the first unready setup row while any row is unready,
+// and Start translating alone once every row is ready.
+function syncSessionPrimary(readiness, lines) {
+  const firstUnready = lines.find(line => !line.ready)?.id ?? null;
+  for (const row of readiness.querySelectorAll('li')) {
+    const isFirst = !readiness.hidden && row.dataset.setupLine === firstUnready;
+    let picked = false;
+    for (const button of row.querySelectorAll('button')) {
+      const primary = isFirst && !picked && !button.hidden;
+      button.classList.toggle('btn-primary', primary);
+      if (primary) picked = true;
+    }
+  }
+  const startCall = document.getElementById('start-call');
+  if (startCall) {
+    startCall.classList.toggle('btn-primary', !startCall.hidden && firstUnready === null);
+  }
+}
+
 // The setup line that names a lack while it is missing, for a refusal that gives way to Session's list; none for a lack the
 // list never names (a call app, a capture failure). The engine line names the outgoing profile's language mismatch only.
 function setupLineOfLack(lack) {

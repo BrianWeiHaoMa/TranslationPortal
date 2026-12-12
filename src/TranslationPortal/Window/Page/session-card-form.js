@@ -12,8 +12,10 @@
   let measuredFor = null;
 
   function room() {
+    const pad = getComputedStyle(side);
+    const inner = side.clientHeight - parseFloat(pad.paddingTop) - parseFloat(pad.paddingBottom);
     const stickyMeter = meterReading.parentElement === view && !meterReading.hidden;
-    return side.clientHeight + (stickyMeter ? meterReading.offsetHeight + parseFloat(getComputedStyle(view).rowGap) : 0);
+    return inner + (stickyMeter ? meterReading.offsetHeight + parseFloat(getComputedStyle(view).rowGap) : 0);
   }
 
   function fullFormNeeds() {

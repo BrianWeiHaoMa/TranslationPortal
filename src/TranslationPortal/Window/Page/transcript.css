@@ -1,7 +1,7 @@
 /* Session view: transcript pane, entry outcomes and live stages, and mid-call side cards
    (Outgoing, Incoming, Recent conversation). All colours come from page.css tokens. */
 
-.transcript-pane, .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.transcript-pane, .side-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); }
 .transcript-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; container: transcript-pane / inline-size; }
 
 .pane-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 10px 14px 10px 18px; border-bottom: 1px solid var(--border); flex: 0 0 auto; }
@@ -16,7 +16,7 @@
 .transcript-copy.is-error .icon { display: none; }
 
 /* Keep #cancel on its themed surface and text colour even when disabled. */
-#cancel, #cancel:disabled { background: var(--surface-2); color: var(--text); border: 1px solid var(--edge); }
+#cancel, #cancel:disabled { background: var(--surface-2); color: var(--text); border: 1px solid var(--edge-rest); }
 #cancel:disabled { opacity: .5; }
 /* Tinted while a cancel would act; docked, its slot is kept while it cannot, so Copy and Open Session never move. */
 #cancel:enabled { background: var(--red-soft); border-color: var(--red-line); }
@@ -59,7 +59,7 @@
     flex-direction: column;
   }
   .view-content > .transcript-pane { flex: 1 1 54%; }
-  .view-content:has(> .transcript-pane) > .side { flex: 1 1 46%; }
+  .view-content:has(> .transcript-pane) > .side { flex: 1 1 46%; padding: 2px 4px 4px; margin: 0 -4px; }
 }
 .transcript-empty .empty-icon { width: 34px; height: 34px; color: var(--border-strong); margin-bottom: 10px; }
 .transcript-empty .big { color: var(--text); font-size: var(--type-lg); font-weight: 600; margin-bottom: 6px; }
@@ -161,7 +161,14 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 .delay-steps-list { font-variant-numeric: tabular-nums; }
 .delay-steps-hint { color: var(--text-2); }
 .delay-short { display: none; }
-.entry-copy { flex: none; width: 24px; height: 22px; padding: 0; border-color: var(--edge); background: var(--surface); }
+/* Quiet icon at rest; shows its border under the pointer anywhere on its entry, on focus, or while its menu is open. */
+.entry-copy { flex: none; width: 24px; height: 22px; padding: 0; border-color: transparent; background: transparent; color: var(--text-2); }
+.entry:hover .entry-copy,
+.entry .entry-copy:focus-visible,
+.entry .entry-copy[aria-expanded="true"] { border-color: var(--edge-rest); background: var(--surface); }
+.entry .entry-copy:hover,
+.entry .entry-copy:focus-visible,
+.entry .entry-copy[aria-expanded="true"] { border-color: var(--edge); }
 .entry-copy .icon { --icon-size: var(--icon-sm); }
 /* A copy's result shows in place of the icon; the button's title and accessible name say it in words. */
 .entry-copy.is-copied .icon { --i: var(--ic-check); color: var(--green); }
@@ -172,8 +179,8 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 .copy-menu .menu-item .menu-item-name { flex: none; min-width: 7.5em; }
 .copy-menu .menu-item .end { display: block; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* Mid-call side cards */
-.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; }
+/* Mid-call side cards. Padding keeps card shadows unclipped inside the scroll owner without shifting the cards' edges. */
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; overflow-y: auto; padding: 2px 4px 6px; margin: -2px -4px -6px; }
 .side-card { display: flex; flex-direction: column; padding: var(--pad-side); flex: 0 0 auto; }
 .side-card h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 9px; font-size: var(--type-sm); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .side-card h2 .icon { --icon-size: var(--icon-sm); }
@@ -266,12 +273,12 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 }
 .keys-line .key-assigned:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 .keys-line .kbd { max-width: 100%; padding: 0 5px; font-size: var(--type-xs); line-height: 16px; white-space: normal; overflow-wrap: anywhere; }
-/* An optional key nobody assigned yet: a muted chip that sets it (G11). */
+/* An optional key nobody assigned yet: a quiet pill that sets it, never dashed like a drop target (G11). */
 .keys-line .key-unset {
-  padding: 0 6px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); background: transparent;
-  color: var(--text-3); font: inherit; font-size: var(--type-xs); line-height: 16px; cursor: pointer;
+  display: inline-flex; align-items: center; padding: 0 6px; border: 1px solid var(--edge-rest); border-radius: 999px;
+  background: var(--surface-2); color: var(--text-3); font: inherit; font-size: var(--type-xs); line-height: 16px; cursor: pointer;
 }
-.keys-line .key-unset:hover { color: var(--text-2); border-color: var(--edge); }
+.keys-line .key-unset:is(:hover, :active) { color: var(--text-2); border-color: var(--edge); }
 .keys-line .key-unset:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
 /* Wherever the cards lack room for the full form, the reminders sit closer and still wrap: a key is never cut, since
    its last part is the one that tells keys apart. Translate on/off always has a key, which the empty transcript names,
@@ -375,6 +382,7 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
   .transcript-pane :is(.transcript, .transcript-empty) { flex-basis: min(2lh, max(calc(1lh + 4px), 28%)); flex-shrink: 0; }
 }
 @media (max-height: 400px) {
+  .side { padding: 0; margin: 0; }
   /* Notices may shorten the pane without changing whether the side cards are beside it. */
   @container workspace (width >= 30rem) {
     .view-content:has(> .transcript-pane) { display: grid; }

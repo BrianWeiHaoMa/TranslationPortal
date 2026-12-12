@@ -86,7 +86,7 @@
 .on-this-pc-card .toggle-row + .toggle-row {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 1px solid var(--edge);
+  border-top: 1px solid var(--border);
 }
 .start-mode-choices {
   flex-shrink: 0;

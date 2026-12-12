@@ -32,6 +32,7 @@ function makeSessionStart(postIntent) {
     startCall.hidden = !startable;
     startCall.disabled = !startable;
     startCallLabel.textContent = callAppChosen() ? 'Start call · Translating + Incoming' : 'Start translating';
+    syncSessionPrimary(document.getElementById('session-readiness'), setupLines(view));
 
     // On the empty transcript an unready test stays in view with what it needs; once on, the head's switch turns it off.
     startTest.hidden = !idleEmpty;

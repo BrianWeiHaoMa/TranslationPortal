@@ -180,10 +180,17 @@ public sealed partial class WindowShellPageTests
         app.PageLoaded();
         app.Settle();
 
-        string[] selectors = ["#engine-chip", "#profile-chip", ".entry-copy", ".choice:not(.is-selected)"];
+        string[] bordered = ["#engine-chip", "#profile-chip", ".choice:not(.is-selected)"];
         List<PageStep> steps = [.. app.Sent.Select(Deliver),
-            Deliver(TranslationPortal.Window.WindowMessages.Entry(new(1, 1, Direction.Outgoing, "One", "Uno", UtteranceOutcome.Voiced, null)))];
-        foreach (var selector in selectors)
+            Deliver(TranslationPortal.Window.WindowMessages.Entry(new(1, 1, Direction.Outgoing, "One", "Uno", UtteranceOutcome.Voiced, null))),
+            ReadStyle("#session-view", "background-color"),
+            ReadStyle(".entry-copy", "opacity"),
+            ReadStyle(".entry-copy", "background-color"),
+            ReadStyle(".entry-copy", "border-top-color"),
+            ReadStyle(".entry-copy", "color"),
+            Click("entry-1-copy"), ReadStyle(".entry-copy.is-copied", "background-color"), ReadStyle(".entry-copy.is-copied .icon", "background-color"),
+            RefuseClipboard(), Click("entry-1-copy"), ReadStyle(".entry-copy.is-error", "background-color"), ReadStyle(".entry-copy.is-error .icon", "background-color")];
+        foreach (var selector in bordered)
         {
             if (selector.StartsWith(".choice", StringComparison.Ordinal))
             {
@@ -194,16 +201,10 @@ public sealed partial class WindowShellPageTests
             {
                 steps.Add(ReadStyle(selector, property));
             }
-
-            if (selector == ".entry-copy")
-            {
-                steps.AddRange([Click("entry-1-copy"), ReadStyle(".entry-copy.is-copied .icon", "background-color"),
-                    RefuseClipboard(), Click("entry-1-copy"), ReadStyle(".entry-copy.is-error .icon", "background-color")]);
-            }
         }
 
         var styles = Run([.. steps]).Styles;
-        foreach (var selector in selectors)
+        foreach (var selector in bordered)
         {
             Assert.Equal("1", styles[selector + " opacity"]);
             var background = RgbToHex(styles[selector + " background-color"]);
@@ -214,11 +215,19 @@ public sealed partial class WindowShellPageTests
             }
         }
 
-        // An entry's Copy says a copy's result with its icon, painted in the icon's colour: at least 3:1 against the button.
-        foreach (var result in new[] { ".entry-copy.is-copied .icon", ".entry-copy.is-error .icon" })
+        // An entry's Copy is visible, transparent and borderless at rest; its icon and copy-result icons stay legible on the pane.
+        Assert.Equal("1", styles[".entry-copy opacity"]);
+        Assert.Equal("rgba(0, 0, 0, 0)", styles[".entry-copy background-color"]);
+        Assert.Equal("rgba(0, 0, 0, 0)", styles[".entry-copy border-top-color"]);
+        var paneSurface = RgbToHex(styles["#session-view background-color"]);
+        var copyIconRatio = ContrastRatio(RgbToHex(styles[".entry-copy color"]), paneSurface);
+        Assert.True(copyIconRatio >= 4.5, $"{theme} .entry-copy icon contrast is {copyIconRatio:F2}:1, expected at least 4.5:1.");
+        foreach (var state in new[] { ".entry-copy.is-copied", ".entry-copy.is-error" })
         {
-            var ratio = ContrastRatio(RgbToHex(styles[result + " background-color"]), RgbToHex(styles[".entry-copy background-color"]));
-            Assert.True(ratio >= 3.0, $"{theme} {result} contrast is {ratio:F2}:1, expected at least 3:1.");
+            var bg = styles[state + " background-color"];
+            var surface = bg == "rgba(0, 0, 0, 0)" ? paneSurface : RgbToHex(bg);
+            var ratio = ContrastRatio(RgbToHex(styles[state + " .icon background-color"]), surface);
+            Assert.True(ratio >= 3.0, $"{theme} {state} .icon contrast is {ratio:F2}:1, expected at least 3:1.");
         }
     }
 

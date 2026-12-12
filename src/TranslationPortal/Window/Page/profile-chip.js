@@ -120,7 +120,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
     // off it is a saved change.
     if (canUseSeparate(items, selected, incoming)) {
       const dot = document.createElement('span');
-      dot.className = 'switch-track';
+      dot.className = 'switch-track incoming';
       dot.setAttribute('aria-hidden', 'true');
       const separateBtn = menuButton('profile-menu-separate', '', 'Separate profile for Incoming', dot, false, false, () => {
         toggleSeparateMode();

@@ -19,7 +19,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   const emptyTitle = document.getElementById('transcript-empty-title');
   const readiness = document.getElementById('session-readiness');
   function readinessRow(id, label) {
-    const row = makeEl('li');
+    const row = makeEl('li'); row.dataset.setupLine = id;
     const words = makeEl('div');
     const state = makeEl('span');
     const button = makeEl('button', 'btn btn-small');
@@ -211,13 +211,13 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     const lines = setupLines(view);
     readiness.hidden = !setupListShown(view, lines);
     emptyTitle.textContent = readiness.hidden ? 'Nothing said yet this run' : 'Set up your session';
-    if (readiness.hidden) {
-      return;
+    if (!readiness.hidden) {
+      for (const line of lines) {
+        readinessRows[line.id] ??= readinessRow(line.id, line.label);
+        readinessRows[line.id](line, view);
+      }
     }
-    for (const line of lines) {
-      readinessRows[line.id] ??= readinessRow(line.id, line.label);
-      readinessRows[line.id](line, view);
-    }
+    syncSessionPrimary(readiness, lines);
   }
 
   function renderEmptyHint(view) {
