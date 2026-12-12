@@ -323,6 +323,49 @@ public sealed class QuitShutdownTests
         AssertCue(ProductSound.WentOff, headphones.Handed[cueStart..]);
     }
 
+    [Fact]
+    public void Quit_instead_from_the_first_close_to_tray_question_plays_both_off_sounds_and_runs_shutdown()
+    {
+        using var app = new AppRig();
+        var (headphones, _) = Present(app);
+        Assert.True(app.Settings.SetCloseToTray(true).IsSaved);
+        Assert.True((bool)app.PageAsks("translating", 10)["accepted"]!);
+        Assert.True((bool)app.PageAsksIncoming("on", 11)["accepted"]!);
+        app.Advance(TimeSpan.FromSeconds(1));
+        var window = QuitWindowActs.ShowIn(app, () => headphones.PlayedFrames);
+        var held = false;
+        app.WindowThread.Run(() => held = app.Host.HoldCloseToTray());
+        app.Settle();
+        Assert.True(held);
+        var request = (long)app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
+            .Last(message => (string?)message["type"] == CloseToTrayIntents.QuestionType)["request"]!;
+        var cueStart = headphones.FramesHanded;
+
+        var answer = app.PageAsks(20, CloseToTrayIntents.AnswerName,
+            new JsonObject { ["request"] = request.ToString(), ["answer"] = "quit" });
+        Assert.True((bool)answer["accepted"]!);
+        app.Settle();
+        app.Advance(TimeSpan.FromSeconds(1));
+
+        window.WaitForClose();
+        var wentOff = ReferenceCue(ProductSound.WentOff);
+        var incomingOff = ReferenceCue(ProductSound.IncomingTurnedOff);
+        var both = new float[Math.Max(wentOff.Length, incomingOff.Length)];
+        for (var index = 0; index < both.Length; index++)
+        {
+            both[index] = (index < wentOff.Length ? wentOff[index] : 0f) + (index < incomingOff.Length ? incomingOff[index] : 0f);
+        }
+
+        var heard = TrimSilence(headphones.Handed[cueStart..]);
+        Assert.Equal(both.Length, heard.Length);
+        Assert.All(heard.Zip(both), pair => Assert.Equal(pair.Second, pair.First, 1e-6f));
+        var cueEnd = cueStart + Signals.LastAbove(headphones.Handed[cueStart..], 0f);
+        Assert.True(window.PlayedAtClose > cueEnd, $"Closed at frame {window.PlayedAtClose}, before both cues ended at {cueEnd}.");
+        Assert.Equal("off", app.Mode);
+        Assert.False((bool)app.View["incoming"]!["on"]!);
+        Assert.False(app.Host.Startup!.Current.CloseToTrayNoticeShown);
+    }
+
     /// <summary>Makes everything both directions need present, chooses Discord as the call app, and loads the page.</summary>
     private static (StandInEndpoint Headphones, StandInProcess Discord) Present(AppRig app)
     {

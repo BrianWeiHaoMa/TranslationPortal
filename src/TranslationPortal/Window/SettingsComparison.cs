@@ -50,7 +50,7 @@ internal static class SettingsComparison
         Add(rows, SettingsGroup, "Engine", WindowMessages.EngineLabel(saved.Engine), WindowMessages.EngineLabel(file.Engine));
         Add(rows, SettingsGroup, "Theme", Theme(saved.Theme), Theme(file.Theme));
         Add(rows, SettingsGroup, "Text size", TextSizePercent(saved.TextSize), TextSizePercent(file.TextSize));
-        // Named as General's On this PC card labels it.
+        // Named as General's Window card labels it.
         Add(rows, SettingsGroup, "Keep running when I close the window", saved.CloseToTray ? "On" : "Off", file.CloseToTray ? "On" : "Off");
         Add(rows, SettingsGroup, "Capture style", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
         Add(rows, SettingsGroup, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));

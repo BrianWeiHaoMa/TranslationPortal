@@ -36,7 +36,8 @@ function makeGeneralView(postIntent) {
   let confirmedTheme = null;
   let pendingTheme = null;
 
-  // This PC's own settings come before About, so the start choice is in view without scrolling.
+  // Window (exported) and On this PC come before About, so active settings stay in view before About.
+  const windowCard = makeWindowCard(postIntent, generalPage);
   const onThisPc = makeOnThisPcCard(postIntent, generalPage);
   const about = makeAboutCard(postIntent, generalPage);
   const textSize = makeTextSizeChoice(postIntent);
@@ -313,6 +314,7 @@ function makeGeneralView(postIntent) {
       }
       importLacks.show(view);
       about.show(view);
+      windowCard.show(view);
       onThisPc.show(view);
       textSize.show(view);
       if (view.theme) {
@@ -339,7 +341,7 @@ function makeGeneralView(postIntent) {
       syncLengthVisuals();
     },
     answer(answer) {
-      if (textSize.answer(answer) || onThisPc.answer(answer)) {
+      if (textSize.answer(answer) || windowCard.answer(answer) || onThisPc.answer(answer)) {
         return true;
       }
       if (answer.id === pendingTheme) {

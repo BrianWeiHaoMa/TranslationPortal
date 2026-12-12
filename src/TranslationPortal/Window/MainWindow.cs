@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Form
         host.TextSizeChanged += ApplyTextSize;
         host.Quit.TitleChanged += ShowTitle;
         host.Quit.ShowIn(() => WindowState = FormWindowState.Minimized, Close);
+        host.CloseToTrayQuestion.ShowIn(HideToTray);
         ApplyTheme(host.IsDarkTheme);
         StartTray();
         Load += async (_, _) => await StartPage();
@@ -69,6 +70,9 @@ public sealed partial class MainWindow : Form
 
     /// <summary>The control could not be made or the page not shown; the words say why, for the user.</summary>
     public event Action<string>? Failed;
+
+    /// <summary>Finishes once the in-flight page startup settles, so disposal checks can wait before clearing its data folder.</summary>
+    internal Task PageStarted => pageStarted ?? Task.CompletedTask;
 
     /// <summary>Queues <paramref name="action"/> to the window's thread and returns at once; dropped once the window is gone.</summary>
     public void Post(Action action)
@@ -207,7 +211,8 @@ public sealed partial class MainWindow : Form
         var reason = e.CloseReason == CloseReason.UserClosing && !closingByCommand ? CloseReason.None : e.CloseReason;
         if (!e.Cancel && reason == CloseReason.UserClosing && host.ClosesToTray)
         {
-            // Keep running when I close the window: the user's own close only hides, whatever runs goes on running.
+            // Keep running when I close the window: the first close on this PC asks inside the window when a page can
+            // answer; once answered, or with no page able to answer, it hides and whatever runs goes on running.
             e.Cancel = true;
             CloseToTray();
         }

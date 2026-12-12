@@ -1,2 +1,6 @@
-/* The quit question (quit-question.js) covers the whole window, above the header's menus, the rail and panel dialogs. */
+/* Whole-window close questions (quit-question.js, close-to-tray-question.js) cover the rail, header, menus and panel dialogs. */
 .quit-scrim { position: fixed; z-index: 40; }
+.close-to-tray-question h2 { white-space: normal; overflow: visible; text-overflow: clip; }
+/* Reserve two lines for the live status so mode updates while open never shift the answer buttons. */
+.dialog .close-to-tray-live { color: var(--text); font-weight: 500; min-height: 2.9em; margin-top: 0; }
+.dialog .close-to-tray-live:empty { visibility: hidden; }

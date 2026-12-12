@@ -44,21 +44,29 @@ public sealed partial class MainWindow
             return;
         }
 
+        host.WindowHiddenToTray();
         SavePlacement();
         Hide();
     }
 
     /// <summary>
-    /// On the window's thread: the user closed the window with <c>Keep running when I close the window</c> on. It hides, and
-    /// the first time on this PC the icon says where TranslationPortal went, once that it did is recorded.
+    /// On the window's thread: the user closed the window with <c>Keep running when I close the window</c> on. The first
+    /// close on this PC asks inside the window when a page can answer, restoring a minimized window to show it; once
+    /// answered, or with no page able to answer, it hides immediately.
     /// </summary>
     private void CloseToTray()
     {
-        HideToTray();
-        if (host.ClosedToTray())
+        if (host.HoldCloseToTray())
         {
-            tray?.ShowNotice(WindowHost.CloseToTrayNotice);
+            if (!Visible || WindowState == FormWindowState.Minimized)
+            {
+                BringForward();
+            }
+
+            return;
         }
+
+        HideToTray();
     }
 
     /// <summary>On the window's thread: a left click on the icon, as if the window was in front when it was pressed or not.</summary>

@@ -56,6 +56,7 @@
   const sessionStart = makeSessionStart(postIntent);
   const testSwitch = makeHeadphoneTestSwitch(postIntent);
   const quitQuestion = makeQuitQuestion(postIntent);
+  const closeToTrayQuestion = makeCloseToTrayQuestion(postIntent);
   const transcriptScroll = makeTranscriptScroll(transcript, shown);
   const dockHeight = makeTranscriptDockHeight(viewMain, liveDock, transcriptScroll);
   const transcriptCopy = makeTranscriptCopy({
@@ -339,7 +340,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -452,7 +453,7 @@
       quitQuestion.ask(message);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, closeToTrayQuestion]) part.received(message);
   });
 
   for (const button of modeButtons) {

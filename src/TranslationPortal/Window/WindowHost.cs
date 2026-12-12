@@ -52,6 +52,7 @@ public sealed partial class WindowHost : IDirectionsListener
         settingsFiles = new SettingsFileIntents(fileNaming, toWindowThread);
         ColourMode = colourMode;
         Quit = new QuitIntents(toWindowThread);
+        CloseToTrayQuestion = new CloseToTrayIntents(() => Quit.QuitFromTray(SendIfLoaded));
     }
 
     internal IAppColourMode ColourMode { get; }
@@ -159,6 +160,7 @@ public sealed partial class WindowHost : IDirectionsListener
             case PageLoaded:
                 awaitingLoad = false;
                 Quit.PageGone();
+                CloseToTrayQuestion.PageGone();
                 pageGeneration++;
                 loadedGeneration = pageGeneration;
                 PageHasLoaded();
@@ -267,13 +269,15 @@ public sealed partial class WindowHost : IDirectionsListener
     }
 
     /// <summary>On the window's thread: the window is closing for <paramref name="reason"/>; true holds it open to ask first.</summary>
-    internal bool HoldClose(CloseReason reason) => Quit.HoldClose(
-        reason, !awaitingLoad && send is not null && loadedGeneration == pageGeneration ? pageGeneration : null, SendIfLoaded);
+    internal bool HoldClose(CloseReason reason) => Quit.HoldClose(reason, ListeningPageGeneration(), SendIfLoaded);
+
+    private long? ListeningPageGeneration() => !awaitingLoad && send is not null && loadedGeneration == pageGeneration ? pageGeneration : null;
 
     private void PageUnavailable()
     {
         pageGeneration++;
         Quit.PageGone();
+        CloseToTrayQuestion.PageGone();
         HotkeyIntents? hotkeys;
         SettingsImportIntents? import;
         lock (gate)
@@ -312,6 +316,12 @@ public sealed partial class WindowHost : IDirectionsListener
 
         if (TryAskStartup(id, intent, generation))
         {
+            return;
+        }
+
+        if (CloseToTrayIntents.Handles(intent.Name))
+        {
+            SendAnswer(id, CloseToTrayQuestion.Answer(intent, generation, Startup, ClosesToTray), generation);
             return;
         }
 

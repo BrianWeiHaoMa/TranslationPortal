@@ -105,6 +105,9 @@ Optional
   cues, the push-to-talk press outside Translating, and warnings and failures. The transcript still marks every
   failure. Play test sound in Audio and voice samples always play.
 - Settings → Voices lets you listen to the voices and choose one for each language.
+- Settings → General's Window card: Keep running when I close the window hides TranslationPortal to the notification
+  area instead of quitting, so its hotkeys keep working. The first close on this PC asks in the window, showing what is
+  still running, before hiding.
 - Settings → General's On this PC card: Start with Windows starts TranslationPortal in the notification area when
   you sign in, unless Windows' Startup apps settings, Safe Mode or a policy stops it; also in the notification-area
   icon's menu. When TranslationPortal starts chooses whether outgoing starts Off or in Pass-through. Both stay on this

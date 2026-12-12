@@ -5,11 +5,10 @@ namespace TranslationPortal.Window;
 
 public sealed partial class WindowHost
 {
-    /// <summary>The words of the one notice, shown the first time on this PC that closing the window kept TranslationPortal running.</summary>
-    internal const string CloseToTrayNotice =
-        "TranslationPortal is still running. Its hotkeys keep working. Find it in the notification area (it may be under ^). Right-click it to quit.";
-
     private readonly CloseToTraySetting? closeToTray;
+
+    /// <summary>The first-time close-to-tray question asked inside the window before hiding on this PC.</summary>
+    internal CloseToTrayIntents CloseToTrayQuestion { get; }
 
     /// <summary>
     /// The saved <c>Keep running when I close the window</c>; without it the user's close quits as it always did and the
@@ -24,28 +23,42 @@ public sealed partial class WindowHost
             if (value is not null)
             {
                 // The page shows the saved choice: a save from the page, an import, or a refusal's rollback alike.
-                value.Changed += () => toWindowThread(SendViewAgain);
+                value.Changed += () => toWindowThread(() =>
+                {
+                    if (value.On)
+                    {
+                        Quit.Dismiss(SendIfLoaded);
+                    }
+                    else
+                    {
+                        CloseToTrayQuestion.Dismiss(SendIfLoaded);
+                    }
+
+                    SendViewAgain();
+                });
             }
         }
     }
 
-    /// <summary>This run's startup file, where this PC records that the close-to-tray notice was shown; without it none is shown.</summary>
+    /// <summary>This run's startup file, where this PC records that the close-to-tray notice was answered; without it none is asked.</summary>
     internal StartupFile? Startup { get; init; }
 
     /// <summary>On the window's thread: whether the user's own close hides the window instead, as saved now and with no quit under way.</summary>
     internal bool ClosesToTray => closeToTray?.On == true && !Quit.Ending;
 
     /// <summary>
-    /// On the window's thread, once a close hid the window: an open quit question no longer stands, since the window did not
-    /// close. True once, the first time on this PC, after recording that the notice is shown; a record that fails leaves
-    /// the notice for the next close.
+    /// On the window's thread: the user closed the window with <c>Keep running when I close the window</c> on. Any open
+    /// quit question no longer stands; true holds the window shown with the first-close question on the page, false hides
+    /// immediately (already told on this PC, or no page able to answer).
     /// </summary>
-    internal bool ClosedToTray()
+    internal bool HoldCloseToTray()
     {
         Quit.Dismiss(SendIfLoaded);
-        return Startup is { } startup && !startup.Current.CloseToTrayNoticeShown
-            && startup.Update(choices => choices with { CloseToTrayNoticeShown = true });
+        return CloseToTrayQuestion.HoldClose(Startup, ListeningPageGeneration(), SendIfLoaded);
     }
+
+    /// <summary>On the window's thread: the window hid to the notification area, leaving any unanswered close-to-tray question dismissed.</summary>
+    internal void WindowHiddenToTray() => CloseToTrayQuestion.Dismiss(SendIfLoaded);
 
     private void AddCloseToTray(JsonObject message)
     {

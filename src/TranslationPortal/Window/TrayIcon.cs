@@ -20,9 +20,6 @@ internal sealed class TrayIcon : IDisposable
 
     public const string LoadingModels = "Loading local models…";
 
-    // How long Windows is asked to show a notice; Windows decides how long it actually stays.
-    private const int NoticeMilliseconds = 10_000;
-
     private static readonly Color Neutral = Color.FromArgb(0x8A, 0x91, 0x9C);
     private static readonly Color Teal = Color.FromArgb(0x14, 0xB8, 0xA6);
     private static readonly Color Violet = Color.FromArgb(0x8B, 0x5C, 0xF6);
@@ -70,11 +67,6 @@ internal sealed class TrayIcon : IDisposable
     internal Icon ShownIcon => shown;
 
     internal string Text => notifyIcon.Text;
-
-    /// <summary>How many notices this icon asked Windows to show, and the words of the last.</summary>
-    internal int NoticesShown { get; private set; }
-
-    internal string? NoticeText { get; private set; }
 
     /// <summary>Shows <paramref name="view"/>: a new glyph only when its look changed, the earlier one disposed.</summary>
     public void Show(DirectionsView view)
@@ -127,14 +119,6 @@ internal sealed class TrayIcon : IDisposable
 
         // The line break and the ellipsis take one code unit each.
         return head + "\n" + Cut(tail, Math.Max(0, TextLimit - head.Length - 2)) + "…";
-    }
-
-    /// <summary>Asks Windows to show <paramref name="text"/> as a notification from the icon.</summary>
-    public void ShowNotice(string text)
-    {
-        NoticesShown++;
-        NoticeText = text;
-        notifyIcon.ShowBalloonTip(NoticeMilliseconds, QuitIntents.ProductTitle, text, ToolTipIcon.Info);
     }
 
     public void Dispose()

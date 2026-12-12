@@ -99,9 +99,10 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
             ["deltaY"] = 0,
         });
 
-    /// <summary>A key pressed and released as the keyboard sends it, with Ctrl held when <paramref name="control"/>.</summary>
-    public void Key(string key, int virtualKey, bool control = false)
+    /// <summary>A key pressed and released as the keyboard sends it, with Ctrl/Shift held when requested.</summary>
+    public void Key(string key, int virtualKey, bool control = false, bool shift = false)
     {
+        var modifiers = (control ? 2 : 0) | (shift ? 8 : 0);
         foreach (var type in new[] { "rawKeyDown", "keyUp" })
         {
             page("Input.dispatchKeyEvent", new JsonObject
@@ -110,7 +111,7 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
                 ["key"] = key,
                 ["code"] = key,
                 ["windowsVirtualKeyCode"] = virtualKey,
-                ["modifiers"] = control ? 2 : 0,
+                ["modifiers"] = modifiers,
             });
         }
     }

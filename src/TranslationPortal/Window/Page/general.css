@@ -79,7 +79,7 @@
 }
 /* A note can name a long folder path, and a monitor-clamped window at a large text size is narrower than the word
    TranslationPortal: either breaks inside the row rather than widening the card. */
-.on-this-pc-card .toggle-row .text {
+:is(.window-card, .on-this-pc-card) .toggle-row .text {
   overflow-wrap: break-word;
 }
 
