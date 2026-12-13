@@ -16,7 +16,7 @@ internal sealed record HostModels(string Recognition, string? Translation, Local
 internal sealed partial class LocalEngineHost
 {
     /// <summary>Whether the current host, serving or still loading, was started on other files than the next host will load (<see cref="Retarget"/>).</summary>
-    internal bool ReloadPending
+    internal bool SetSwitchPending
     {
         get
         {
@@ -45,6 +45,8 @@ internal sealed partial class LocalEngineHost
 
             models = next;
         }
+
+        Publish();
     }
 
     /// <summary>Whether a host still running was started on other model files than the next host will load.</summary>
@@ -62,9 +64,9 @@ internal sealed partial class LocalEngineHost
     /// <summary>
     /// After <see cref="Retarget"/>: the serving host stops being current, so the next step loads the new files in a new
     /// host, which starts once this one has exited; this one ends once each step being sent to it or awaited on it has
-    /// answered. Does nothing when no reload is pending, after <see cref="Shutdown"/>, or during a removal.
+    /// answered. Does nothing, and is false, when no reload is pending, after <see cref="Shutdown"/>, or during a removal.
     /// </summary>
-    internal void Reload()
+    internal bool Reload()
     {
         HostProcess? ending;
         Task drained = Task.CompletedTask;
@@ -72,7 +74,7 @@ internal sealed partial class LocalEngineHost
         {
             if (!OtherFilesServe() || shutDown || removing)
             {
-                return;
+                return false;
             }
 
             ending = Detach();
@@ -87,6 +89,9 @@ internal sealed partial class LocalEngineHost
         {
             _ = drained.ContinueWith(_ => ending.End(), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         }
+
+        Publish();
+        return true;
     }
 
     // Under the gate, as a step on host has its answer or none: the last one ends a reload's drain.
@@ -105,12 +110,20 @@ internal sealed partial class LocalEngineHost
             // A host that was serving is replaced and loaded at once, so the next step does not wait for the load to start.
             // One that exits while loading is not: that load ends on the CPU builds when the card was allowed and this
             // process did not end it, and otherwise fails, and the next step tries again. A removal clears current, so a
-            // host it ends is not replaced.
+            // host it ends is not replaced. A serving host's own exit counts toward the card's fallback even when a release
+            // had already detached it: the release came too late to end it.
+            if (host.Serving && !host.EndedHere)
+            {
+                builds.HostExitedUnexpectedly(host.Launch);
+            }
+
             if (!shutDown && host.Serving && current == host)
             {
                 loading = StartLoad();
             }
         }
+
+        Publish();
     }
 
     // Under the gate. A host still exiting is waited for first, bounded: one that does not exit in time fails this load,
@@ -119,7 +132,7 @@ internal sealed partial class LocalEngineHost
     {
         if (live.Count == 0)
         {
-            return StartHost() is { } host ? Task.Run(() => LoadOn(host)) : Task.FromResult(new Loaded(null, CouldNotStart));
+            return StartHost() is { } host ? Task.Run(() => Published(LoadOn(host))) : Task.FromResult(new Loaded(null, CouldNotStart));
         }
 
         var prior = live.ToList();
@@ -140,7 +153,7 @@ internal sealed partial class LocalEngineHost
                 host = StartHost();
             }
 
-            return host is null ? new Loaded(null, CouldNotStart) : await LoadOn(host).ConfigureAwait(false);
+            return host is null ? new Loaded(null, CouldNotStart) : await Published(LoadOn(host)).ConfigureAwait(false);
         });
     }
 

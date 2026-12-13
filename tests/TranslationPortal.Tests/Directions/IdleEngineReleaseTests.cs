@@ -166,6 +166,182 @@ public sealed class IdleEngineReleaseTests
         Assert.Equal([EngineName.Local, EngineName.Local], rig.Released);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_choice_for_the_next_load_made_while_resting_releases_the_local_engine_at_once_and_only_once(bool set)
+    {
+        using var rig = new DirectionsRig();
+        rig.MakeEverythingPresent();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        Rest(rig, Minute);
+        Assert.Empty(rig.Released);
+
+        rig.Local.PendReload(set);
+        rig.Settle();
+
+        Assert.Equal([EngineName.Local], rig.Released);
+        Assert.Equal(0, rig.Local.ReloadCount);
+        Rest(rig, 60 * Minute);
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
+    [Fact]
+    public void A_model_set_chosen_during_a_held_utterance_reloads_once_it_is_voiced_keeping_translating_and_the_conversation()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Hold();
+        rig.EndRecognize("右に敵が二人いる");
+        rig.EndTranslate("Two enemies on the right");
+        rig.EndSynthesize();
+        rig.Advance(Second);
+        Assert.Equal(1, rig.View.RecentConversationCount);
+
+        rig.Press(HotkeyAction.PushToTalk);
+        rig.Advance(TimeSpan.FromMilliseconds(300));
+        rig.Local.PendReload(set: true);
+        rig.Settle();
+        Assert.Equal(0, rig.Local.ReloadCount);
+        rig.Release(HotkeyAction.PushToTalk);
+        rig.Advance(TimeSpan.FromMilliseconds(50));
+        rig.EndRecognize("左の建物に入った");
+        Assert.Equal(0, rig.Local.ReloadCount);
+        rig.EndTranslate("She went into the building on the left");
+        Assert.Equal(0, rig.Local.ReloadCount);
+        rig.EndSynthesize();
+        rig.Advance(Second);
+
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
+        Assert.Equal(1, rig.Local.ReloadCount);
+        Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
+        Assert.Equal(2, rig.View.RecentConversationCount);
+        Assert.Empty(rig.Released);
+
+        // The next utterance goes to the reloaded engine with the conversation it is owed.
+        rig.Hold();
+        rig.EndRecognize("まだ探している");
+        Assert.Equal(2, ((TranslateGiven)rig.OpenStep<TranslateGiven>().Given).Conversation.Count);
+        Assert.Equal(1, rig.Local.ReloadCount);
+    }
+
+    [Fact]
+    public void A_processing_choice_made_while_translating_waits_for_translating_to_end_then_releases_at_once()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Local.PendReload(set: false);
+        rig.Hold();
+        rig.EndRecognize("右に敵が二人いる");
+        rig.EndTranslate("Two enemies on the right");
+        rig.EndSynthesize();
+        rig.Advance(Second);
+        Rest(rig, 30 * Minute);
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        Assert.Empty(rig.Released);
+        Assert.Equal(0, rig.Local.ReloadCount);
+
+        Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        rig.Settle();
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
+    [Fact]
+    public void A_processing_choice_waits_for_the_incoming_direction_and_the_headphone_test_to_end()
+    {
+        using var rig = new DirectionsRig(withCable: false);
+        rig.MakeEverythingPresent();
+        rig.MakeIncomingReady();
+        var headphones = rig.Edge.AddHeadphones();
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice(headphones.Endpoint.Id, headphones.Endpoint.Name)).IsSaved);
+        rig.Settle();
+        Assert.True(rig.SwitchIncoming(true).Accepted);
+        Assert.True(rig.Ask(new Intent(Intent.StartHeadphoneTestName, new Dictionary<string, string>())).Accepted);
+        rig.Local.PendReload(set: false);
+        Rest(rig, 30 * Minute);
+        Assert.Empty(rig.Released);
+
+        Assert.True(rig.SwitchIncoming(false).Accepted);
+        Rest(rig, Second);
+        Assert.Empty(rig.Released);
+        Assert.True(rig.Ask(new Intent(Intent.StopHeadphoneTestName, new Dictionary<string, string>())).Accepted);
+        rig.Settle();
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
+    [Fact]
+    public void A_model_set_chosen_while_incoming_speech_is_in_its_steps_reloads_once_it_is_voiced()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        var (callApp, _) = rig.MakeIncomingReady();
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        rig.Settle();
+        Assert.True(rig.SwitchIncoming(true).Accepted);
+
+        callApp.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(TimeSpan.FromMilliseconds(1500));
+        rig.Local.PendReload(set: true);
+        rig.Settle();
+        rig.EndRecognize("Where did Wraith go?");
+        Assert.Equal(0, rig.Local.ReloadCount);
+        rig.EndTranslate("レイスはどこへ行った？");
+        Assert.Equal(0, rig.Local.ReloadCount);
+        rig.EndSynthesize();
+        rig.Advance(Second);
+
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        Assert.Equal(1, rig.Local.ReloadCount);
+        Assert.True(rig.View.Incoming.On);
+        Assert.Empty(rig.Released);
+    }
+
+    [Fact]
+    public void A_processing_choice_waits_for_listening_to_stop()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        rig.MakeIncomingReady();
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        rig.WaitForView(view => view.Incoming.ListeningActive);
+        rig.Local.PendReload(set: false);
+        Rest(rig, 30 * Minute);
+        Assert.Empty(rig.Released);
+
+        Assert.True(rig.Settings.SetListening(false).IsSaved);
+        rig.Settle();
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
+    [Fact]
+    public void A_processing_choice_waits_for_a_voice_sample_being_synthesized()
+    {
+        using var rig = new DirectionsRig();
+        rig.MakeEverythingPresent();
+        var headphones = rig.Edge.AddHeadphones(format: StandInAudioEdge.Mono48k);
+        Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice(headphones.Endpoint.Id, headphones.Endpoint.Name)).IsSaved);
+        rig.Settle();
+        var answer = rig.Ask(new Intent(Intent.SampleVoiceName, new Dictionary<string, string>
+        {
+            ["engine"] = "local",
+            ["language"] = "en",
+            ["voice"] = "en-voice-2",
+        }));
+        Assert.True(answer.Accepted, answer.Reason);
+        rig.Local.PendReload(set: false);
+        Rest(rig, Minute);
+        Assert.Empty(rig.Released);
+
+        rig.EndSynthesize();
+        rig.Settle();
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
     // Moves the clock without capture or render, firing what Directions asked to be woken for. An intent is answered
     // before Directions' after-event judgement runs, so it settles first, before time moves.
     private static void Rest(DirectionsRig rig, TimeSpan span)

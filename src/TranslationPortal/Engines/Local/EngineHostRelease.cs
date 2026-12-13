@@ -26,5 +26,6 @@ internal sealed partial class LocalEngineHost
         }
 
         ending?.End();
+        Publish();
     }
 }

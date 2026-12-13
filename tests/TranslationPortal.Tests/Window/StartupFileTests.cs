@@ -127,6 +127,12 @@ public sealed class StartupFileTests : IDisposable
     [InlineData("""{"closeToTrayNoticeShown":"yes"}""")]
     [InlineData("""{"closeToTrayNoticeShown":null,"laterChoice":2}""")]
     [InlineData("""{"startInPassThrough":1}""")]
+    [InlineData("""{"localModelSet":"ultra"}""")]
+    [InlineData("""{"localModelSet":5}""")]
+    [InlineData("""{"localModelSet":null}""")]
+    [InlineData("""{"localModelSet":"Standard"}""")]
+    [InlineData("""{"localProcessorOnly":"yes"}""")]
+    [InlineData("""{"localProcessorOnly":null,"localModelSet":"standard"}""")]
     public void A_file_that_cannot_be_read_counts_as_the_defaults_and_is_never_written_over(string text)
     {
         File.WriteAllText(Committed, text);
@@ -182,5 +188,95 @@ public sealed class StartupFileTests : IDisposable
 
         Assert.DoesNotContain("Notice", File.ReadAllText(data.File(SettingsStore.FileName)), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Notice", File.ReadAllText(export), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData("standard")]
+    [InlineData("high-quality")]
+    public void The_chosen_model_set_and_processor_only_are_committed_beside_the_other_choices_and_read_by_the_next_run(string set)
+    {
+        File.WriteAllText(Committed, """{"laterChoice":5,"startInPassThrough":true}""");
+        var startup = new StartupFile(data.Path);
+        Assert.Null(startup.Current.LocalModelSet);
+        Assert.False(startup.Current.LocalProcessorOnly);
+
+        Assert.True(startup.Update(choices => choices with { LocalModelSet = set, LocalProcessorOnly = true }));
+
+        var written = JsonNode.Parse(File.ReadAllText(Committed))!.AsObject();
+        Assert.Equal(set, (string?)written["localModelSet"]);
+        Assert.True(written["localProcessorOnly"]!.GetValue<bool>());
+        Assert.True(written["startInPassThrough"]!.GetValue<bool>());
+        Assert.Equal(5, (int)written["laterChoice"]!);
+        var next = new StartupFile(data.Path).Current;
+        Assert.Equal(set, next.LocalModelSet);
+        Assert.True(next.LocalProcessorOnly);
+        Assert.True(next.StartInPassThrough);
+        Assert.False(File.Exists(Committed + ".new"));
+    }
+
+    [Fact]
+    public void Automatic_and_no_chosen_set_are_no_fields_so_every_choice_at_its_default_leaves_no_file()
+    {
+        var startup = new StartupFile(data.Path);
+        Assert.True(startup.Update(choices => choices with { LocalModelSet = "high-quality" }));
+        Assert.True(startup.Update(choices => choices with { LocalProcessorOnly = true }));
+
+        Assert.True(startup.Update(choices => choices with { LocalProcessorOnly = false }));
+        var left = JsonNode.Parse(File.ReadAllText(Committed))!.AsObject();
+        Assert.False(left.ContainsKey("localProcessorOnly"));
+        Assert.Equal("high-quality", (string?)left["localModelSet"]);
+
+        Assert.True(startup.Update(choices => choices with { LocalModelSet = null }));
+        Assert.False(File.Exists(Committed));
+        Assert.Equal(StartupChoices.Defaults, new StartupFile(data.Path).Current);
+    }
+
+    [Fact]
+    public void A_model_set_this_build_does_not_offer_is_refused_and_nothing_is_written()
+    {
+        var startup = new StartupFile(data.Path);
+
+        Assert.Throws<ArgumentException>(() => startup.Update(choices => choices with { LocalModelSet = "ultra" }));
+
+        Assert.False(File.Exists(Committed));
+        Assert.Null(startup.Current.LocalModelSet);
+    }
+
+    [Fact]
+    public void The_chosen_model_set_and_processor_only_never_reach_settings_json_or_an_export()
+    {
+        var settings = SettingsStore.Open(data.Path);
+        Assert.True(settings.SetCloseToTray(true).IsSaved);
+        Assert.True(new StartupFile(data.Path).Update(choices => choices with { LocalModelSet = "high-quality", LocalProcessorOnly = true }));
+        using var elsewhere = new ScratchFolder();
+        var export = elsewhere.File("this-pc.tpsettings");
+
+        Assert.True(settings.Export(export).IsSaved);
+
+        foreach (var text in new[] { File.ReadAllText(data.File(SettingsStore.FileName)), File.ReadAllText(export) })
+        {
+            Assert.DoesNotContain("localModelSet", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("high-quality", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("ProcessorOnly", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void Importing_settings_leaves_this_pcs_model_set_and_processing_choice_as_they_were()
+    {
+        var settings = SettingsStore.Open(data.Path);
+        using var elsewhere = new ScratchFolder();
+        var export = elsewhere.File("other-pc.tpsettings");
+        Assert.True(settings.Export(export).IsSaved);
+        var startup = new StartupFile(data.Path);
+        Assert.True(startup.Update(choices => choices with { LocalModelSet = "standard", LocalProcessorOnly = true }));
+        var before = File.ReadAllText(Committed);
+
+        var read = settings.ReadImport(export);
+        Assert.NotNull(read.Import);
+        Assert.True(settings.Import(read.Import!).IsSaved);
+
+        Assert.Equal(before, File.ReadAllText(Committed));
+        Assert.Equal("standard", new StartupFile(data.Path).Current.LocalModelSet);
     }
 }

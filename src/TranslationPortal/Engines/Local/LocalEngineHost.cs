@@ -72,11 +72,12 @@ internal sealed partial class LocalEngineHost
     internal async Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon)
     {
         var encoded = EngineHostWire.Samples(samples);
-        return await Step(id => new EngineHostRequest(id, EngineHostWire.Recognize, Language: language.Name(), Samples: encoded), abandon)
-            .ConfigureAwait(false) switch
+        var stepped = await Step(id => new EngineHostRequest(id, EngineHostWire.Recognize, Language: language.Name(), Samples: encoded), abandon)
+            .ConfigureAwait(false);
+        return stepped switch
         {
             { Failure: { } failure } => StepResult<string>.Failed(failure),
-            { Answer.Text: { } text } => StepResult<string>.Done(text),
+            { Answer.Text: { } text } => StepResult<string>.Done(text) with { ServedOn = stepped.ServedOn },
             { Answer.Cause: EngineHostWire.Causes.NoSpeech } => StepResult<string>.Failed(NoSpeech),
             _ => StepResult<string>.Failed(StepError),
         };
@@ -91,12 +92,13 @@ internal sealed partial class LocalEngineHost
     {
         var turns = conversation.Select(turn => new EngineHostTurn(
             turn.Direction == Direction.Outgoing ? EngineHostTurn.Outgoing : EngineHostTurn.Incoming, turn.RecognizedText, turn.TranslatedText)).ToList();
-        return await Step(id => new EngineHostRequest(
+        var stepped = await Step(id => new EngineHostRequest(
                 id, EngineHostWire.Translate, Text: text, From: from.Name(), To: to.Name(), Context: context, Conversation: turns), abandon)
-            .ConfigureAwait(false) switch
+            .ConfigureAwait(false);
+        return stepped switch
         {
             { Failure: { } failure } => StepResult<string>.Failed(failure),
-            { Answer.Text: { } translated } => StepResult<string>.Done(translated),
+            { Answer.Text: { } translated } => StepResult<string>.Done(translated) with { ServedOn = stepped.ServedOn },
             { Answer.Cause: EngineHostWire.Causes.DoesNotFit } => StepResult<string>.Failed(DoesNotFit),
             { Answer.Cause: EngineHostWire.Causes.ReplyUnended } => StepResult<string>.Failed(ReplyUnended),
             _ => StepResult<string>.Failed(TranslationError),
@@ -123,8 +125,8 @@ internal sealed partial class LocalEngineHost
         };
     }
 
-    /// <summary>The host's answer to the request <paramref name="ask"/> builds, or the failure that ended the step without one.</summary>
-    private async Task<(EngineHostAnswer? Answer, StepFailure? Failure)> Step(Func<long, EngineHostRequest> ask, CancellationToken abandon)
+    /// <summary>The host's answer to the request <paramref name="ask"/> builds, with where that host runs, or the failure that ended the step without one.</summary>
+    private async Task<(EngineHostAnswer? Answer, StepFailure? Failure, LocalModelsHardware? ServedOn)> Step(Func<long, EngineHostRequest> ask, CancellationToken abandon)
     {
         while (true)
         {
@@ -145,7 +147,7 @@ internal sealed partial class LocalEngineHost
             var loaded = await Load(abandon).ConfigureAwait(false);
             if (loaded.Failure is not null)
             {
-                return (null, loaded.Failure);
+                return (null, loaded.Failure, null);
             }
 
             var (sent, answer) = await Ask(loaded.Host!, ask(NextId()), abandon).ConfigureAwait(false);
@@ -155,7 +157,7 @@ internal sealed partial class LocalEngineHost
                 continue;
             }
 
-            return answer is null ? (null, StepFailure.EngineStopped) : (answer, null);
+            return answer is null ? (null, StepFailure.EngineStopped, null) : (answer, null, loaded.Host!.Placement);
         }
     }
 
@@ -179,6 +181,7 @@ internal sealed partial class LocalEngineHost
         }
 
         Task.WhenAll(ending.Select(host => host.Ended)).Wait(exitWait);
+        Publish();
     }
 
     /// <summary>
@@ -199,6 +202,7 @@ internal sealed partial class LocalEngineHost
             host.End();
         }
 
+        Publish();
         return await Exited(ending).ConfigureAwait(false);
     }
 
@@ -280,7 +284,7 @@ internal sealed partial class LocalEngineHost
                 contained = true;
             }
 
-            host = HostProcess.Start(hostPath, builds.HostArguments, builds.CardAllowed, OnExited);
+            host = HostProcess.Start(hostPath, builds.Launch(), OnExited);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -310,15 +314,16 @@ internal sealed partial class LocalEngineHost
                 NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
                 VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices),
             CancellationToken.None).ConfigureAwait(false);
-        if (host.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
+        if (host.Launch.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
         {
             return await LoadOnCpu(host, answer).ConfigureAwait(false);
         }
 
         if (answer is { Cause: null })
         {
+            // Stamped on the host, so each step it serves says where it ran, whatever later hosts load.
+            host.Placement = builds.Served(host.Launch, onCard: host.Launch.CardAllowed);
             host.Serving = true;
-            builds.Served(onCard: host.CardAllowed);
             return new Loaded(host, null);
         }
 
@@ -343,7 +348,7 @@ internal sealed partial class LocalEngineHost
             settled = !tried.EndedHere;
             if (settled)
             {
-                builds.SettleOnCpu(answer);
+                builds.SettleOnCpu(tried.Launch, answer);
             }
         }
 
@@ -480,8 +485,11 @@ internal sealed partial class LocalEngineHost
         internal int Asking;
         internal TaskCompletionSource? Drained;
 
-        /// <summary>Was started with the card allowed.</summary>
-        internal bool CardAllowed { get; private init; }
+        /// <summary>What it was started with.</summary>
+        internal HostLaunch Launch { get; private init; } = null!;
+
+        /// <summary>Where it runs, set before its load's result is handed to any step.</summary>
+        internal LocalModelsHardware? Placement;
 
         internal bool HasExited
         {
@@ -494,9 +502,9 @@ internal sealed partial class LocalEngineHost
             }
         }
 
-        internal static HostProcess Start(string path, IReadOnlyList<string> arguments, bool cardAllowed, Action<HostProcess> exited)
+        internal static HostProcess Start(string path, HostLaunch launch, Action<HostProcess> exited)
         {
-            var start = new ProcessStartInfo(path, arguments)
+            var start = new ProcessStartInfo(path, launch.HostArguments)
             {
                 UseShellExecute = false,
                 RedirectStandardInput = true,
@@ -508,7 +516,7 @@ internal sealed partial class LocalEngineHost
                 WorkingDirectory = Path.GetDirectoryName(path),
             };
             var process = Process.Start(start) ?? throw new InvalidOperationException("The engine host did not start.");
-            var host = new HostProcess(process, exited) { CardAllowed = cardAllowed };
+            var host = new HostProcess(process, exited) { Launch = launch };
             // Read and dropped, so a full error pipe never stops the host; nothing of it is kept (R4).
             process.ErrorDataReceived += (_, _) => { };
             process.BeginErrorReadLine();
@@ -570,7 +578,8 @@ internal sealed partial class LocalEngineHost
         {
             lock (held)
             {
-                endedHere |= !hasExited;
+                // A process already gone when this is called ended on its own account, though its output's end is still unread.
+                endedHere |= !hasExited && !process.HasExited;
             }
 
             Kill();

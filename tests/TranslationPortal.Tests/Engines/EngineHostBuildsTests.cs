@@ -2,6 +2,7 @@ using System.Diagnostics;
 using TranslationPortal.EngineHost;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
+using static TranslationPortal.Tests.Support.EngineHostModules;
 
 namespace TranslationPortal.Tests.Engines;
 
@@ -13,8 +14,6 @@ namespace TranslationPortal.Tests.Engines;
 public sealed class EngineHostBuildsTests
 {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
-    private static readonly string WhisperCudaBuild = Path.Combine(AppContext.BaseDirectory, "runtimes", "cuda12", "win-x64");
-    private static readonly string LlamaCudaBuild = Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", "cuda12");
 
     [Fact]
     public async Task A_host_allowed_the_card_tries_each_librarys_cuda_build_without_a_toolkit_and_names_the_cpu_builds_that_serve_here()
@@ -63,13 +62,13 @@ public sealed class EngineHostBuildsTests
     {
         using var local = new RealLocalEngine();
         Assert.True(local.Engine.HostBuilds.CardAllowed);
-        Assert.Null(local.Engine.HostBuilds.RunningOn);
+        Assert.Null(local.Engine.ComputePolicy.LastLoad);
 
         // The first load tries the card; its answer says the card did not serve, and the same Prepare ends on the CPU builds.
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         Assert.False(local.Engine.HostBuilds.CardAllowed);
         // With no CUDA device found there was no card to fail: no restart would help.
-        Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, local.Engine.HostBuilds.RunningOn);
+        Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, local.Engine.ComputePolicy.LastLoad);
         var first = RealLocalEngine.OneHost();
         AssertUntried(first);
         await local.AssertServes();
@@ -124,7 +123,7 @@ public sealed class EngineHostBuildsTests
         // S10: its end is the card failing; the CPU builds load inside the same Prepare, and no step fails for it.
         Assert.Null(await preparing.WaitAsync(Generous));
         Assert.False(local.Engine.HostBuilds.CardAllowed);
-        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, local.Engine.HostBuilds.RunningOn);
+        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, local.Engine.ComputePolicy.LastLoad);
         Assert.Equal(FailureCause.NoSpeech, (await waiting.WaitAsync(Generous)).Failure?.Cause);
         var serving = RealLocalEngine.OneHost(not: tried);
         AssertUntried(serving);
@@ -240,47 +239,170 @@ public sealed class EngineHostBuildsTests
     [InlineData(null, LocalModelsHardware.ProcessorAfterCardFailed)]
     [InlineData(true, LocalModelsHardware.ProcessorAfterCardFailed)]
     [InlineData(false, LocalModelsHardware.ProcessorWithoutCard)]
-    public void Where_the_models_run_is_unsaid_until_a_load_serves_and_a_card_load_that_did_not_serve_says_whether_a_card_was_found(
+    public void The_last_load_is_unsaid_until_a_load_serves_and_a_card_load_that_did_not_serve_says_whether_a_card_was_found(
         bool? cardFound, LocalModelsHardware expected)
     {
         var onCard = new EngineHostBuilds();
-        var told = 0;
-        onCard.RunningOnChanged += () => told++;
-        Assert.Null(onCard.RunningOn);
-        onCard.Served(onCard: true);
-        Assert.Equal(LocalModelsHardware.GraphicsCard, onCard.RunningOn);
-        onCard.Served(onCard: true);
-        Assert.Equal(1, told);
+        Assert.Null(Snapshot(onCard).LastLoad);
+        Assert.Equal(LocalModelsHardware.GraphicsCard, onCard.Served(onCard.Launch(), onCard: true));
+        Assert.Equal(LocalModelsHardware.GraphicsCard, Snapshot(onCard).LastLoad);
 
         // A host that exited before answering (null) is taken as the card failing (S10).
         var settled = new EngineHostBuilds();
-        settled.SettleOnCpu(cardFound is null ? null : new EngineHostAnswer(0, Cause: EngineHostWire.Causes.LoadFailed, CardFound: cardFound));
-        Assert.Null(settled.RunningOn);
-        settled.Served(onCard: false);
-        Assert.Equal(expected, settled.RunningOn);
+        settled.SettleOnCpu(settled.Launch(), cardFound is null ? null : new EngineHostAnswer(0, Cause: EngineHostWire.Causes.LoadFailed, CardFound: cardFound));
+        Assert.Null(Snapshot(settled).LastLoad);
+        Assert.Equal(expected, settled.Served(settled.Launch(), onCard: false));
+        Assert.Equal(expected, Snapshot(settled).LastLoad);
     }
 
-    // Nothing of a CUDA build or NVIDIA's, and the CPU builds' whisper.cpp and llama.cpp.
-    private static void AssertUntried(int host)
+    [Fact]
+    public void Processor_only_launches_the_cpu_builds_by_choice_and_never_counts_as_a_failed_card()
     {
-        var modules = ModulesOf(host);
-        Assert.DoesNotContain(modules, module =>
-            In(module, WhisperCudaBuild) || In(module, LlamaCudaBuild)
-            || module.ModuleName.StartsWith("cudart", StringComparison.OrdinalIgnoreCase)
-            || module.ModuleName.StartsWith("cublas", StringComparison.OrdinalIgnoreCase)
-            || IsLibrary(module, NativeImports.DisplayDriverLibrary));
-        Assert.Contains(modules, module => IsLibrary(module, "whisper.dll"));
-        Assert.Contains(modules, module => IsLibrary(module, "llama.dll"));
+        var builds = new EngineHostBuilds();
+        Assert.True(builds.Prefer(LocalProcessing.ProcessorOnly));
+        Assert.False(builds.Prefer(LocalProcessing.ProcessorOnly));
+
+        var launch = builds.Launch();
+        Assert.False(launch.CardAllowed);
+        Assert.Equal([EngineHostWire.CpuBuildsOnly], launch.HostArguments);
+        Assert.Equal(LocalModelsHardware.ProcessorByChoice, builds.Served(launch, onCard: false));
+        // A crash of a host on the processor says nothing of the card.
+        builds.HostExitedUnexpectedly(launch);
+        builds.HostExitedUnexpectedly(launch);
+        Assert.Equal(new LocalComputePolicy(LocalProcessing.ProcessorOnly, LocalModelsHardware.ProcessorByChoice, false, false, false), Snapshot(builds));
+
+        Assert.True(builds.Prefer(LocalProcessing.Automatic));
+        Assert.True(builds.Launch().CardAllowed);
+        Assert.Empty(builds.Launch().HostArguments);
+        Assert.False(Snapshot(builds).CanRetryCard);
     }
 
-    private static ProcessModule[] ModulesOf(int id)
+    [Fact]
+    public void After_the_card_failed_one_new_attempt_is_offered_under_automatic_even_after_a_spell_of_processor_only()
     {
-        using var process = Process.GetProcessById(id);
-        return [.. process.Modules.Cast<ProcessModule>()];
+        var builds = new EngineHostBuilds();
+        builds.SettleOnCpu(builds.Launch(), new EngineHostAnswer(0, Cause: EngineHostWire.Causes.LoadFailed, CardFound: true));
+        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, builds.Served(builds.Launch(), onCard: false));
+        Assert.True(Snapshot(builds).CanRetryCard);
+        Assert.False(builds.Launch().CardAllowed);
+
+        Assert.True(builds.Prefer(LocalProcessing.ProcessorOnly));
+        Assert.False(Snapshot(builds).CanRetryCard);
+        Assert.False(builds.TryCardOnNextLoad());
+        Assert.Equal(LocalModelsHardware.ProcessorByChoice, builds.Launch().ExpectedPlacement);
+        Assert.True(builds.Prefer(LocalProcessing.Automatic));
+        Assert.True(Snapshot(builds).CanRetryCard);
+        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, builds.Launch().ExpectedPlacement);
     }
 
-    private static bool IsLibrary(ProcessModule module, string name) => string.Equals(module.ModuleName, name, StringComparison.OrdinalIgnoreCase);
+    [Fact]
+    public void An_armed_attempt_is_taken_once_by_the_next_card_load_and_its_failure_offers_it_again()
+    {
+        var builds = new EngineHostBuilds();
+        builds.SettleOnCpu(builds.Launch(), null);
 
-    private static bool In(ProcessModule module, string folder) =>
-        string.Equals(Path.GetDirectoryName(module.FileName), folder, StringComparison.OrdinalIgnoreCase);
+        Assert.True(builds.TryCardOnNextLoad());
+        Assert.False(builds.TryCardOnNextLoad());
+        Assert.Equal((false, true), (Snapshot(builds).CanRetryCard, Snapshot(builds).RetryArmed));
+        var attempt = builds.Launch();
+        Assert.True(attempt.CardAllowed);
+        Assert.True(attempt.ConsumedRetry);
+        Assert.Empty(attempt.HostArguments);
+        // An attempt ended before it answered leaves the retry armed for the next load.
+        Assert.True(builds.Launch().ConsumedRetry);
+
+        builds.SettleOnCpu(attempt, new EngineHostAnswer(0, Cause: EngineHostWire.Causes.LoadFailed, CardFound: true));
+        Assert.Equal((true, false), (Snapshot(builds).CanRetryCard, Snapshot(builds).RetryArmed));
+        Assert.False(builds.Launch().CardAllowed);
+        Assert.Equal([EngineHostWire.CpuBuildsOnly], builds.Launch().HostArguments);
+    }
+
+    [Fact]
+    public void An_earlier_attempt_settling_late_leaves_an_attempt_asked_for_since_still_asked_for()
+    {
+        var builds = new EngineHostBuilds();
+        builds.SettleOnCpu(builds.Launch(), null);
+        Assert.True(builds.TryCardOnNextLoad());
+        var earlier = builds.Launch();
+        Assert.True(builds.Prefer(LocalProcessing.ProcessorOnly));
+        Assert.True(builds.Prefer(LocalProcessing.Automatic));
+        Assert.True(builds.TryCardOnNextLoad());
+
+        builds.SettleOnCpu(earlier, null);
+
+        Assert.True(Snapshot(builds).RetryArmed);
+        Assert.True(builds.Launch().CardAllowed);
+    }
+
+    [Fact]
+    public void Processor_only_cancels_an_armed_attempt_and_a_successful_one_ends_the_fallback()
+    {
+        var builds = new EngineHostBuilds();
+        builds.SettleOnCpu(builds.Launch(), null);
+        Assert.True(builds.TryCardOnNextLoad());
+        Assert.True(builds.Prefer(LocalProcessing.ProcessorOnly));
+        Assert.False(Snapshot(builds).RetryArmed);
+        Assert.False(builds.Launch().CardAllowed);
+        Assert.True(builds.Prefer(LocalProcessing.Automatic));
+        Assert.False(builds.Launch().CardAllowed);
+
+        Assert.True(builds.TryCardOnNextLoad());
+        var attempt = builds.Launch();
+        Assert.Equal(LocalModelsHardware.GraphicsCard, builds.Served(attempt, onCard: true));
+        Assert.Equal(new LocalComputePolicy(LocalProcessing.Automatic, LocalModelsHardware.GraphicsCard, false, false, false), Snapshot(builds));
+        Assert.True(builds.Launch().CardAllowed);
+        Assert.False(builds.Launch().ConsumedRetry);
+    }
+
+    [Fact]
+    public void A_second_unexpected_exit_of_a_serving_card_host_sends_the_next_host_to_the_cpu_builds_until_a_new_attempt()
+    {
+        var builds = new EngineHostBuilds();
+        var first = builds.Launch();
+        builds.Served(first, onCard: true);
+        builds.HostExitedUnexpectedly(first);
+        var second = builds.Launch();
+        Assert.True(second.CardAllowed);
+        builds.Served(second, onCard: true);
+        builds.HostExitedUnexpectedly(second);
+
+        var replacement = builds.Launch();
+        Assert.False(replacement.CardAllowed);
+        Assert.Equal([EngineHostWire.CpuBuildsOnly], replacement.HostArguments);
+        Assert.Equal(LocalModelsHardware.ProcessorAfterCardFailed, replacement.ExpectedPlacement);
+        Assert.True(Snapshot(builds).CanRetryCard);
+
+        // A new attempt starts the count again.
+        Assert.True(builds.TryCardOnNextLoad());
+        var attempt = builds.Launch();
+        builds.Served(attempt, onCard: true);
+        builds.HostExitedUnexpectedly(attempt);
+        Assert.True(builds.Launch().CardAllowed);
+    }
+
+    [Fact]
+    public void A_reload_is_pending_while_a_host_runs_on_other_files_or_on_other_builds_than_the_next_launch_takes()
+    {
+        var builds = new EngineHostBuilds();
+        var card = builds.Launch();
+        Assert.False(builds.Snapshot(null, otherFiles: false).ReloadPending);
+        Assert.False(builds.Snapshot(card, otherFiles: false).ReloadPending);
+        Assert.True(builds.Snapshot(card, otherFiles: true).ReloadPending);
+
+        Assert.True(builds.Prefer(LocalProcessing.ProcessorOnly));
+        Assert.True(builds.Snapshot(card, otherFiles: false).ReloadPending);
+        Assert.False(builds.Snapshot(null, otherFiles: false).ReloadPending);
+        var cpu = builds.Launch();
+        Assert.False(builds.Snapshot(cpu, otherFiles: false).ReloadPending);
+
+        // Under Automatic after a failed card, the processor host is what the next launch takes, until an attempt is armed.
+        Assert.True(builds.Prefer(LocalProcessing.Automatic));
+        builds.SettleOnCpu(builds.Launch(), null);
+        var fallback = builds.Launch();
+        Assert.False(builds.Snapshot(fallback, otherFiles: false).ReloadPending);
+        Assert.True(builds.TryCardOnNextLoad());
+        Assert.True(builds.Snapshot(fallback, otherFiles: false).ReloadPending);
+    }
+
+    private static LocalComputePolicy Snapshot(EngineHostBuilds builds) => builds.Snapshot(null, otherFiles: false);
 }

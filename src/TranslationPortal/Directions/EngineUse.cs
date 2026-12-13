@@ -10,6 +10,9 @@ namespace TranslationPortal.Directions;
 /// that has left that set is handed to the release the composition gave, once, on Directions' thread; it can join the
 /// set again and leave it again. The local engine, selected but resting, stays in the set for ten minutes after the last
 /// route, preparation, utterance, stamp or sample that needed it ends, so its models leave memory while the app rests (T2).
+/// What was chosen for its next load applies without interrupting speech (G2): a model set chosen while a route is on
+/// is loaded as soon as no utterance, sample or preparation needs the engine, and anything chosen for the next load
+/// while no route is on lets the engine go at once instead of after the rest.
 /// </summary>
 public sealed partial class DirectionsPart
 {
@@ -24,6 +27,7 @@ public sealed partial class DirectionsPart
     private Instant? localEngineRestingSince;
     private IDisposable? engineUseWake;
     private Instant? engineUseWakeAt;
+    private Action? reloadsChanged;
 
     private void ReleaseUnusedEngines()
     {
@@ -56,6 +60,9 @@ public sealed partial class DirectionsPart
         {
             inUse.Add(route.Engine.Name);
         }
+
+        // An utterance captured, in its steps, waiting or voicing, a sample, or a preparation: work a reload would cut.
+        var effectiveWorking = inUse.Contains(effectiveEngine);
 
         wakeAt = null;
         foreach (var (stamp, until) in stamps.Intervals())
@@ -93,18 +100,33 @@ public sealed partial class DirectionsPart
             }
         }
 
-        KeepEffectiveEngine(inUse, now, ref wakeAt);
+        KeepEffectiveEngine(inUse, effectiveWorking, now, ref wakeAt);
         return inUse;
     }
 
     /// <summary>
     /// The selection stays in use, except the local engine once nothing has needed it for <see cref="LocalEngineRest"/>:
-    /// no speech route on or being prepared, and none of the work already counted in <paramref name="inUse"/>.
+    /// no speech route on or being prepared, and none of the work already counted in <paramref name="inUse"/>. With
+    /// <paramref name="busy"/> false, nothing in flight needs its loaded models: a pending reload is acted on.
     /// </summary>
-    private void KeepEffectiveEngine(HashSet<EngineName> inUse, Instant now, ref Instant? wakeAt)
+    private void KeepEffectiveEngine(HashSet<EngineName> inUse, bool busy, Instant now, ref Instant? wakeAt)
     {
-        var working = mode == OutgoingMode.Translating || HeadphoneTestActive || incomingOn || listeningActive
-            || inUse.Contains(effectiveEngine);
+        var routeOn = mode == OutgoingMode.Translating || HeadphoneTestActive || incomingOn || listeningActive;
+        var working = routeOn || inUse.Contains(effectiveEngine);
+        if (effectiveEngine.IsLocal() && !busy && engines.GetValueOrDefault(effectiveEngine) is IEngineReloads reloads)
+        {
+            if (routeOn && reloads.SetSwitchPending)
+            {
+                // Between utterances: the next one is served by the chosen set, the recent conversation kept (G1, G24).
+                reloads.Reload();
+            }
+            else if (!working && reloads.ReloadPending)
+            {
+                // Nothing would use the loaded models before the choice applies, so the rest is over (T2, G2).
+                localEngineRestingSince = now - LocalEngineRest;
+            }
+        }
+
         if (!effectiveEngine.IsLocal() || working)
         {
             localEngineRestingSince = null;
@@ -118,6 +140,24 @@ public sealed partial class DirectionsPart
         {
             inUse.Add(effectiveEngine);
             wakeAt = wakeAt is { } earlier && earlier < due ? earlier : due;
+        }
+    }
+
+    // Directions judges the engines in use after every event, so a change of what an engine would reload needs only to wake it.
+    private void WatchEngineReloads()
+    {
+        reloadsChanged = () => thread.Post(() => { });
+        foreach (var reloads in engines.Values.OfType<IEngineReloads>())
+        {
+            reloads.ReloadsChanged += reloadsChanged;
+        }
+    }
+
+    private void UnwatchEngineReloads()
+    {
+        foreach (var reloads in engines.Values.OfType<IEngineReloads>())
+        {
+            reloads.ReloadsChanged -= reloadsChanged;
         }
     }
 

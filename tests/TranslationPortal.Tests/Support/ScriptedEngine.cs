@@ -6,12 +6,15 @@ namespace TranslationPortal.Tests.Support;
 /// The stand-in at the Engines boundary (R8). Speech steps record what they were given and stay open until the check
 /// ends them. Preparation succeeds immediately unless the check holds the next call.
 /// </summary>
-public class ScriptedEngine(EngineName name) : IEngine
+public class ScriptedEngine(EngineName name) : IEngine, IEngineReloads
 {
     private readonly object gate = new();
     private readonly List<ScriptedStep> steps = [];
     private readonly Queue<ScriptedPreparation> nextPreparations = new();
     private int preparationCount;
+    private int reloadCount;
+    private bool setSwitchPending;
+    private bool otherBuildsPending;
     private bool ready;
     private IReadOnlySet<Language> languages = new HashSet<Language> { Language.English, Language.Japanese, Language.MandarinChinese };
 
@@ -98,6 +101,81 @@ public class ScriptedEngine(EngineName name) : IEngine
 
     public void WaitForStep<TGiven>() =>
         ObservedChange.Wait(gate, () => steps.Any(step => step.IsOpen && step.Given is TGiven), $"The engine did not receive {typeof(TGiven).Name}.");
+
+    public event Action? ReloadsChanged;
+
+    public bool SetSwitchPending
+    {
+        get
+        {
+            lock (gate)
+            {
+                return setSwitchPending;
+            }
+        }
+    }
+
+    public bool ReloadPending
+    {
+        get
+        {
+            lock (gate)
+            {
+                return setSwitchPending || otherBuildsPending;
+            }
+        }
+    }
+
+    /// <summary>How many times Directions reloaded it.</summary>
+    public int ReloadCount
+    {
+        get
+        {
+            lock (gate)
+            {
+                return reloadCount;
+            }
+        }
+    }
+
+    /// <summary>A reload brings in the chosen model set; the processing choice still waits for a release, as the local engine's does.</summary>
+    public void Reload()
+    {
+        lock (gate)
+        {
+            reloadCount++;
+            setSwitchPending = false;
+        }
+
+        ReloadsChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// What its loaded models would lag once chosen, telling whoever listens: another model set (<paramref name="set"/>), or
+    /// another processing preference or a graphics-card attempt.
+    /// </summary>
+    public void PendReload(bool set)
+    {
+        lock (gate)
+        {
+            setSwitchPending |= set;
+            otherBuildsPending |= !set;
+        }
+
+        ReloadsChanged?.Invoke();
+    }
+
+    /// <summary>Its loaded models released, as the composition's release does: nothing is left to reload.</summary>
+    public void Unload()
+    {
+        lock (gate)
+        {
+            setSwitchPending = false;
+            otherBuildsPending = false;
+        }
+
+        ReloadsChanged?.Invoke();
+    }
 
     /// <summary>Makes it ready or not, telling whoever listens, as an engine does when its models arrive or its key goes.</summary>
     public void SetReady(bool isReady)

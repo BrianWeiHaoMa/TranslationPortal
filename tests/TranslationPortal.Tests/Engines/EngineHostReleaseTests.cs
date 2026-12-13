@@ -90,7 +90,7 @@ public sealed class EngineHostReleaseTests
             RealLocalEngine.WaitUntilComputing(first, RealLocalEngine.ComputedBy(first));
 
             host.Retarget(new(RealEngineHost.TestModel, other, null));
-            Assert.True(host.ReloadPending);
+            Assert.True(host.SetSwitchPending);
             host.Reload();
             var prepared = host.Prepare(CancellationToken.None);
 
@@ -102,7 +102,7 @@ public sealed class EngineHostReleaseTests
             var (started, _) = RealLocalEngine.TimesOf(next);
             var (_, exited) = RealLocalEngine.TimesOf(old);
             Assert.True(started >= exited, $"The next host started at {started:O}, before the old one exited at {exited:O}.");
-            Assert.False(host.ReloadPending);
+            Assert.False(host.SetSwitchPending);
         }
         finally
         {
@@ -124,26 +124,26 @@ public sealed class EngineHostReleaseTests
         {
             Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
             host.Retarget(switched);
-            Assert.True(host.ReloadPending);
+            Assert.True(host.SetSwitchPending);
             host.Retarget(original);
-            Assert.False(host.ReloadPending, "Switching back to the serving host's files left a reload pending.");
+            Assert.False(host.SetSwitchPending, "Switching back to the serving host's files left a reload pending.");
 
             host.Retarget(switched);
             host.Release();
-            Assert.False(host.ReloadPending, "A release left a reload pending with no host serving.");
+            Assert.False(host.SetSwitchPending, "A release left a reload pending with no host serving.");
 
             Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
             host.Retarget(original);
-            Assert.True(host.ReloadPending);
+            Assert.True(host.SetSwitchPending);
             Assert.True(await host.EndForRemoval().WaitAsync(Generous));
-            Assert.False(host.ReloadPending, "A removal left a reload pending with no host serving.");
+            Assert.False(host.SetSwitchPending, "A removal left a reload pending with no host serving.");
             host.AllowStarts();
 
             Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
             host.Retarget(switched);
-            Assert.True(host.ReloadPending);
+            Assert.True(host.SetSwitchPending);
             host.Shutdown();
-            Assert.False(host.ReloadPending, "A shutdown left a reload pending with no host serving.");
+            Assert.False(host.SetSwitchPending, "A shutdown left a reload pending with no host serving.");
         }
         finally
         {

@@ -147,6 +147,7 @@ public sealed partial class DirectionsPart : IDisposable
             outgoing.AbandonAll();
             DisposeIncoming();
             engineUseWake?.Dispose();
+            UnwatchEngineReloads();
             foreach (var engine in engines.Values)
             {
                 engine.ReadinessChanged -= engineChanged;
@@ -164,6 +165,7 @@ public sealed partial class DirectionsPart : IDisposable
             engine.ReadinessChanged += engineChanged;
         }
 
+        WatchEngineReloads();
         subscription = settings.Subscribe(handed => thread.Post(() => OnDocument(handed)));
     }
 

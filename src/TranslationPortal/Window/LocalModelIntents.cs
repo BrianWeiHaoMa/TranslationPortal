@@ -28,18 +28,18 @@ internal sealed class LocalModelIntents(LocalEngine engine, DirectionsPart direc
     public long? FreeBytes => models.FreeBytes;
 
     /// <summary>Where the last load that served placed the models; null before any did.</summary>
-    internal LocalModelsHardware? RunningOn => engine.HostBuilds.RunningOn;
+    internal LocalModelsHardware? RunningOn => engine.ComputePolicy.LastLoad;
 
     /// <summary>
-    /// Raised at every change of <see cref="State"/>, on a pool thread, and when a load changes <see cref="RunningOn"/>,
-    /// on the loading thread: a load settles where no change of the models' files would tell the page.
+    /// Raised at every change of <see cref="State"/>, on a pool thread, and at every change of the local engine's
+    /// processing policy, <see cref="RunningOn"/> among it: a load settles where no change of the models' files would tell the page.
     /// </summary>
     public event Action Changed
     {
         add
         {
             models.Changed += _ => value();
-            engine.HostBuilds.RunningOnChanged += value;
+            engine.ComputePolicyChanged += value;
         }
 
         remove => throw new NotSupportedException("The window listens for the run.");

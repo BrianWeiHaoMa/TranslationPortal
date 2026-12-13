@@ -7,7 +7,7 @@ namespace TranslationPortal.Engines;
 /// says, offering English, Japanese, Mandarin Chinese and Spanish (P3). Its steps run in the engine host
 /// (<see cref="LocalEngineHost"/>).
 /// </summary>
-public sealed class LocalEngine : IEngine
+public sealed class LocalEngine : IEngine, IEngineReloads
 {
     internal static readonly StepFailure NotDownloaded = new(FailureCause.EngineError, "The local models are not downloaded.");
 
@@ -73,15 +73,16 @@ public sealed class LocalEngine : IEngine
         return IsReady ? Task.Run(() => host.Prepare(abandon)) : Task.FromResult<StepFailure?>(NotDownloaded);
     }
 
-    // Off the caller's thread: the samples are encoded and written to the host there.
+    // Off the caller's thread: the samples are encoded and written to the host there. The result says where the host
+    // that answered ran it.
     public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
-        IsReady ? Task.Run(() => Placed(host.Recognize(samples, language, abandon))) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
+        IsReady ? Task.Run(() => host.Recognize(samples, language, abandon)) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
     // Off the caller's thread, as recognition is: the request is written to the host there.
     public Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
         IsReady
-            ? Task.Run(() => Placed(host.Translate(text, from, to, context, conversation, abandon)))
+            ? Task.Run(() => host.Translate(text, from, to, context, conversation, abandon))
             : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
     // Off the caller's thread, as the other steps are. The voice model runs on the processor in every build, so
@@ -91,12 +92,21 @@ public sealed class LocalEngine : IEngine
             ? Task.Run(() => host.Synthesize(text, language, voice, abandon))
             : Task.FromResult(StepResult<SynthesizedClip>.Failed(NotDownloaded));
 
-    // Recognition and translation run where the load that served them placed the models, read as the step ends.
-    private async Task<StepResult<string>> Placed(Task<StepResult<string>> step)
+    /// <summary>This PC's processing preference, where the last load ran, and the graphics-card attempt (G2).</summary>
+    internal LocalComputePolicy ComputePolicy => host.Policy;
+
+    /// <summary>Raised, on the thread that made it, after any change of <see cref="ComputePolicy"/>.</summary>
+    internal event Action? ComputePolicyChanged
     {
-        var result = await step.ConfigureAwait(false);
-        return result.Failure is null ? result with { ServedOn = host.Builds.RunningOn } : result;
+        add => host.PolicyChanged += value;
+        remove => host.PolicyChanged -= value;
     }
+
+    /// <summary>Hosts load under <paramref name="preference"/> from the next load on; a running host is left as it is. False when unchanged.</summary>
+    internal bool SetProcessing(LocalProcessing preference) => host.Prefer(preference);
+
+    /// <summary>Asks for one new graphics-card attempt at the next load under Automatic; false when none can be asked for now (G2).</summary>
+    internal bool TryCardOnNextLoad() => host.TryCardOnNextLoad();
 
     /// <summary>
     /// Serves from <paramref name="set"/> from now on: readiness follows its files at once, and the next host loads them.
@@ -117,13 +127,28 @@ public sealed class LocalEngine : IEngine
     }
 
     /// <summary>Whether the serving host holds another set's files than the active set's.</summary>
-    internal bool ReloadPending => host.ReloadPending;
+    public bool SetSwitchPending => host.SetSwitchPending;
+
+    /// <summary>Whether the serving host holds another set's files, or other builds, than the next load would.</summary>
+    public bool ReloadPending => ComputePolicy.ReloadPending;
 
     /// <summary>
-    /// After <see cref="UseSet"/>: the next step loads the active set in a new host, started once the serving one has
-    /// answered the steps it holds and exited.
+    /// After <see cref="UseSet"/>: the active set loads in a new host, started at once, so the next step need not start
+    /// it, though only once the serving one has answered the steps it holds and exited.
     /// </summary>
-    internal void Reload() => host.Reload();
+    public void Reload()
+    {
+        if (host.Reload())
+        {
+            _ = Prepare(CancellationToken.None);
+        }
+    }
+
+    public event Action? ReloadsChanged
+    {
+        add => host.PolicyChanged += value;
+        remove => host.PolicyChanged -= value;
+    }
 
     /// <summary>
     /// The one removal of the active set's models (State Models): ends every engine host first, because Windows refuses

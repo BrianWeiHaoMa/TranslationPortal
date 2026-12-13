@@ -59,6 +59,9 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
                     {
                         released.Add(name);
                     }
+
+                    // As the composition's release of the local engine ends its host.
+                    (name == EngineName.Local ? Local : Gemini).Unload();
                 },
                 startInPassThrough);
             cleanup.Own(Directions);

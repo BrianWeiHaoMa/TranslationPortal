@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using TranslationPortal.Engines;
 
 namespace TranslationPortal.Window;
 
@@ -14,6 +15,12 @@ internal sealed record StartupChoices
 
     /// <summary>Whether a run starts in pass-through when everything pass-through needs is present (G6); off when not chosen.</summary>
     public bool StartInPassThrough { get; init; }
+
+    /// <summary>The id of the local model set chosen for this PC (G1, P3); null when none was chosen, so the start decides.</summary>
+    public string? LocalModelSet { get; init; }
+
+    /// <summary>Whether local recognition and translation are Processor only on this PC (G2); Automatic when not chosen.</summary>
+    public bool LocalProcessorOnly { get; init; }
 }
 
 /// <summary>
@@ -24,11 +31,13 @@ internal sealed record StartupChoices
 /// </summary>
 internal sealed class StartupFile
 {
-    // Two choices fit many times over; a larger file is no startup file this build wrote.
+    // Four choices fit many times over; a larger file is no startup file this build wrote.
     private const long LargestFile = 64 * 1024;
     private const string CloseToTrayNoticeShownName = "closeToTrayNoticeShown";
     private const string StartInPassThroughName = "startInPassThrough";
-    private static readonly string[] ChoiceNames = [CloseToTrayNoticeShownName, StartInPassThroughName];
+    private const string LocalModelSetName = "localModelSet";
+    private const string LocalProcessorOnlyName = "localProcessorOnly";
+    private static readonly string[] BooleanNames = [CloseToTrayNoticeShownName, StartInPassThroughName, LocalProcessorOnlyName];
 
     private readonly object gate = new();
     private readonly string path;
@@ -56,7 +65,8 @@ internal sealed class StartupFile
 
     /// <summary>
     /// Applies <paramref name="change"/> to the choices the file holds now and commits the result; false when the file
-    /// could not be read or replaced, which leaves it and <see cref="Current"/> as they were.
+    /// could not be read or replaced, which leaves it and <see cref="Current"/> as they were. A model set this build does
+    /// not offer is refused with <see cref="ArgumentException"/>, before anything is written.
     /// </summary>
     public bool Update(Func<StartupChoices, StartupChoices> change)
     {
@@ -69,8 +79,22 @@ internal sealed class StartupFile
             }
 
             var next = change(ChoicesIn(fields));
+            if (next.LocalModelSet is { } set && LocalModelPresets.Named(set) is null)
+            {
+                throw new ArgumentException($"No local model set is called '{set}'.", nameof(change));
+            }
+
             Set(fields, CloseToTrayNoticeShownName, next.CloseToTrayNoticeShown);
             Set(fields, StartInPassThroughName, next.StartInPassThrough);
+            Set(fields, LocalProcessorOnlyName, next.LocalProcessorOnly);
+            if (next.LocalModelSet is { } chosen)
+            {
+                fields[LocalModelSetName] = chosen;
+            }
+            else
+            {
+                fields.Remove(LocalModelSetName);
+            }
             if (!TryCommit(fields))
             {
                 return false;
@@ -85,6 +109,8 @@ internal sealed class StartupFile
     {
         CloseToTrayNoticeShown = fields[CloseToTrayNoticeShownName]?.GetValue<bool>() ?? false,
         StartInPassThrough = fields[StartInPassThroughName]?.GetValue<bool>() ?? false,
+        LocalModelSet = fields[LocalModelSetName]?.GetValue<string>(),
+        LocalProcessorOnly = fields[LocalProcessorOnlyName]?.GetValue<bool>() ?? false,
     };
 
     // A choice at its default is no field at all, so a file holding only defaults is no file.
@@ -112,10 +138,12 @@ internal sealed class StartupFile
                 return false;
             }
 
-            // A known choice present with any other type, null included, is not one this build can keep.
+            // A known choice present with any other type or value, null included, is not one this build can keep.
             if (JsonNode.Parse(stream) is not JsonObject read
-                || ChoiceNames.Any(name => read.TryGetPropertyValue(name, out var choice)
-                    && choice?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False)))
+                || BooleanNames.Any(name => read.TryGetPropertyValue(name, out var choice)
+                    && choice?.GetValueKind() is not (JsonValueKind.True or JsonValueKind.False))
+                || (read.TryGetPropertyValue(LocalModelSetName, out var set)
+                    && (set?.GetValueKind() is not JsonValueKind.String || LocalModelPresets.Named(set.GetValue<string>()) is null)))
             {
                 return false;
             }
