@@ -44,6 +44,7 @@ internal sealed class WindowCall : IDisposable
         browserData = folder.File($"WebView2-{Guid.NewGuid():N}");
         window = new MainWindow(Host, HeadlessPage.PageFolder, browserData, setTitleBarDarkMode: null, placementFolder: folder.Path);
         Window = window;
+        WebView2Teardown.SettleOnClosing(window);
         try
         {
             _ = Window.Handle;
@@ -153,6 +154,7 @@ internal sealed class WindowCall : IDisposable
 
     public void Dispose() => Cleanup.All(
         () => parts?.Shutdown(),
+        () => WebView2Teardown.BeforeDispose(Window),
         Window.Dispose,
         closeToTray.Dispose,
         () => WebView2Teardown.AfterDispose(Window, browserData));
