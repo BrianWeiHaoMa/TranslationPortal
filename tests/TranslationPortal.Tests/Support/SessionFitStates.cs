@@ -59,8 +59,11 @@ internal sealed class SessionFitStates
         view["microphone"]!["name"] = fullest ? LongMicrophone : "Headset Microphone";
         view["headphones"]!["name"] = fullest ? LongHeadphones : "Headphones";
         view["headphones"]!["present"] = true;
-        view["recentConversation"]!["count"] = 20;
+        // The fullest card tells a budget eviction too; the budget leaves at most one fewer than the length (P7).
+        view["recentConversation"]!["count"] = fullest ? 19 : 20;
         view["recentConversation"]!["length"] = 20;
+        view["recentConversation"]!["capEviction"] = fullest ? "oldest-dropped" : "none";
+        view["recentConversation"]!["canEmpty"] = true;
         view["microphoneMeter"]!["capturing"] = false;
         return view;
     }

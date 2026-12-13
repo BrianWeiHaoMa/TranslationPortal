@@ -99,8 +99,16 @@ public static class WindowMessages
             ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
             ["recentConversation"] = new JsonObject
             {
-                ["length"] = view.RecentConversationLength,
-                ["count"] = view.RecentConversationCount,
+                ["length"] = view.RecentConversation.Length,
+                ["count"] = view.RecentConversation.Count,
+                ["capEviction"] = view.RecentConversation.CapEviction switch
+                {
+                    ConversationCapEviction.OldestDropped => "oldest-dropped",
+                    ConversationCapEviction.LatestTooLong => "latest-too-long",
+                    _ => "none",
+                },
+                ["canEmpty"] = view.RecentConversation.CanEmpty,
+                ["maxTextLength"] = RecentConversation.MaxTextLength,
                 ["minLength"] = SettingsRules.MinRecentConversationLength,
                 ["maxLength"] = SettingsRules.MaxRecentConversationLength,
             },

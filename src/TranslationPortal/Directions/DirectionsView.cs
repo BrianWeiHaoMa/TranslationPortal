@@ -97,8 +97,7 @@ public sealed record DirectionsView(
     /// <summary>The newest outgoing utterance had no words, and no outgoing utterance has begun since (G19).</summary>
     internal bool NoSpeechHeard { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }
-    internal int RecentConversationLength { get; init; } = SettingsRules.DefaultRecentConversationLength;
-    internal int RecentConversationCount { get; init; }
+    internal RecentConversationView RecentConversation { get; init; } = new(SettingsRules.DefaultRecentConversationLength, 0, ConversationCapEviction.None, false);
     internal VoicesView Voices { get; init; } = new(EngineName.Local, [], null, null);
     public IncomingView Incoming { get; init; } = IncomingView.Empty;
     internal long SetbackOccurrence { get; init; }
@@ -177,3 +176,7 @@ public enum ConversationEmptying
     /// <summary>Another engine took effect.</summary>
     Engine,
 }
+
+/// <summary>The recent conversation as the window shows it: the length setting, the turns held, why the text budget last let
+/// turns go, and whether the main window's Clear would change anything (G24, P7).</summary>
+internal sealed record RecentConversationView(int Length, int Count, ConversationCapEviction CapEviction, bool CanEmpty);

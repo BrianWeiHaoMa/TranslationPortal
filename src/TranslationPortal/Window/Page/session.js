@@ -98,7 +98,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   const headphonesName = document.getElementById('session-headphones-name');
 
   // Conversation memory card
-  const recentCount = document.getElementById('recent-conversation-count');
+  const memory = makeSessionMemory(postIntent);
 
   let confirmedOutgoing = null;
   let lastView = null;
@@ -331,10 +331,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       cards.show(view);
       renderIncomingCard(view);
 
-      if (view.recentConversation) {
-        const { count, length } = view.recentConversation;
-        recentCount.textContent = count + ' of ' + length;
-      }
+      memory.show(view);
     },
     offer(control, offered) {
       const hadFocus = document.activeElement === control;
@@ -363,7 +360,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         const button = document.getElementById('use-windows-default-devices');
         if (button) button.disabled = false;
       }
-      return cards.answer(answer);
+      return memory.answer(answer) || cards.answer(answer);
     },
     pushToTalkWords() {
       return hotkeyWords.get('push-to-talk') || null;

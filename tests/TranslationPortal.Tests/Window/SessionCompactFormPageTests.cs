@@ -62,10 +62,13 @@ public sealed class SessionCompactFormPageTests
               const heading = document.querySelector('.recent-row h2');
               const range = document.createRange();
               range.selectNodeContents(heading);
-              const row = [heading, document.getElementById('recent-conversation-count'), document.getElementById('empty-conversation')]
+              // The fullest card tells a budget eviction, so its count is the button that explains it.
+              const count = document.getElementById('conversation-cap-info');
+              if (count.hidden) throw new Error('The fullest state does not mark its budget eviction');
+              const row = [heading, count, document.getElementById('session-conversation-length'), document.getElementById('empty-conversation')]
                 .map(element => element.getBoundingClientRect());
               if (range.getClientRects().length !== 1 || row.some(box => box.top >= row[0].bottom || box.bottom <= row[0].top)) {
-                throw new Error('Recent conversation, its count and Empty are not one row');
+                throw new Error('Conversation memory, its count, its limit and Clear are not one row');
               }
             }
             """);

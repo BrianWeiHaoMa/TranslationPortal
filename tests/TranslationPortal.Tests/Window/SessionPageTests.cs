@@ -80,7 +80,7 @@ public sealed class SessionPageTests
         Assert.Contains("Translate on/off", empty.TextOf("session-outgoing-keys"), StringComparison.Ordinal);
         Assert.Contains(AppRig.MicrophoneName, empty.TextOf("microphone-name"), StringComparison.Ordinal);
         Assert.Contains(headphones.Endpoint.Name, empty.TextOf("session-headphones-name"), StringComparison.Ordinal);
-        Assert.Equal("0 of 8", empty.TextOf("recent-conversation-count"));
+        Assert.Equal("0 of", empty.TextOf("recent-conversation-count"));
         Assert.True(empty.IsHidden("conversation-feedback"));
         Assert.Equal("Discord", empty.TextOf("incoming-summary-call-app-name"));
         Assert.Contains("· sound unchanged", empty.TextOf("incoming-summary-sound"), StringComparison.Ordinal);
@@ -111,7 +111,7 @@ public sealed class SessionPageTests
     [Theory]
     [InlineData(800, 580)]
     [InlineData(1280, 800)]
-    public void Recent_conversation_count_and_empty_share_one_row(int width, int height)
+    public void Conversation_memory_count_limit_and_clear_share_one_row(int width, int height)
     {
         using var rig = new AppRig();
         rig.PageLoaded();
@@ -119,7 +119,7 @@ public sealed class SessionPageTests
         view["recentConversation"]!["count"] = 20;
         view["recentConversation"]!["length"] = 20;
         var page = RunAtCssViewport(width, height, [Deliver(view.ToJsonString()), RevealNearest("empty-conversation"),
-            ControlsFit(".recent-row", "button"), Inspect("recent-conversation-count")], """
+            ControlsFit(".recent-row", "button, select"), Inspect("recent-conversation-count")], """
             function inspectPage(id) {
               const count = document.getElementById(id);
               const heading = count.closest('.side-card').querySelector('h2');
@@ -128,14 +128,15 @@ public sealed class SessionPageTests
               if (range.getClientRects().length !== 1) throw new Error('Recent conversation heading wrapped');
               const title = heading.getBoundingClientRect();
               const number = count.getBoundingClientRect();
+              const limit = document.getElementById('session-conversation-length').getBoundingClientRect();
               const empty = document.getElementById('empty-conversation').getBoundingClientRect();
-              if (title.right > number.left || number.right > empty.left ||
-                  title.bottom <= number.top || number.bottom <= empty.top || empty.bottom <= number.top) {
-                throw new Error('Recent conversation heading, count and Empty must share one row');
+              if (title.right > number.left || number.right > limit.left || limit.right > empty.left ||
+                  [number, limit, empty].some(box => box.top >= title.bottom || box.bottom <= title.top)) {
+                throw new Error('Conversation memory heading, count, limit and Clear must share one row');
               }
             }
             """);
-        Assert.Equal("20 of 20", page.TextOf("recent-conversation-count"));
+        Assert.Equal("20 of", page.TextOf("recent-conversation-count"));
     }
 
     [Fact]

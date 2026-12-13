@@ -198,7 +198,7 @@ public sealed class IdleEngineReleaseTests
         rig.EndTranslate("Two enemies on the right");
         rig.EndSynthesize();
         rig.Advance(Second);
-        Assert.Equal(1, rig.View.RecentConversationCount);
+        Assert.Equal(1, rig.View.RecentConversation.Count);
 
         rig.Press(HotkeyAction.PushToTalk);
         rig.Advance(TimeSpan.FromMilliseconds(300));
@@ -217,7 +217,7 @@ public sealed class IdleEngineReleaseTests
         Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
         Assert.Equal(1, rig.Local.ReloadCount);
         Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
-        Assert.Equal(2, rig.View.RecentConversationCount);
+        Assert.Equal(2, rig.View.RecentConversation.Count);
         Assert.Empty(rig.Released);
 
         // The next utterance goes to the reloaded engine with the conversation it is owed.

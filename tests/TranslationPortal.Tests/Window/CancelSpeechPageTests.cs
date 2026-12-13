@@ -129,6 +129,7 @@ public sealed class CancelSpeechPageTests
         Assert.Equal(0, (int)rig.View["recentConversation"]!["count"]!);
         var remembered = rig.View.DeepClone();
         remembered["recentConversation"]!["count"] = 2;
+        remembered["recentConversation"]!["canEmpty"] = true;
 
         Assert.True(Run([.. rig.Sent.Select(Deliver)]).IsDisabled("empty-conversation"));
         Assert.False(Run([.. rig.Sent.Select(Deliver), Deliver(remembered.ToJsonString())]).IsDisabled("empty-conversation"));

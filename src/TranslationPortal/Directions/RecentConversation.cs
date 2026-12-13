@@ -3,16 +3,31 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
+/// <summary>Why the 4,000-character budget (P7) last let turns go, beyond what the length alone would have dropped.</summary>
+internal enum ConversationCapEviction
+{
+    None,
+
+    /// <summary>Older turns went so the rest fit; some remain.</summary>
+    OldestDropped,
+
+    /// <summary>The newest turn alone was over the budget, so nothing could stay.</summary>
+    LatestTooLong,
+}
+
 /// <summary>Eligible turns for this run, written only by Directions on its own thread.</summary>
 internal sealed class RecentConversation
 {
-    private const int MaxTextLength = 4000;
+    public const int MaxTextLength = 4000;
     private readonly List<RetainedTurn> turns = [];
     private int length = SettingsRules.DefaultRecentConversationLength;
     private long textLength;
 
     public long Generation { get; private set; }
     public int Count => turns.Count;
+
+    /// <summary>Set when the text budget, not the length, last let turns go; cleared once the length alone governs again.</summary>
+    public ConversationCapEviction CapEviction { get; private set; }
 
     /// <summary>Advances the generation and empties the turns; true when there were turns to empty.</summary>
     public bool StartGeneration()
@@ -23,10 +38,11 @@ internal sealed class RecentConversation
         return held;
     }
 
-    public void Empty()
+    private void Empty()
     {
         turns.Clear();
         textLength = 0;
+        CapEviction = ConversationCapEviction.None;
     }
 
     public void SetLength(int newLength)
@@ -37,7 +53,9 @@ internal sealed class RecentConversation
         }
 
         length = newLength;
+        // The held text is already within the budget, so whatever a new length drops is the user's own choice (P7).
         Trim();
+        CapEviction = ConversationCapEviction.None;
     }
 
     public IReadOnlyList<ConversationTurn> Snapshot(long generation) =>
@@ -68,7 +86,16 @@ internal sealed class RecentConversation
         }
 
         textLength += TextLength(turn);
-        Trim();
+        var countTrimmed = turns.Count > length;
+        if (Trim() is { } cap)
+        {
+            CapEviction = cap;
+        }
+        else if (countTrimmed)
+        {
+            // The length alone made room, so memory is full by count and an earlier budget eviction no longer explains it.
+            CapEviction = ConversationCapEviction.None;
+        }
     }
 
     /// <summary>Updates a retained incoming turn's translated text in place without duplicating or resurrecting it (G24).</summary>
@@ -89,16 +116,37 @@ internal sealed class RecentConversation
         var updated = existing with { TranslatedText = translatedText };
         turns[index] = new RetainedTurn(entryNumber, updated);
         textLength += TextLength(updated) - TextLength(existing);
-        Trim();
+        if (Trim() is { } cap)
+        {
+            CapEviction = cap;
+        }
     }
 
-    private void Trim()
+    // The length first, then the budget: a turn the length would drop anyway is never the budget's eviction (P7).
+    private ConversationCapEviction? Trim()
     {
-        while (turns.Count > length || textLength > MaxTextLength)
+        while (turns.Count > length)
         {
-            textLength -= TextLength(turns[0].Turn);
-            turns.RemoveAt(0);
+            DropOldest();
         }
+
+        if (textLength <= MaxTextLength)
+        {
+            return null;
+        }
+
+        while (textLength > MaxTextLength)
+        {
+            DropOldest();
+        }
+
+        return turns.Count == 0 ? ConversationCapEviction.LatestTooLong : ConversationCapEviction.OldestDropped;
+    }
+
+    private void DropOldest()
+    {
+        textLength -= TextLength(turns[0].Turn);
+        turns.RemoveAt(0);
     }
 
     // String.Length counts UTF-16 code units. Keep only a suffix of whole turns, even if the newest alone exceeds the budget.
@@ -150,6 +198,26 @@ public sealed partial class DirectionsPart
         return new(true, "Conversation memory cleared.");
     }
 
-    // The main window's one emptying, by its own control or with a transcript clear (G24).
-    private void EmptyConversationFromWindow() => conversation.Empty();
+    // The main window's one emptying, by its own control or with a transcript clear. It raises the generation even when
+    // nothing is held, so an utterance already begun never enters what follows, and restamps the running routes at that
+    // instant, so speech begun after it does (G24).
+    private void EmptyConversationFromWindow()
+    {
+        var at = clock.Now;
+        conversation.StartGeneration();
+        RememberOutgoingStamp(at);
+        RememberIncomingStamp(at);
+    }
+
+    private RecentConversationView RecentConversationState() => new(
+        document?.RecentConversationLength ?? SettingsRules.DefaultRecentConversationLength, conversation.Count,
+        conversation.CapEviction, ConversationCanEmpty());
+
+    /// <summary>
+    /// Whether the main window's control would change anything: turns held, a budget eviction told, or an utterance of the
+    /// current generation that could still enter (G24).
+    /// </summary>
+    private bool ConversationCanEmpty() =>
+        conversation.Count > 0 || conversation.CapEviction != ConversationCapEviction.None
+        || outgoing.MayEnterConversation(conversation.Generation) || incoming.MayEnterConversation(conversation.Generation);
 }

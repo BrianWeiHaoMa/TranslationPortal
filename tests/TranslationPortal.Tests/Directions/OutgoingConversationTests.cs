@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Directions;
 public sealed class OutgoingConversationTests
 {
     [Fact]
-    public void Emptying_preserves_the_transcript_issued_requests_and_the_generation_of_speech_in_progress()
+    public void Emptying_preserves_the_transcript_and_issued_requests_and_keeps_speech_already_begun_out()
     {
         using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
         StartTranslating(rig);
@@ -29,21 +29,93 @@ public sealed class OutgoingConversationTests
         Assert.Equal(transcript, rig.Entries);
         Assert.Equal([first], issued.Conversation);
 
+        // The second utterance began before the clear: voiced after it, it still never enters (G24).
         rig.EndTranslate(second.TranslatedText!);
         rig.EndSynthesize();
         rig.Advance(Ms(500));
         Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(2).Outcome);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
         rig.Hold();
         var afterEmpty = ConversationGiven(rig, "third source");
-        Assert.Equal([second], afterEmpty.Conversation);
+        Assert.Empty(afterEmpty.Conversation);
         Assert.Equal([first], issued.Conversation);
 
         rig.SelectNewProfile(Language.MandarinChinese);
-        Assert.Equal([second], afterEmpty.Conversation);
         rig.Cancel();
         rig.EndTranslate("Discarded.");
         rig.Hold();
         Assert.Empty(ConversationGiven(rig, "under a new profile").Conversation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clearing_with_nothing_held_keeps_a_hold_in_flight_out_and_admits_the_next_hold(bool withTranscript)
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        StartTranslating(rig);
+        rig.Hold();
+        var inFlight = Turn("begun before", "in flight");
+        rig.EndRecognize(inFlight.RecognizedText);
+        Assert.Equal((0, true), (rig.View.RecentConversation.Count, rig.View.RecentConversation.CanEmpty));
+
+        Assert.True(EmptyFromWindow(rig, withTranscript).Accepted);
+        rig.Settle();
+        Assert.False(rig.View.RecentConversation.CanEmpty);
+        rig.EndTranslate(inFlight.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
+
+        // The push-to-talk route kept running through the clear: its next hold is of the new generation (G24).
+        var after = Turn("begun after", "admitted");
+        rig.Hold();
+        Assert.Empty(ConversationGiven(rig, after.RecognizedText).Conversation);
+        rig.EndTranslate(after.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(1, rig.View.RecentConversation.Count);
+        rig.Hold();
+        Assert.Equal([after], ConversationGiven(rig, "following").Conversation);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Clearing_keeps_detected_speech_already_begun_out_and_admits_speech_detected_after_it(bool withTranscript)
+    {
+        const int rate = CapturedBlock.SampleRate;
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        Assert.True(rig.Settings.SetOpenMicPauseMilliseconds(201).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+
+        microphone.Feed([.. SpeechSamples.Vowels(rate), .. new float[rate / 2]]);
+        rig.Advance(Ms(1400));
+        var before = Turn("detected before", "kept out");
+        Assert.Empty(ConversationGiven(rig, before.RecognizedText).Conversation);
+        Assert.True(EmptyFromWindow(rig, withTranscript).Accepted);
+        rig.EndTranslate(before.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
+
+        var after = Turn("detected after", "admitted");
+        microphone.Feed([.. SpeechSamples.Vowels(rate), .. new float[rate / 2]]);
+        rig.Advance(Ms(1400));
+        Assert.Empty(ConversationGiven(rig, after.RecognizedText).Conversation);
+        rig.EndTranslate(after.TranslatedText!);
+        rig.EndSynthesize();
+        rig.Advance(Ms(500));
+        Assert.Equal(1, rig.View.RecentConversation.Count);
+
+        microphone.Feed([.. SpeechSamples.Vowels(rate), .. new float[rate / 2]]);
+        rig.Advance(Ms(1400));
+        Assert.Equal([after], ConversationGiven(rig, "following").Conversation);
     }
 
     [Fact]
@@ -336,6 +408,11 @@ public sealed class OutgoingConversationTests
         rig.Advance(Ms(500));
         Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(number).Outcome);
     }
+
+    // The main window's two ways to empty the recent conversation: its own control, or with a transcript clear (G18, G24).
+    internal static IntentAnswer EmptyFromWindow(DirectionsRig rig, bool withTranscript) => rig.Ask(withTranscript
+        ? new Intent(Intent.ClearTranscriptName, new Dictionary<string, string> { ["emptyConversation"] = "true" })
+        : new Intent(Intent.EmptyConversationName, new Dictionary<string, string>()));
 
     private static TranslateGiven ConversationGiven(DirectionsRig rig, string recognized)
     {

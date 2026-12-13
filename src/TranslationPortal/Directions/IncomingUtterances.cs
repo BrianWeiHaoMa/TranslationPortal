@@ -93,6 +93,10 @@ internal sealed class IncomingUtterances(
         inOrder.Select(utterance => utterance.Stamp.Engine.Name)
             .Concat(voicing is { } current ? [current.Utterance.Stamp.Engine.Name] : []);
 
+    /// <summary>Whether an utterance of <paramref name="generation"/> remains that could still enter the recent conversation (G24).</summary>
+    public bool MayEnterConversation(long generation) =>
+        inOrder.Any(utterance => utterance.Stamp.ConversationGeneration == generation);
+
     public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool listeningOnly = false)
     {
         var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false, stamp.Profile.CallLanguage, stamp.Profile.UserLanguage, stamp.Engine.Name).Number, begun, stamp, listeningOnly);

@@ -79,7 +79,8 @@ public sealed class ConversationSessionTests
         Assert.Equal(new[] { 1, 2 }, recovered.RowNumbers());
         AssertTurn(recovered, 1, First, "Voiced");
         AssertTurn(recovered, 2, SecondTurn, "Voiced", isTest: true);
-        Assert.Equal("1 of 8", recovered.TextOf("recent-conversation-count"));
+        Assert.Equal("1 of", recovered.TextOf("recent-conversation-count"));
+        Assert.Equal("8", recovered.SelectedValues["session-conversation-length"]);
         Assert.Contains(headphones.Handed[headphoneStart..(int)headphones.PlayedFrames], sample => sample < 0);
         Assert.Equal(cableBeforeTest, app.ClipFrames().Count);
 
@@ -88,7 +89,7 @@ public sealed class ConversationSessionTests
     }
 
     [Fact]
-    public void Clearing_during_playback_empties_context_immediately_and_the_in_flight_cable_turn_can_still_enter_it()
+    public void Clearing_during_playback_empties_context_immediately_and_keeps_the_in_flight_cable_turn_out()
     {
         using var app = new AppRig();
         LoadSession(app);
@@ -118,8 +119,10 @@ public sealed class ConversationSessionTests
         var finished = Render(app);
         AssertTurn(finished, 2, SecondTurn, "Voiced");
         AssertTurn(finished, 3, Probe, "Waiting to be voiced");
+        // "Clear advances the generation, so an utterance in flight stays out of memory" (G24 as amended): the turn voiced
+        // after the clear began before it.
         var next = new ConversationTurn(Direction.Outgoing, "先に行って。", "Go on ahead.");
-        AssertRequest(Translate(app, next), next, SecondTurn);
+        AssertRequest(Translate(app, next), next);
     }
 
     [Fact]
@@ -171,7 +174,14 @@ public sealed class ConversationSessionTests
         app.Advance(Second);
         Assert.Equal("voiced", (string?)app.Entry(2)["outcome"]);
 
-        AssertRequest(Translate(app, Probe), Probe, SecondTurn);
+        // Begun before the clear, the second utterance stays out of memory though voiced after it (G24 as amended); the
+        // probe begun after it enters.
+        AssertRequest(Translate(app, Probe), Probe);
+        Synthesize(app, Probe, ScriptedSteps.ShortClip);
+        AcknowledgeFromPage(app, 3, Probe);
+        app.Advance(Second);
+        var next = new ConversationTurn(Direction.Outgoing, "先に行って。", "Go on ahead.");
+        AssertRequest(Translate(app, next), next, Probe);
     }
 
     [Fact]
@@ -196,14 +206,17 @@ public sealed class ConversationSessionTests
         Assert.True(general.TranslationVisibleWhenPosted[acknowledgment]);
         app.PageSays(general.Posted[acknowledgment]);
 
-        // Nothing is remembered yet, so Clear is not offered; the return alone keeps the waiting translation in view.
+        // Nothing is remembered yet, but the waiting translation could still enter, so Clear is offered (G24 as amended:
+        // "Clear advances the generation, so an utterance in flight stays out of memory"); using it keeps the waiting
+        // translation in view, and keeps it out of memory once voiced.
         var session = RunAtSize(800, 560, [.. generalView, Click("nav-session"), Click(ClearButton), TextInView("entry-1-translated")]);
-        Assert.True(session.IsDisabled("empty-conversation"));
-        Assert.Empty(Intents(session));
+        Assert.False(session.IsDisabled("empty-conversation"));
+        app.PageSays(Assert.Single(Intents(session)));
         Synthesize(app, First, ScriptedSteps.ShortClip);
         app.Advance(Second);
 
         Assert.Equal("voiced", (string?)app.Entry(1)["outcome"]);
+        Assert.Equal(0, (int)app.View["recentConversation"]!["count"]!);
     }
 
     private static void LoadSession(AppRig app)
@@ -249,7 +262,8 @@ public sealed class ConversationSessionTests
         Assert.Contains("Conversation memory cleared.", ToastsShown(cleared));
         Assert.Contains("data-key=\"conversation\"", cleared.Dom, StringComparison.Ordinal);
         Assert.True(cleared.IsHidden("conversation-feedback"));
-        Assert.Equal("0 of 8", cleared.TextOf("recent-conversation-count"));
+        Assert.Equal("0 of", cleared.TextOf("recent-conversation-count"));
+        Assert.Equal("8", cleared.SelectedValues["session-conversation-length"]);
         return cleared;
     }
 
@@ -282,7 +296,8 @@ public sealed class ConversationSessionTests
         Assert.NotEmpty(app.ClipFrames());
         var session = Render(app);
         AssertTurn(session, 1, First, "Voiced");
-        Assert.Equal("1 of 8", session.TextOf("recent-conversation-count"));
+        Assert.Equal("1 of", session.TextOf("recent-conversation-count"));
+        Assert.Equal("8", session.SelectedValues["session-conversation-length"]);
     }
 
     private static void AcknowledgeFromPage(AppRig app, int number, ConversationTurn turn)

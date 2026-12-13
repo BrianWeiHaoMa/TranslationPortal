@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="session-entries-bar.css">
 <link rel="stylesheet" href="control-pointer.css">
 <link rel="stylesheet" href="transcript-dock.css">
+<link rel="stylesheet" href="conversation-memory.css">
 </head>
 <body>
 <div class="window">
@@ -430,7 +431,7 @@
           <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
         <section class="side-card" data-panel="session-view" aria-label="Conversation memory">
-          <div class="recent-row"><h2>Conversation memory</h2><span id="recent-conversation-count" title="Remembered utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" aria-label="Clear conversation memory" disabled>Clear</button></div>
+          <div class="recent-row"><h2>Conversation memory</h2><span id="recent-conversation-count" title="Remembered utterances of the chosen limit"></span><button type="button" class="btn btn-small recent-clear" id="empty-conversation" aria-label="Clear conversation memory" title="Clear conversation memory" disabled><i class="icon i-trash" aria-hidden="true"></i><span>Clear</span></button></div>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
@@ -519,6 +520,7 @@
 <script src="transcript-dock-height.js"></script>
 <script src="transcript-dock-collapse.js"></script>
 <script src="mode-words.js"></script>
+<script src="session-memory.js"></script>
 <script src="session-cards.js"></script>
 <script src="no-speech-heard.js"></script>
 <script src="session-sliders.js"></script>

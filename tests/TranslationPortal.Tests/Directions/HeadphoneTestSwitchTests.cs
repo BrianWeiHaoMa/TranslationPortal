@@ -51,7 +51,7 @@ public sealed class HeadphoneTestSwitchTests
 
         Assert.Contains(0.25f, headphones.Handed);
         Assert.Empty(rig.ClipFrames());
-        Assert.Equal(0, rig.View.RecentConversationCount);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
         Assert.Equal(OutgoingMode.Off, rig.View.Mode);
     }
 
@@ -85,7 +85,7 @@ public sealed class HeadphoneTestSwitchTests
         Assert.All(rig.Entries, entry => Assert.True(entry.IsTest));
         Assert.True(rig.View.HeadphoneTest.AwaitingSpeech);
         Assert.Empty(rig.ClipFrames());
-        Assert.Equal(0, rig.View.RecentConversationCount);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
     }
 
     [Fact]

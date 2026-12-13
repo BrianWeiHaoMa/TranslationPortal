@@ -1,9 +1,10 @@
 'use strict';
 
 // Whether the main window can empty the recent conversation (G24): the one rule for Session's Clear and for the
-// transcript clear's "Also clear conversation memory".
+// transcript clear's "Also clear conversation memory". The host says so whenever emptying would change anything,
+// an utterance in flight that could still enter included.
 function canEmptyConversation(view) {
-  return Boolean(view?.recentConversation && view.recentConversation.count > 0);
+  return Boolean(view?.recentConversation?.canEmpty);
 }
 
 // Clear transcript (G18): the transcript head's Clear asks first in a popover anchored to it, saying how many finished

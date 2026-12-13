@@ -178,6 +178,7 @@ public sealed class ToastPageTests
         app.PageLoaded();
         var view = app.View.DeepClone().AsObject();
         view["recentConversation"]!["count"] = 2;
+        view["recentConversation"]!["canEmpty"] = true;
         PageStep[] click = [Deliver(view.ToJsonString()), InstallPageTimers(), Click("empty-conversation")];
         var id = (long)JsonNode.Parse(Assert.Single(Intents(Run(click))))!["id"]!;
         var reason = "Clearing conversation memory takes no arguments.";

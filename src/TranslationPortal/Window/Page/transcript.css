@@ -296,10 +296,6 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 .side-foot .says { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-foot .says.is-missing, .side-foot.is-missing { color: var(--red); }
 
-/* Recent conversation card */
-.recent-row { display: flex; align-items: center; gap: 6px; }
-.recent-row h2 { margin: 0 auto 0 0; }
-#recent-conversation-count { white-space: nowrap; color: var(--text-2); font-size: var(--type-sm); font-variant-numeric: tabular-nums; }
 .side-card .note { margin-top: 8px; padding: 6px 10px; font-size: var(--type-sm); }
 
 /* Compact form, which session-card-form.js chooses where the column lacks room for the full form. Every text and
@@ -335,10 +331,6 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
      icon in its card, and its title keeps the name. */
   .side.is-compact .side-foot.is-missing :is(.device-name, .device-separator) { display: none; }
   .side.is-compact .side-foot.is-missing .device-state::first-letter { text-transform: uppercase; }
-  .side.is-compact .side-card:has(> .recent-row) { padding-inline: 6px; }
-  .side.is-compact .recent-row { gap: 4px; }
-  .side.is-compact .recent-row h2 { letter-spacing: 0; text-transform: none; white-space: nowrap; }
-  .side.is-compact .recent-row .btn-small { padding-inline: 4px; }
 }
 
 /* Non-Session live transcript dock compact overrides */
@@ -463,10 +455,6 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
   .keys-line { margin-top: 2px; padding-top: 2px; gap: 2px 8px; font-size: var(--type-xs); }
   .keys-line .kbd { font-size: var(--type-xs); line-height: 13px; }
   .side-foot { margin-top: 2px; font-size: var(--type-xs); }
-  .recent-row { gap: 3px; }
-  .recent-row h2 { margin-bottom: 0; letter-spacing: 0; text-transform: none; }
-  .recent-row .btn-small { height: 20px; padding: 0 4px; font-size: var(--type-xs); }
-  #recent-conversation-count { font-size: var(--type-xs); }
 }
 
 @media (max-height: 500px) {

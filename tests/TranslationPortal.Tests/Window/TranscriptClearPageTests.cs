@@ -106,6 +106,7 @@ public sealed class TranscriptClearPageTests
             page.ClickId("clear-transcript-memory");
             Assert.Equal("clear-transcript-memory", page.Evaluate<string>("document.activeElement.id"));
             view["recentConversation"]!["count"] = 0;
+            view["recentConversation"]!["canEmpty"] = false;
             page.Deliver(view.ToJsonString());
             Assert.True(page.Evaluate<bool>("tpClear.visible('clear-transcript-confirm')"), "The confirmation closed");
             Assert.Equal("clear-transcript-cancel", page.Evaluate<string>("document.activeElement.id"));
@@ -454,6 +455,7 @@ public sealed class TranscriptClearPageTests
 
         var view = JsonNode.Parse(app.View.ToJsonString())!.AsObject();
         view["recentConversation"]!["count"] = memoryCount;
+        view["recentConversation"]!["canEmpty"] = memoryCount > 0;
         return ([.. app.Sent.Select(Deliver), Deliver(view.ToJsonString())], view);
     }
 

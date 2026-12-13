@@ -488,8 +488,9 @@ public sealed partial class DirectionsPart : IDisposable
     private void AfterEvent()
     {
         KeepMicrophoneCaptureToDemand();
-        // Engine and clip reports can change the count, whether a cancel can act, or whether no speech was heard, alone.
-        if (lastView is { } view && (view.RecentConversationCount != conversation.Count || view.CancelCanAct != CancelCanAct
+        // Engine and clip reports can change the recent conversation (its count, a budget eviction at the same count, whether
+        // Clear would act), whether a cancel can act, or whether no speech was heard, alone.
+        if (lastView is { } view && (view.RecentConversation != RecentConversationState() || view.CancelCanAct != CancelCanAct
             || view.NoSpeechHeard != noSpeechHeard.Shown))
         {
             Publish();
@@ -528,8 +529,7 @@ public sealed partial class DirectionsPart : IDisposable
             CancelCanAct = CancelCanAct,
             NoSpeechHeard = noSpeechHeard.Shown,
             OutgoingSettings = OutgoingSettingsForView(document),
-            RecentConversationLength = document.RecentConversationLength,
-            RecentConversationCount = conversation.Count,
+            RecentConversation = RecentConversationState(),
             Voices = VoicesState(),
             Incoming = IncomingState(),
             LocalModelsPreparing = LocalModelsPreparing(),

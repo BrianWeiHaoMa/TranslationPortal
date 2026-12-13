@@ -63,12 +63,12 @@ public sealed class TrayIntentsTests
         app.PageLoaded();
         Assert.True((bool)app.PageAsks("translating", 10)["accepted"]!);
         VoiceOneUtterance(app);
-        Assert.True(View(app).RecentConversationCount > 0);
+        Assert.True(View(app).RecentConversation.Count > 0);
         using var tray = Tray.Open(app);
 
         tray.Choose("Profile", "Mandarin");
         SavedWhen(app, () => app.Settings.Current.SelectedProfileId == second);
-        Assert.Equal(0, View(app).RecentConversationCount);
+        Assert.Equal(0, View(app).RecentConversation.Count);
         Assert.Single(app.Sent, text => text.Contains("\"type\":\"conversation-emptied\"", StringComparison.Ordinal));
 
         tray.Choose("Profile", "Incoming", "Apex – Japanese");
@@ -282,7 +282,7 @@ public sealed class TrayIntentsTests
         app.PageLoaded();
         Assert.True((bool)app.PageAsks("translating", 10)["accepted"]!);
         VoiceOneUtterance(app);
-        Assert.True(View(app).RecentConversationCount > 0);
+        Assert.True(View(app).RecentConversation.Count > 0);
         using var tray = Tray.Open(app);
 
         var geminiItem = Tray.Item(View(app), "Engine", "Gemini");
@@ -314,7 +314,7 @@ public sealed class TrayIntentsTests
         var after = View(app);
         Assert.False(Tray.Item(after, "Engine", "Local engine").Checked);
         Assert.True(Tray.Item(after, "Engine", "Gemini").Checked);
-        Assert.Equal(0, after.RecentConversationCount);
+        Assert.Equal(0, after.RecentConversation.Count);
         Assert.Single(app.Sent, text => text.Contains("\"type\":\"conversation-emptied\"", StringComparison.Ordinal));
         Assert.Equal(0, tray.Forwards);
     }

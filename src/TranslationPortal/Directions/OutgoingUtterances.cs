@@ -53,6 +53,11 @@ internal sealed partial class OutgoingUtterances(
         inOrder.Select(utterance => utterance.Stamp.Engine.Name)
             .Concat(voicing is { } current ? [current.Utterance.Stamp.Engine.Name] : []);
 
+    /// <summary>Whether a call utterance of <paramref name="generation"/> remains that could still enter the recent conversation (G24).</summary>
+    public bool MayEnterConversation(long generation) =>
+        inOrder.Any(utterance => !utterance.IsTest && utterance.Stamp.ConversationGeneration == generation)
+        || voicing is { Utterance: { IsTest: false } voiced } && voiced.Stamp.ConversationGeneration == generation;
+
     /// <summary>Begins a hold from <paramref name="begun"/>, stamped with <paramref name="stamp"/>; its entry is published at once.</summary>
     public void BeginHold(Instant begun, UtteranceStamp stamp, bool isTest) =>
         Held = Open(begun, stamp, isTest, detected: false);

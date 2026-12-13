@@ -104,19 +104,19 @@ public sealed class TranscriptClearTests
 
         Assert.True(Clear(rig).Accepted);
 
-        Assert.Equal(1, rig.View.RecentConversationCount);
+        Assert.Equal(1, rig.View.RecentConversation.Count);
         rig.Hold();
         rig.EndRecognize("二つ目");
         Assert.Equal([new ConversationTurn(Direction.Outgoing, "一つ目", "First")], rig.EndTranslate("Second").Conversation);
         rig.EndSynthesize();
         rig.Advance(Second);
-        Assert.Equal(2, rig.View.RecentConversationCount);
+        Assert.Equal(2, rig.View.RecentConversation.Count);
 
         var answer = Clear(rig, new() { ["emptyConversation"] = "true" });
 
         Assert.Equal((true, "Transcript and conversation memory cleared."), (answer.Accepted, answer.Reason));
         Assert.Equal([[1], [2]], rig.Cleared);
-        Assert.Equal(0, rig.View.RecentConversationCount);
+        Assert.Equal(0, rig.View.RecentConversation.Count);
         rig.Hold();
         rig.EndRecognize("三つ目");
         Assert.Empty(rig.EndTranslate("Third").Conversation);
@@ -136,7 +136,7 @@ public sealed class TranscriptClearTests
         Assert.False(Clear(rig, new() { ["emptyConversation"] = "true", [name + "-extra"] = value }).Accepted);
 
         Assert.Empty(rig.Cleared);
-        Assert.Equal(1, rig.View.RecentConversationCount);
+        Assert.Equal(1, rig.View.RecentConversation.Count);
         var beforeReload = rig.Entries.Count;
         rig.Directions.HandPageLoaded(1);
         rig.Settle();

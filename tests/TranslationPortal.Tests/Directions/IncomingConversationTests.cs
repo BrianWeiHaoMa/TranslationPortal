@@ -153,7 +153,8 @@ public sealed class IncomingConversationTests
         Assert.Equal([new ConversationTurn(Direction.Incoming, "newer incoming", null)], conversation.Snapshot(gen));
 
         // P7 4000-char cap trims oldest turns when UpdateTranslatedText pushes total text over 4000 UTF-16 code units.
-        conversation.Empty();
+        conversation.StartGeneration();
+        gen = conversation.Generation;
         conversation.SetLength(8);
         var filler = new string('a', 2000);
         conversation.Add(gen, new ConversationTurn(Direction.Outgoing, filler, null), entryNumber: 3);
@@ -165,6 +166,94 @@ public sealed class IncomingConversationTests
         Assert.Single(afterTrim);
         Assert.Equal(Direction.Incoming, afterTrim[0].Direction);
         Assert.Equal(100, afterTrim[0].TranslatedText!.Length);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void Clearing_keeps_call_speech_already_begun_out_and_admits_the_next_on_the_running_route(bool listening, bool withTranscript)
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        var (app, _) = rig.MakeIncomingReady(silenceModeSounds: true);
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        Assert.True(rig.Settings.SetListening(listening).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        if (listening)
+        {
+            rig.WaitForView(view => view.Incoming.ListeningActive);
+        }
+        else
+        {
+            Assert.True(rig.SwitchIncoming(true).Accepted);
+        }
+
+        rig.Settle();
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(Ms(1500));
+        Assert.Equal((0, true), (rig.View.RecentConversation.Count, rig.View.RecentConversation.CanEmpty));
+        Assert.True(OutgoingConversationTests.EmptyFromWindow(rig, withTranscript).Accepted);
+        FinishIncoming(rig, listening, "begun before", "前");
+        Assert.Equal(0, rig.View.RecentConversation.Count);
+
+        // The route kept running through the clear: what it hears next is of the new generation (G24).
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(Ms(1500));
+        FinishIncoming(rig, listening, "begun after", "後");
+        Assert.Equal(1, rig.View.RecentConversation.Count);
+        rig.Hold();
+        rig.EndRecognize("outgoing reply");
+        Assert.Equal(
+            [new ConversationTurn(Direction.Incoming, "begun after", listening ? null : "後")],
+            rig.EndTranslate("reply").Conversation);
+    }
+
+    [Fact]
+    public void A_heard_turn_over_the_budget_is_published_though_nothing_else_changes()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresent();
+        var (app, _) = rig.MakeIncomingReady(silenceModeSounds: true);
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        rig.WaitForView(view => view.Incoming.ListeningActive);
+        rig.Settle();
+
+        // Heard turns enter on recognition alone: the count stays 0 -> 0, then 1 -> 1, and only the budget's reason changes (P7).
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(Ms(1500));
+        rig.EndRecognize(new string('a', RecentConversation.MaxTextLength + 1));
+        rig.Advance(Ms(400));
+        Assert.Equal((0, ConversationCapEviction.LatestTooLong), (rig.View.RecentConversation.Count, rig.View.RecentConversation.CapEviction));
+
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(Ms(1500));
+        rig.EndRecognize(new string('b', 3000));
+        rig.Advance(Ms(400));
+        Assert.Equal((1, ConversationCapEviction.LatestTooLong), (rig.View.RecentConversation.Count, rig.View.RecentConversation.CapEviction));
+
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(Ms(1500));
+        rig.EndRecognize(new string('c', 1500));
+        rig.Advance(Ms(400));
+        Assert.Equal((1, ConversationCapEviction.OldestDropped), (rig.View.RecentConversation.Count, rig.View.RecentConversation.CapEviction));
+    }
+
+    private static void FinishIncoming(DirectionsRig rig, bool listening, string recognized, string translated)
+    {
+        rig.EndRecognize(recognized);
+        if (!listening)
+        {
+            rig.EndTranslate(translated);
+            rig.EndSynthesize();
+        }
+
+        rig.Advance(Ms(400));
     }
 
     private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
