@@ -16,6 +16,14 @@ public enum Language
     German,
     Russian,
     Italian,
+    Polish,
+    Turkish,
+    Vietnamese,
+    Indonesian,
+    Dutch,
+    Hindi,
+    Cantonese,
+    Filipino,
 }
 
 public static class LanguageNames
@@ -34,6 +42,14 @@ public static class LanguageNames
         (Language.German, "de", "German"),
         (Language.Russian, "ru", "Russian"),
         (Language.Italian, "it", "Italian"),
+        (Language.Polish, "pl", "Polish"),
+        (Language.Turkish, "tr", "Turkish"),
+        (Language.Vietnamese, "vi", "Vietnamese"),
+        (Language.Indonesian, "id", "Indonesian"),
+        (Language.Dutch, "nl", "Dutch"),
+        (Language.Hindi, "hi", "Hindi"),
+        (Language.Cantonese, "yue", "Cantonese"),
+        (Language.Filipino, "fil", "Filipino"),
     ];
 
     public static string Name(this Language language) => Entry(language).Name;

@@ -8,7 +8,7 @@ namespace TranslationPortal.Tests.Engines;
 public sealed class GeminiEngineTests
 {
     [Fact]
-    public async Task TheCloudEngineOffersItsTenLanguagesAndTheirStockVoicesWithoutAKey()
+    public async Task TheCloudEngineOffersItsEighteenLanguagesAndTheirStockVoicesWithoutAKey()
     {
         using var folder = new ScratchFolder();
         var keys = GeminiKeys.Open(folder.Path, (_, _) => throw new Xunit.Sdk.XunitException("Unexpected provider request."));
@@ -59,7 +59,7 @@ public sealed class GeminiEngineTests
 
             Assert.Equal("/v1beta/interactions", request.RequestUri!.AbsolutePath);
             using var json = JsonDocument.Parse(await request.Content!.ReadAsByteArrayAsync(cancel));
-            Assert.Equal("gemini-3.5-transcribe", json.RootElement.GetProperty("model").GetString());
+            Assert.Equal("gemini-transcribe-1", json.RootElement.GetProperty("model").GetString());
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(ScriptedGeminiReplies.TextReply("ドア")) };
         });
         IEngine engine = new GeminiEngine(keys);

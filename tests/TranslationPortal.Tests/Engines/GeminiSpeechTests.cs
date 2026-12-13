@@ -16,7 +16,8 @@ public sealed class GeminiSpeechTests
     {
         var speech = SpeechWith(TextReply(words), request =>
         {
-            Assert.Equal("gemini-3.5-transcribe", request.GetProperty("model").GetString());
+            Assert.Equal("gemini-transcribe-1", request.GetProperty("model").GetString());
+            Assert.False(request.GetProperty("store").GetBoolean());
             var transcription = request.GetProperty("generation_config").GetProperty("transcription_config");
             Assert.Equal(code, Assert.Single(transcription.GetProperty("language_codes").EnumerateArray()).GetString());
             var audio = Assert.Single(request.GetProperty("input").EnumerateArray());
@@ -84,8 +85,14 @@ public sealed class GeminiSpeechTests
         };
         var speech = SpeechWith(TextReply(translation), request =>
         {
-            Assert.Equal("gemini-3.8-flash", request.GetProperty("model").GetString());
-            Assert.True(request.TryGetProperty("system_instruction", out _));
+            Assert.Equal("gemini-3.5-flash-lite", request.GetProperty("model").GetString());
+            Assert.False(request.GetProperty("store").GetBoolean());
+            // Thinking is set at the generation config's top level, at its lowest, and nothing else is configured.
+            var config = request.GetProperty("generation_config");
+            Assert.Equal("thinking_level", Assert.Single(config.EnumerateObject()).Name);
+            Assert.Equal("minimal", config.GetProperty("thinking_level").GetString());
+            var instruction = request.GetProperty("system_instruction").GetString()!;
+            Assert.Contains($"({GeminiLanguagesTests.EveryCodeInWords})", instruction, StringComparison.Ordinal);
             Assert.False(request.TryGetProperty("tools", out _));
             var data = request.GetProperty("input").GetString()!;
             Assert.Contains("あの標識", data, StringComparison.Ordinal);
@@ -182,7 +189,8 @@ public sealed class GeminiSpeechTests
     {
         var speech = SpeechWith(AudioReply(Wave(24_000, [-32768, 0, 8192, 32767], ancillaryChunk: true)), request =>
         {
-            Assert.Equal("gemini-3.8-flash-tts", request.GetProperty("model").GetString());
+            Assert.Equal("gemini-3.8-flash-lite-tts", request.GetProperty("model").GetString());
+            Assert.False(request.GetProperty("store").GetBoolean());
             var turn = Assert.Single(request.GetProperty("input").EnumerateArray());
             Assert.Equal("user_input", turn.GetProperty("type").GetString());
             var part = Assert.Single(turn.GetProperty("content").EnumerateArray());

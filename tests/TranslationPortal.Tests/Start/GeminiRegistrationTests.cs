@@ -190,12 +190,12 @@ public sealed class GeminiRegistrationTests
 
             Assert.Equal(Candidate, Assert.Single(request.Headers.GetValues("x-goog-api-key")));
             var body = JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancel))!;
-            if ((string?)body["model"] == "gemini-3.5-transcribe")
+            if ((string?)body["model"] == "gemini-transcribe-1")
             {
                 speech.Enqueue($"recognize {body["generation_config"]!["transcription_config"]!["language_codes"]![0]}");
                 return TextReply("ドア");
             }
-            if ((string?)body["model"] == "gemini-3.8-flash")
+            if ((string?)body["model"] == "gemini-3.5-flash-lite")
             {
                 var prompt = JsonNode.Parse(body["input"]!.GetValue<string>())!;
                 speech.Enqueue($"translate {prompt["source_language"]} to {prompt["target_language"]}");

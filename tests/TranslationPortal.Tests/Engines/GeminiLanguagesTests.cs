@@ -8,10 +8,16 @@ namespace TranslationPortal.Tests.Engines;
 /// Each language Gemini offers beyond the first three is served by every step (G4, P4): recognition is told that
 /// language's own code and never guesses (Composition Engines), translation names it in a form its instruction explains,
 /// and synthesis sends its request and returns the clip. The transcription codes are those Gemini's transcription model
-/// lists (S11).
+/// lists (S11). Gemini offers eighteen languages, Arabic and Hebrew not among them; `LocalEngineTests` pins the local engine's four.
 /// </summary>
 public sealed class GeminiLanguagesTests
 {
+    /// <summary>Every language Gemini offers, by code and name, in the order every list shows them.</summary>
+    internal const string EveryCodeInWords =
+        "en is English, ja is Japanese, zh is Mandarin Chinese, ko is Korean, es is Spanish, pt is Brazilian Portuguese, "
+        + "fr is French, de is German, ru is Russian, it is Italian, pl is Polish, tr is Turkish, vi is Vietnamese, "
+        + "id is Indonesian, nl is Dutch, hi is Hindi, yue is Cantonese, fil is Filipino";
+
     public static TheoryData<Language, string, string> NewLanguages { get; } = new()
     {
         { Language.Korean, "ko-KR", "문은 오른쪽에 있어요." },
@@ -21,6 +27,14 @@ public sealed class GeminiLanguagesTests
         { Language.German, "de-DE", "Die Tür ist rechts." },
         { Language.Russian, "ru-RU", "Дверь справа." },
         { Language.Italian, "it-IT", "La porta è a destra." },
+        { Language.Polish, "pl-PL", "Drzwi są po prawej." },
+        { Language.Turkish, "tr-TR", "Kapı sağda." },
+        { Language.Vietnamese, "vi-VN", "Cửa ở bên phải." },
+        { Language.Indonesian, "id-ID", "Pintunya di sebelah kanan." },
+        { Language.Dutch, "nl-NL", "De deur is rechts." },
+        { Language.Hindi, "hi-IN", "दरवाज़ा दाईं ओर है।" },
+        { Language.Cantonese, "yue-Hant-HK", "道門喺右邊。" },
+        { Language.Filipino, "fil-PH", "Nasa kanan ang pinto." },
     };
 
     [Theory]
@@ -84,10 +98,34 @@ public sealed class GeminiLanguagesTests
     [Fact]
     public void The_translation_instruction_explains_the_code_of_every_language_Gemini_offers()
     {
+        Assert.Equal(EveryCodeInWords, GeminiCatalogue.LanguageCodesInWords);
+    }
+
+    [Fact]
+    public void Gemini_offers_eighteen_languages_without_Arabic_or_Hebrew()
+    {
         Assert.Equal(
-            "en is English, ja is Japanese, zh is Mandarin Chinese, ko is Korean, es is Spanish, pt is Brazilian Portuguese, "
-            + "fr is French, de is German, ru is Russian, it is Italian",
-            GeminiCatalogue.LanguageCodesInWords);
+            ["en", "ja", "zh", "ko", "es", "pt", "fr", "de", "ru", "it", "pl", "tr", "vi", "id", "nl", "hi", "yue", "fil"],
+            Enum.GetValues<Language>().Where(GeminiCatalogue.Languages.Contains).Select(language => language.Name()));
+        Assert.Equal(Enum.GetValues<Language>().Length, GeminiCatalogue.Languages.Count);
+        Assert.All(new[] { "ar", "he", "iw" }, code => Assert.False(LanguageNames.TryParse(code, out _)));
+    }
+
+    [Theory]
+    [InlineData("pl", Language.Polish, "Polish")]
+    [InlineData("tr", Language.Turkish, "Turkish")]
+    [InlineData("vi", Language.Vietnamese, "Vietnamese")]
+    [InlineData("id", Language.Indonesian, "Indonesian")]
+    [InlineData("nl", Language.Dutch, "Dutch")]
+    [InlineData("hi", Language.Hindi, "Hindi")]
+    [InlineData("yue", Language.Cantonese, "Cantonese")]
+    [InlineData("fil", Language.Filipino, "Filipino")]
+    public void An_added_language_is_stored_by_its_short_code_and_named_in_words(string code, Language language, string words)
+    {
+        Assert.True(LanguageNames.TryParse(code, out var parsed));
+        Assert.Equal(language, parsed);
+        Assert.Equal(code, language.Name());
+        Assert.Equal(words, language.Words());
     }
 
     [Theory]
@@ -98,7 +136,7 @@ public sealed class GeminiLanguagesTests
         var speech = SpeechWith(AudioReply(Wave(24_000, [-32768, 0, 16384])), request =>
         {
             sends++;
-            Assert.Equal("gemini-3.8-flash-tts", request.GetProperty("model").GetString());
+            Assert.Equal("gemini-3.8-flash-lite-tts", request.GetProperty("model").GetString());
             var part = Assert.Single(Assert.Single(request.GetProperty("input").EnumerateArray()).GetProperty("content").EnumerateArray());
             Assert.Equal(words, part.GetProperty("text").GetString());
             var spec = Assert.Single(request.GetProperty("generation_config").GetProperty("speech_config").EnumerateArray());

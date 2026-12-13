@@ -176,6 +176,26 @@ public sealed class LocalEngineTests
         Assert.Equal(host, RealLocalEngine.OneHost());
     }
 
+    // Kokoro takes no delivery: a voice style reaches no host request, so every answer is the one given without it. This
+    // rig's host loads no voice model, so the answer compared is the voicing failure.
+    [Fact]
+    public async Task A_voice_style_changes_nothing_the_local_engine_does()
+    {
+        using var local = new RealLocalEngine(present: false);
+        Assert.Equal(LocalEngine.NotDownloaded,
+            (await local.Engine.Synthesize("Hello.", Language.English, "af_heart", CancellationToken.None, style: "casual and laid-back")).Failure);
+        using var ready = new RealLocalEngine();
+        Assert.Null(await ready.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var host = RealLocalEngine.OneHost();
+
+        var plain = await ready.Engine.Synthesize("Hello there.", Language.English, "af_heart", CancellationToken.None).WaitAsync(Generous);
+        var styled = await ready.Engine.Synthesize(
+            "Hello there.", Language.English, "af_heart", CancellationToken.None, style: "casual\nand <loud>").WaitAsync(Generous);
+
+        Assert.Equal(plain.Failure, styled.Failure);
+        Assert.Equal(host, RealLocalEngine.OneHost());
+    }
+
     [Fact]
     public async Task A_model_that_cannot_load_fails_preparing_and_each_step_none_hangs_and_the_next_step_tries_again()
     {

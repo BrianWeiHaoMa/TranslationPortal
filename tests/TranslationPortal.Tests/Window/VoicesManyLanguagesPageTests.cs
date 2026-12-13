@@ -7,7 +7,7 @@ using static TranslationPortal.Tests.Support.HeadlessPage;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// Voices under an engine offering ten languages (G7, G29): the switcher stays one row down to the smallest window and
+/// Voices under an engine offering eighteen languages (G7, G29): the switcher stays one row down to the smallest window and
 /// at the larger text size, the governing languages one click away with their roles, every other language one choice
 /// in the list after them; a language reached from the list shows its card, takes a chosen voice and a sample request,
 /// and stays shown when a view arrives; Used now's lines still open their language. Operated in headless Edge with the
@@ -109,7 +109,10 @@ public sealed class VoicesManyLanguagesPageTests
         Assert.Equal("1", seen.switcher[0]);
         Assert.Equal("True", seen.switcher[1], ignoreCase: true);
         Assert.Equal(["English· the call hears you|true", "Korean· you hear the call|true"], seen.switcher[2..4].Select(each => each.Replace("|True", "|true", StringComparison.Ordinal)));
-        Assert.Equal("list:8 more languages,Japanese,Mandarin Chinese,Spanish,Brazilian Portuguese,French,German,Russian,Italian", seen.switcher[4]);
+        Assert.Equal(
+            "list:16 more languages,Japanese,Mandarin Chinese,Spanish,Brazilian Portuguese,French,German,Russian,Italian,"
+            + "Polish,Turkish,Vietnamese,Indonesian,Dutch,Hindi,Cantonese,Filipino",
+            seen.switcher[4]);
         Assert.Equal("voices-en", seen.opened);
         Assert.Equal("voices-ko", seen.byPointer);
         Assert.Equal(("voices-pt", "pt"), seen.byKeys);

@@ -39,8 +39,11 @@ public interface IEngine
     Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon);
 
-    /// <summary><paramref name="text"/> spoken in <paramref name="voice"/>, as one whole clip.</summary>
-    Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon);
+    /// <summary>
+    /// <paramref name="text"/> spoken in <paramref name="voice"/>, as one whole clip. <paramref name="style"/> is how the
+    /// voice should deliver it, which an engine may ignore; it never changes the words spoken (G18). Blank is no style.
+    /// </summary>
+    Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon, string style = "");
 
     /// <summary>Ends when the engine can serve (null), or in a failure.</summary>
     Task<StepFailure?> Prepare(CancellationToken abandon);

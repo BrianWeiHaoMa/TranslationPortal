@@ -19,7 +19,7 @@ public sealed class LanguagesInEditorPageTests
         (id => { const select = document.getElementById(id); return [select.value, select.selectedOptions[0]?.textContent ?? '']; })
         """;
 
-    private static AppRig TenLanguagesOnGemini(bool korean)
+    private static AppRig EveryLanguageOnGemini(bool korean)
     {
         var app = new AppRig();
         app.Gemini.SetLanguages(Enum.GetValues<Language>());
@@ -57,7 +57,7 @@ public sealed class LanguagesInEditorPageTests
     [Fact]
     public void Under_the_local_engine_a_Korean_profile_opens_with_Korean_and_saves_a_context_edit_keeping_Korean()
     {
-        using var app = TenLanguagesOnGemini(korean: true);
+        using var app = EveryLanguageOnGemini(korean: true);
         Assert.Equal("local", (string?)app.View["engine"]!["name"]);
 
         var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("profile-chip"), Click("profile-menu-edit")], "", page =>
@@ -90,7 +90,7 @@ public sealed class LanguagesInEditorPageTests
     [Fact]
     public void Under_the_local_engine_a_new_profile_takes_Korean_by_keys_from_the_lacking_group_and_saves_it()
     {
-        using var app = TenLanguagesOnGemini(korean: false);
+        using var app = EveryLanguageOnGemini(korean: false);
 
         var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("nav-profiles"), Click("new-profile")], "", page =>
         {
@@ -117,7 +117,10 @@ public sealed class LanguagesInEditorPageTests
         Assert.Equal(
             [
                 ["Offered by Local engine", "English", "Japanese", "Mandarin Chinese"],
-                ["Not offered by Local engine", "Korean", "Spanish", "Brazilian Portuguese", "French", "German", "Russian", "Italian"],
+                [
+                    "Not offered by Local engine", "Korean", "Spanish", "Brazilian Portuguese", "French", "German", "Russian", "Italian",
+                    "Polish", "Turkish", "Vietnamese", "Indonesian", "Dutch", "Hindi", "Cantonese", "Filipino",
+                ],
             ],
             seen.groups);
         Assert.Equal("", seen.lineBefore);
@@ -132,7 +135,7 @@ public sealed class LanguagesInEditorPageTests
     [Fact]
     public void Selecting_Gemini_with_the_editor_open_moves_the_marks_and_keeps_the_draft()
     {
-        using var app = TenLanguagesOnGemini(korean: true);
+        using var app = EveryLanguageOnGemini(korean: true);
 
         var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Click("profile-chip"), Click("profile-menu-edit")], "", page =>
         {

@@ -145,7 +145,9 @@ public sealed partial class LanguageNamesPageTests
 
         var shown = Run([.. app.Sent.Select(Deliver), Deliver(local), Click("nav-engines")]);
         Assert.Equal("English, Japanese, Mandarin Chinese", shown.TextOf("local-engine-languages"));
-        Assert.Equal("English, Japanese, Mandarin Chinese, Korean, Spanish, Brazilian Portuguese, French, German, Russian, Italian",
+        Assert.Equal(
+            "English, Japanese, Mandarin Chinese, Korean, Spanish, Brazilian Portuguese, French, German, Russian, Italian, "
+            + "Polish, Turkish, Vietnamese, Indonesian, Dutch, Hindi, Cantonese, Filipino",
             shown.TextOf("gemini-engine-languages"));
 
         // With Gemini selected, its list as the stand-in now offers it.

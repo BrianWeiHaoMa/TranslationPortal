@@ -86,8 +86,9 @@ public sealed class LocalEngine : IEngine, IEngineReloads
             : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
     // Off the caller's thread, as the other steps are. The voice model runs on the processor in every build, so
-    // synthesis says no placement.
-    public Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
+    // synthesis says no placement. Kokoro takes no delivery, so a style is not used.
+    public Task<StepResult<SynthesizedClip>> Synthesize(
+        string text, Language language, string voice, CancellationToken abandon, string style = "") =>
         IsReady
             ? Task.Run(() => host.Synthesize(text, language, voice, abandon))
             : Task.FromResult(StepResult<SynthesizedClip>.Failed(NotDownloaded));

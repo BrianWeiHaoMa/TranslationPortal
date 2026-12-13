@@ -4,6 +4,11 @@ namespace TranslationPortal.Engines;
 
 internal static class GeminiCatalogue
 {
+    // The one home of the models Gemini serves each step with; whatever describes the engine reads them here.
+    internal const string RecognitionModel = "gemini-transcribe-1";
+    internal const string TranslationModel = "gemini-3.5-flash-lite";
+    internal const string SynthesisModel = "gemini-3.8-flash-lite-tts";
+
     private static readonly FrozenDictionary<Language, string> TranscriptionCodes =
         new Dictionary<Language, string>
         {
@@ -18,6 +23,15 @@ internal static class GeminiCatalogue
             [Language.German] = "de-DE",
             [Language.Russian] = "ru-RU",
             [Language.Italian] = "it-IT",
+            [Language.Polish] = "pl-PL",
+            [Language.Turkish] = "tr-TR",
+            [Language.Vietnamese] = "vi-VN",
+            [Language.Indonesian] = "id-ID",
+            [Language.Dutch] = "nl-NL",
+            [Language.Hindi] = "hi-IN",
+            // Cantonese is listed in traditional characters, as spoken in Hong Kong.
+            [Language.Cantonese] = "yue-Hant-HK",
+            [Language.Filipino] = "fil-PH",
         }.ToFrozenDictionary();
 
     internal static IReadOnlySet<Language> Languages { get; } = TranscriptionCodes.Keys.ToFrozenSet();

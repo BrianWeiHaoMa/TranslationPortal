@@ -44,14 +44,31 @@ public sealed partial class VoiceSampleSentenceTests
     [InlineData(Language.German, @"\bspreche\b")]
     [InlineData(Language.Russian, @"^[\u0400-\u04FF ,.]+$")]
     [InlineData(Language.Italian, @"\bparlo\b")]
+    [InlineData(Language.Polish, @"\bmówię\b")]
+    [InlineData(Language.Turkish, @"\bsesim\b")]
+    [InlineData(Language.Vietnamese, @"\bgiọng\b")]
+    [InlineData(Language.Indonesian, @"\bberbicara\b")]
+    [InlineData(Language.Dutch, @"\bspreek\b")]
+    [InlineData(Language.Hindi, @"^[\u0900-\u097F ,]+$")]
+    [InlineData(Language.Cantonese, @"^[\u4E00-\u9FFF，。]+$")]
+    [InlineData(Language.Filipino, @"\bnagsasalita\b")]
     public void A_language_beyond_the_first_three_has_its_own_sentence_in_plain_words(Language language, string ownWords)
     {
         var sentence = DirectionsPart.SampleSentence(language);
 
         Assert.Matches(ownWords, sentence);
-        // Plain words: letters and ordinary punctuation, nothing a voice model reads as a control (Composition Engines).
-        Assert.Matches(@"^[\p{L}\p{M} ,.']+$", sentence);
+        // Plain words: letters and ordinary punctuation (Cantonese's full-width comma and stop, Hindi's stop), nothing a
+        // voice model reads as a control (Composition Engines).
+        var punctuation = language switch { Language.Cantonese => "，。", Language.Hindi => " ,।", _ => " ,.'" };
+        Assert.Matches(@"^[\p{L}\p{M}" + punctuation + "]+$", sentence);
         Assert.All(Enum.GetValues<Language>().Where(other => other != language), other => Assert.NotEqual(DirectionsPart.SampleSentence(other), sentence));
+    }
+
+    [Fact]
+    public void Every_language_has_a_sample_sentence_with_words()
+    {
+        Assert.All(Enum.GetValues<Language>(), language =>
+            Assert.Contains(DirectionsPart.SampleSentence(language).EnumerateRunes(), Rune.IsLetter));
     }
 
     // The gold section's words, as the host's English front end reads them from its embedded lexicon.

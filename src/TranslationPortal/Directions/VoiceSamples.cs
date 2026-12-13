@@ -87,6 +87,15 @@ public sealed partial class DirectionsPart
         Language.German => "Hallo, so klinge ich, wenn ich für dich spreche.",
         Language.Russian => "Здравствуйте, так звучит мой голос, когда я говорю за вас.",
         Language.Italian => "Ciao, ecco come suono quando parlo per te.",
+        Language.Polish => "Cześć, tak brzmię, kiedy mówię za ciebie.",
+        Language.Turkish => "Merhaba, senin yerine konuşurken sesim böyle.",
+        Language.Vietnamese => "Xin chào, đây là giọng của tôi khi tôi nói thay bạn.",
+        Language.Indonesian => "Halo, beginilah suara saya saat berbicara untuk Anda.",
+        Language.Dutch => "Hallo, zo klink ik als ik voor je spreek.",
+        Language.Hindi => "नमस्ते, आपकी ओर से बोलते समय मेरी आवाज़ ऐसी सुनाई देती है।",
+        // Written Cantonese in traditional characters, as the voice reads it.
+        Language.Cantonese => "你好，我會用呢把聲同你講嘢。",
+        Language.Filipino => "Kumusta, ganito ang boses ko kapag nagsasalita ako para sa iyo.",
         _ => throw new ArgumentOutOfRangeException(nameof(language), language, "Not a known value."),
     };
 

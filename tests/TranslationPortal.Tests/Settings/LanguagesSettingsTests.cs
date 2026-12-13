@@ -27,14 +27,19 @@ public sealed class LanguagesSettingsTests : IDisposable
         var settings = SettingsStore.Open(data.Path);
         Assert.True(settings.CreateProfile("Seoul friends", Language.Korean, Language.English, "Friends from Seoul.").IsSaved);
         Assert.True(settings.CreateProfile("Rio", Language.BrazilianPortuguese, Language.Italian, "").IsSaved);
+        Assert.True(settings.CreateProfile("Hong Kong and Manila", Language.Cantonese, Language.Filipino, "").IsSaved);
         Assert.True(settings.ChooseVoice(EngineName.Gemini, Language.Korean, "Leda").IsSaved);
+        Assert.True(settings.ChooseVoice(EngineName.Gemini, Language.Cantonese, "Puck").IsSaved);
         var written = settings.Current;
 
         var saved = JsonNode.Parse(File.ReadAllText(data.File(SettingsStore.FileName)))!;
         Assert.Equal("ko", (string?)saved["profiles"]![0]!["userLanguage"]);
         Assert.Equal("pt", (string?)saved["profiles"]![1]!["userLanguage"]);
         Assert.Equal("it", (string?)saved["profiles"]![1]!["callLanguage"]);
+        Assert.Equal("yue", (string?)saved["profiles"]![2]!["userLanguage"]);
+        Assert.Equal("fil", (string?)saved["profiles"]![2]!["callLanguage"]);
         Assert.Equal("Leda", (string?)saved["voices"]!["gemini"]!["ko"]);
+        Assert.Equal("Puck", (string?)saved["voices"]!["gemini"]!["yue"]);
 
         AssertSameLanguagesAndVoices(written, SettingsStore.Open(data.Path).Current);
 

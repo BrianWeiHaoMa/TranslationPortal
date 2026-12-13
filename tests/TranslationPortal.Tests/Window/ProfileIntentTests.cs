@@ -306,7 +306,7 @@ public sealed class ProfileIntentTests
     [InlineData("pt-BR")]
     [InlineData("KO")]
     [InlineData("Korean")]
-    [InlineData("nl")]
+    [InlineData("ar")]
     public void A_language_name_outside_those_translationportal_offers_is_refused_and_nothing_is_saved(string language)
     {
         using var app = new AppRig();

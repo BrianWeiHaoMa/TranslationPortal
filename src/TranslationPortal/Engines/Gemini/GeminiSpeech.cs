@@ -44,6 +44,8 @@ internal sealed partial class GeminiSpeech(
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     };
+    // Translation sets its thinking level, at the lowest, rather than take the model's default level.
+    private static readonly object MinimalThinking = new { thinking_level = "minimal" };
     // This JSON becomes model input text, so the model should see the original writing systems.
     private static readonly JsonSerializerOptions PromptJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
@@ -67,7 +69,7 @@ internal sealed partial class GeminiSpeech(
         }
 
         var request = new Interaction(
-            "gemini-3.5-transcribe",
+            GeminiCatalogue.RecognitionModel,
             Input: new[] { new { type = "audio", mime_type = GeminiWave.MediaType, data = wave } },
             GenerationConfig: new { transcription_config = new { language_codes = new[] { languageCode } } });
         return Interact(request, ReadRecognition, RecognitionError, abandon, TooMuchAudio);
@@ -76,7 +78,7 @@ internal sealed partial class GeminiSpeech(
     internal Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
         Run(() => Interact(new Interaction(
-            "gemini-3.8-flash",
+            GeminiCatalogue.TranslationModel,
             Input: JsonSerializer.Serialize(new
             {
                 source_language = from.Name(),
@@ -85,6 +87,7 @@ internal sealed partial class GeminiSpeech(
                 conversation = conversation.Select(TranslationTurn).ToArray(),
                 text = ValidUnicode(text),
             }, PromptJson),
+            GenerationConfig: MinimalThinking,
             SystemInstruction: TranslateInstruction),
             ReadTranslation, TranslationError, abandon), TranslationError, abandon);
 
@@ -100,23 +103,38 @@ internal sealed partial class GeminiSpeech(
         translated_text = turn.TranslatedText is { } translation ? ValidUnicode(translation) : null,
     };
 
-    internal Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon) =>
-        Run(() => SynthesizeWhole(text, language, voice, abandon), SynthesisError, abandon);
+    internal Task<StepResult<SynthesizedClip>> Synthesize(
+        string text, Language language, string voice, CancellationToken abandon, string style = "") =>
+        Run(() => SynthesizeWhole(text, language, voice, style, abandon), SynthesisError, abandon);
 
-    private Task<StepResult<SynthesizedClip>> SynthesizeWhole(string text, Language language, string voice, CancellationToken abandon)
+    private Task<StepResult<SynthesizedClip>> SynthesizeWhole(
+        string text, Language language, string voice, string style, CancellationToken abandon)
     {
-        if (!GeminiCatalogue.Languages.Contains(language) || !GeminiCatalogue.Voices.Contains(voice) || !IsSpeakable(text))
+        var trimmedStyle = style.Trim();
+        if (!GeminiCatalogue.Languages.Contains(language) || !GeminiCatalogue.Voices.Contains(voice) || !IsSpeakable(text) ||
+            !IsStyle(trimmedStyle))
         {
             return Task.FromResult(StepResult<SynthesizedClip>.Failed(SynthesisError));
         }
 
         var request = new Interaction(
-            "gemini-3.8-flash-tts",
-            Input: new[] { new { type = "user_input", content = new[] { new { type = "text", text = ValidUnicode(text) } } } },
+            GeminiCatalogue.SynthesisModel,
+            Input: new[] { new { type = "user_input", content = new[] { SpokenText(text, trimmedStyle) } } },
             GenerationConfig: new { speech_config = new[] { new { voice, language = GeminiCatalogue.SynthesisCode(language) } } },
             ResponseFormat: new { type = "audio", mime_type = GeminiWave.MediaType, sample_rate = GeminiWave.VoiceRate });
         return Interact(request, parts => ReadSynthesis(parts, abandon), SynthesisError, abandon);
     }
+
+    // The style rides beside the words as the voice's delivery, never inside them, so the text stays the verbatim transcript
+    // (G18). One global voice means one speaker, so the annotation names none; a blank style sends no annotation at all.
+    private static object SpokenText(string text, string trimmedStyle) => trimmedStyle.Length == 0
+        ? new { type = "text", text = ValidUnicode(text) }
+        : new
+        {
+            type = "text",
+            text = ValidUnicode(text),
+            annotations = new[] { new { type = "speech_metadata", style = ValidUnicode(trimmedStyle) } },
+        };
 
     // Encoding a long hold and decoding a complete clip both belong off Directions' event thread.
     private static Task<StepResult<T>> Run<T>(Func<Task<StepResult<T>>> step, StepFailure stepError, CancellationToken abandon) =>
@@ -329,6 +347,11 @@ internal sealed partial class GeminiSpeech(
     // characters, with the spaces and tabs around it: "< 5 and >" is two lone brackets, so its words stay.
     [GeneratedRegex(@"[ \t]*(?:(?:<(?=[^<>\s])[^<>]*(?<=[^<>\s])>|" + ControlCharacter + @")[ \t]*)+")]
     private static partial Regex ControlRun();
+
+    // A delivery is given to the provider as one line: no control character (line breaks and tabs included) and no line
+    // or paragraph separator. An unpaired surrogate fails where the request is built (ValidUnicode). Empty is no style.
+    private static bool IsStyle(string trimmedStyle) =>
+        !trimmedStyle.EnumerateRunes().Any(rune => Rune.IsControl(rune) || rune.Value is 0x2028 or 0x2029);
 
     private static bool HasWords(string text)
     {

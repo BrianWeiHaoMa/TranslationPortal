@@ -52,13 +52,15 @@ public sealed class KoreanUnderLocalEngineTests
             [
                 ("en", "English", true), ("ja", "Japanese", true), ("zh", "Mandarin Chinese", true), ("ko", "Korean", false),
                 ("es", "Spanish", false), ("pt", "Brazilian Portuguese", false), ("fr", "French", false), ("de", "German", false),
-                ("ru", "Russian", false), ("it", "Italian", false),
+                ("ru", "Russian", false), ("it", "Italian", false), ("pl", "Polish", false), ("tr", "Turkish", false),
+                ("vi", "Vietnamese", false), ("id", "Indonesian", false), ("nl", "Dutch", false), ("hi", "Hindi", false),
+                ("yue", "Cantonese", false), ("fil", "Filipino", false),
             ],
             languages);
         var byEngine = app.View["engines"]!.AsArray()
             .ToDictionary(engine => (string)engine!["name"]!, engine => string.Join(" ", engine!["languages"]!.AsArray().Select(code => (string?)code)));
         Assert.Equal("en ja zh", byEngine["local"]);
-        Assert.Equal("en ja zh ko es pt fr de ru it", byEngine["gemini"]);
+        Assert.Equal("en ja zh ko es pt fr de ru it pl tr vi id nl hi yue fil", byEngine["gemini"]);
         Assert.Equal((string?)app.View["engine"]!["label"], (string?)app.View["engines"]![0]!["label"]);
     }
 
@@ -99,14 +101,16 @@ public sealed class KoreanUnderLocalEngineTests
         Assert.All(app.Steps.Given<SynthesizeGiven>(), step => Assert.Equal(Language.English, step.Language));
     }
 
-    [Fact]
-    public void Listening_in_Korean_lacks_the_language_under_the_local_engine_and_runs_under_Gemini_offering_it()
+    [Theory]
+    [InlineData(Language.Korean)]
+    [InlineData(Language.Cantonese)]
+    public void Listening_in_a_cloud_only_language_lacks_it_under_the_local_engine_and_runs_under_Gemini_offering_it(Language callLanguage)
     {
         using var app = new AppRig();
         app.Gemini.SetLanguages(Enum.GetValues<Language>());
         app.Gemini.SetReady(true);
         app.MakeEverythingPresent();
-        var created = app.Settings.CreateProfile("Seoul call", Language.English, Language.Korean, "");
+        var created = app.Settings.CreateProfile("Abroad call", Language.English, callLanguage, "");
         Assert.True(app.Settings.SelectProfile(created.ProfileId!).IsSaved);
         Assert.True(app.Settings.SetListening(true).IsSaved);
         app.PageLoaded();
