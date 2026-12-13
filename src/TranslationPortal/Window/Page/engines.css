@@ -128,8 +128,9 @@
 .engine-confirm .row {
   flex-wrap: wrap;
 }
-/* The model sets side by side while each has room for its name, its tag and its state, else one under the other. */
-.local-model-sets .local-model-set-choices, .local-processing-choices {
+/* Both radiogroups side by side while each choice has room for its name, its tag and its state, else one under the other;
+   each selector outranks `.choices.two`, so the two groups stack together. */
+.local-model-sets .local-model-set-choices, .local-processing .local-processing-choices {
   grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
   gap: 8px;
 }

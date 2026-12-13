@@ -281,11 +281,27 @@ public sealed class LocalComputeChoicePageTests
         Assert.True(reloaded.IsHidden("try-card-on-next-load"));
     }
 
+    // How many of a radiogroup's shown choices lie side by side on its first row, and how many it shows.
+    private const string Across = """
+        ((id) => {
+          const radios = [...document.querySelectorAll('#' + id + ' [role="radio"]')].filter((radio) => radio.getClientRects().length > 0);
+          const top = radios.length ? radios[0].getBoundingClientRect().top : 0;
+          return { shown: radios.length, across: radios.filter((radio) => Math.abs(radio.getBoundingClientRect().top - top) < 1).length };
+        })
+        """;
+
     // What a user would see wrong in the Local detail and its delay popover: overflow sideways, words cut, a control
-    // covered or out of reach, or the popover leaving the window.
-    private const string Faults = """
+    // covered or out of reach, a choice missing, the two radiogroups laid out apart, or the popover leaving the window.
+    private const string Faults = $$"""
         (() => {
           const faults = [];
+          const across = {{Across}};
+          const sets = across('local-model-sets');
+          const processing = across('local-processing-choices');
+          if (document.getElementById('local-engine-card').getClientRects().length) {
+            if (sets.shown !== 2 || processing.shown !== 2) faults.push('Model set shows ' + sets.shown + ' and the processing choice ' + processing.shown + ' of 2 choices');
+            else if (sets.across !== processing.across) faults.push('the processing choices lie ' + processing.across + ' across under Model set ' + sets.across + ' across');
+          }
           const main = document.querySelector('main');
           if (main.scrollWidth > main.clientWidth + 1) faults.push('the window scrolls sideways by ' + (main.scrollWidth - main.clientWidth));
           const page = document.querySelector('#engines-view > .page');
@@ -310,11 +326,13 @@ public sealed class LocalComputeChoicePageTests
         """;
 
     [Theory]
-    [InlineData(1280, 800, TextSize.Standard, "light")]
-    [InlineData(800, 580, TextSize.Standard, "dark")]
-    [InlineData(800, 580, TextSize.Largest, "light")]
-    [InlineData(1280, 800, TextSize.Largest, "dark")]
-    public void Operated_by_pointer_and_keys_the_processing_choice_the_retry_and_the_delay_popover_fit(int width, int height, TextSize size, string theme)
+    [InlineData(1280, 800, TextSize.Standard, "light", null)]
+    [InlineData(800, 580, TextSize.Standard, "dark", 1)]
+    [InlineData(800, 580, TextSize.Largest, "light", 1)]
+    [InlineData(1280, 800, TextSize.Largest, "dark", null)]
+    [InlineData(1600, 900, TextSize.Standard, "light", 2)]
+    public void Operated_by_pointer_and_keys_the_processing_choice_the_retry_and_the_delay_popover_fit(int width, int height, TextSize size, string theme,
+        int? across)
     {
         using var storage = new ScratchFolder();
         using var app = App(storage, downloaded: true, StandInGraphics.Nvidia(8 * 1024));
@@ -344,6 +362,7 @@ public sealed class LocalComputeChoicePageTests
             page.ClickId("local-engine-row");
             page.Deliver(WithCompute(models, "processor-only", "graphics-card", reloadPending: true));
             Look("Processor only waiting");
+            var laidOut = page.Evaluate<JsonObject>("(() => { const across = " + Across + "; return { sets: across('local-model-sets').across, processing: across('local-processing-choices').across }; })()");
             page.ClickId("local-processing-automatic");
             var picked = page.Intents()[^1];
             page.Deliver(WithCompute(models, "automatic", "processor-card-failed", canRetryCard: true));
@@ -356,14 +375,23 @@ public sealed class LocalComputeChoicePageTests
             Look("Retry armed");
             page.Key("ArrowRight", 0x27);
             var keyed = page.Intents()[^1];
+            var keyedFocus = Focused(page);
             Look("Processor only asked");
-            return (Faults: faults.ToArray(), Hint: hint, Picked: picked, Asked: asked, Keyed: keyed);
+            return (Faults: faults.ToArray(), Hint: hint, Picked: picked, Asked: asked, Keyed: keyed, KeyedFocus: keyedFocus,
+                LaidOut: ((int)laidOut["sets"]!, (int)laidOut["processing"]!));
         });
+
+        // Too narrow for two choices side by side, both radiogroups stack together and are operated stacked; wide, both lie side by side.
+        if (across is { } expected)
+        {
+            Assert.Equal((expected, expected), seen.LaidOut);
+        }
 
         Assert.True(seen.Faults.Length == 0, string.Join(Environment.NewLine, seen.Faults));
         Assert.Equal("The models ran on the processor by your choice.", seen.Hint);
         Assert.Equal("""{"processing":"automatic"}""", JsonNode.Parse(seen.Picked)!["arguments"]!.ToJsonString());
         Assert.Equal("try-card-on-next-load", (string?)JsonNode.Parse(seen.Asked)!["name"]);
         Assert.Equal("""{"processing":"processor-only"}""", JsonNode.Parse(seen.Keyed)!["arguments"]!.ToJsonString());
+        Assert.Equal("local-processing-processor-only", seen.KeyedFocus);
     }
 }
