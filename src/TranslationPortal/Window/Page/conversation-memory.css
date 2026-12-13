@@ -60,3 +60,55 @@
   .recent-clear .icon { display: inline-block; }
   .recent-clear span { display: none; }
 }
+
+/* The card's heading opens the Translation context (conversation-context.js) and keeps the heading's look and size. */
+.recent-row .recent-inspect {
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.recent-row .recent-inspect:hover { text-decoration-style: solid; }
+.recent-row .recent-inspect:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; }
+@media (width < 800px), (height < 580px) {
+  .recent-row .recent-inspect { min-height: 20px; }
+}
+
+/* The Translation context dialog: the engine, the profiles' contexts, and the remembered utterances, which scroll with
+   the rest of the body while the title and Close stay put. */
+.conversation-context { grid-template-rows: auto auto minmax(0, 1fr); }
+.conversation-context .context-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.conversation-context .context-head h2 { flex: 1; min-width: 0; }
+/* Focus lands on the title as the dialog opens, for screen readers; it is not a control, so it draws no ring. */
+.conversation-context .context-head h2:focus { outline: none; }
+.conversation-context .dialog-body { gap: 6px; }
+.conversation-context p { margin: 0; overflow-wrap: anywhere; }
+.conversation-context h3 { margin: 4px 0 0; font-size: var(--type-sm); font-weight: 600; color: var(--text); }
+.conversation-context .context-profiles { display: grid; gap: 6px; }
+.conversation-context .context-profile { display: grid; gap: 2px; min-width: 0; }
+.conversation-context .context-text { white-space: pre-wrap; color: var(--text); }
+.conversation-context .context-note, .conversation-context .context-empty { font-style: italic; }
+.conversation-context .context-turns { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.conversation-context .context-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--edge);
+}
+.conversation-context .context-turn-texts { display: grid; gap: 1px; min-width: 0; }
+.conversation-context .context-turn-meta { font-size: var(--type-xs); color: var(--text-2); }
+.conversation-context .context-turn-text { color: var(--text); }
+.conversation-context .context-turn-text.is-translated { color: var(--text-2); }
+.conversation-context .context-turn-text.is-missing { font-style: italic; }
+.conversation-context .context-feedback { font-size: var(--type-sm); }
+.conversation-context [hidden] { display: none; }

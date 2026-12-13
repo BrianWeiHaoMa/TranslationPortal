@@ -119,7 +119,8 @@ public sealed partial class DirectionsPart : IDisposable
 
     /// <summary>
     /// The page has loaded and listens, from any thread: Directions sends it the whole view state again, or the first one
-    /// once it has one, and every transcript entry of the run, each at its latest revision, all ordered with every later
+    /// once it has one, every transcript entry of the run, each at its latest revision, then the recent conversation (sent
+    /// after this event, by <see cref="PublishConversationContext"/>), all ordered with every later
     /// change by its thread (the G18 entry: "Directions sends the state and every entry again"). An utterance whose entry
     /// the page had not acknowledged goes on waiting for the page to acknowledge it now.
     /// </summary>
@@ -129,6 +130,7 @@ public sealed partial class DirectionsPart : IDisposable
         lastView = null;
         Publish();
         transcript.PublishAll();
+        conversationContextSent = null;
     });
 
     /// <summary>Completes once every event handed before the call has been handled.</summary>
@@ -392,9 +394,9 @@ public sealed partial class DirectionsPart : IDisposable
             return CancelIntent(intent);
         }
 
-        if (intent.Name == Intent.EmptyConversationName)
+        if (ConversationIntent(intent) is { } conversationAnswer)
         {
-            return EmptyConversation(intent);
+            return conversationAnswer;
         }
 
         if (intent.Name == Intent.ClearTranscriptName)
@@ -496,6 +498,7 @@ public sealed partial class DirectionsPart : IDisposable
             Publish();
         }
 
+        PublishConversationContext();
         ReleaseUnusedEngines();
     }
 
@@ -538,6 +541,7 @@ public sealed partial class DirectionsPart : IDisposable
         view = WithSetbackOccurrences(view);
         if (view != lastView)
         {
+            PublishConversationContext();
             lastView = view;
             listener.ViewChanged(view);
         }

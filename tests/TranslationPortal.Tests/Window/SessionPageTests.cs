@@ -124,7 +124,7 @@ public sealed class SessionPageTests
               const count = document.getElementById(id);
               const heading = count.closest('.side-card').querySelector('h2');
               const range = document.createRange();
-              range.selectNodeContents(heading);
+              range.selectNodeContents(heading.querySelector('button') ?? heading); // The heading's words, which open the Translation context.
               if (range.getClientRects().length !== 1) throw new Error('Recent conversation heading wrapped');
               const title = heading.getBoundingClientRect();
               const number = count.getBoundingClientRect();

@@ -47,6 +47,7 @@
   const engines = makeEnginesView(postIntent, (reason) => session.showModelRefusal(reason));
   const engineFallback = makeEngineFallback(engines, shown, () => activeView, syncSetbacks);
   const profiles = makeProfilesView(postIntent, syncLiveDock);
+  const conversationContext = makeConversationContext(postIntent, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
   const general = makeGeneralView(postIntent);
@@ -100,10 +101,11 @@
     return id;
   }
 
-  // Session's own layout, with the transcript beside its cards; a profile dialog over Session docks the transcript as
-  // another view does, beside or below the dialog, so it stays uncovered (G18).
+  // Session's own layout, with the transcript beside its cards; a profile dialog or the Translation context over Session
+  // docks the transcript as another view does, beside or below the dialog, so it stays uncovered (G18).
+  const dialogOpen = () => profiles.dialogOpen() || conversationContext.inspectorOpen();
   function sessionLaidOut() {
-    return activeView === 'session-view' && !profiles.dialogOpen();
+    return activeView === 'session-view' && !dialogOpen();
   }
 
   function syncLiveDock(preservedFocus = null) {
@@ -132,8 +134,8 @@
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
     // The dock rests at one entry under a dialog: it follows the list's end into its new height as a move would.
-    const dialogMoves = dialogShown !== profiles.dialogOpen();
-    dialogShown = profiles.dialogOpen();
+    const dialogMoves = dialogShown !== dialogOpen();
+    dialogShown = dialogOpen();
     if (!dialogShown) dockHeight.rest();
     dockOpenSession.hidden = activeView === 'session-view';
     const cancelSlot = onSession ? sessionCancelSlot : paneActions;
@@ -180,7 +182,7 @@
     if (arriving) window.tpNumericDrafts.settle();
     if (arriving && activeView === 'general-view') general.leave();
     // A profile dialog opens over any view and ends with it.
-    if (arriving || leadsIn) profiles.leave();
+    if (arriving || leadsIn) { profiles.leave(); conversationContext.close(); }
     activeView = view;
     if (view !== 'engines-view') {
       engines.clearEntry();
@@ -346,7 +348,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || conversationContext.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -468,7 +470,7 @@
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, closeToTrayQuestion]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, closeToTrayQuestion, conversationContext]) part.received(message);
   });
 
   for (const button of modeButtons) {

@@ -224,7 +224,8 @@ internal sealed partial class OutgoingUtterances(
         var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome, WhyNotVoiced = why });
         if (completed is { Outcome: UtteranceOutcome.Voiced, IsTest: false, RecognizedText: { } recognized })
         {
-            conversation.Add(current.Utterance.Stamp.ConversationGeneration, new(completed.Direction, recognized, completed.TranslatedText), completed.Number);
+            conversation.Add(current.Utterance.Stamp.ConversationGeneration, completed.Number, current.Utterance.Stamp.Profile.UserLanguage,
+                current.Utterance.Stamp.Profile.CallLanguage, new(completed.Direction, recognized, completed.TranslatedText));
         }
 
         voicing = null;

@@ -23,6 +23,11 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
 
     internal const string EmptyConversationName = "empty-conversation";
 
+    /// <summary>Remove one utterance from the recent conversation (G24) by its entry's <c>number</c>, leaving its transcript entry.</summary>
+    internal const string ForgetConversationEntryName = "forget-conversation-entry";
+
+    internal const string ForgetConversationEntryNumber = "number";
+
     /// <summary>
     /// Clear the transcript's finished entries (G18), with no arguments, or with <c>emptyConversation</c> <c>"true"</c>
     /// to empty the recent conversation in the same act (G24).

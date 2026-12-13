@@ -171,7 +171,7 @@ public sealed class SessionConversationMemoryPageTests
         function inspectPage() {
           const heading = document.querySelector('.recent-row h2');
           const range = document.createRange();
-          range.selectNodeContents(heading);
+          range.selectNodeContents(heading.querySelector('button') ?? heading); // The heading's words, which open the Translation context.
           if (range.getClientRects().length !== 1) throw new Error('The Conversation memory heading wrapped');
           const cap = document.getElementById('conversation-cap-info');
           const count = cap.hidden ? document.getElementById('recent-conversation-count') : cap;

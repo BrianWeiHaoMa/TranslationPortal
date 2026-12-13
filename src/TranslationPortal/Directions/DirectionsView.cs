@@ -150,6 +150,12 @@ public interface IDirectionsListener
     /// </summary>
     void TranscriptCleared(IReadOnlyList<int> removedNumbers);
 
+    /// <summary>
+    /// The recent conversation changed, or a page that loaded needs it: all of it, at its revision (G24). Held only in the
+    /// page's memory (N3).
+    /// </summary>
+    void ConversationContextChanged(ConversationContext context);
+
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);
 

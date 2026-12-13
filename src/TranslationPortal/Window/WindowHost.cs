@@ -223,6 +223,8 @@ public sealed partial class WindowHost : IDirectionsListener
 
     public void ConversationEmptied(ConversationSelection selection) => ToPage(ConversationMessages.Emptied(selection));
 
+    public void ConversationContextChanged(ConversationContext context) => ToPage(ConversationContextMessages.Context(context));
+
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)
     {
         if (pendingLevel?.Replace(level) == true)

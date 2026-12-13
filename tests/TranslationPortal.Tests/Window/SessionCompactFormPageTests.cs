@@ -61,7 +61,7 @@ public sealed class SessionCompactFormPageTests
               everythingReachable('fullest');
               const heading = document.querySelector('.recent-row h2');
               const range = document.createRange();
-              range.selectNodeContents(heading);
+              range.selectNodeContents(heading.querySelector('button') ?? heading); // The heading's words, which open the Translation context.
               // The fullest card tells a budget eviction, so its count is the button that explains it.
               const count = document.getElementById('conversation-cap-info');
               if (count.hidden) throw new Error('The fullest state does not mark its budget eviction');

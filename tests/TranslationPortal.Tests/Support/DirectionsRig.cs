@@ -459,6 +459,17 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
+    /// <summary>Each recent conversation Directions handed the window, in order.</summary>
+    public List<ConversationContext> Contexts { get; } = [];
+
+    public void ConversationContextChanged(ConversationContext context)
+    {
+        lock (Contexts)
+        {
+            Contexts.Add(context);
+        }
+    }
+
     /// <summary>Stops Directions, then deletes the rig's own folder, attempting both whatever fails.</summary>
     public void Dispose() => cleanup.Run();
 }

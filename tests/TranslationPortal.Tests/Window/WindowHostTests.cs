@@ -66,8 +66,10 @@ public sealed class WindowHostTests
 
         rig.PageLoaded();
 
-        // The whole state again: the hotkeys' state, the import's, and the view, each as last sent, and nothing else.
-        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before.Last(IsImport), before[^1]], rig.Sent.Skip(before.Count));
+        // The whole state again: the hotkeys' state, the import's, the view, and the recent conversation, each as last sent,
+        // and nothing else.
+        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before.Last(IsImport), before.Last(IsView), before.Last(IsConversationContext)],
+            rig.Sent.Skip(before.Count));
     }
 
     [Fact]
@@ -136,4 +138,9 @@ public sealed class WindowHostTests
     }
 
     private static bool IsImport(string text) => (string?)JsonNode.Parse(text)!["type"] == SettingsImportMessages.ImportType;
+
+    private static bool IsView(string text) => (string?)JsonNode.Parse(text)!["type"] == WindowMessages.ViewType;
+
+    private static bool IsConversationContext(string text) =>
+        (string?)JsonNode.Parse(text)!["type"] == ConversationContextMessages.ContextType;
 }

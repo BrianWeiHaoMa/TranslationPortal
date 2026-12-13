@@ -147,8 +147,8 @@ public sealed class IncomingConversationTests
         conversation.SetLength(1);
 
         // Entry #2 (incoming) enters first, then entry #1 (older outgoing) finishes voicing later.
-        conversation.Add(gen, new ConversationTurn(Direction.Incoming, "newer incoming", null), entryNumber: 2);
-        conversation.Add(gen, new ConversationTurn(Direction.Outgoing, "older outgoing", "older en"), entryNumber: 1);
+        conversation.Add(gen, 2, Language.Japanese, Language.English, new ConversationTurn(Direction.Incoming, "newer incoming", null));
+        conversation.Add(gen, 1, Language.Japanese, Language.English, new ConversationTurn(Direction.Outgoing, "older outgoing", "older en"));
 
         Assert.Equal([new ConversationTurn(Direction.Incoming, "newer incoming", null)], conversation.Snapshot(gen));
 
@@ -157,8 +157,8 @@ public sealed class IncomingConversationTests
         gen = conversation.Generation;
         conversation.SetLength(8);
         var filler = new string('a', 2000);
-        conversation.Add(gen, new ConversationTurn(Direction.Outgoing, filler, null), entryNumber: 3);
-        conversation.Add(gen, new ConversationTurn(Direction.Incoming, new string('b', 1950), null), entryNumber: 4);
+        conversation.Add(gen, 3, Language.Japanese, Language.English, new ConversationTurn(Direction.Outgoing, filler, null));
+        conversation.Add(gen, 4, Language.Japanese, Language.English, new ConversationTurn(Direction.Incoming, new string('b', 1950), null));
         Assert.Equal(2, conversation.Snapshot(gen).Count);
 
         conversation.UpdateTranslatedText(gen, 4, new string('c', 100));

@@ -194,6 +194,11 @@ internal sealed class IncomingUtterances(
         WakeAtNextLatestStart();
     }
 
+    // The languages are the stamp's, the call's language heard and the user's language translated into (G16, G24).
+    private void AdmitToConversation(IncomingUtterance utterance, string text) =>
+        conversation.Add(utterance.Stamp.ConversationGeneration, utterance.Number, utterance.Stamp.Profile.CallLanguage,
+            utterance.Stamp.Profile.UserLanguage, new(Direction.Incoming, text, null));
+
     private void StartNextSteps()
     {
         if (inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is not { Phase: UtterancePhase.Captured } next)
@@ -246,7 +251,7 @@ internal sealed class IncomingUtterances(
         {
             // Recognized only, marked Heard without voicing, and admitted to the recent conversation (G13, G18, G24, G25).
             transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text, Outcome = UtteranceOutcome.Heard });
-            conversation.Add(utterance.Stamp.ConversationGeneration, new(Direction.Incoming, text, null), utterance.Number);
+            AdmitToConversation(utterance, text);
             inOrder.Remove(utterance);
             StartNextSteps();
             return;
@@ -255,7 +260,7 @@ internal sealed class IncomingUtterances(
         transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
         // Snapshot before adding so this utterance never receives its own turn and keeps the full preceding window (G24).
         var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
-        conversation.Add(utterance.Stamp.ConversationGeneration, new(Direction.Incoming, text, null), utterance.Number);
+        AdmitToConversation(utterance, text);
         if (SkipIfLate(utterance))
         {
             return;

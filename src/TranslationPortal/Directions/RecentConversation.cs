@@ -19,12 +19,18 @@ internal enum ConversationCapEviction
 internal sealed class RecentConversation
 {
     public const int MaxTextLength = 4000;
-    private readonly List<RetainedTurn> turns = [];
+    private readonly List<RetainedConversationTurn> turns = [];
     private int length = SettingsRules.DefaultRecentConversationLength;
     private long textLength;
 
     public long Generation { get; private set; }
     public int Count => turns.Count;
+
+    /// <summary>Rises with every change to the turns held, their text, or the generation, so the window can follow them.</summary>
+    public long Revision { get; private set; }
+
+    /// <summary>The turns held, oldest first, each with the languages its utterance was stamped with.</summary>
+    public IReadOnlyList<RetainedConversationTurn> Retained => turns;
 
     /// <summary>Set when the text budget, not the length, last let turns go; cleared once the length alone governs again.</summary>
     public ConversationCapEviction CapEviction { get; private set; }
@@ -40,6 +46,7 @@ internal sealed class RecentConversation
 
     private void Empty()
     {
+        Revision++;
         turns.Clear();
         textLength = 0;
         CapEviction = ConversationCapEviction.None;
@@ -61,29 +68,27 @@ internal sealed class RecentConversation
     public IReadOnlyList<ConversationTurn> Snapshot(long generation) =>
         generation == Generation ? turns.Select(retained => retained.Turn).ToArray() : [];
 
-    public void Add(long generation, ConversationTurn turn, int? entryNumber = null)
+    /// <summary>
+    /// Admits entry <paramref name="entryNumber"/>'s turn with the languages its stamp gave it, never the governing profile's
+    /// later ones (G16, G24).
+    /// </summary>
+    public void Add(long generation, int entryNumber, Language recognizedLanguage, Language translatedLanguage, ConversationTurn turn)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(entryNumber);
         if (generation != Generation)
         {
             return;
         }
 
-        var retained = new RetainedTurn(entryNumber, turn);
-        if (entryNumber is { } number)
+        Revision++;
+        // Keep turns in utterance-start order so an earlier delayed utterance never evicts a newer one (G24).
+        var index = turns.Count;
+        while (index > 0 && turns[index - 1].EntryNumber > entryNumber)
         {
-            // Keep turns in utterance-start order so an earlier delayed utterance never evicts a newer one (G24).
-            var index = turns.Count;
-            while (index > 0 && turns[index - 1].EntryNumber is { } prior && prior > number)
-            {
-                index--;
-            }
+            index--;
+        }
 
-            turns.Insert(index, retained);
-        }
-        else
-        {
-            turns.Add(retained);
-        }
+        turns.Insert(index, new RetainedConversationTurn(entryNumber, recognizedLanguage, translatedLanguage, turn));
 
         textLength += TextLength(turn);
         var countTrimmed = turns.Count > length;
@@ -112,14 +117,36 @@ internal sealed class RecentConversation
             return;
         }
 
+        Revision++;
         var existing = turns[index].Turn;
         var updated = existing with { TranslatedText = translatedText };
-        turns[index] = new RetainedTurn(entryNumber, updated);
+        turns[index] = turns[index] with { Turn = updated };
         textLength += TextLength(updated) - TextLength(existing);
         if (Trim() is { } cap)
         {
             CapEviction = cap;
         }
+    }
+
+    /// <summary>
+    /// The user removes entry <paramref name="entryNumber"/>'s turn (G24): only that turn goes, its text leaves the budget,
+    /// and nothing dropped before returns. False when no turn of that entry is held, as after it rolled out or was forgotten.
+    /// A forgotten incoming turn stays out: <see cref="UpdateTranslatedText"/> only updates a turn still held.
+    /// </summary>
+    public bool Forget(int entryNumber)
+    {
+        var index = turns.FindIndex(retained => retained.EntryNumber == entryNumber);
+        if (index < 0)
+        {
+            return false;
+        }
+
+        Revision++;
+        textLength -= TextLength(turns[index].Turn);
+        turns.RemoveAt(index);
+        // Memory is now smaller by the user's own act, which a budget eviction no longer explains.
+        CapEviction = ConversationCapEviction.None;
+        return true;
     }
 
     // The length first, then the budget: a turn the length would drop anyway is never the budget's eviction (P7).
@@ -145,6 +172,7 @@ internal sealed class RecentConversation
 
     private void DropOldest()
     {
+        Revision++;
         textLength -= TextLength(turns[0].Turn);
         turns.RemoveAt(0);
     }
@@ -152,9 +180,13 @@ internal sealed class RecentConversation
     // String.Length counts UTF-16 code units. Keep only a suffix of whole turns, even if the newest alone exceeds the budget.
     private static long TextLength(ConversationTurn turn) =>
         (long)turn.RecognizedText.Length + (turn.TranslatedText?.Length ?? 0);
-
-    private readonly record struct RetainedTurn(int? EntryNumber, ConversationTurn Turn);
 }
+
+/// <summary>
+/// One turn the recent conversation holds: its transcript entry's number, the languages its utterance was stamped with
+/// (G16), and the turn an engine is given (G24).
+/// </summary>
+public sealed record RetainedConversationTurn(int EntryNumber, Language RecognizedLanguage, Language TranslatedLanguage, ConversationTurn Turn);
 
 public sealed partial class DirectionsPart
 {

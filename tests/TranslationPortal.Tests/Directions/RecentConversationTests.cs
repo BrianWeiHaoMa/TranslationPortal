@@ -14,7 +14,7 @@ public sealed class RecentConversationTests
         conversation.StartGeneration();
 
         var turn = new ConversationTurn(Direction.Outgoing, "new source", "new translation");
-        conversation.Add(conversation.Generation, turn);
+        Admit(conversation, conversation.Generation, turn);
 
         Assert.Equal([turn], conversation.Snapshot(conversation.Generation));
         Assert.Empty(conversation.Snapshot(stale));
@@ -31,7 +31,7 @@ public sealed class RecentConversationTests
             .ToArray();
         foreach (var turn in turns)
         {
-            conversation.Add(generation, turn);
+            Admit(conversation, generation, turn);
         }
 
         var issued = conversation.Snapshot(generation);
@@ -42,7 +42,7 @@ public sealed class RecentConversationTests
 
         conversation.SetLength(0);
         Assert.Empty(conversation.Snapshot(generation));
-        conversation.Add(generation, turns[0]);
+        Admit(conversation, generation, turns[0]);
         Assert.Empty(conversation.Snapshot(generation));
         Assert.Equal(turns[1..], issued);
     }
@@ -53,7 +53,7 @@ public sealed class RecentConversationTests
         var conversation = new RecentConversation();
         var generation = conversation.Generation;
 
-        conversation.Add(generation, Turn(new string('a', 4000), "b"));
+        Admit(conversation, generation, Turn(new string('a', 4000), "b"));
 
         Assert.Equal(0, conversation.Count);
         Assert.Equal(ConversationCapEviction.LatestTooLong, conversation.CapEviction);
@@ -64,9 +64,9 @@ public sealed class RecentConversationTests
     {
         var conversation = new RecentConversation();
         var generation = conversation.Generation;
-        conversation.Add(generation, Turn(new string('a', 3000), null));
+        Admit(conversation, generation, Turn(new string('a', 3000), null));
 
-        conversation.Add(generation, Turn(new string('b', 1500), null));
+        Admit(conversation, generation, Turn(new string('b', 1500), null));
 
         Assert.Equal(1, conversation.Count);
         Assert.Equal(ConversationCapEviction.OldestDropped, conversation.CapEviction);
@@ -77,8 +77,8 @@ public sealed class RecentConversationTests
     {
         var conversation = new RecentConversation();
         var generation = conversation.Generation;
-        conversation.Add(generation, Turn(new string('a', 2000), null), entryNumber: 1);
-        conversation.Add(generation, Turn(new string('b', 1950), null), entryNumber: 2);
+        Admit(conversation, generation, Turn(new string('a', 2000), null), 1);
+        Admit(conversation, generation, Turn(new string('b', 1950), null), 2);
         Assert.Equal(ConversationCapEviction.None, conversation.CapEviction);
 
         conversation.UpdateTranslatedText(generation, 2, new string('c', 100));
@@ -93,10 +93,10 @@ public sealed class RecentConversationTests
         var conversation = new RecentConversation();
         var generation = conversation.Generation;
         conversation.SetLength(1);
-        conversation.Add(generation, Turn(new string('a', 3000), null));
+        Admit(conversation, generation, Turn(new string('a', 3000), null));
 
         // The length drops the 3,000-unit turn first, so the budget never needs to.
-        conversation.Add(generation, Turn(new string('b', 1500), null));
+        Admit(conversation, generation, Turn(new string('b', 1500), null));
 
         Assert.Equal(1, conversation.Count);
         Assert.Equal(ConversationCapEviction.None, conversation.CapEviction);
@@ -106,26 +106,31 @@ public sealed class RecentConversationTests
     public void A_told_eviction_clears_on_emptying_on_a_new_length_and_once_the_length_alone_trims()
     {
         var conversation = new RecentConversation();
-        conversation.Add(conversation.Generation, Turn(new string('a', 4001), null));
+        Admit(conversation, conversation.Generation, Turn(new string('a', 4001), null));
         Assert.Equal(ConversationCapEviction.LatestTooLong, conversation.CapEviction);
         conversation.StartGeneration();
         Assert.Equal(ConversationCapEviction.None, conversation.CapEviction);
 
-        conversation.Add(conversation.Generation, Turn(new string('a', 4001), null));
+        Admit(conversation, conversation.Generation, Turn(new string('a', 4001), null));
         conversation.SetLength(4);
         Assert.Equal(ConversationCapEviction.None, conversation.CapEviction);
 
         var generation = conversation.Generation;
         conversation.SetLength(2);
-        conversation.Add(generation, Turn(new string('a', 3000), null));
-        conversation.Add(generation, Turn(new string('b', 1500), null));
+        Admit(conversation, generation, Turn(new string('a', 3000), null));
+        Admit(conversation, generation, Turn(new string('b', 1500), null));
         Assert.Equal(ConversationCapEviction.OldestDropped, conversation.CapEviction);
-        conversation.Add(generation, Turn("short", null));
+        Admit(conversation, generation, Turn("short", null));
         Assert.Equal(ConversationCapEviction.OldestDropped, conversation.CapEviction);
-        conversation.Add(generation, Turn("shorter", null));
+        Admit(conversation, generation, Turn("shorter", null));
         Assert.Equal(2, conversation.Count);
         Assert.Equal(ConversationCapEviction.None, conversation.CapEviction);
     }
 
     private static ConversationTurn Turn(string recognized, string? translated) => new(Direction.Outgoing, recognized, translated);
+
+    // Each turn as the newest entry unless a number is given.
+    private static void Admit(RecentConversation conversation, long generation, ConversationTurn turn, int? number = null) =>
+        conversation.Add(generation, number ?? conversation.Retained.Select(retained => retained.EntryNumber).DefaultIfEmpty().Max() + 1,
+            Language.English, Language.Japanese, turn);
 }
