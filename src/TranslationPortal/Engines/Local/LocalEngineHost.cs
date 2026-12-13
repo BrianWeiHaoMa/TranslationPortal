@@ -24,13 +24,11 @@ internal sealed partial class LocalEngineHost
 
     // Whisper stops an abandoned recognition only between its 30-second windows; past this the host is replaced instead.
     private static readonly TimeSpan DefaultAbandonGrace = TimeSpan.FromSeconds(1);
-    private static readonly TimeSpan ExitWait = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan DefaultExitWait = TimeSpan.FromSeconds(5);
 
     private readonly string hostPath;
-    private readonly string recognitionModel;
-    private readonly string? translationModel;
-    private readonly LocalVoiceFiles? voice;
     private readonly Action contain;
+    private readonly TimeSpan exitWait;
     private readonly TimeSpan abandonGrace;
     private readonly EngineHostBuilds builds = new();
     private readonly object gate = new();
@@ -43,6 +41,9 @@ internal sealed partial class LocalEngineHost
     private bool shutDown;
     private bool removing;
     private long nextId;
+    private HostModels models;
+    private long generation;
+    private bool reloadPending;
 
     /// <param name="hostPath">The host's executable.</param>
     /// <param name="recognitionModel">The recognition model's path, which the host loads.</param>
@@ -50,15 +51,16 @@ internal sealed partial class LocalEngineHost
     /// <param name="contain">Run once, before the first host starts: puts this process in its job and excludes the host from crash reports.</param>
     /// <param name="abandonGrace">How long an abandoned step may take to stop before its host is replaced.</param>
     /// <param name="voice">The voice model's path and each voice's, which the host loads beside them, if any.</param>
+    /// <param name="exitWait">How long an ended host may take to exit before the next start fails instead.</param>
     internal LocalEngineHost(
-        string hostPath, string recognitionModel, string? translationModel, Action contain, TimeSpan? abandonGrace = null, LocalVoiceFiles? voice = null)
+        string hostPath, string recognitionModel, string? translationModel, Action contain, TimeSpan? abandonGrace = null, LocalVoiceFiles? voice = null,
+        TimeSpan? exitWait = null)
     {
-        this.voice = voice;
+        models = new(recognitionModel, translationModel, voice);
         this.hostPath = hostPath;
-        this.recognitionModel = recognitionModel;
-        this.translationModel = translationModel;
         this.contain = contain;
         this.abandonGrace = abandonGrace ?? DefaultAbandonGrace;
+        this.exitWait = exitWait ?? DefaultExitWait;
     }
 
     /// <summary>The run's memory of which builds its hosts load.</summary>
@@ -170,14 +172,14 @@ internal sealed partial class LocalEngineHost
 
         // Loaded or still loading, it is killed; its exit fails every step it held.
         ending?.End();
-        ending?.Ended.Wait(ExitWait);
+        ending?.Ended.Wait(exitWait);
     }
 
     /// <summary>
-    /// Ends every host this engine started and waits for each to exit, so none holds a model file open; until
-    /// <see cref="AllowStarts"/>, none starts and every step fails with <see cref="BeingRemoved"/>.
+    /// Ends every host this engine started and waits for each to exit, so none holds a model file open: false when one
+    /// had not exited within the wait. Until <see cref="AllowStarts"/>, none starts and every step fails with <see cref="BeingRemoved"/>.
     /// </summary>
-    internal async Task EndForRemoval()
+    internal async Task<bool> EndForRemoval()
     {
         List<HostProcess> ending;
         lock (gate)
@@ -192,7 +194,7 @@ internal sealed partial class LocalEngineHost
             host.End();
         }
 
-        await Task.WhenAny(Task.WhenAll(ending.Select(host => host.Ended)), Task.Delay(ExitWait)).ConfigureAwait(false);
+        return await Exited(ending).ConfigureAwait(false);
     }
 
     /// <summary>Hosts may start again, for the next step, after <see cref="EndForRemoval"/>.</summary>
@@ -210,6 +212,7 @@ internal sealed partial class LocalEngineHost
         var host = current;
         current = null;
         loading = null;
+        generation++;
         return host;
     }
 
@@ -252,9 +255,6 @@ internal sealed partial class LocalEngineHost
         return load.WaitAsync(abandon);
     }
 
-    // Under the gate.
-    private Task<Loaded> StartLoad() => StartHost() is { } host ? Task.Run(() => LoadOn(host)) : Task.FromResult(new Loaded(null, CouldNotStart));
-
     // Under the gate. Null when the host could not start.
     private HostProcess? StartHost()
     {
@@ -275,6 +275,8 @@ internal sealed partial class LocalEngineHost
         }
 
         current = host;
+        host.Models = models;
+        reloadPending = false;
         // Kept until the process has exited, not merely its output ended: until then it may still hold a model file open.
         live.Add(host);
         _ = host.Ended.ContinueWith(_ =>
@@ -289,6 +291,8 @@ internal sealed partial class LocalEngineHost
 
     private async Task<Loaded> LoadOn(HostProcess host)
     {
+        // The files recorded at its start, which a removal judges it by.
+        var (recognitionModel, translationModel, voice) = host.Models!;
         var (_, answer) = await Ask(
             host, new EngineHostRequest(
                 NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
@@ -334,11 +338,11 @@ internal sealed partial class LocalEngineHost
         // Ended first, so the two never hold the models, or the card's memory, at once. It stays current meanwhile, so a
         // removal or shutdown in between, which clears current, stops the replacement too.
         tried.End();
-        await Task.WhenAny(tried.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
+        var exited = await Exited([tried]).ConfigureAwait(false);
         HostProcess? next;
         lock (gate)
         {
-            if (!settled || current != tried || shutDown || removing)
+            if (!settled || !exited || current != tried || shutDown || removing)
             {
                 return new Loaded(null, removing ? BeingRemoved : StepFailure.EngineStopped);
             }
@@ -352,22 +356,29 @@ internal sealed partial class LocalEngineHost
     /// <summary>Whether <paramref name="request"/> was sent, and its answer: null once the host has exited without one.</summary>
     private async Task<(bool Sent, EngineHostAnswer? Answer)> Ask(HostProcess host, EngineHostRequest request, CancellationToken abandon)
     {
-        if (host.Send(request) is not { } answer)
-        {
-            return (false, null);
-        }
-
-        var asked = new Asked(host, request.Id, answer, abandon);
+        // Counted before it is sent, so a reload's drain waits for it (EngineHostHandoff.cs).
         lock (gate)
         {
-            inFlight[request.Id] = asked;
+            host.Asking++;
         }
 
+        Asked? asked = null;
         try
         {
+            if (host.Send(request) is not { } answer)
+            {
+                return (false, null);
+            }
+
+            asked = new Asked(host, request.Id, answer, abandon);
+            lock (gate)
+            {
+                inFlight[request.Id] = asked;
+            }
+
             return (true, await answer.WaitAsync(abandon).ConfigureAwait(false));
         }
-        catch (OperationCanceledException) when (abandon.IsCancellationRequested)
+        catch (OperationCanceledException) when (abandon.IsCancellationRequested && asked is not null)
         {
             lock (gate)
             {
@@ -381,6 +392,7 @@ internal sealed partial class LocalEngineHost
             lock (gate)
             {
                 inFlight.Remove(request.Id);
+                Answered(host);
             }
         }
     }
@@ -408,22 +420,7 @@ internal sealed partial class LocalEngineHost
         {
             host.End();
             // Its exit handled, so the next step goes to the host that replaces it.
-            await Task.WhenAny(host.Ended, Task.Delay(ExitWait)).ConfigureAwait(false);
-        }
-    }
-
-    private void OnExited(HostProcess host)
-    {
-        lock (gate)
-        {
-            // A host that was serving is replaced and loaded at once, so the next step does not wait for the load to start.
-            // One that exits while loading is not: that load ends on the CPU builds when the card was allowed and this
-            // process did not end it, and otherwise fails, and the next step tries again. A removal clears current, so a
-            // host it ends is not replaced.
-            if (!shutDown && host.Serving && current == host)
-            {
-                loading = StartLoad();
-            }
+            await Exited([host]).ConfigureAwait(false);
         }
     }
 
@@ -465,6 +462,11 @@ internal sealed partial class LocalEngineHost
 
         /// <summary>Has loaded the models.</summary>
         internal volatile bool Serving;
+
+        /// <summary>Under the engine's gate: the files it was started to load, the steps being sent or awaited on it, and a drain's end.</summary>
+        internal HostModels? Models;
+        internal int Asking;
+        internal TaskCompletionSource? Drained;
 
         /// <summary>Was started with the card allowed.</summary>
         internal bool CardAllowed { get; private init; }

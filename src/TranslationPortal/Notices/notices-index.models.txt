@@ -6,10 +6,16 @@ From: https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a
 Files: ggml-large-v3-turbo-q5_0.bin
 
 Model: Tencent Hy-MT2-7B, Q4_K_M
-What: the local engine's translator
+What: the local engine's translator in its High quality model set
 Licence: Apache-2.0
 From: https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/
 Files: Hy-MT2-7B-Q4_K_M.gguf
+
+Model: Tencent Hy-MT3-1.8B, Q4_K_M
+What: the local engine's translator in its Standard model set
+Licence: Apache-2.0
+From: https://huggingface.co/tencent/Hy-MT3-1.8B-GGUF/resolve/02969629feae5b30a9c084179517a5de188f8862/
+Files: Hy-MT3-1.8B-Q4_K_M.gguf
 
 Model: Kokoro-82M v1.0
 What: the local engine's voice model, at full precision

@@ -130,14 +130,17 @@ public sealed class ThirdPartyNoticesTests
     }
 
     [Fact]
-    public void The_index_names_exactly_the_files_the_local_engine_downloads_each_with_its_licence()
+    public void The_index_names_exactly_the_files_the_local_engine_downloads_for_either_model_set_once_each_with_its_licence()
     {
         var index = ThirdPartyNoticesIndex.Read(EngineHostDeploymentTests.AppFolder);
 
+        // A file both sets share is one download from one address, noticed once.
         Assert.Equal(
-            LocalModelManifest.BuiltIn.Files.Select(file => file.Address.AbsoluteUri).Order(StringComparer.Ordinal),
+            LocalModelPresets.All.SelectMany(set => set.Manifest.Files).Select(file => file.Address.AbsoluteUri).Distinct().Order(StringComparer.Ordinal),
             index.Models.SelectMany(model => model.Addresses).Order(StringComparer.Ordinal));
         Assert.All(index.Models, model => Assert.False(string.IsNullOrWhiteSpace(model.Licence)));
+        var hyMt3 = Assert.Single(index.Models, model => model.Addresses.Contains(LocalModelPresets.Standard.Manifest.TranslationModel!.Address.AbsoluteUri));
+        Assert.Equal(("Tencent Hy-MT3-1.8B, Q4_K_M", "Apache-2.0"), (hyMt3.Name, hyMt3.Licence));
     }
 
     [Theory]
@@ -149,7 +152,7 @@ public sealed class ThirdPartyNoticesTests
 
         var credited = Assert.Single(index.Models, model => model.Credit?.Contains("Koniwa", StringComparison.Ordinal) == true);
         Assert.Equal(
-            LocalModelManifest.BuiltIn.Files.Select(file => file.Address.AbsoluteUri)
+            LocalModelPresets.All.SelectMany(set => set.Manifest.Files).Select(file => file.Address.AbsoluteUri).Distinct()
                 .Where(address => trainedOnTnc.Any(voice => address.EndsWith($"/voices/{voice}.bin", StringComparison.Ordinal)))
                 .Order(StringComparer.Ordinal),
             credited.Addresses.Order(StringComparer.Ordinal));

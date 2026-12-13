@@ -8,36 +8,34 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.EngineHost;
 
 /// <summary>
-/// The translation model, Hy-MT2 through the build of llama.cpp <see cref="HostBuilds"/> chose (P3, Foundations Local
+/// The translation model, Hy-MT2 or Hy-MT3 through the build of llama.cpp <see cref="HostBuilds"/> chose (P3, Foundations Local
 /// inference), loaded once with one context of <see cref="ContextLength"/> tokens. A request is the whole prompt or nothing: one whose
 /// prompt and reply allowance exceed the context fails, and the context is cleared before each, so nothing is ever
 /// shifted out (Composition Engines). The reply is bounded and an abandon stops the model between its computations.
 /// </summary>
-internal sealed class HostTranslation : IDisposable
+public sealed class HostTranslation : IDisposable
 {
     /// <summary>
     /// T1's translation context length until measured: a 2,000-unit context (P6) and 4,000 units of conversation (P7),
     /// all Japanese, beside a 10-second utterance, its instruction and <see cref="ReplyLimit"/>, with room for text the
     /// tokenizer splits finer than one token per unit.
     /// </summary>
-    internal const int ContextLength = 16_384;
+    public const int ContextLength = 16_384;
 
     /// <summary>The longest reply in tokens, far beyond a 10-second utterance's translation; one that reaches it fails.</summary>
     internal const int ReplyLimit = 512;
 
-    // Hy-MT2's chat template for one user turn, from the model's own metadata; parsed as control tokens, never the text.
-    private const string TurnStart = "<|startoftext|>";
-    private const string TurnEnd = "<|extra_0|>";
-
     private readonly LLamaWeights weights;
     private readonly LLamaContext context;
+    private readonly TranslationTurn turn;
     private readonly AbortCallback abortCallback;
     private volatile bool abandoned;
 
-    private HostTranslation(LLamaWeights weights, LLamaContext context)
+    private HostTranslation(LLamaWeights weights, LLamaContext context, TranslationTurn turn)
     {
         this.weights = weights;
         this.context = context;
+        this.turn = turn;
         // Kept in a field so the delegate outlives every computation that may call it.
         abortCallback = _ => abandoned;
         NativeApi.llama_set_abort_callback(context.NativeHandle, Marshal.GetFunctionPointerForDelegate(abortCallback), IntPtr.Zero);
@@ -49,7 +47,7 @@ internal sealed class HostTranslation : IDisposable
 
     /// <summary>
     /// Loads the model at <paramref name="path"/> with its context, on the card when the CUDA build serves; throws when it
-    /// cannot.
+    /// cannot, or when its metadata names no turn this build knows (<see cref="TranslationTurn.Of"/>).
     /// </summary>
     internal static HostTranslation Load(string path)
     {
@@ -65,7 +63,8 @@ internal sealed class HostTranslation : IDisposable
         var weights = LLamaWeights.LoadFromFile(parameters);
         try
         {
-            return new HostTranslation(weights, weights.CreateContext(parameters));
+            var turn = TranslationTurn.Of(weights.Metadata) ?? throw new InvalidDataException("The translation model's chat template is not one this build knows.");
+            return new HostTranslation(weights, weights.CreateContext(parameters), turn);
         }
         catch
         {
@@ -83,9 +82,7 @@ internal sealed class HostTranslation : IDisposable
             return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
         }
 
-        List<LLamaToken> tokens = [.. context.Tokenize(TurnStart, addBos: false, special: true)];
-        tokens.AddRange(context.Tokenize(prompt, addBos: false, special: false));
-        tokens.AddRange(context.Tokenize(TurnEnd, addBos: false, special: true));
+        List<LLamaToken> tokens = [.. turn.Segments(prompt).SelectMany(segment => context.Tokenize(segment.Text, addBos: false, special: segment.Special))];
         if (tokens.Count + ReplyLimit > context.ContextSize)
         {
             return new(request.Id, Cause: EngineHostWire.Causes.DoesNotFit);

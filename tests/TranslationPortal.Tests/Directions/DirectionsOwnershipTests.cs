@@ -39,16 +39,20 @@ public sealed class DirectionsOwnershipTests
         {
             Path.Combine(product, "Engines", "Cloud", "CloudKeyFile.cs"),
             Path.Combine(product, "Engines", "Local", "LocalModels.cs"),
+            Path.Combine(product, "Engines", "Local", "LocalModelFolder.cs"),
             Path.Combine(product, "Engines", "Local", "LocalModelDownload.cs"),
         };
         var detector = Path.Combine(product, "Directions", "SpeechDetector");
-        // Foundations ships both assets. Only these read-only opens are exempt from the source guard.
+        // Foundations ships both detector assets. Only these read-only uses are exempt from the source guard.
         var artifactReads = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
             [Path.Combine(detector, "SileroVad.cs")] =
                 """File.OpenRead(Path.Combine(AppContext.BaseDirectory, "SpeechDetector", "silero_vad.onnx"))""",
             [Path.Combine(detector, "OnnxCpuRuntime.cs")] =
                 """File.OpenRead(Path.Combine(AppContext.BaseDirectory, "onnxruntime.dll"))""",
+            // The graphics probe only asks whether NVIDIA's driver is installed, never opening it (S10).
+            [Path.Combine(product, "Engines", "Local", "PcGraphicsProbe.cs")] =
+                """File.Exists(Path.Combine(Environment.SystemDirectory, "nvcuda.dll"))""",
         };
         string[] fileAccess = ["System.IO", "File.", "FileStream", "StreamWriter"];
         string[] diagnostics = ["Console.", "Debug.", "Trace.", "ILogger", "EventLog"];

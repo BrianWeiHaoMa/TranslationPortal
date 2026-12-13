@@ -3,7 +3,7 @@ using System.Collections.Frozen;
 namespace TranslationPortal.Engines;
 
 /// <summary>
-/// The local engine (Composition Engines): ready exactly while the models are downloaded, as <see cref="LocalModels"/>
+/// The local engine (Composition Engines): ready exactly while its active model set is downloaded, as <see cref="LocalModels"/>
 /// says, offering English, Japanese, Mandarin Chinese and Spanish (P3). Its steps run in the engine host
 /// (<see cref="LocalEngineHost"/>).
 /// </summary>
@@ -27,9 +27,8 @@ public sealed class LocalEngine : IEngine
     internal LocalEngine(LocalModels models, string hostPath, Action contain, TimeSpan? abandonGrace = null)
     {
         this.models = models;
-        host = new LocalEngineHost(
-            hostPath, models.RecognitionModelPath ?? throw new ArgumentException("The manifest names no recognition model.", nameof(models)),
-            models.TranslationModelPath, contain, abandonGrace, new(models.VoiceModelPath, models.VoicePaths));
+        var files = HostModelsOf(models);
+        host = new LocalEngineHost(hostPath, files.Recognition, files.Translation, contain, abandonGrace, files.Voice);
         models.Changed += OnModelsChanged;
         lock (gate)
         {
@@ -100,19 +99,62 @@ public sealed class LocalEngine : IEngine
     }
 
     /// <summary>
-    /// The one removal of the models (State Models): ends every engine host first, because Windows refuses to delete a
-    /// file a host has open, then deletes the files and waits until the result is told, readiness included; no host
-    /// starts in between. False when Windows refused a deletion; the engine is then as the remaining files make it.
+    /// Serves from <paramref name="set"/> from now on: readiness follows its files at once, and the next host loads them.
+    /// The serving host keeps serving the steps it holds, and those started before <see cref="Reload"/>; a switch to the
+    /// set already active does nothing.
     /// </summary>
-    public async Task<bool> RemoveModelsAsync()
+    internal void UseSet(LocalModelSet set)
+    {
+        if (models.Active == set)
+        {
+            return;
+        }
+
+        models.Activate(set);
+        host.Retarget(HostModelsOf(models));
+        // Readiness follows at once, so no step started after the switch passes on the earlier set's readiness.
+        OnModelsChanged(models.StateOf(set));
+    }
+
+    /// <summary>Whether the serving host holds another set's files than the active set's.</summary>
+    internal bool ReloadPending => host.ReloadPending;
+
+    /// <summary>
+    /// After <see cref="UseSet"/>: the next step loads the active set in a new host, started once the serving one has
+    /// answered the steps it holds and exited.
+    /// </summary>
+    internal void Reload() => host.Reload();
+
+    /// <summary>
+    /// The one removal of the active set's models (State Models): ends every engine host first, because Windows refuses
+    /// to delete a file a host has open, then deletes the files and waits until the result is told, readiness included;
+    /// no host starts in between. False when a host had not exited in time, in which case nothing is deleted, or when
+    /// Windows refused a deletion; the engine is then as the remaining files make it.
+    /// </summary>
+    public Task<bool> RemoveModelsAsync() => RemoveModelsAsync(models.Active);
+
+    /// <summary>
+    /// Removes <paramref name="set"/>'s models as <see cref="LocalModels.RemoveAsync(LocalModelSet)"/> does. Only removing
+    /// the active set ends the hosts first; another set's files are none a host holds open.
+    /// </summary>
+    internal async Task<bool> RemoveModelsAsync(LocalModelSet set)
     {
         await removals.WaitAsync().ConfigureAwait(false);
         try
         {
-            await host.EndForRemoval().ConfigureAwait(false);
+            // A host still serving the earlier set's files may hold this set's open: then it ends first, as for the active set.
+            if (set != models.Active && !host.HoldsOtherFiles)
+            {
+                var removedInactive = await models.RemoveAsync(set).ConfigureAwait(false);
+                await models.Told.ConfigureAwait(false);
+                return removedInactive;
+            }
+
+            var ended = await host.EndForRemoval().ConfigureAwait(false);
             try
             {
-                var removed = await models.RemoveAsync().ConfigureAwait(false);
+                // A host still running may hold a file open, so nothing is deleted under it.
+                var removed = ended && await models.RemoveAsync(set).ConfigureAwait(false);
                 await models.Told.ConfigureAwait(false);
                 return removed;
             }
@@ -139,6 +181,10 @@ public sealed class LocalEngine : IEngine
         models.Changed -= OnModelsChanged;
         host.Shutdown();
     }
+
+    private static HostModels HostModelsOf(LocalModels models) => new(
+        models.RecognitionModelPath ?? throw new ArgumentException("The manifest names no recognition model.", nameof(models)),
+        models.TranslationModelPath, new(models.VoiceModelPath, models.VoicePaths));
 
     // Judged from the state told, never re-read: a removal then a fast download must still reach Directions as two changes.
     private void OnModelsChanged(LocalModelsState state)

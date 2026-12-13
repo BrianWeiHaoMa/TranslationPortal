@@ -191,6 +191,13 @@ internal sealed class RealLocalEngine : IDisposable
     public static void WaitUntilRead(int id, ulong read) =>
         Assert.True(SpinWait.SpinUntil(() => ReadBy(id) > read, EventWait.Limit), $"Engine host {id} read no request.");
 
+    /// <summary>When <paramref name="process"/> started and, once it has exited, when it exited (UTC), as Windows records them.</summary>
+    public static (DateTime Started, DateTime Exited) TimesOf(Process process)
+    {
+        Assert.True(GetProcessTimes(process.Handle, out var created, out var exited, out _, out _), $"Process {process.Id}'s times could not be read.");
+        return (DateTime.FromFileTimeUtc(created), DateTime.FromFileTimeUtc(exited));
+    }
+
     /// <summary>Suspends every thread of host <paramref name="id"/>: it reads, computes and answers nothing until it is ended.</summary>
     public static void Freeze(int id)
     {
@@ -240,6 +247,9 @@ internal sealed class RealLocalEngine : IDisposable
         [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
         public string ExeFile;
     }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetProcessTimes(IntPtr process, out long creation, out long exit, out long kernel, out long user);
 
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint processId);

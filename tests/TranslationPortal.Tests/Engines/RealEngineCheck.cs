@@ -10,7 +10,7 @@ namespace TranslationPortal.Tests.Engines;
 /// <summary>
 /// The one separate check of the real local engine on the CPU (R8): over short utterances covering English, Japanese,
 /// Mandarin Chinese and Spanish, each as a source and as a target, each spoken by the engine's own voice, recognition, translation and voicing each return output in the
-/// expected language, the voice judged by recognizing it back, and the text is printed to be read for sense with the
+/// expected language, for each built-in model set whose files are present, the voice judged by recognizing it back, and the text is printed to be read for sense with the
 /// time each step took. It asserts no words and no delay; a language is told by its script, and Spanish from English by its
 /// own letters and commonest words. Run by its own command (<see cref="RealModelsFactAttribute"/>); the root <c>dotnet test</c> skips it.
 /// </summary>
@@ -20,18 +20,30 @@ public sealed class RealEngineCheck(ITestOutputHelper output)
     [RealModelsFact]
     public async Task Each_step_returns_output_in_the_expected_language_over_short_utterances_in_each_local_language()
     {
-        using var models = LocalModels.Open(RealModelsFactAttribute.DataFolder!);
-        Assert.True(models.State.IsReady, $"The models under {RealModelsFactAttribute.DataFolder} do not match the built-in manifest.");
-        var engine = new LocalEngine(models, RealLocalEngine.HostPath, EngineHostContainment.Contain);
-        // R8's separate check runs on the CPU, even on a PC whose card could serve.
-        engine.HostBuilds.SettleOnCpu(answer: null);
-        try
+        // Each built-in model set whose files are all present is checked; a folder holding none checks nothing and fails.
+        var ready = LocalModelPresets.All
+            .Where(set =>
+            {
+                using var models = LocalModels.Open(RealModelsFactAttribute.DataFolder!, set.Manifest, send: null);
+                return models.State.IsReady;
+            })
+            .ToList();
+        Assert.NotEmpty(ready);
+        foreach (var set in ready)
         {
-            await Run(engine);
-        }
-        finally
-        {
-            engine.Shutdown();
+            Print($"model set: {set.Name}");
+            using var models = LocalModels.Open(RealModelsFactAttribute.DataFolder!, set.Manifest, send: null);
+            var engine = new LocalEngine(models, RealLocalEngine.HostPath, EngineHostContainment.Contain);
+            // R8's separate check runs on the CPU, even on a PC whose card could serve.
+            engine.HostBuilds.SettleOnCpu(answer: null);
+            try
+            {
+                await Run(engine);
+            }
+            finally
+            {
+                engine.Shutdown();
+            }
         }
     }
 

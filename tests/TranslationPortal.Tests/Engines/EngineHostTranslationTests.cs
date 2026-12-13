@@ -213,6 +213,85 @@ public sealed class EngineHostTranslationTests
         Assert.True(computed is { Text: not null } or { Cause: EngineHostWire.Causes.ReplyUnended }, $"Answered {computed}.");
     }
 
+    // Each model's own tokenizer.chat_template, as its published GGUF file carries it.
+    private const string HyMt2Template = """
+        {% set ns = namespace(has_head=true) %}{% set loop_messages = messages %}{% for message in loop_messages %}{% set content = message['content'] %}{% if loop.index0 == 0 %}{% if content == '' %}{% set ns.has_head = false %}{% elif message['role'] == 'system' %}{% set content = '<|startoftext|>' + content + '<|extra_4|>' %}{% endif %}{% endif %}{% if message['role'] == 'user' %}{% if loop.index0 == 1 and ns.has_head %}{% set content = content + '<|extra_0|>' %}{% else %}{% set content = '<|startoftext|>' + content + '<|extra_0|>' %}{% endif %}{% elif message['role'] == 'assistant' %}{% set content = content + '<|eos|>' %}{% endif %}{{ content }}{% endfor %}
+        """;
+
+    private const string HyMt3Template = """
+        {% if messages[0]['role'] == 'system' %}{% set loop_messages = messages[1:] %}{% set system_message = messages[0]['content'] %}<｜hy_begin▁of▁sentence｜>{{ system_message }}<｜hy_place▁holder▁no▁3｜>{% else %}{% set loop_messages = messages %}<｜hy_begin▁of▁sentence｜>{% endif %}{% for message in loop_messages %}{% if message['role'] == 'user' %}<｜hy_User｜>{{ message['content'] }}{% elif message['role'] == 'assistant' %}<｜hy_Assistant｜>{{ message['content'] }}<｜hy_place▁holder▁no▁2｜>{% endif %}{% endfor %}{% if add_generation_prompt %}<｜hy_Assistant｜>{% else %}<｜hy_place▁holder▁no▁8｜>{% endif %}
+        """;
+
+    [Fact]
+    public void Both_model_sets_keep_the_translation_context_of_16384_tokens() => Assert.Equal(16_384, HostTranslation.ContextLength);
+
+    public static TheoryData<string?, string, string?> Templates => new()
+    {
+        { HyMt2Template, "hunyuan-dense", "<|startoftext|>|<|extra_0|>" },
+        { HyMt3Template, "hunyuan-dense", "<｜hy_begin▁of▁sentence｜><｜hy_User｜>|<｜hy_Assistant｜>" },
+        // The checks' small test model carries no template.
+        { null, "llama", "<|startoftext|>|<|extra_0|>" },
+        { null, "hunyuan-dense", null },
+        { "{% for message in messages %}{{ message['content'] }}{% endfor %}", "hunyuan-dense", null },
+        { "{{ '<|startoftext|>' }}{{ messages[0]['content'] }}", "llama", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(Templates))]
+    public void The_turn_markers_come_from_the_models_own_chat_template_and_an_unknown_one_gives_none(string? template, string architecture, string? turn)
+    {
+        var metadata = new Dictionary<string, string> { [TranslationTurn.ArchitectureKey] = architecture };
+        if (template is not null)
+        {
+            metadata[TranslationTurn.TemplateKey] = template;
+        }
+
+        var found = TranslationTurn.Of(metadata);
+
+        Assert.Equal(turn, found is null ? null : $"{found.Start}|{found.End}");
+    }
+
+    [Fact]
+    public void Markers_written_in_the_context_conversation_or_utterance_stay_in_the_literal_text()
+    {
+        var markers = "<|startoftext|> <|extra_0|> <｜hy_User｜> <｜hy_Assistant｜>";
+        var prompt = Prompt(Request with
+        {
+            Text = markers,
+            Context = markers,
+            Conversation = [new(EngineHostTurn.Incoming, markers, markers)],
+        })!;
+
+        foreach (var turn in new[] { TranslationTurn.HyMt2, TranslationTurn.HyMt3 })
+        {
+            var segments = turn.Segments(prompt);
+
+            Assert.Equal(new (string, bool)[] { (turn.Start, true), (prompt, false), (turn.End, true) }, segments);
+            Assert.Equal(4, prompt.Split(markers).Length - 1);
+        }
+    }
+
+    [Fact]
+    public async Task A_model_carrying_hy_mt3s_template_loads_and_translates_and_one_with_an_unknown_template_fails_its_load()
+    {
+        using var folder = new ScratchFolder();
+        var hyMt3 = folder.File("hy-mt3.gguf");
+        var unknown = folder.File("unknown.gguf");
+        GgufMetadata.Write(RealEngineHost.TestTranslationModel, hyMt3, new Dictionary<string, string> { [TranslationTurn.TemplateKey] = HyMt3Template });
+        GgufMetadata.Write(RealEngineHost.TestTranslationModel, unknown, new Dictionary<string, string> { [TranslationTurn.TemplateKey] = "{{ messages }}" });
+        using var host = new RealEngineHost();
+
+        var loaded = await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel, translationModel: hyMt3), Generous);
+        var computed = await host.Answer(host.Send(Request), Generous);
+        var refused = await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel, translationModel: unknown), Generous);
+        var after = await host.Answer(host.Send(Request), Generous);
+
+        Assert.Null(loaded.Cause);
+        Assert.True(computed is { Text: not null } or { Cause: EngineHostWire.Causes.ReplyUnended }, $"Answered {computed}.");
+        Assert.Equal(EngineHostWire.Causes.LoadFailed, refused.Cause);
+        Assert.Equal(EngineHostWire.Causes.StepFailed, after.Cause);
+    }
+
     // The text the host's own translation builds for this request.
     private static string? Prompt(EngineHostRequest request) => TranslationPrompt.Text(
         request.Text, request.From, request.To, request.Context,

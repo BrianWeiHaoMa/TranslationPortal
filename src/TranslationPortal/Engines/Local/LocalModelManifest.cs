@@ -19,32 +19,8 @@ internal sealed class LocalModelManifest
     /// <summary>A file being downloaded carries this ending until its SHA-256 matches.</summary>
     internal const string TemporaryEnding = ".download";
 
-    private const string KokoroAddress = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
-
-    // T1's until-measured choices. Each address names one commit, so a publisher replacing a file cannot change what is fetched.
-    internal static readonly LocalModelManifest BuiltIn = new(
-    [
-        // Whisper large-v3-turbo, q5_0, MIT.
-        new(
-            "ggml-large-v3-turbo-q5_0.bin",
-            new("https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo-q5_0.bin"),
-            574_041_195,
-            "394221709cd5ad1f40c46e6031ca61bce88931e6e088c188294c6d5a55ffa7e2"),
-        // Tencent Hy-MT2-7B, Q4_K_M, Apache-2.0.
-        new(
-            "Hy-MT2-7B-Q4_K_M.gguf",
-            new("https://huggingface.co/tencent/Hy-MT2-7B-GGUF/resolve/ab8472660ac61fac25f1af43fac2599d52a8a775/Hy-MT2-7B-Q4_K_M.gguf"),
-            4_624_648_896,
-            "9f96256500f3fc1ab4d64336b58f52a949a95ad7516b0c229476eef782f9f77b"),
-        // Kokoro-82M v1.0 at full precision, Apache-2.0, and each of its voices' files.
-        new("model.onnx", new($"{KokoroAddress}/onnx/model.onnx"), 325_532_232, "8fbea51ea711f2af382e88c833d9e288c6dc82ce5e98421ea61c058ce21a34cb"),
-        .. LocalVoices.All.Select(voice => new LocalModelFile(
-            voice.FileName, new($"{KokoroAddress}/voices/{voice.FileName}"), LocalVoices.FileSize, voice.Sha256)),
-    ],
-    recognitionModel: "ggml-large-v3-turbo-q5_0.bin",
-    translationModel: "Hy-MT2-7B-Q4_K_M.gguf",
-    voiceModel: "model.onnx",
-    voices: LocalVoices.All.ToDictionary(voice => voice.Name, voice => voice.FileName));
+    /// <summary>The High quality set's manifest, which a single-set caller opens (<see cref="LocalModelPresets"/>).</summary>
+    internal static LocalModelManifest BuiltIn => LocalModelPresets.HighQuality.Manifest;
 
     /// <param name="recognitionModel">Which of <paramref name="files"/> the engine host loads for recognition, if any.</param>
     /// <param name="translationModel">Which of <paramref name="files"/> the engine host loads for translation, if any.</param>
