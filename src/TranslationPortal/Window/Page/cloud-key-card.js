@@ -19,10 +19,11 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     <div class="divider"></div>
     <dl class="engine-compare">
       <div><dt>Languages</dt><dd id="${name}-engine-languages"></dd></div>
+      <div><dt>Models</dt><dd data-engine-row="models"></dd></div>
       <div><dt>Get ready</dt><dd data-engine-row="getReady"></dd></div>
       <div><dt>Speed</dt><dd data-engine-row="speed"></dd></div>
       <div><dt>Cost</dt><dd data-engine-row="cost"></dd></div>
-      <div><dt>Privacy</dt><dd data-engine-row="privacy"></dd></div>
+      <div><dt>What leaves this PC</dt><dd data-engine-row="privacy"></dd></div>
     </dl>
     <div class="divider"></div>
     <div class="engine-details">

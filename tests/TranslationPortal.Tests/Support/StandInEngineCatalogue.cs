@@ -40,6 +40,7 @@ internal static class StandInEngineCatalogue
             ["cost"] = $"{provider.Label} charges for each use",
             ["privacy"] = $"Utterances go to {provider.Label}",
             ["costInBrief"] = "Pay per use",
+            ["models"] = $"Recognition {provider.Name}-listen-2, translation {provider.Name}-text-4, voice {provider.Name}-speak-1",
         },
         ["provider"] = new JsonObject
         {

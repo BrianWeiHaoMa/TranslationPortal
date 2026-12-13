@@ -203,6 +203,8 @@ public sealed class CloudKeyWireTests
         Assert.Equal(described.Provider!.Maker, (string?)gemini["provider"]!["maker"]);
         Assert.Equal(described.Provider.KeySource, (string?)gemini["provider"]!["keySource"]);
         Assert.Equal(described.Rows.Privacy, (string?)gemini["rows"]!["privacy"]);
+        Assert.Equal(described.Rows.Models, (string?)gemini["rows"]!["models"]);
+        Assert.Null(app.View["engines"]![0]!["rows"]!["models"]);
         Assert.Null(app.View["engines"]![0]!["provider"]);
         Assert.Null(app.View["engineLanguages"]);
     }

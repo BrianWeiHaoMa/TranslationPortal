@@ -27,4 +27,6 @@ public sealed record EngineDescription(
 public sealed record ProviderDescription(string Maker, string KeySource, string RejectedKeyHelp, string KeyHowTo);
 
 /// <summary>What the Engines view says of an engine at a glance, row by row, and its cost in a word or two for the list.</summary>
-public sealed record EngineRows(string GetReady, string Speed, string Cost, string Privacy, string CostInBrief);
+/// <param name="Privacy">What of an utterance leaves this PC, and where it goes (G2, G3).</param>
+/// <param name="Models">For an engine served by a provider's named models, which serve each step; null where none is named.</param>
+public sealed record EngineRows(string GetReady, string Speed, string Cost, string Privacy, string CostInBrief, string? Models = null);

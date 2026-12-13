@@ -51,6 +51,7 @@ internal static class EngineMessages
                 ["cost"] = description.Rows.Cost,
                 ["privacy"] = description.Rows.Privacy,
                 ["costInBrief"] = description.Rows.CostInBrief,
+                ["models"] = description.Rows.Models,
             },
             ["provider"] = description.Provider is not { } provider ? null : new JsonObject
             {

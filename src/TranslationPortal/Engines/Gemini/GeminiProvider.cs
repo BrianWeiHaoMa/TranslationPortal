@@ -3,6 +3,8 @@ namespace TranslationPortal.Engines;
 /// <summary>Gemini as a cloud provider (P4): what the host says of it, and what its key needs of the one key owner.</summary>
 internal static class GeminiProvider
 {
+    // Cost: the free tier's cap is the recognition model's 300 requests a day, one per utterance; the hourly figure is an
+    // estimate of the three models' paid prices for an hour of talk both ways.
     internal static readonly EngineDescription Description = new(
         Label: "Gemini",
         SentenceSubject: "Gemini",
@@ -13,9 +15,13 @@ internal static class GeminiProvider
         Rows: new(
             GetReady: "Paste an API key from Google AI Studio",
             Speed: "Depends on your network and Google’s service",
-            Cost: "Google’s free tier, where it offers one, has rate limits; with billing turned on, Google charges for each use",
-            Privacy: "Utterances go to Google. On the free tier outside the EEA, the UK and Switzerland, people at Google may read them and Google may use them to improve its products; Google’s terms ask that nothing personal or confidential be sent on the free tier",
-            CostInBrief: "Free tier or paid"),
+            Cost: "Free tier: about 300 utterances a day. With billing turned on: roughly $0.40 an hour of two-way talk, charged by Google",
+            Privacy: "To Google only: your microphone’s audio; other callers’ voices while Incoming or Listening is on; recognized and "
+                + "translated text; the profile’s context and voice style; recent conversation turns; voice-sample text. Google keeps them "
+                + "for a limited time to check for misuse; with billing turned on, it does not train on them. On the free tier outside the "
+                + "EEA, the UK and Switzerland, people at Google may read them and use them to improve its products: send nothing personal there",
+            CostInBrief: "Free tier or paid",
+            Models: $"Recognition {GeminiCatalogue.RecognitionModel}, translation {GeminiCatalogue.TranslationModel}, voice {GeminiCatalogue.SynthesisModel}"),
         Provider: new(
             Maker: "Google",
             KeySource: "Google AI Studio",

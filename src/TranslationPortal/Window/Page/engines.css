@@ -90,7 +90,8 @@
 /* Hide the footer whenever no action button stands in it, one rule for local and cloud details alike. */
 .engine-card .engine-actions:not(:has(> button:not([hidden]))) { display: none; }
 .engine-card .is-selected-badge { height: 32px; }
-/* Four rows that tell the engines apart, label beside words; the words wrap, never the label. */
+/* The rows that tell the engines apart, label beside words; the words wrap, never the label. A row the engine has no
+   words for, such as Models for an engine that names none, is left out. */
 .engine-compare {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -100,6 +101,7 @@
 .engine-compare > div {
   display: contents;
 }
+.engine-compare > div:has(> dd:empty) { display: none; }
 .engine-compare dt {
   font-size: var(--type-sm);
   font-weight: 600;

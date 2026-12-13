@@ -1,7 +1,7 @@
 'use strict';
 
 // Engines' Compare all: pressed, the list and the detail give way to one table with a row for every engine the host
-// registered (its name and kind, cost, privacy, speed, languages and readiness, in its description's words and the
+// registered (its name and kind, cost, what leaves this PC, speed, languages and readiness, in its description's words and the
 // page's one home of its state); pressed again, they return as they were, the focus staying on the button. Long words
 // wrap; a table wider than the pane scrolls inside its own region, by keys as well as the pointer, so the page itself
 // never scrolls sideways.
@@ -32,7 +32,7 @@ function makeEngineComparison(button, region, browser) {
     rendered = key;
     const table = element('table', 'engine-compare-table');
     const head = element('tr');
-    for (const words of ['Engine', 'Cost', 'Privacy', 'Speed', 'Languages', 'Readiness']) {
+    for (const words of ['Engine', 'Cost', 'What leaves this PC', 'Speed', 'Languages', 'Readiness']) {
       const cell = element('th', '', words);
       cell.scope = 'col';
       head.append(cell);

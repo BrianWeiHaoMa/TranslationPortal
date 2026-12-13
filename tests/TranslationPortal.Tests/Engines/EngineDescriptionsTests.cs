@@ -74,6 +74,15 @@ public sealed partial class EngineDescriptionsTests
         Assert.Equal(EngineRegistry.KeyFileNames.Count(), EngineRegistry.KeyFileNames.Distinct(StringComparer.OrdinalIgnoreCase).Count());
     }
 
+    [Fact]
+    public void The_cloud_engine_names_the_models_its_catalogue_serves_and_the_local_engine_names_none()
+    {
+        Assert.Equal(
+            $"Recognition {GeminiCatalogue.RecognitionModel}, translation {GeminiCatalogue.TranslationModel}, voice {GeminiCatalogue.SynthesisModel}",
+            EngineRegistry.Describe(EngineName.Gemini).Rows.Models);
+        Assert.Null(EngineRegistry.Describe(EngineName.Local).Rows.Models);
+    }
+
     [GeneratedRegex("gemini|google", RegexOptions.IgnoreCase)]
     private static partial Regex ProviderName();
 

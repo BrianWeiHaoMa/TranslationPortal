@@ -11,7 +11,7 @@ namespace TranslationPortal.Tests.Window;
 /// <summary>
 /// The Engines cards while an engine is not ready, and their removals and comparison: no Select on a card that cannot
 /// serve, its readying action in the card's action row, Enter still submitting the key, removals asked inline first,
-/// where the local models run once loaded, and the four rows that tell the engines apart (G1, G2, G3, G21, P4, P5, R3).
+/// where the local models run once loaded, and the rows that tell the engines apart (G1, G2, G3, G21, P4, P5, R3).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EnginesReadinessPageTests
@@ -155,7 +155,7 @@ public sealed class EnginesReadinessPageTests
     [Theory]
     [InlineData(800, 580)]
     [InlineData(1280, 800)]
-    public void Both_cards_tell_the_engines_apart_in_four_rows_print_no_price_and_fit_sideways(int width, int height)
+    public void Both_cards_tell_the_engines_apart_in_their_rows_price_only_the_cloud_and_fit_sideways(int width, int height)
     {
         var source = ScriptedModelSource.ThreeFiles();
         using var app = new AppRig(gemini: new ScriptedGeminiEngine(), openLocalModels: path => Open(path, source));
@@ -163,16 +163,20 @@ public sealed class EnginesReadinessPageTests
 
         var page = RunAtCssViewport(width, height, [.. app.Sent.Select(Deliver), Click(OpenEngines), Inspect(new { Action = "sideways" })], Inspection);
 
-        foreach (var card in new[] { "local-engine-card", "gemini-engine-card" })
+        const string Rows = "Models|Get ready|Speed|Cost|What leaves this PC";
+        var local = page.TextOf("local-engine-card");
+        Assert.Equal(["Get ready", "Speed", "Cost", "What leaves this PC"], Regex.Matches(local, Rows).Select(match => match.Value));
+        Assert.DoesNotMatch(@"[$€£¥]|\d\s*(USD|EUR|GBP|dollars?|cents?)\b|\bprice", local);
+
+        // The cloud engine names its models and gives a ballpark of what an hour costs, so the user can tell what a call will charge.
+        var gemini = page.TextOf("gemini-engine-card");
+        Assert.Equal(["Models", "Get ready", "Speed", "Cost", "What leaves this PC"], Regex.Matches(gemini, Rows).Select(match => match.Value));
+        foreach (var text in new[] { local, gemini })
         {
-            var text = page.TextOf(card);
-            Assert.Equal(["Get ready", "Speed", "Cost", "Privacy"], Regex.Matches(text, "Get ready|Speed|Cost|Privacy").Select(match => match.Value));
             Assert.DoesNotContain("Languages offered", text, StringComparison.Ordinal);
-            Assert.DoesNotMatch(@"[$€£¥]|\d\s*(USD|EUR|GBP|dollars?|cents?)\b|\bprice", text);
         }
 
-        var gemini = page.TextOf("gemini-engine-card");
-        foreach (var part in new[] { "free tier", "rate limits", "with billing turned on, Google charges for each use", "outside the EEA, the UK and Switzerland", "improve its products", "nothing personal or confidential", "aistudio.google.com" })
+        foreach (var part in new[] { "Free tier", "about 300 utterances a day", "roughly $0.40 an hour", "charged by Google", "outside the EEA, the UK and Switzerland", "improve its products", "send nothing personal", "aistudio.google.com" })
         {
             Assert.Contains(part, gemini, StringComparison.Ordinal);
         }
