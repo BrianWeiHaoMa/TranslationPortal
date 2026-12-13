@@ -175,7 +175,7 @@ public sealed class LocalEngine : IEngine
     /// </summary>
     internal void Release() => host.Release();
 
-    /// <summary>Ends the engine host and lets none start; readiness is no longer followed. A second call does nothing.</summary>
+    /// <summary>Ends every engine host still running and lets none start; readiness is no longer followed. A second call does nothing.</summary>
     public void Shutdown()
     {
         models.Changed -= OnModelsChanged;

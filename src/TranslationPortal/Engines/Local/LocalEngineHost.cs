@@ -43,7 +43,6 @@ internal sealed partial class LocalEngineHost
     private long nextId;
     private HostModels models;
     private long generation;
-    private bool reloadPending;
 
     /// <param name="hostPath">The host's executable.</param>
     /// <param name="recognitionModel">The recognition model's path, which the host loads.</param>
@@ -160,19 +159,26 @@ internal sealed partial class LocalEngineHost
         }
     }
 
-    /// <summary>Ends the host and lets none start afterwards; every step it held fails. A second call does nothing.</summary>
+    /// <summary>
+    /// Ends every host still running, the serving one and any a reload left draining, and lets none start afterwards;
+    /// every step they held fails. A second call ends only a host still running.
+    /// </summary>
     internal void Shutdown()
     {
-        HostProcess? ending;
+        List<HostProcess> ending;
         lock (gate)
         {
             shutDown = true;
-            ending = Detach();
+            ending = DetachAll();
         }
 
-        // Loaded or still loading, it is killed; its exit fails every step it held.
-        ending?.End();
-        ending?.Ended.Wait(exitWait);
+        // Loaded or still loading, each is killed; its exit fails every step it held.
+        foreach (var host in ending)
+        {
+            host.End();
+        }
+
+        Task.WhenAll(ending.Select(host => host.Ended)).Wait(exitWait);
     }
 
     /// <summary>
@@ -185,8 +191,7 @@ internal sealed partial class LocalEngineHost
         lock (gate)
         {
             removing = true;
-            ending = [.. live];
-            Detach();
+            ending = DetachAll();
         }
 
         foreach (var host in ending)
@@ -204,6 +209,14 @@ internal sealed partial class LocalEngineHost
         {
             removing = false;
         }
+    }
+
+    // Under the gate. Every host still running, the current one and any a reload left draining, to be ended and waited for.
+    private List<HostProcess> DetachAll()
+    {
+        List<HostProcess> running = [.. live];
+        Detach();
+        return running;
     }
 
     // Under the gate. The current host stops being current, so its exit starts no replacement and the next load starts anew.
@@ -276,7 +289,6 @@ internal sealed partial class LocalEngineHost
 
         current = host;
         host.Models = models;
-        reloadPending = false;
         // Kept until the process has exited, not merely its output ended: until then it may still hold a model file open.
         live.Add(host);
         _ = host.Ended.ContinueWith(_ =>

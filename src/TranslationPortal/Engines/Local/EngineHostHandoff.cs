@@ -15,17 +15,20 @@ internal sealed record HostModels(string Recognition, string? Translation, Local
 /// </summary>
 internal sealed partial class LocalEngineHost
 {
-    /// <summary>Whether the serving host was loaded from other files than the next host will be (<see cref="Retarget"/>).</summary>
+    /// <summary>Whether the current host, serving or still loading, was started on other files than the next host will load (<see cref="Retarget"/>).</summary>
     internal bool ReloadPending
     {
         get
         {
             lock (gate)
             {
-                return reloadPending;
+                return OtherFilesServe();
             }
         }
     }
+
+    // Under the gate. Read from the current host, never kept apart: a release, removal, shutdown or switch back clears it.
+    private bool OtherFilesServe() => current is not null && !models.SameFiles(current.Models);
 
     /// <summary>
     /// The next host loads <paramref name="next"/>. The serving host, if any, keeps serving until <see cref="Reload"/>,
@@ -41,7 +44,6 @@ internal sealed partial class LocalEngineHost
             }
 
             models = next;
-            reloadPending = current is not null;
         }
     }
 
@@ -68,12 +70,11 @@ internal sealed partial class LocalEngineHost
         Task drained = Task.CompletedTask;
         lock (gate)
         {
-            if (!reloadPending || shutDown || removing)
+            if (!OtherFilesServe() || shutDown || removing)
             {
                 return;
             }
 
-            reloadPending = false;
             ending = Detach();
             if (ending is { Asking: > 0 })
             {

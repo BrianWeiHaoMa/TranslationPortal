@@ -111,6 +111,77 @@ public sealed class EngineHostReleaseTests
     }
 
     [Fact]
+    public async Task A_reload_is_pending_only_while_a_serving_host_holds_other_files_than_the_next_one_will_load()
+    {
+        using var folder = new ScratchFolder();
+        var other = folder.File("other.gguf");
+        File.Copy(RealEngineHost.TestTranslationModel, other);
+        HostModels original = new(RealEngineHost.TestModel, RealEngineHost.TestTranslationModel, null);
+        HostModels switched = new(RealEngineHost.TestModel, other, null);
+        var host = new LocalEngineHost(
+            RealLocalEngine.HostPath, RealEngineHost.TestModel, RealEngineHost.TestTranslationModel, () => { }, exitWait: Generous);
+        try
+        {
+            Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
+            host.Retarget(switched);
+            Assert.True(host.ReloadPending);
+            host.Retarget(original);
+            Assert.False(host.ReloadPending, "Switching back to the serving host's files left a reload pending.");
+
+            host.Retarget(switched);
+            host.Release();
+            Assert.False(host.ReloadPending, "A release left a reload pending with no host serving.");
+
+            Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
+            host.Retarget(original);
+            Assert.True(host.ReloadPending);
+            Assert.True(await host.EndForRemoval().WaitAsync(Generous));
+            Assert.False(host.ReloadPending, "A removal left a reload pending with no host serving.");
+            host.AllowStarts();
+
+            Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
+            host.Retarget(switched);
+            Assert.True(host.ReloadPending);
+            host.Shutdown();
+            Assert.False(host.ReloadPending, "A shutdown left a reload pending with no host serving.");
+        }
+        finally
+        {
+            host.Shutdown();
+        }
+    }
+
+    [Fact]
+    public async Task A_shutdown_during_a_reloads_drain_ends_the_draining_host_and_fails_its_step()
+    {
+        using var folder = new ScratchFolder();
+        var other = folder.File("other.gguf");
+        File.Copy(RealEngineHost.TestTranslationModel, other);
+        var host = new LocalEngineHost(
+            RealLocalEngine.HostPath, RealEngineHost.TestModel, RealEngineHost.TestTranslationModel, () => { }, exitWait: Generous);
+        try
+        {
+            Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
+            var first = RealLocalEngine.OneHost();
+            using var draining = Process.GetProcessById(first);
+            var heard = host.Recognize(RealLocalEngine.Noise(60), Language.English, CancellationToken.None);
+            RealLocalEngine.WaitUntilComputing(first, RealLocalEngine.ComputedBy(first));
+            host.Retarget(new(RealEngineHost.TestModel, other, null));
+            host.Reload();
+
+            host.Shutdown();
+
+            Assert.True(draining.HasExited, "The host draining the reload's step still runs after the shutdown.");
+            Assert.Equal(StepFailure.EngineStopped, (await heard.WaitAsync(Generous)).Failure);
+            Assert.Empty(RealLocalEngine.Hosts());
+        }
+        finally
+        {
+            host.Shutdown();
+        }
+    }
+
+    [Fact]
     public async Task A_load_waiting_on_a_host_that_has_not_exited_in_time_fails_and_starts_no_second_host()
     {
         var host = new LocalEngineHost(
