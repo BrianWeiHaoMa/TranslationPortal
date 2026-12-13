@@ -352,8 +352,9 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         renderOutgoingSpeak(lastView);
       }
     },
-    withdrawEntry(number) {
-      if (latestCallEntry?.number === number) latestCallEntry = null;
+    // Once per removal, however many entries left: the Outgoing box measures itself as it renders.
+    withdrawEntries(numbers) {
+      if (numbers.includes(latestCallEntry?.number)) latestCallEntry = null;
       if (lastView) renderOutgoingSpeak(lastView);
     },
     answer(answer) {

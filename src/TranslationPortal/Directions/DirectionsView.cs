@@ -145,6 +145,12 @@ public interface IDirectionsListener
     /// </summary>
     void EntryWithdrawn(int number);
 
+    /// <summary>
+    /// The user cleared the transcript's finished entries (G18): these numbers left it, no revision of them follows, and
+    /// a window that recovers is not sent them again. Numbers only, nothing of what they said (N3, R4).
+    /// </summary>
+    void TranscriptCleared(IReadOnlyList<int> removedNumbers);
+
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);
 

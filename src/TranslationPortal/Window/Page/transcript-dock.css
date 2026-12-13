@@ -8,6 +8,21 @@
 .live-transcript-dock .pane-head { padding-right: 38px; }
 .live-transcript-dock .pane-head .dock-minimize { position: absolute; top: 3px; right: 8px; width: 24px; height: 24px; margin: 0; padding: 0; }
 .dock-minimize .i-chevron { rotate: -90deg; }
+/* In the dock and a narrow pane Clear is its icon, and in the side dock Open Session says Session; both keep their full
+   names (aria-label), so Copy, Clear, Cancel speech's kept slot and Open Session share the docked heading's row. */
+.live-transcript-dock .transcript-clear { width: 24px; padding: 0; justify-content: center; }
+.live-transcript-dock .transcript-clear span { display: none; }
+@container transcript-pane (width < 25rem) {
+  .transcript-pane .transcript-clear { width: 24px; padding: 0; justify-content: center; }
+  .transcript-pane .transcript-clear span, .live-transcript-dock .dock-open-word { display: none; }
+}
+/* A Session pane too narrow for the test switch, Copy and Clear on one row puts Clear on the heading's row, so the
+   head takes no third row from the entries under it. */
+@container transcript-pane (width < 16rem) {
+  .view-content > .transcript-pane .session-actions { display: contents; }
+  .view-content > .transcript-pane .pane-head h1 { order: -2; }
+  .view-content > .transcript-pane .transcript-clear { order: -1; margin-left: auto; }
+}
 
 /* Collapsed: the pane leaves the layout and the Tab order, and the bar or strip takes the dock's place. */
 .live-transcript-dock.is-collapsed > .transcript-pane { display: none; }
@@ -95,3 +110,15 @@
   .dock-failed-cause { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--type-sm); font-weight: 400; }
   .dock-min-cancel { writing-mode: horizontal-tb; margin: 0 4px 0 0; width: auto; height: 26px; padding: 0 10px; }
 }
+
+/* Clear transcript's confirmation (transcript-clear.js): an info popover anchored to Clear, with its question, what
+   stays, the unticked memory box, and Cancel beside the destructive Clear. */
+.clear-popover { width: min(280px, calc(100vw - 16px)); display: grid; gap: 8px; }
+.clear-popover[hidden] { display: none; }
+.clear-popover p { margin: 0; }
+.clear-question { font-weight: 600; }
+.clear-note { color: var(--text-2); }
+.clear-memory { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.clear-memory input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+.clear-memory:has(input:disabled) { color: var(--text-3); cursor: default; }
+.clear-actions { display: flex; justify-content: flex-end; gap: 8px; }

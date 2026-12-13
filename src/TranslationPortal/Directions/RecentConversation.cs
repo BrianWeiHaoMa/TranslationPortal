@@ -145,8 +145,11 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No("Clearing conversation memory takes no arguments.");
         }
 
-        conversation.Empty();
+        EmptyConversationFromWindow();
         Publish();
         return new(true, "Conversation memory cleared.");
     }
+
+    // The main window's one emptying, by its own control or with a transcript clear (G24).
+    private void EmptyConversationFromWindow() => conversation.Empty();
 }

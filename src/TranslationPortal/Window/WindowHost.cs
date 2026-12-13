@@ -219,6 +219,8 @@ public sealed partial class WindowHost : IDirectionsListener
 
     public void EntryWithdrawn(int number) => ToPage(TranscriptWithdrawalMessages.Withdrawn(number));
 
+    public void TranscriptCleared(IReadOnlyList<int> removedNumbers) => ToPage(TranscriptClearMessages.Cleared(removedNumbers));
+
     public void ConversationEmptied(ConversationSelection selection) => ToPage(ConversationMessages.Emptied(selection));
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)

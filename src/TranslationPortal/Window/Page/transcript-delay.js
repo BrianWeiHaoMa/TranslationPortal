@@ -120,5 +120,14 @@ function makeTranscriptDelay(element) {
     return button;
   }
 
-  return { rowDelay };
+  // A row that left the list (G18) takes its steps out of the body with it, closed first if they were open.
+  function rowDelayGone(row) {
+    const button = row.querySelector('button.delay');
+    const popover = button && document.getElementById(button.getAttribute('aria-controls'));
+    if (!popover) return;
+    if (!popover.hidden) window.tpOverlays.closeChipMenus();
+    popover.remove();
+  }
+
+  return { rowDelay, rowDelayGone };
 }

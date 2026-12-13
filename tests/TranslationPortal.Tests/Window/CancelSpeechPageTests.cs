@@ -1,4 +1,5 @@
 using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using TranslationPortal.Tests.Support;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.HeadlessPageInspection;
@@ -54,7 +55,8 @@ public sealed class CancelSpeechPageTests
             }
             """);
         Assert.Equal("Cancel speech", docked.TextOf("cancel"));
-        Assert.Equal("Open Session", docked.TextOf("dock-open-session"));
+        // Its text stays "Open Session"; the narrow dock shows its last word (a span), its full name kept as its aria-label.
+        Assert.Equal("Open Session", Regex.Replace(docked.TextOf("dock-open-session"), "<[^>]+>", ""));
         Assert.False(docked.IsDisabled("cancel"));
     }
 

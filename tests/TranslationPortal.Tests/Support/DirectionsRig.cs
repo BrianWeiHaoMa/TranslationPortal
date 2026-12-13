@@ -448,6 +448,17 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
+    /// <summary>The numbers of each transcript clear Directions published, in order.</summary>
+    public List<IReadOnlyList<int>> Cleared { get; } = [];
+
+    public void TranscriptCleared(IReadOnlyList<int> removedNumbers)
+    {
+        lock (Cleared)
+        {
+            Cleared.Add(removedNumbers);
+        }
+    }
+
     /// <summary>Stops Directions, then deletes the rig's own folder, attempting both whatever fails.</summary>
     public void Dispose() => cleanup.Run();
 }

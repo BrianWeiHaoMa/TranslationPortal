@@ -110,7 +110,8 @@
           <div class="end session-actions" id="session-pane-actions">
             <button type="button" class="btn btn-small btn-ghost test-switch" id="headphone-test-switch" role="switch" aria-checked="false" aria-label="Test in headphones" hidden disabled><span class="switch-track" aria-hidden="true"></span><span class="test-switch-long">Test in headphones</span><span class="test-switch-short">Test</span></button>
             <button type="button" class="btn btn-small btn-ghost transcript-copy" id="copy-transcript" data-copy-action="Copy transcript" aria-label="Copy transcript" disabled><i class="icon i-copy" aria-hidden="true"></i><span>Copy</span></button>
-            <button type="button" class="btn btn-small btn-ghost" id="dock-open-session" hidden>Open Session</button>
+            <button type="button" class="btn btn-small btn-ghost transcript-clear" id="clear-transcript" aria-label="Clear transcript" title="Clear transcript" disabled><i class="icon i-trash" aria-hidden="true"></i><span>Clear</span></button>
+            <button type="button" class="btn btn-small btn-ghost" id="dock-open-session" aria-label="Open Session" hidden><span class="dock-open-word">Open </span>Session</button>
           </div>
         </div>
         <p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p>
@@ -429,7 +430,7 @@
           <div class="side-foot" id="session-headphones-foot"><i class="icon i-headphones" aria-hidden="true"></i><span class="says" id="session-headphones-name"></span></div>
         </section>
         <section class="side-card" data-panel="session-view" aria-label="Conversation memory">
-          <div class="recent-row"><h2>Conversation memory</h2><span id="recent-conversation-count" title="Remembered utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" disabled>Clear</button></div>
+          <div class="recent-row"><h2>Conversation memory</h2><span id="recent-conversation-count" title="Remembered utterances of the configured limit"></span><button type="button" class="btn btn-small" id="empty-conversation" aria-label="Clear conversation memory" disabled>Clear</button></div>
           <p class="note" id="conversation-feedback" role="status" hidden></p>
         </section>
       </aside>
@@ -514,6 +515,7 @@
 <script src="transcript-row.js"></script>
 <script src="transcript-scroll.js"></script>
 <script src="transcript-withdrawal.js"></script>
+<script src="transcript-clear.js"></script>
 <script src="transcript-dock-height.js"></script>
 <script src="transcript-dock-collapse.js"></script>
 <script src="mode-words.js"></script>

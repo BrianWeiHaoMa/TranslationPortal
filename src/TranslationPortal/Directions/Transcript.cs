@@ -67,8 +67,8 @@ public sealed record TranscriptEntry(
 /// <summary>
 /// The transcript of the current run, Directions' own state (the G18 entry): every entry's latest revision, numbered
 /// in the order the utterances began. Each revision is published whole as it is made. An entry can be withdrawn, as an
-/// utterance with no words, or one a cancel discards before any, leaves none (G18); its number is never given again.
-/// Directions' thread only (R1).
+/// utterance with no words, or one a cancel discards before any, leaves none (G18), and the user can clear every finished
+/// entry; a number that left is never given again. Directions' thread only (R1).
 /// </summary>
 internal sealed class Transcript(IDirectionsListener listener)
 {
@@ -117,6 +117,26 @@ internal sealed class Transcript(IDirectionsListener listener)
         }
     }
 
+    /// <summary>
+    /// Every entry with an outcome leaves the transcript (G18): from here on neither held nor sent again. An entry still
+    /// without one stays, to be revised, acknowledged, and voiced as before; numbers go on from the last given.
+    /// </summary>
+    public IReadOnlyList<int> ClearFinished()
+    {
+        var removed = entries.Values.Where(entry => entry.Outcome is not null).Select(entry => entry.Number).ToList();
+        foreach (var number in removed)
+        {
+            entries.Remove(number);
+        }
+
+        if (removed.Count > 0)
+        {
+            listener.TranscriptCleared(removed);
+        }
+
+        return removed;
+    }
+
     /// <summary>Publishes every entry's latest revision again, in number order, for a window that lost what it showed (the G18 entry).</summary>
     public void PublishAll()
     {
@@ -131,4 +151,29 @@ internal sealed class Transcript(IDirectionsListener listener)
 
     /// <summary>The latest revision published of entry <paramref name="number"/>, or null when there is no such entry.</summary>
     public int? LatestRevision(int number) => Latest(number)?.Revision;
+}
+
+public sealed partial class DirectionsPart
+{
+    private const string EmptyConversationArgument = "emptyConversation";
+
+    // One event: the finished entries leave and, when asked, the recent conversation empties at the same instant (G18, G24).
+    private IntentAnswer ClearTranscript(Intent intent)
+    {
+        var arguments = intent.Arguments ?? new Dictionary<string, string>();
+        var alsoConversation = arguments.TryGetValue(EmptyConversationArgument, out var value);
+        if (arguments.Count > (alsoConversation ? 1 : 0) || (alsoConversation && value != "true"))
+        {
+            return IntentAnswer.No("Clearing the transcript takes only emptyConversation, and only as \"true\".");
+        }
+
+        transcript.ClearFinished();
+        if (alsoConversation)
+        {
+            EmptyConversationFromWindow();
+        }
+
+        Publish();
+        return new(true, alsoConversation ? "Transcript and conversation memory cleared." : "Transcript cleared.");
+    }
 }

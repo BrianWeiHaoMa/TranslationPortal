@@ -65,8 +65,9 @@
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
-  const rowControls = { rowCopy: transcriptCopy.rowCopy, rowDelay: makeTranscriptDelay(element).rowDelay };
-  const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
+  const rowControls = { rowCopy: transcriptCopy.rowCopy, ...makeTranscriptDelay(element) };
+  const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, rowControls, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
+  const transcriptClear = makeTranscriptClear({ shown, postIntent, element, focusAfterRemoval: transcriptWithdrawal.focusAfterRemoval });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -313,7 +314,7 @@
     // Directions decides whether a cancel would act, by the rule the cancel runs on; the page infers nothing (G12).
     session.offer(cancel, Boolean(outgoing.cancelCanAct));
     dockCollapse.cancelOffered(Boolean(outgoing.cancelCanAct));
-    session.offer(emptyConversation, Boolean(view.recentConversation && view.recentConversation.count > 0));
+    session.offer(emptyConversation, canEmptyConversation(view));
     showDetectorFailure(outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + ' Use Cancel speech to retry capture.'
       : '', { occurrence: outgoing.speechDetectionFailure });
@@ -467,7 +468,7 @@
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, closeToTrayQuestion]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, closeToTrayQuestion]) part.received(message);
   });
 
   for (const button of modeButtons) {

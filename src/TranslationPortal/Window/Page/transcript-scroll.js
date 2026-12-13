@@ -356,11 +356,14 @@ function makeTranscriptScroll(transcript, shown) {
     }
   }
 
-  // After page.js removed entry `number`'s row (G18): the strip never shows it, and the list is left where it stands, a
-  // row that left from below the reader moving nothing; the position is read again so the browser's clamp is the page's.
-  function withdrawn(number) {
-    unseen.delete(number);
-    if (revealed?.number === number) revealed = null;
+  // After the rows of entries `numbers` were removed (G18): the strip never shows them, and the list is left where it
+  // stands, rows that left from below the reader moving nothing; the position is read again, once, so the browser's
+  // clamp is the page's.
+  function withdrawn(numbers) {
+    for (const number of numbers) {
+      unseen.delete(number);
+      if (revealed?.number === number) revealed = null;
+    }
     if (shown.size === 0) {
       endHold();
       keepRoomAbove(0);
@@ -370,7 +373,7 @@ function makeTranscriptScroll(transcript, shown) {
       pinned.hidden = true;
       pinnedRow.replaceChildren();
     } else if (pinnedNumber !== null) {
-      const restart = pinnedNumber === number;
+      const restart = numbers.includes(pinnedNumber);
       if (restart) pinnedNumber = Math.max(...unseen);
       showPinned(restart);
     }

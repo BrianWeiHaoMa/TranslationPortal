@@ -23,6 +23,12 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
 
     internal const string EmptyConversationName = "empty-conversation";
 
+    /// <summary>
+    /// Clear the transcript's finished entries (G18), with no arguments, or with <c>emptyConversation</c> <c>"true"</c>
+    /// to empty the recent conversation in the same act (G24).
+    /// </summary>
+    internal const string ClearTranscriptName = "clear-transcript";
+
     /// <summary>Play a sample of the voice named by <c>voice</c>, of the <c>engine</c> the page lists, for <c>language</c> (G29).</summary>
     public const string SampleVoiceName = "sample-voice";
 

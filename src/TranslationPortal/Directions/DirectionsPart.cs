@@ -397,6 +397,11 @@ public sealed partial class DirectionsPart : IDisposable
             return EmptyConversation(intent);
         }
 
+        if (intent.Name == Intent.ClearTranscriptName)
+        {
+            return ClearTranscript(intent);
+        }
+
         if (intent.Name == Intent.SampleVoiceName)
         {
             return SampleVoice(intent);
