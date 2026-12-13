@@ -12,12 +12,14 @@ public sealed record LocalModelsState(bool IsReady, bool IsOnDisk, long TotalByt
 public sealed class LocalModels : IDisposable
 {
     internal const string RemovalRefused = "Windows refused to remove some model files; a program may be using them.";
+    internal const string NotStarted = "The download of the local models could not start.";
     private const long ProgressStep = 1 << 20;
     private readonly object gate = new();
     private readonly SemaphoreSlim removals = new(1);
     private readonly string folder;
     private readonly LocalModelManifest manifest;
     private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send;
+    private readonly Func<string, long?> freeSpace;
     private LocalModelsState state;
     private CancellationTokenSource? downloadCancel;
     private Task download = Task.CompletedTask;
@@ -26,21 +28,22 @@ public sealed class LocalModels : IDisposable
     private bool closed;
 
     private LocalModels(string folder, LocalModelManifest manifest,
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send, Func<string, long?> freeSpace)
     {
         this.folder = folder;
         this.manifest = manifest;
         this.send = send;
+        this.freeSpace = freeSpace;
         // Presence alone: nothing is read or hashed at open.
         state = Read(arrived: null, failure: null);
     }
 
     public static LocalModels Open(string dataFolder) => Open(dataFolder, LocalModelManifest.BuiltIn, null);
 
-    // Offline checks supply a manifest of small files and the replies to its addresses.
+    // Offline checks supply a manifest of small files, the replies to its addresses and, when they say it, the free space.
     internal static LocalModels Open(string dataFolder, LocalModelManifest manifest,
-        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send) =>
-        new(Path.Combine(Path.GetFullPath(dataFolder), "models"), manifest, send);
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send, Func<string, long?>? freeSpace = null) =>
+        new(Path.Combine(Path.GetFullPath(dataFolder), "models"), manifest, send, freeSpace ?? DriveFreeBytes);
 
     public LocalModelsState State
     {
@@ -54,10 +57,13 @@ public sealed class LocalModels : IDisposable
     }
 
     /// <summary>
-    /// The bytes of the manifest's files present under their final names, each verified before it was renamed (State
-    /// Models): what a stopped download keeps, never a temporary file the next download deletes.
+    /// What a stopped download keeps for the next one: the bytes of the manifest's files present under their final names,
+    /// each verified before it was renamed (State Models), and of each other file's partial file no longer than that file.
     /// </summary>
-    public long KeptBytes => PresentBytes();
+    public long KeptBytes => manifest.Files.Sum(KeptOf);
+
+    /// <summary>The bytes free to this user on the drive holding the models, read now; null when Windows cannot say.</summary>
+    public long? FreeBytes => freeSpace(folder);
 
     /// <summary>Raised at every change of <see cref="State"/>, in order, on a pool thread; never once the store is closed.</summary>
     public event Action<LocalModelsState>? Changed;
@@ -74,25 +80,41 @@ public sealed class LocalModels : IDisposable
         }
     }
 
-    /// <summary>Starts downloading the files not yet present. False while one runs, during a removal, when ready, or once closed.</summary>
-    public bool StartDownload()
+    /// <summary>
+    /// Starts downloading the files not yet present. False while one runs, during a removal, when ready, once closed, or
+    /// when the drive lacks room for the bytes still needed.
+    /// </summary>
+    public bool StartDownload() => TryStartDownload() is null;
+
+    /// <summary>Starts downloading as <see cref="StartDownload"/> does: null once started, otherwise why not, in one sentence.</summary>
+    internal string? TryStartDownload()
     {
         lock (gate)
         {
             if (closed || removing || downloadCancel is not null || state.IsReady)
             {
-                return false;
+                return NotStarted;
+            }
+
+            // Judged before any request or running state: a refusal never shows a download, even for an instant. What
+            // the folder holds beyond the kept bytes (an earlier build's files, a partial file too long) is deleted
+            // first, so it counts as room.
+            var kept = KeptBytes;
+            if (freeSpace(folder) is { } free && manifest.TotalBytes - kept > free + Math.Max(0, FolderBytes() - kept))
+            {
+                Publish(Read(arrived: null, failure: LocalModelDownloadFailure.Space));
+                return LocalModelDownloadFailure.Space;
             }
 
             var cancel = new CancellationTokenSource();
             downloadCancel = cancel;
-            Publish(Read(arrived: PresentBytes(), failure: null));
+            Publish(Read(arrived: kept, failure: null));
             download = Task.Run(() => RunAsync(cancel.Token));
-            return true;
+            return null;
         }
     }
 
-    /// <summary>Ends a running download; the file it was writing keeps its temporary name.</summary>
+    /// <summary>Ends a running download; the file it was writing keeps its partial name and bytes for the next one.</summary>
     public void CancelDownload()
     {
         lock (gate)
@@ -161,7 +183,7 @@ public sealed class LocalModels : IDisposable
                 throw new LocalModelDownloadFailure(LocalModelDownloadFailure.Disk);
             }
 
-            var arrived = PresentBytes();
+            var arrived = KeptBytes;
             Progress(arrived, reread: true);
             foreach (var file in manifest.Files)
             {
@@ -170,21 +192,24 @@ public sealed class LocalModels : IDisposable
                     continue;
                 }
 
-                var reported = 0L;
+                // The arrival counts this file's own bytes as the download reports them, in place of what it had kept.
+                var others = arrived - KeptOf(file);
+                var reported = -1L;
                 await LocalModelDownload.FetchAsync(file, folder, manifest, send, written =>
                 {
-                    if (written == 0)
+                    if (reported < 0 || written < reported)
                     {
-                        // The temporary file now exists: what is on the disk changed.
-                        Progress(arrived, reread: true);
+                        // The partial file was opened, or started over: what is on the disk changed.
+                        reported = written;
+                        Progress(others + written, reread: true);
                     }
                     else if (written - reported >= ProgressStep)
                     {
                         reported = written;
-                        Progress(arrived + written, reread: false);
+                        Progress(others + written, reread: false);
                     }
                 }, cancel).ConfigureAwait(false);
-                arrived += file.Size;
+                arrived = others + file.Size;
                 Progress(arrived, reread: true);
             }
         }
@@ -249,7 +274,36 @@ public sealed class LocalModels : IDisposable
     private LocalModelsState Read(long? arrived, string? failure) =>
         new(manifest.Files.All(file => File.Exists(PathOf(file))), IsAnythingOnDisk(), manifest.TotalBytes, arrived, failure);
 
-    private long PresentBytes() => manifest.Files.Where(file => File.Exists(PathOf(file))).Sum(file => file.Size);
+    // A file's partial bytes count only while they can be the start of that file.
+    private long KeptOf(LocalModelFile file)
+    {
+        if (File.Exists(PathOf(file)))
+        {
+            return file.Size;
+        }
+
+        try
+        {
+            var partial = new FileInfo(Path.Combine(folder, file.PartialName));
+            return partial.Exists && partial.Length <= file.Size ? partial.Length : 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
+
+    private static long? DriveFreeBytes(string folder)
+    {
+        try
+        {
+            return new DriveInfo(Path.GetPathRoot(folder)!).AvailableFreeSpace;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>Where <paramref name="file"/> stands once verified: the one path readiness, the download and the engine use.</summary>
     internal string PathOf(LocalModelFile file) => Path.Combine(folder, file.StoredName);
@@ -277,17 +331,20 @@ public sealed class LocalModels : IDisposable
         }
     }
 
-    // Temporary files, and files of an earlier build's manifest, give their disk space back before a download.
+    // Files of an earlier build's manifest, other temporary files, and the partial file of a file already verified give
+    // their disk space back before a download; the partial file of each file still needed is kept to resume from.
     private bool TryDeleteLeftovers()
     {
         try
         {
             Directory.CreateDirectory(folder);
-            var kept = manifest.Files.Select(PathOf).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var kept = manifest.Files
+                .Select(file => File.Exists(PathOf(file)) ? PathOf(file) : Path.Combine(folder, file.PartialName))
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
             foreach (var leftover in Directory.EnumerateFiles(folder).Where(path => !kept.Contains(path)).ToList())
             {
-                // One a killed run still holds open is left for a removal; temporary names are unique.
-                TryDelete(leftover);
+                // One a killed run still holds open is left for a removal.
+                LocalModelDownload.TryDelete(leftover);
             }
 
             return true;
@@ -295,6 +352,18 @@ public sealed class LocalModels : IDisposable
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return false;
+        }
+    }
+
+    private long FolderBytes()
+    {
+        try
+        {
+            return Directory.Exists(folder) ? new DirectoryInfo(folder).EnumerateFiles().Sum(file => file.Length) : 0;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return 0;
         }
     }
 
@@ -307,24 +376,7 @@ public sealed class LocalModels : IDisposable
                 return true;
             }
 
-            return Directory.EnumerateFiles(folder).ToList().Aggregate(true, (removed, file) => TryDelete(file) && removed);
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
-    }
-
-    private static bool TryDelete(string path)
-    {
-        try
-        {
-            File.Delete(path);
-            return true;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return true;
+            return Directory.EnumerateFiles(folder).ToList().Aggregate(true, (removed, file) => LocalModelDownload.TryDelete(file) && removed);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {

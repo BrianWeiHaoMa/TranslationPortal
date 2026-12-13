@@ -21,8 +21,11 @@ internal sealed class LocalModelIntents(LocalEngine engine, DirectionsPart direc
 
     public bool IsRemoving => Volatile.Read(ref removal) is not null;
 
-    /// <summary>The bytes of the verified model files on the disk, which a stopped download keeps for the next one.</summary>
+    /// <summary>The bytes of the model files on the disk, verified and partial, which a stopped download keeps for the next one.</summary>
     public long KeptBytes => models.KeptBytes;
+
+    /// <summary>The bytes free on the models' drive, read now; null when Windows cannot say.</summary>
+    public long? FreeBytes => models.FreeBytes;
 
     /// <summary>Where the last load that served placed the models; null before any did.</summary>
     internal LocalModelsHardware? RunningOn => engine.HostBuilds.RunningOn;
@@ -66,9 +69,10 @@ internal sealed class LocalModelIntents(LocalEngine engine, DirectionsPart direc
             case DownloadName when state.IsReady:
                 return Task.FromResult(IntentAnswer.No("The local models are already downloaded."));
             case DownloadName:
-                return Task.FromResult(models.StartDownload()
-                    ? new IntentAnswer(true, "The local models are downloading.")
-                    : IntentAnswer.No("The download of the local models could not start."));
+                // A drive without room for the rest is refused before the first request, in the store's own sentence.
+                return Task.FromResult(models.TryStartDownload() is { } refusal
+                    ? IntentAnswer.No(refusal)
+                    : new IntentAnswer(true, "The local models are downloading."));
             case CancelName when !downloading:
                 return Task.FromResult(IntentAnswer.No("No download of the local models is running."));
             case CancelName:

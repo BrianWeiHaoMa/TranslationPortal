@@ -1,7 +1,7 @@
 'use strict';
 
-// Session's Engine setup row while the local engine is selected and its models are not downloaded: the size and the
-// reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
+// Session's Engine setup row while the local engine is selected and its models are not downloaded: the size, the free
+// space and the reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
 // download's progress, beside which setup goes on; and beside them the way to a cloud provider instead (G3).
 function makeEngineSetupRow(words, state, button) {
   const refusal = document.createElement('p');
@@ -22,8 +22,10 @@ function makeEngineSetupRow(words, state, button) {
   words.append(refusal, progress, note);
   let downloads = false;
   let refusalText = '';
+  let shownModels = null;
   function syncRefusal() {
-    const text = downloads && refusalText ? refusalText : '';
+    // A refusal the row's failure note already says (a drive without room) is not said twice.
+    const text = downloads && refusalText && !localModelsRefusalRepeatsFailure(refusalText, shownModels) ? refusalText : '';
     refusal.hidden = !text;
     // Leave unchanged text alone so unrelated view updates do not re-announce the status region.
     if (refusal.textContent !== text) {
@@ -64,10 +66,12 @@ function makeEngineSetupRow(words, state, button) {
       syncRefusal();
     },
     observeModels(models) {
+      shownModels = models;
       clearRefusalFor(models);
       syncRefusal();
     },
     update(lack, view, models) {
+      shownModels = models;
       providers = engineStates.list().filter((engine) => !engine.isLocal);
       const only = providers.length === 1 ? providers[0] : null;
       useProvider.id = only ? 'use-' + only.name + '-from-setup' : 'use-cloud-provider-from-setup';

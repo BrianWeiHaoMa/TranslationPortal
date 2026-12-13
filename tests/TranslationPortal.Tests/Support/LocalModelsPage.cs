@@ -12,9 +12,9 @@ internal static class LocalModelsPage
 {
     private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
-    // The scripted files, with the first as the recognition model the local engine needs a path for.
+    // The scripted files, with the first as the recognition model the local engine needs a path for, and the source's free space.
     public static LocalModels Open(string path, ScriptedModelSource source) =>
-        LocalModels.Open(path, new LocalModelManifest(source.Manifest.Files, recognitionModel: "recognition.bin"), source.Send);
+        LocalModels.Open(path, new LocalModelManifest(source.Manifest.Files, recognitionModel: "recognition.bin"), source.Send, source.FreeSpace);
 
     public static bool Ask(AppRig app, string name, long id, string arguments = "{}")
     {

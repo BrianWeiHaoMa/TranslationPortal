@@ -1,7 +1,8 @@
 'use strict';
 
 // The one home of what the local models' state says in words, on the Local card and in Session's Engine row (G2, L5,
-// P5): sizes, a running download's percent and time left, and what a stopped download kept.
+// P5): sizes and the free space beside them, a running download's percent and time left, and what a stopped download
+// kept.
 
 // Sizes as Windows Explorer shows them: 1024-based, one decimal.
 function localModelsSize(bytes) {
@@ -12,8 +13,8 @@ function localModelsSize(bytes) {
 // Shown beside the size before any download or resume starts (P5).
 const localModelsReferenceHardware = "Reference hardware: a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed. A graphics card is not required: without one the models run on the processor.";
 
-// The download's rate, smoothed over the reports of one attempt: a new attempt starts unmeasured, so no time left is
-// carried over from a download that was stopped.
+// The download's rate, smoothed over the reports of one attempt: a new attempt, or a file starting over because the
+// server sent it whole, starts unmeasured, so no time left is carried over from bytes that are no longer counted.
 function makeLocalModelsProgress() {
   // Reports closer together than this are folded into the next measurement.
   const shortestSpanMs = 1000;
@@ -30,8 +31,12 @@ function makeLocalModelsProgress() {
         attempt = { bytes: models.arrivedBytes, at, rate: null };
         return;
       }
+      if (models.arrivedBytes < attempt.bytes) {
+        attempt = { bytes: models.arrivedBytes, at, rate: null };
+        return;
+      }
       const span = at - attempt.at;
-      if (span < shortestSpanMs || models.arrivedBytes < attempt.bytes) {
+      if (span < shortestSpanMs) {
         return;
       }
       const rate = (models.arrivedBytes - attempt.bytes) / (span / 1000);
@@ -52,7 +57,13 @@ function makeLocalModelsProgress() {
 
 const localModelsProgress = makeLocalModelsProgress();
 
-// The status line: removing, downloading, downloaded, partly downloaded, or not downloaded.
+// " · 120.5 GB free" before a download or resume starts, while Windows says the drive's free space; otherwise empty.
+function localModelsFreeWords(models) {
+  return models.freeBytes === null || models.freeBytes === undefined ? '' : ' · ' + localModelsSize(models.freeBytes) + ' free';
+}
+
+// The status line: removing, downloading, downloaded, partly downloaded, or not downloaded, the last two with the
+// drive's free space beside the size.
 function localModelsStatusWords(models) {
   const total = localModelsSize(models.totalBytes);
   if (models.removing) {
@@ -67,9 +78,9 @@ function localModelsStatusWords(models) {
     return 'Downloaded · ' + total;
   }
   if (localModelsKept(models)) {
-    return 'Partly downloaded · ' + localModelsSize(models.keptBytes) + ' of ' + total + ' kept';
+    return 'Partly downloaded · ' + localModelsSize(models.keptBytes) + ' of ' + total + ' kept' + localModelsFreeWords(models);
   }
-  return 'Not downloaded · ' + total + ' download';
+  return 'Not downloaded · ' + total + ' download' + localModelsFreeWords(models);
 }
 
 // The progress bar's value, 0 to 100, while a download runs; 0 otherwise.
@@ -77,9 +88,14 @@ function localModelsPercentValue(models) {
   return models.arrivedBytes !== null && models.totalBytes > 0 ? (100 * models.arrivedBytes) / models.totalBytes : 0;
 }
 
-// Whether a stopped download kept verified files that the next one resumes from.
+// Whether a stopped download kept bytes, verified files or a file's first part, that the next one resumes from.
 function localModelsKept(models) {
   return !models.ready && models.arrivedBytes === null && (models.keptBytes ?? 0) > 0;
+}
+
+// Whether a refusal says no more than the models' own failure already shown, so the page says it once.
+function localModelsRefusalRepeatsFailure(reason, models) {
+  return models !== null && models.failure !== null && models.failure.text === reason;
 }
 
 // The words of the control that starts a download.

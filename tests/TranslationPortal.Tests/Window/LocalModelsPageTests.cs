@@ -158,7 +158,7 @@ public sealed class LocalModelsPageTests
     [Fact]
     public async Task A_stopped_download_says_what_it_kept_and_offers_to_resume_on_the_card_and_in_Sessions_engine_row()
     {
-        // The recognition model, 1.0 MB, arrives whole and verified; the translation model stops halfway.
+        // The recognition model, 1.0 MB, arrives whole and verified; the translation model stops halfway, its 1.25 MB kept too.
         var source = new ScriptedModelSource(0, ("recognition.bin", 1_100_000), ("translation.gguf", 2_621_440), ("voice.onnx", 30_000));
         var hold = source.HoldInBody("translation.gguf");
         using var app = new AppRig(openLocalModels: path => Open(path, source));
@@ -167,10 +167,10 @@ public sealed class LocalModelsPageTests
         await hold.Reached;
         Assert.True(Ask(app, "cancel-local-models-download", 2));
         var stopped = WaitFor(app, state => state["arrivedBytes"] is null);
-        Assert.Equal(1_100_000, (long)stopped["keptBytes"]!);
+        Assert.Equal(1_100_000 + hold.At, (long)stopped["keptBytes"]!);
 
         var card = Run([.. app.Sent.Select(Deliver), Click(OpenEngines)]);
-        Assert.Equal("Partly downloaded · 1.0 MB of 3.6 MB kept", card.TextOf("local-model-status"));
+        Assert.Equal("Partly downloaded · 2.3 MB of 3.6 MB kept", card.TextOf("local-model-status"));
         Assert.Equal("Resume download", card.TextOf("download-local-models-words"));
         AssertHardwareInline(card);
 
@@ -179,9 +179,68 @@ public sealed class LocalModelsPageTests
         var resumed = Assert.Single(session.Posted.Select(text => JsonNode.Parse(text)!.AsObject()), message => (string?)message["type"] == "intent");
         Assert.Equal("download-local-models", (string?)resumed["name"]);
         var shownThen = session.ShownWhenPosted[session.Posted.ToList().FindIndex(text => text.Contains("\"intent\"", StringComparison.Ordinal))];
-        Assert.Contains("Partly downloaded · 1.0 MB of 3.6 MB kept", shownThen, StringComparison.Ordinal);
+        Assert.Contains("Partly downloaded · 2.3 MB of 3.6 MB kept", shownThen, StringComparison.Ordinal);
         Assert.Contains("Resume download", shownThen, StringComparison.Ordinal);
         Assert.Contains("GeForce RTX 4080 (16 GB)", shownThen, StringComparison.Ordinal);
+        hold.Release();
+    }
+
+    [Fact]
+    public async Task A_drive_without_room_for_the_rest_shows_its_free_space_and_refusal_on_the_card_and_in_Sessions_row_after_a_reload()
+    {
+        // The recognition model and half the translation model are kept; 0.5 MB free is too little for the 1.3 MB left.
+        var source = new ScriptedModelSource(0, ("recognition.bin", 1_100_000), ("translation.gguf", 2_621_440), ("voice.onnx", 30_000));
+        var hold = source.HoldInBody("translation.gguf");
+        using var app = new AppRig(openLocalModels: path => Open(path, source));
+        app.PageLoaded();
+        Assert.True(Ask(app, "download-local-models", 1));
+        await hold.Reached;
+        Assert.True(Ask(app, "cancel-local-models-download", 2));
+        WaitFor(app, state => state["arrivedBytes"] is null);
+        source.FreeBytes = 524_288;
+        Assert.False(Ask(app, "download-local-models", 3));
+        var requests = source.Requests.Count;
+
+        app.PageFails();
+        var reloadAt = app.Sent.Count;
+        app.PageLoaded();
+        app.Settle();
+        const string Status = "Partly downloaded · 2.3 MB of 3.6 MB kept · 0.5 MB free";
+        static string Refusal(string intent) =>
+            $$"""{"type":"answer","id":{{(long)JsonNode.Parse(intent)!["id"]!}},"accepted":false,"reason":"{{LocalModelDownloadFailure.Space}}"}""";
+        OperateAtCssViewport(1280, 800, [.. app.Sent.Skip(reloadAt).Select(Deliver)], "", page =>
+        {
+            // Session's Engine row: the size kept, the free space and the reference hardware, then a real click on it.
+            Assert.Equal(Status, page.TextOf("setup-engine-state"));
+            var note = page.TextOf("setup-engine-note");
+            Assert.StartsWith(LocalModelDownloadFailure.Space + " Free some space on that drive", note, StringComparison.Ordinal);
+            Assert.Contains("GeForce RTX 4080 (16 GB)", note, StringComparison.Ordinal);
+            page.ClickId("setup-engine");
+            var fromSession = Assert.Single(page.Intents());
+            Assert.Equal("download-local-models", (string?)JsonNode.Parse(fromSession)!["name"]);
+            page.Deliver(Refusal(fromSession));
+            // Said once, in the note, never again in the refusal line beside it.
+            Assert.True(page.Evaluate<bool>("document.getElementById('setup-engine-refusal').hidden"));
+            Assert.False(page.Evaluate<bool>("document.getElementById('setup-engine-note').hidden"));
+
+            // Engines' card says the same beside the reference hardware, and its own press is refused once too.
+            page.ClickId(OpenEngines);
+            page.ClickId("local-engine-row");
+            Assert.Equal(Status, page.TextOf("local-model-status"));
+            Assert.Contains("GeForce RTX 4080 (16 GB)", page.TextOf("local-model-hardware"), StringComparison.Ordinal);
+            Assert.False(page.Evaluate<bool>("document.getElementById('local-model-hardware').hidden"));
+            Assert.StartsWith(LocalModelDownloadFailure.Space, page.TextOf("local-model-failure"), StringComparison.Ordinal);
+            Assert.Equal("Resume download", page.TextOf("download-local-models-words"));
+            page.ClickId("download-local-models");
+            var fromCard = page.Intents()[^1];
+            Assert.Equal(2, page.Intents().Length);
+            page.Deliver(Refusal(fromCard));
+            Assert.True(page.Evaluate<bool>("document.getElementById('local-model-note').hidden"));
+            Assert.False(page.Evaluate<bool>("document.getElementById('local-model-failure').hidden"));
+            return true;
+        });
+
+        Assert.Equal(requests, source.Requests.Count);
         hold.Release();
     }
 
@@ -207,6 +266,13 @@ public sealed class LocalModelsPageTests
         // Stopped and started again: nothing of the earlier rate is carried over.
         var again = Run([.. measured, At(null), AdvancePageTimers(60_000), At(104_857_600)]);
         Assert.Equal("Downloading · 100.0 MB of 1.0 GB · 9%", again.TextOf("local-model-status"));
+
+        // A file starting over moves the arrival back: the estimate starts unmeasured from there, then measures anew.
+        var restarted = Run([.. measured, AdvancePageTimers(20_000), At(52_428_800)]);
+        Assert.Equal("Downloading · 50.0 MB of 1.0 GB · 4%", restarted.TextOf("local-model-status"));
+        // 50 MB in 10 s from the restart: 5 MB/s, with 924 MB left.
+        var remeasured = Run([.. measured, AdvancePageTimers(20_000), At(52_428_800), AdvancePageTimers(10_000), At(104_857_600)]);
+        Assert.Equal("Downloading · 100.0 MB of 1.0 GB · 9% · about 3 min left", remeasured.TextOf("local-model-status"));
     }
 
     // Not downloaded: the reference hardware stands beside the size with nothing to open (P5).

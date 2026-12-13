@@ -6,7 +6,9 @@ namespace TranslationPortal.Tests.Support;
 
 /// <summary>
 /// Small model files, their manifest, and the replies to their addresses at Engines' network edge, for offline download
-/// checks. A body can be held in its middle, then failed or released.
+/// checks. A body can be held in its middle, then failed or released. A request with an open-ended byte <c>Range</c> is
+/// answered <c>206 Partial Content</c> from that offset, unless the source ignores ranges; the free space the store is
+/// told is the source's too, unknown until a check sets it.
 /// </summary>
 internal sealed class ScriptedModelSource
 {
@@ -15,6 +17,8 @@ internal sealed class ScriptedModelSource
     private readonly Dictionary<string, Func<HttpResponseMessage>> replies = [];
     private readonly Dictionary<string, BodyHold> holds = [];
     private readonly List<SentRequest> requests = [];
+    private long? freeBytes;
+    private bool ignoresRange;
 
     public ScriptedModelSource(int revision, params (string Name, int Size)[] entries)
     {
@@ -50,22 +54,80 @@ internal sealed class ScriptedModelSource
         }
     }
 
+    /// <summary>The bytes free on the models' drive as the store reads them; null, unknown, by default.</summary>
+    public long? FreeBytes
+    {
+        get
+        {
+            lock (gate)
+            {
+                return freeBytes;
+            }
+        }
+
+        set
+        {
+            lock (gate)
+            {
+                freeBytes = value;
+            }
+        }
+    }
+
+    /// <summary>Whether a ranged request is answered <c>200 OK</c> with the whole file, as a server ignoring ranges does.</summary>
+    public bool IgnoresRange
+    {
+        get
+        {
+            lock (gate)
+            {
+                return ignoresRange;
+            }
+        }
+
+        set
+        {
+            lock (gate)
+            {
+                ignoresRange = value;
+            }
+        }
+    }
+
+    /// <summary>What the store reads as the free space on the drive holding <c>models</c>.</summary>
+    public Func<string, long?> FreeSpace => _ => FreeBytes;
+
     public Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> Send => (request, _) =>
     {
         var name = Uri.UnescapeDataString(request.RequestUri!.Segments[^1]);
         lock (gate)
         {
-            requests.Add(new(request.Method, request.RequestUri, request.Content is not null, [.. request.Headers.Select(h => h.Key)]));
+            var range = request.Headers.Range?.ToString();
+            requests.Add(new(request.Method, request.RequestUri, request.Content is not null, [.. request.Headers.Select(h => h.Key)], range));
             if (replies.Remove(name, out var reply))
             {
                 return Task.FromResult(reply());
             }
 
             holds.Remove(name, out var hold);
-            var body = new HeldBody(files[name], hold);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(body) });
+            var bytes = files[name];
+            var from = !ignoresRange && request.Headers.Range is { Unit: "bytes", Ranges.Count: 1 } range0 &&
+                range0.Ranges.Single() is { From: { } start, To: null } ? start : 0;
+            if (from > 0 && from < bytes.Length)
+            {
+                return Task.FromResult(Partial(bytes, from, new StreamContent(new HeldBody(bytes, hold, (int)from))));
+            }
+
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StreamContent(new HeldBody(bytes, hold, 0)) });
         }
     };
+
+    /// <summary>A <c>206 Partial Content</c> answer carrying <paramref name="content"/> as <paramref name="bytes"/> from <paramref name="from"/>.</summary>
+    public static HttpResponseMessage Partial(byte[] bytes, long from, HttpContent content)
+    {
+        content.Headers.ContentRange = new(from, bytes.Length - 1, bytes.Length);
+        return new HttpResponseMessage(HttpStatusCode.PartialContent) { Content = content };
+    }
 
     public byte[] Bytes(string name) => files[name];
 
@@ -101,7 +163,8 @@ internal sealed class ScriptedModelSource
         return hold;
     }
 
-    public sealed record SentRequest(HttpMethod Method, Uri Address, bool HasContent, IReadOnlyList<string> Headers);
+    /// <summary>One request as it reached the source; <paramref name="Range"/> as its header reads, such as <c>bytes=100-</c>.</summary>
+    public sealed record SentRequest(HttpMethod Method, Uri Address, bool HasContent, IReadOnlyList<string> Headers, string? Range);
 
     public sealed class BodyHold(int at)
     {
@@ -129,9 +192,9 @@ internal sealed class ScriptedModelSource
         }
     }
 
-    private sealed class HeldBody(byte[] bytes, BodyHold? hold) : Stream
+    private sealed class HeldBody(byte[] bytes, BodyHold? hold, int from) : Stream
     {
-        private int position;
+        private int position = from;
 
         public override bool CanRead => true;
 
@@ -145,7 +208,7 @@ internal sealed class ScriptedModelSource
 
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
-            if (hold is not null && position == hold.At)
+            if (hold is not null && position >= hold.At)
             {
                 await hold.WaitAsync(cancellationToken).ConfigureAwait(false);
                 hold = null;

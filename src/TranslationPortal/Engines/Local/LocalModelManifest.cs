@@ -8,6 +8,9 @@ internal sealed record LocalModelFile(string Name, Uri Address, long Size, strin
     /// under the same name never takes the earlier bytes as present.
     /// </summary>
     internal string StoredName => $"{Sha256[..16]}-{Name}";
+
+    /// <summary>Its name while it downloads and between downloads: one name, so a stopped download resumes from its bytes.</summary>
+    internal string PartialName => StoredName + LocalModelManifest.TemporaryEnding;
 }
 
 /// <summary>The files the local engine needs (Composition Engines). The engine is ready exactly when each is present under its name.</summary>

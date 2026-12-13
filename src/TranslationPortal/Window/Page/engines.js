@@ -46,6 +46,8 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
   let models = null;
   let changingModels = null;
   let changingModelsFrom = null;
+  // The last refusal of a press on the card, said in its note until the next answer.
+  let modelRefusal = '';
   let effective = null;
   let saved = null;
   let choosing = null;
@@ -265,6 +267,10 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     hardware.hidden = models.ready && !hardwareShown;
     modelFailure.hidden = models.failure === null;
     modelFailure.textContent = models.failure === null ? '' : models.failure.text + ' ' + models.failure.action;
+    // A refusal the failure line already says (a drive without room) is not said twice.
+    const note = localModelsRefusalRepeatsFailure(modelRefusal, models) ? '' : modelRefusal;
+    modelNote.hidden = !note;
+    modelNote.textContent = note;
     modelControls.download.hidden = models.removing || downloading || models.ready;
     modelControls.cancel.hidden = models.removing || !downloading;
     modelControls.remove.hidden = models.removing || downloading || !models.onDisk || modelRemoval.isOpen();
@@ -400,9 +406,7 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
         changingModels = null;
         changingModelsFrom = null;
         // Say a refusal only where the button was pressed (one live region at a time); an accepted press clears both.
-        const showOnEngines = !answer.accepted && !fromSession;
-        modelNote.hidden = !showOnEngines;
-        modelNote.textContent = showOnEngines ? answer.reason : '';
+        modelRefusal = !answer.accepted && !fromSession ? answer.reason : '';
         onModelRefusal(!answer.accepted && fromSession ? answer.reason : '');
         showModelControls();
         // The confirming button folded away or was disabled: hand focus to what the card now offers first.

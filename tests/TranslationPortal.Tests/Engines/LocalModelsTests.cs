@@ -17,7 +17,7 @@ public sealed class LocalModelsTests
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
         Assert.Equal(new LocalModelsState(false, false, 2_691_440, null, null), models.State);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
 
         Assert.True(models.StartDownload());
         heard.WaitUntilEnded();
@@ -41,7 +41,7 @@ public sealed class LocalModelsTests
         var source = ScriptedModelSource.ThreeFiles();
         using (var models = LocalModels.Open(data.Path, source.Manifest, source.Send))
         {
-            var heard = new HeardStates(models);
+            var heard = new HeardModelStates(models);
             models.StartDownload();
             heard.WaitUntilEnded();
         }
@@ -90,7 +90,7 @@ public sealed class LocalModelsTests
         var earlier = ScriptedModelSource.ThreeFiles(revision: 1);
         using (var models = LocalModels.Open(data.Path, earlier.Manifest, earlier.Send))
         {
-            var heard = new HeardStates(models);
+            var heard = new HeardModelStates(models);
             models.StartDownload();
             heard.WaitUntilEnded();
             Assert.True(models.State.IsReady);
@@ -99,7 +99,7 @@ public sealed class LocalModelsTests
         var later = ScriptedModelSource.ThreeFiles(revision: 2);
         using var updated = LocalModels.Open(data.Path, later.Manifest, later.Send);
         Assert.Equal(new LocalModelsState(false, true, 2_691_440, null, null), updated.State);
-        var heardUpdate = new HeardStates(updated);
+        var heardUpdate = new HeardModelStates(updated);
         Assert.True(updated.StartDownload());
         heardUpdate.WaitUntilEnded();
 
@@ -113,7 +113,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         var hold = source.HoldInBody(Interrupted);
 
         models.StartDownload();
@@ -132,7 +132,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         var hold = source.HoldInBody(Interrupted);
 
         models.StartDownload();
@@ -141,9 +141,9 @@ public sealed class LocalModelsTests
         heard.WaitUntilEnded();
 
         Assert.Equal(new LocalModelsState(false, true, 2_691_440, null, null), models.State);
-        // Kept: the verified recognition model alone, never the translation model's temporary file the next download deletes.
+        // Kept: the verified recognition model and the translation model's first half, which the next download resumes from.
         Assert.Single(Directory.GetFiles(Path.Combine(data.Path, "models"), "*" + LocalModelManifest.TemporaryEnding));
-        Assert.Equal(40_000, models.KeptBytes);
+        Assert.Equal(40_000 + hold.At, models.KeptBytes);
         AssertInterruptedThenCompletes(data, source);
         Assert.Equal(2_691_440, models.KeptBytes);
     }
@@ -154,7 +154,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         var abandoned = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var abandonedHeard = new HeardStates(abandoned);
+        var abandonedHeard = new HeardModelStates(abandoned);
         var hold = source.HoldInBody(Interrupted);
         abandoned.StartDownload();
         await hold.Reached;
@@ -200,7 +200,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
 
         source.Answer(Interrupted, () => new HttpResponseMessage(HttpStatusCode.ServiceUnavailable));
         Assert.True(models.StartDownload());
@@ -230,7 +230,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         models.StartDownload();
         heard.WaitUntilEnded();
 
@@ -244,7 +244,8 @@ public sealed class LocalModelsTests
         heard.WaitUntilEnded();
         var folder = Path.Combine(data.Path, "models");
         Assert.True(File.Exists(source.Stored(data.Path, "recognition.bin")));
-        Assert.Single(Directory.EnumerateFiles(folder, source.StoredName(Interrupted) + ".*.download"));
+        Assert.Equal(source.StoredName(Interrupted) + LocalModelManifest.TemporaryEnding,
+            Path.GetFileName(Assert.Single(Directory.EnumerateFiles(folder, "*" + LocalModelManifest.TemporaryEnding))));
 
         Assert.True(await models.RemoveAsync());
         AssertRemoved(data, source, models);
@@ -273,7 +274,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         models.StartDownload();
         heard.WaitUntilEnded();
         var held = source.Stored(data.Path, Interrupted);
@@ -297,7 +298,7 @@ public sealed class LocalModelsTests
         using var data = new ScratchFolder();
         var source = ScriptedModelSource.ThreeFiles();
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         var hold = source.HoldInBody("recognition.bin");
 
         models.StartDownload();
@@ -346,7 +347,7 @@ public sealed class LocalModelsTests
                 models.StartDownload();
             }
         };
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
 
         models.StartDownload();
         heard.WaitUntilEnded();
@@ -387,11 +388,12 @@ public sealed class LocalModelsTests
         Assert.True(File.Exists(source.Stored(data.Path, "recognition.bin")));
         Assert.False(File.Exists(source.Stored(data.Path, Interrupted)));
         Assert.False(File.Exists(source.Stored(data.Path, "voice.onnx")));
-        Assert.Single(Directory.EnumerateFiles(folder, source.StoredName(Interrupted) + ".*.download"));
+        Assert.Equal(source.StoredName(Interrupted) + LocalModelManifest.TemporaryEnding,
+            Path.GetFileName(Assert.Single(Directory.EnumerateFiles(folder, "*" + LocalModelManifest.TemporaryEnding))));
 
         using var fresh = LocalModels.Open(data.Path, source.Manifest, source.Send);
         Assert.Equal(new LocalModelsState(false, true, 2_691_440, null, null), fresh.State);
-        var heard = new HeardStates(fresh);
+        var heard = new HeardModelStates(fresh);
         Assert.True(fresh.StartDownload());
         heard.WaitUntilEnded();
         Assert.Equal(new LocalModelsState(true, true, 2_691_440, null, null), fresh.State);
@@ -404,7 +406,7 @@ public sealed class LocalModelsTests
     private static void AssertMismatchLeavesNotReady(ScratchFolder data, ScriptedModelSource source)
     {
         using var models = LocalModels.Open(data.Path, source.Manifest, source.Send);
-        var heard = new HeardStates(models);
+        var heard = new HeardModelStates(models);
         models.StartDownload();
         heard.WaitUntilEnded();
 
@@ -428,57 +430,6 @@ public sealed class LocalModelsTests
         foreach (var name in names)
         {
             Assert.Equal(source.Bytes(name), File.ReadAllBytes(source.Stored(data.Path, name)));
-        }
-    }
-
-    /// <summary>Every state a store told its listeners, in order.</summary>
-    private sealed class HeardStates
-    {
-        private readonly object gate = new();
-        private readonly List<LocalModelsState> states = [];
-        private int waited;
-
-        public HeardStates(LocalModels models) => models.Changed += state =>
-        {
-            lock (gate)
-            {
-                states.Add(state);
-                Monitor.PulseAll(gate);
-            }
-        };
-
-        public IReadOnlyList<LocalModelsState> All
-        {
-            get
-            {
-                lock (gate)
-                {
-                    return [.. states];
-                }
-            }
-        }
-
-        public void WaitUntilHeard(LocalModelsState expected) =>
-            ObservedChange.Wait(gate, () => states.Count > 0 && states[^1] == expected, "The listeners were not told the state.");
-
-        public void WaitUntilHeard(Func<LocalModelsState, bool> told) =>
-            ObservedChange.Wait(gate, () => states.Any(told), "The listeners were not told such a state.");
-
-        /// <summary>Waits until the next download heard since the last wait has ended.</summary>
-        public void WaitUntilEnded()
-        {
-            ObservedChange.Wait(gate, () => NextEnd() >= 0, "The download did not end.");
-            lock (gate)
-            {
-                waited = NextEnd() + 1;
-            }
-        }
-
-        // The index of the first state told after a running one since the last wait that has no download running.
-        private int NextEnd()
-        {
-            var running = states.FindIndex(waited, state => state.ArrivedBytes is not null);
-            return running < 0 ? -1 : states.FindIndex(running, state => state.ArrivedBytes is null);
         }
     }
 }
