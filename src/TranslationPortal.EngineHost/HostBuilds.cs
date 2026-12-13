@@ -13,8 +13,14 @@ namespace TranslationPortal.EngineHost;
 /// first loaded for the life of the process, so the choice is made once, before the first native call, and a host that
 /// did not serve on the card is replaced rather than switched.
 /// </summary>
-internal static class HostBuilds
+public static class HostBuilds
 {
+    /// <summary>
+    /// NVIDIA's CUDA 12 runtime libraries, which both CUDA 12 builds import, in the order each follows those it imports
+    /// (cuBLAS imports cuBLASLt). The app folder holds them once, beside whisper.cpp's CUDA 12 build.
+    /// </summary>
+    public static readonly IReadOnlyList<string> CudaRuntimeLibraries = ["cudart64_12.dll", "cublasLt64_12.dll", "cublas64_12.dll"];
+
     private static readonly string WhisperCudaFolder = Path.Combine(AppContext.BaseDirectory, "runtimes", "cuda12", "win-x64");
     private static readonly string LlamaCudaFolder = Path.Combine(AppContext.BaseDirectory, "runtimes", "win-x64", "native", "cuda12");
 
@@ -33,10 +39,16 @@ internal static class HostBuilds
             return;
         }
 
-        // Whisper.net 1.9.1 tries its CUDA 12 build only when Windows finds `cudart64_12` by name, which on a PC with the
-        // display driver and no CUDA toolkit it does not: the build folder's own copy, loaded by path, is the one found.
+        // On a PC with the display driver and no CUDA toolkit, Windows finds NVIDIA's libraries by name only once loaded:
+        // Whisper.net 1.9.1 tries its CUDA 12 build only when it finds `cudart64_12`, and llama.cpp's CUDA 12 build, loaded
+        // from its own folder, which holds no copy, imports all three. Windows resolves an import to a library already
+        // loaded under that name, so each is loaded here by path, after those it imports.
         CardFound = CudaDevices.Found();
-        NativeLibrary.TryLoad(Path.Combine(WhisperCudaFolder, "cudart64_12.dll"), out _);
+        foreach (var library in CudaRuntimeLibraries)
+        {
+            NativeLibrary.TryLoad(Path.Combine(WhisperCudaFolder, library), out _);
+        }
+
         RuntimeOptions.RuntimeLibraryOrder = [RuntimeLibrary.Cuda12, RuntimeLibrary.Cpu, RuntimeLibrary.CpuNoAvx];
         NativeLibraryConfig.All.WithSelectingPolicy(new CudaFirst());
     }

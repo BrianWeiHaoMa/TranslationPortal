@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using TranslationPortal.EngineHost;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 
@@ -9,8 +10,8 @@ namespace TranslationPortal.Tests.Start;
 /// <summary>
 /// The folder the build makes for the app holds the engine host, Whisper's win-x64 CPU, no-AVX and CUDA 12 builds and
 /// LLamaSharp's win-x64 CPU and CUDA 12 builds, each with the C++ runtime it imports, NVIDIA's CUDA 12 runtime libraries
-/// beside the CUDA builds, and their licences, so the local engine prepares from the app folder alone (Foundations
-/// Runtime and Local inference, R9, S12).
+/// once, beside whisper.cpp's CUDA 12 build, and their licences, so the local engine prepares from the app folder alone
+/// (Foundations Runtime and Local inference, R9, S12).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostDeploymentTests
@@ -196,14 +197,13 @@ public sealed class EngineHostDeploymentTests
 
     [Theory]
     [MemberData(nameof(HostFolders))]
-    public void The_folder_holds_both_cuda_12_builds_with_nvidias_three_libraries_and_every_import_resolving_without_a_toolkit(string folder, bool shipped)
+    public void The_folder_holds_both_cuda_12_builds_and_nvidias_three_libraries_once_with_every_import_resolving_without_a_toolkit(string folder, bool shipped)
     {
         // whisper.cpp's CUDA 12 build where Whisper.net looks for it, and llama.cpp's where LLamaSharp does, each with the
-        // files its library loads, NVIDIA's three libraries and the C++ runtime beside them.
-        string[] nvidia = ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"];
+        // files its library loads and the C++ runtime beside it.
         foreach (var (build, files) in new[] { (WhisperCudaBuild, WhisperCudaFiles), (LlamaCudaBuild, LlamaCudaFiles) })
         {
-            foreach (var file in files.Concat(nvidia).Concat(CppRuntimeFiles))
+            foreach (var file in files.Concat(CppRuntimeFiles))
             {
                 Assert.True(File.Exists(Path.Combine(folder, build, file)), $"{file} is not beside the CUDA 12 build in {build}.");
             }
@@ -212,33 +212,51 @@ public sealed class EngineHostDeploymentTests
             var cuda = NativeImports.Of(Path.Combine(folder, build, files.Single(file => file.StartsWith("ggml-cuda", StringComparison.Ordinal))));
             Assert.Contains("cudart64_12.dll", cuda, StringComparer.OrdinalIgnoreCase);
             Assert.Contains("cublas64_12.dll", cuda, StringComparer.OrdinalIgnoreCase);
-            Assert.Contains("cublasLt64_12.dll", NativeImports.Of(Path.Combine(folder, build, "cublas64_12.dll")), StringComparer.OrdinalIgnoreCase);
+        }
+
+        // NVIDIA's three libraries once, beside whisper.cpp's build, where the host loads each by path before either build,
+        // after those it imports: cuBLAS imports cuBLASLt.
+        string[] nvidia = ["cudart64_12.dll", "cublas64_12.dll", "cublasLt64_12.dll"];
+        var preloaded = HostBuilds.CudaRuntimeLibraries;
+        Assert.Equal(nvidia.Order(StringComparer.OrdinalIgnoreCase), preloaded.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Contains("cublasLt64_12.dll", NativeImports.Of(Path.Combine(folder, WhisperCudaBuild, "cublas64_12.dll")), StringComparer.OrdinalIgnoreCase);
+        for (var at = 0; at < preloaded.Count; at++)
+        {
+            var before = preloaded.Take(at).ToList();
+            Assert.All(
+                NativeImports.Of(Path.Combine(folder, WhisperCudaBuild, preloaded[at])).Where(import => preloaded.Contains(import, StringComparer.OrdinalIgnoreCase)),
+                import => Assert.True(before.Contains(import, StringComparer.OrdinalIgnoreCase), $"{preloaded[at]} is loaded before {import}, which it imports."));
         }
 
         // Every library of every build, CPU and CUDA, is built for x64 and finds each import in its own folder, in Windows,
-        // or, the one exception, in the display driver's nvcuda.dll: never in a CUDA toolkit or a runtime installed beside
-        // Windows.
+        // or in the display driver's nvcuda.dll, and a CUDA build's also among NVIDIA's libraries the host loaded before
+        // it: never in a CUDA toolkit or a runtime installed beside Windows.
         var unresolved = Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "*.dll", SearchOption.AllDirectories)
             .Where(library => ShippedBuildFolders.Contains(Path.GetRelativePath(folder, Path.GetDirectoryName(library)!)))
-            .SelectMany(library => NativeImports.Of(library)
-                .Where(import => !NativeImports.Resolves(import, Path.GetDirectoryName(library)!))
-                .Select(import => $"{Path.GetRelativePath(folder, library)} imports {import}")
-                .Concat(NativeImports.IsX64(library) ? [] : [$"{Path.GetRelativePath(folder, library)} is not built for x64"]))
+            .SelectMany(library =>
+            {
+                var build = Path.GetRelativePath(folder, Path.GetDirectoryName(library)!);
+                IReadOnlyList<string> loaded = build == WhisperCudaBuild || build == LlamaCudaBuild ? preloaded : [];
+                return NativeImports.Of(library)
+                    .Where(import => !NativeImports.Resolves(import, Path.GetDirectoryName(library)!, loaded.Select(name => Path.Combine(folder, WhisperCudaBuild, name))))
+                    .Select(import => $"{Path.GetRelativePath(folder, library)} imports {import}")
+                    .Concat(NativeImports.IsX64(library) ? [] : [$"{Path.GetRelativePath(folder, library)} is not built for x64"]);
+            })
             .ToList();
         Assert.Empty(unresolved);
         Assert.DoesNotContain(
             Directory.EnumerateFiles(Path.Combine(folder, "runtimes"), "*.dll", SearchOption.AllDirectories).SelectMany(NativeImports.Of),
             import => import.Contains("_13", StringComparison.Ordinal));
 
-        // Of NVIDIA's files, those three beside each CUDA build and NVIDIA's licence for them, and nothing else: no other
-        // CUDA library, import library or tool, by name or by maker (S12, R9).
+        // Of NVIDIA's files, those three in that one folder and NVIDIA's licence for them, and nothing else: no second copy,
+        // no other CUDA library, import library or tool, by name or by maker (S12, R9).
         var fromNvidia = FilesOf(folder)
             .Where(file => Regex.IsMatch(Path.GetFileName(file), @"^(cu(da|blas|dnn|fft|rand|sparse|solver|pti|file)|nv(rtc|blas|jpeg|jitlink|toolsext|ml|cuda|fatbin|ptx)|npp|libcu)", RegexOptions.IgnoreCase)
                 || (Path.GetExtension(file) is ".dll" or ".exe" && FileVersionInfo.GetVersionInfo(file).CompanyName?.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase) == true))
             .Select(file => Path.GetRelativePath(folder, file))
             .Order(StringComparer.OrdinalIgnoreCase);
         Assert.Equal(
-            nvidia.SelectMany(file => new[] { Path.Combine(WhisperCudaBuild, file), Path.Combine(LlamaCudaBuild, file) })
+            nvidia.Select(file => Path.Combine(WhisperCudaBuild, file))
                 .Concat(["cuda_cudart.LICENSE.txt", "libcublas.LICENSE.txt"])
                 .Order(StringComparer.OrdinalIgnoreCase),
             fromNvidia);

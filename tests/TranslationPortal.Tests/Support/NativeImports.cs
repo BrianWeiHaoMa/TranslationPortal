@@ -47,12 +47,14 @@ internal static class NativeImports
 
     /// <summary>
     /// Whether Windows finds <paramref name="import"/> for a library in <paramref name="folder"/> loaded by full path on a
-    /// PC with nothing installed but Windows and the display driver: a file in that folder, an API set, or one of Windows'
-    /// known libraries, which it always loads from System32, and which this Windows loads.
+    /// PC with nothing installed but Windows and the display driver: a file in that folder, a library of that name the
+    /// process loaded by path before it (<paramref name="loadedBefore"/>), which Windows takes without searching, an API
+    /// set, or one of Windows' known libraries, which it always loads from System32, and which this Windows loads.
     /// </summary>
-    internal static bool Resolves(string import, string folder) =>
+    internal static bool Resolves(string import, string folder, IEnumerable<string>? loadedBefore = null) =>
         import.IndexOfAny([Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar, Path.VolumeSeparatorChar]) < 0
         && (File.Exists(Path.Combine(folder, import))
+            || (loadedBefore ?? []).Any(library => string.Equals(Path.GetFileName(library), import, StringComparison.OrdinalIgnoreCase) && File.Exists(library))
             || string.Equals(import, DisplayDriverLibrary, StringComparison.OrdinalIgnoreCase)
             || ((import.StartsWith("api-ms-win-", StringComparison.OrdinalIgnoreCase)
                  || import.StartsWith("ext-ms-", StringComparison.OrdinalIgnoreCase)

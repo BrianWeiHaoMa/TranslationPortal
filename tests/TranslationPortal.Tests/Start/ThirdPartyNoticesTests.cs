@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Xml.Linq;
+using TranslationPortal.EngineHost;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 
@@ -38,7 +39,7 @@ public sealed class ThirdPartyNoticesTests
         {
             var copy = Path.Combine(scratch.Path, file);
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-            // A hard link copies the 2.6 GB folder at once; nothing here writes to the copy's files.
+            // A hard link copies the 1.9 GB folder at once; nothing here writes to the copy's files.
             Assert.True(CreateHardLink(copy, Path.Combine(EngineHostDeploymentTests.AppFolder, file), IntPtr.Zero), $"{file} was not linked: {Marshal.GetLastWin32Error()}");
         }
 
@@ -135,6 +136,42 @@ public sealed class ThirdPartyNoticesTests
             LocalModelManifest.BuiltIn.Files.Select(file => file.Address.AbsoluteUri).Order(StringComparer.Ordinal),
             index.Models.SelectMany(model => model.Addresses).Order(StringComparer.Ordinal));
         Assert.All(index.Models, model => Assert.False(string.IsNullOrWhiteSpace(model.Licence)));
+    }
+
+    [Theory]
+    [MemberData(nameof(EngineHostDeploymentTests.ShippedFolders), MemberType = typeof(EngineHostDeploymentTests))]
+    public void Only_the_four_voices_trained_on_koniwas_tnc_readings_credit_it_under_cc_by_3_0(string folder)
+    {
+        string[] trainedOnTnc = ["jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo"];
+        var index = ThirdPartyNoticesIndex.Read(folder);
+
+        var credited = Assert.Single(index.Models, model => model.Credit?.Contains("Koniwa", StringComparison.Ordinal) == true);
+        Assert.Equal(
+            LocalModelManifest.BuiltIn.Files.Select(file => file.Address.AbsoluteUri)
+                .Where(address => trainedOnTnc.Any(voice => address.EndsWith($"/voices/{voice}.bin", StringComparison.Ordinal)))
+                .Order(StringComparer.Ordinal),
+            credited.Addresses.Order(StringComparer.Ordinal));
+        Assert.Equal(trainedOnTnc.Length, credited.Addresses.Count);
+        Assert.Contains("tnc", credited.Credit, StringComparison.Ordinal);
+        Assert.Contains("https://github.com/koniwa/koniwa", credited.Credit, StringComparison.Ordinal);
+        Assert.Contains("CC BY 3.0", credited.Credit, StringComparison.Ordinal);
+        Assert.DoesNotContain(index.Models, model => model != credited && $"{model.Name} {model.Licence} {model.Credit}".Contains("Koniwa", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [MemberData(nameof(EngineHostDeploymentTests.ShippedFolders), MemberType = typeof(EngineHostDeploymentTests))]
+    public void Nvidias_three_libraries_are_noticed_in_the_one_folder_that_holds_them(string folder)
+    {
+        var nvidia = ThirdPartyNoticesIndex.Read(folder).Components.SingleOrDefault(component => component.Name == "NVIDIA CUDA 12 runtime");
+
+        // A build without NVIDIA's files ships and notices none of them.
+        Assert.Equal(File.Exists(Path.Combine(folder, "runtimes", "cuda12", "win-x64", "cudart64_12.dll")), nvidia is not null);
+        if (nvidia is not null)
+        {
+            Assert.Equal(
+                HostBuilds.CudaRuntimeLibraries.Select(library => $"runtimes/cuda12/win-x64/{library}").Order(StringComparer.Ordinal),
+                nvidia.Files.Order(StringComparer.Ordinal));
+        }
     }
 
     [Theory]

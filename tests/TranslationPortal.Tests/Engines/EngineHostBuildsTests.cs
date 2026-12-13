@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using TranslationPortal.EngineHost;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
 
@@ -36,6 +37,8 @@ public sealed class EngineHostBuildsTests
         Assert.Contains(modules, module => In(module, LlamaCudaBuild));
         Assert.DoesNotContain(modules, module => IsLibrary(module, "whisper.dll") && In(module, WhisperCudaBuild));
         Assert.DoesNotContain(modules, module => IsLibrary(module, "llama.dll") && In(module, LlamaCudaBuild));
+        // NVIDIA's three libraries, shipped once beside whisper.cpp's CUDA 12 build, loaded from there for both builds.
+        Assert.All(HostBuilds.CudaRuntimeLibraries, library => Assert.Contains(modules, module => IsLibrary(module, library) && In(module, WhisperCudaBuild)));
     }
 
     [Fact]

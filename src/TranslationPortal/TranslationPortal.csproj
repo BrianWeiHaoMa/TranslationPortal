@@ -142,10 +142,10 @@
   </PropertyGroup>
 
   <ItemGroup Condition="'$(CudaRuntimeFound)' == 'true'">
-    <!-- Beside each CUDA 12 build, which its library loads by full path: Windows looks for its imports there and in
-         System32 only, so copies elsewhere in the app folder would serve only a PC with a CUDA toolkit installed. -->
+    <!-- Once, beside whisper.cpp's CUDA 12 build. Each library loads its build by full path, and Windows looks for that
+         build's imports in its own folder and System32 only, so the engine host loads these three by path before either
+         build; llama.cpp's CUDA 12 build then finds them loaded by name. -->
     <Content Include="@(CudaRuntimeFile)" Link="runtimes\cuda12\win-x64\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
-    <Content Include="@(CudaRuntimeFile)" Link="runtimes\win-x64\native\cuda12\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="@(CudaLicenceFile)" Link="%(Shipped)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 

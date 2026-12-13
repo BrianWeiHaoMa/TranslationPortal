@@ -10,6 +10,7 @@ public sealed class MandarinFrontEndTests
 {
     private static readonly EnglishFrontEnd English = EnglishFrontEnd.Load();
     private static readonly MandarinFrontEnd FrontEnd = MandarinFrontEnd.Load(English);
+    private static readonly FrontEnds FrontEnds = FrontEnds.Load();
 
     [Fact]
     public void A_latin_name_and_digits_inside_a_sentence_are_said()
@@ -40,8 +41,29 @@ public sealed class MandarinFrontEndTests
     [InlineData("调整到12½", "调整到十二又二分之一")]
     [InlineData("3⁄4", "四分之三")]
     [InlineData("24/7", "二十四斜杠七")]
+    // A year is told by the 年 after it in the text as said, where a slash or a fraction is already words.
+    [InlineData("12/12/2026", "十二斜杠十二斜杠二千零二十六")]
+    [InlineData("1/2026", "一斜杠二千零二十六")]
+    [InlineData("2026年1月", "二零二六年一月")]
+    [InlineData("24/7，2026年", "二十四斜杠七，二零二六年")]
+    [InlineData("1⁄2，2026年", "二分之一，二零二六年")]
+    // A number written with a thousands separator is a quantity, never a year.
+    [InlineData("已有1,000年历史", "已有一千年历史")]
+    [InlineData("24/7开放，已有1,000年历史", "二十四斜杠七开放，已有一千年历史")]
     public void Numbers_are_said_as_the_words_they_stand_for(string digits, string words) =>
         Assert.Equal(FrontEnd.Phonemes(words, "zf_xiaobei"), FrontEnd.Phonemes(digits, "zf_xiaobei"));
+
+    [Theory]
+    [InlineData("12/12/2026")]
+    [InlineData("1/2026")]
+    [InlineData("2026年1月")]
+    [InlineData("24/7，2026年")]
+    [InlineData("1⁄2，2026年")]
+    public void A_date_or_a_year_after_a_slash_or_a_fraction_passes_translation_as_text_the_voice_says(string text)
+    {
+        Assert.True(FrontEnds.CanSay(text, "zh"));
+        Assert.NotNull(FrontEnd.Phonemes(text, "zf_xiaobei"));
+    }
 
     [Theory]
     [InlineData("你好，世界！欢迎使用。")]

@@ -55,10 +55,17 @@ public static partial class SpokenNumbers
     });
 
     /// <summary>
-    /// <paramref name="text"/> with every number in hanzi: a four-digit number before 年 is a year, read digit by digit, as
-    /// the copied front end reads one.
+    /// <paramref name="text"/> with every number in hanzi: four digits with no separator before 年 are a year, read digit
+    /// by digit, as the copied front end reads one.
     /// </summary>
-    public static string Mandarin(string text) => AsianNumber().Replace(Between(text, "{0}又{2}分之{1}", "到", "斜杠"), number =>
+    public static string Mandarin(string text)
+    {
+        // The 年 is looked for in the text the match came from: a slash or a fraction said in words moves every later number.
+        var said = Between(text, "{0}又{2}分之{1}", "到", "斜杠");
+        return AsianNumber().Replace(said, number => MandarinNumber(number, said));
+    }
+
+    private static string MandarinNumber(Match number, string said)
     {
         var spoken = new StringBuilder();
         spoken.Append(number.Groups["percent"].Success ? "百分之" : "");
@@ -66,7 +73,7 @@ public static partial class SpokenNumbers
         if (number.Groups["whole"].Success)
         {
             var whole = PlainDigits(number.Groups["whole"].Value);
-            var year = whole.Length == 4 && text[(number.Index + number.Length)..].StartsWith('年');
+            var year = number.Groups["whole"].Length == 4 && said[(number.Index + number.Length)..].StartsWith('年');
             spoken.Append(year || (whole.Length > 1 && whole[0] == '0') ? ChineseG2P.DigitsToHanzi(whole) : ChineseG2P.IntegerToHanzi(whole));
         }
         else
@@ -80,7 +87,7 @@ public static partial class SpokenNumbers
         }
 
         return spoken.Append(number.Groups["currency"].Success ? MandarinCurrencies[number.Groups["currency"].Value.ToUpperInvariant()] : "").ToString();
-    });
+    }
 
     // What lies between numbers in words, the numbers left in digits, by the English routine's patterns where it has one:
     // a fraction (its whole part, numerator and denominator), the range sign ("5〜10") and the slash ("24/7"), which the

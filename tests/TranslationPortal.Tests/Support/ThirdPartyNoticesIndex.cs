@@ -8,8 +8,11 @@ public sealed record NoticedComponent(
     string Name, string Licence, IReadOnlyList<(string Name, string Version)> Packages, IReadOnlyList<string> Texts,
     IReadOnlyList<string> Files, IReadOnlyList<string> ListedIn);
 
-/// <summary>One model the notices index names: its licence and each address it is downloaded from.</summary>
-public sealed record NoticedModel(string Name, string Licence, IReadOnlyList<string> Addresses);
+/// <summary>
+/// One model the notices index names: its licence, any credit the sources it was trained on ask for, and each address it
+/// is downloaded from.
+/// </summary>
+public sealed record NoticedModel(string Name, string Licence, string? Credit, IReadOnlyList<string> Addresses);
 
 /// <summary>
 /// An app folder's notices index, <see cref="FileName"/>, read as its entries, and the accounting of any folder against it:
@@ -65,7 +68,7 @@ public sealed partial class ThirdPartyNoticesIndex
             else
             {
                 Assert.True(fields.ContainsKey("Model") && fields.ContainsKey("What"), $"An entry of the index is neither a component nor a model: {block}");
-                models.Add(new(fields["Model"], fields["Licence"], [.. List("Files").Select(file => fields["From"] + file)]));
+                models.Add(new(fields["Model"], fields["Licence"], fields.GetValueOrDefault("Credit"), [.. List("Files").Select(file => fields["From"] + file)]));
             }
         }
 
