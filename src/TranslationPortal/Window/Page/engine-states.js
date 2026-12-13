@@ -9,6 +9,11 @@ const engineStates = (() => {
   let models = null;
   const keys = new Map();
   const find = (name) => engines.find((engine) => engine.name === name) ?? null;
+  // The download of the set in use, while it runs; another set's download readies nothing the engine lacks.
+  function downloadingState() {
+    const set = models === null ? null : localModelsSetState(models, models.activeSet);
+    return set !== null && set.arrivedBytes !== null && set.arrivedBytes !== undefined ? set : null;
+  }
   function isReady(name) {
     const engine = find(name);
     const key = keys.get(name) ?? null;
@@ -38,9 +43,13 @@ const engineStates = (() => {
     label: (name) => find(name)?.label ?? '',
     key: (name) => keys.get(name) ?? null,
     isReady,
-    // Whether the local engine is actively downloading its models (arriving now, not ready, paused, failed or removing).
+    // Whether the local engine, not ready, is downloading the models that would ready it: those of the set in use.
     isDownloading(name) {
-      return Boolean(find(name)?.isLocal && models !== null && !models.ready && !models.removing && models.arrivedBytes !== null);
+      return Boolean(find(name)?.isLocal && models !== null && !models.ready && !models.removing && downloadingState() !== null);
+    },
+    // The name of the local model set in use, where the host offers more than one (G1); empty otherwise.
+    modelSetName() {
+      return localModelsHasSets(models) ? localModelsSetState(models, models.activeSet).name : '';
     },
     // The short unready cause (G21: local models downloaded, or a cloud key stored); empty when ready or not yet known.
     cause(name) {
@@ -58,8 +67,9 @@ const engineStates = (() => {
       if (models.removing) {
         return 'Removing…';
       }
-      if (models.arrivedBytes !== null) {
-        return Math.floor(localModelsPercentValue(models)) + '%';
+      const downloading = downloadingState();
+      if (downloading !== null) {
+        return Math.floor(localModelsPercentValue(downloading)) + '%';
       }
       return models.failure !== null ? 'Failed' : 'Not downloaded';
     },

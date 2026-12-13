@@ -89,7 +89,36 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   let dismissedAt = 0;
   let other = null;
   let keyEntry = false;
-  let downloadSeen = false;
+  // The set whose download this page saw running ('' for a state naming no set), until that download ends.
+  let downloadSeen = null;
+
+  // The toast's words when the download seen running has just ended verified, else null. Where the host names sets, only
+  // the very set seen downloading, and only its verified end, counts: a second set's download cancelled or failed beside
+  // a ready set readies nothing new.
+  function downloadFinished(models) {
+    const named = 'downloadingSet' in models;
+    const running = named ? models.downloadingSet : models.arrivedBytes !== null ? '' : null;
+    if (running !== null) {
+      downloadSeen = running;
+      return null;
+    }
+    const seen = downloadSeen;
+    if (seen === null || (!named && !models.ready)) {
+      return null;
+    }
+    downloadSeen = null;
+    if (!named) {
+      return 'Local models downloaded · Local engine is ready.';
+    }
+    if (models.download?.set !== seen || models.download?.outcome !== 'verified') {
+      return null;
+    }
+    if (!localModelsHasSets(models)) {
+      return models.ready ? 'Local models downloaded · Local engine is ready.' : null;
+    }
+    const name = localModelsSetState(models, seen).name;
+    return models.ready && models.activeSet === seen ? name + ' models downloaded · Local engine is ready.' : name + ' models downloaded.';
+  }
 
   const [enginesView, enginesLabel] = fixingView('engine-not-ready');
 
@@ -172,13 +201,9 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
       refresh();
     },
     showModels(models) {
-      if (models.arrivedBytes !== null) {
-        downloadSeen = true;
-      } else if (models.ready && downloadSeen) {
-        downloadSeen = false;
-        if (activeView() !== 'engines-view') {
-          window.tpToasts.show('local-models', 'Local models downloaded · Local engine is ready.');
-        }
+      const done = downloadFinished(models);
+      if (done && activeView() !== 'engines-view') {
+        window.tpToasts.show('local-models', done);
       }
       refresh();
     },

@@ -38,12 +38,36 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
   const hardware = document.getElementById('local-model-hardware');
   const hardwareToggle = document.getElementById('local-model-hardware-toggle');
   hardware.textContent = localModelsReferenceHardware;
+  const modelsField = localModelStatus.closest('.field');
+  const modelsLabel = modelsField.querySelector('.field-label');
+  // The detail below describes the set the choice shows (local-engine-controls.js); without sets, the one set.
+  // A pick closes any open removal question: it asked about what was in use before.
+  const setChoice = makeLocalModelSetChoice(modelsField, postIntent, () => {
+    modelRemoval.close(false);
+    showModelControls();
+  }, () => changingModels !== null);
+  // Picking a ready set chooses it, so the set not in use, downloaded or partly, is removed from the detail of the set in
+  // use, beside that set's own removal (G2, State Models).
+  const otherRemove = document.createElement('button');
+  otherRemove.type = 'button';
+  otherRemove.className = 'btn btn-ghost';
+  otherRemove.id = 'remove-other-local-models';
+  otherRemove.hidden = true;
+  const otherRemoveWords = document.createElement('span');
+  const otherRemoveIcon = document.createElement('i');
+  otherRemoveIcon.className = 'icon i-trash';
+  otherRemoveIcon.setAttribute('aria-hidden', 'true');
+  otherRemove.append(otherRemoveIcon, otherRemoveWords);
+  modelControls.remove.after(otherRemove);
   // A removal waits for an inline answer in its card; Keep is focused first and Escape keeps (G2, G3).
   const modelRemoval = makeRemovalQuestion(document.getElementById('local-remove-confirm'), document.getElementById('keep-local-models'),
-    document.getElementById('confirm-remove-local-models'), () => modelControls.remove);
+    document.getElementById('confirm-remove-local-models'), () => (removalTarget !== null && removalTarget !== shownSet().id ? otherRemove : modelControls.remove));
   const modelRemovalQuestion = document.getElementById('local-remove-question');
 
   let models = null;
+  // The set a removal question asks about, and what it was when asked: a change underneath closes the question.
+  let removalTarget = null;
+  let removalAsked = '';
   let changingModels = null;
   let changingModelsFrom = null;
   // The last refusal of a press on the card, said in its note until the next answer.
@@ -54,6 +78,8 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
   // The engine whose Select had focus when chosen: its Selected words take the focus once it is in effect.
   let focusOnChosen = null;
   let hardwareShown = false;
+  // The set whose hardware the disclosure last said: another set's starts folded again.
+  let hardwareFor = null;
   let engineView = null;
   // The whole latest view: what runs on the call now.
   let shownView = null;
@@ -245,42 +271,76 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     if (models === null) {
       return;
     }
-    const downloading = models.arrivedBytes !== null;
-    localModelStatus.textContent = localModelsStatusWords(models);
+    const set = shownSet();
+    const named = localModelsHasSets(models);
+    const downloading = set.arrivedBytes !== null;
+    // Another set's download refuses this one's download and removal until it ends.
+    const otherDownloading = named && Boolean(models.downloadingSet) && models.downloadingSet !== set.id;
+    const inUse = !named || set.id === models.activeSet;
+    modelsLabel.textContent = named ? set.name + ' models' : 'Local models';
+    localModelStatus.textContent = localModelsStatusWords(set);
     modelMeanwhile.hidden = !downloading;
-    downloadWords.textContent = localModelsDownloadWords(models);
+    downloadWords.textContent = localModelsDownloadWords(set);
     // Said once a load has settled where the models run, and only while they are there to run (State Models).
-    const placed = models.ready && runningOnWords[models.runningOn] !== undefined;
+    const placed = inUse && models.ready && runningOnWords[models.runningOn] !== undefined;
     runningOnField.hidden = !placed;
     runningOn.textContent = placed ? runningOnWords[models.runningOn] : '';
     runningOnHint.hidden = !placed || models.runningOn !== 'processor-card-failed';
     sayRemovalEffects();
     modelProgress.hidden = !downloading;
-    modelProgress.value = localModelsPercentValue(models);
-    // The reference hardware stands beside the size whenever the models are not downloaded (P5); once they are, it
+    modelProgress.value = localModelsPercentValue(set);
+    // The shown set's own reference hardware stands beside its size whenever it is not downloaded (P5); once it is, it
     // folds behind its disclosure.
-    if (!models.ready) {
+    if (!set.ready || hardwareFor !== set.id) {
       hardwareShown = false;
     }
-    hardwareToggle.hidden = !models.ready;
+    hardwareFor = set.id;
+    hardware.textContent = localModelsHardwareWords(set);
+    hardwareToggle.hidden = !set.ready;
     hardwareToggle.setAttribute('aria-expanded', String(hardwareShown));
-    hardware.hidden = models.ready && !hardwareShown;
-    modelFailure.hidden = models.failure === null;
-    modelFailure.textContent = models.failure === null ? '' : models.failure.text + ' ' + models.failure.action;
+    hardware.hidden = set.ready && !hardwareShown;
+    modelFailure.hidden = set.failure === null;
+    modelFailure.textContent = set.failure === null ? '' : set.failure.text + ' ' + set.failure.action;
     // A refusal the failure line already says (a drive without room) is not said twice.
-    const note = localModelsRefusalRepeatsFailure(modelRefusal, models) ? '' : modelRefusal;
+    const note = localModelsRefusalRepeatsFailure(modelRefusal, set) ? '' : modelRefusal;
     modelNote.hidden = !note;
     modelNote.textContent = note;
-    modelControls.download.hidden = models.removing || downloading || models.ready;
-    modelControls.cancel.hidden = models.removing || !downloading;
-    modelControls.remove.hidden = models.removing || downloading || !models.onDisk || modelRemoval.isOpen();
-    for (const button of Object.values(modelControls)) {
-      button.disabled = changingModels !== null;
+    modelControls.download.hidden = models.removing || downloading || set.ready || otherDownloading;
+    // Any running download is cancelled from either set's detail, so another set can be downloaded or chosen.
+    modelControls.cancel.hidden = models.removing || !(downloading || otherDownloading);
+    modelControls.cancel.setAttribute('aria-label', named && models.downloadingSet ? 'Cancel ' + localModelsSetState(models, models.downloadingSet).name + ' download' : 'Cancel download');
+    // A removal whose size the host does not say yet is not offered (State Models: it says what it deletes).
+    modelControls.remove.hidden = models.removing || downloading || otherDownloading || !set.onDisk || modelRemoval.isOpen()
+      || (named && set.removableBytes === null);
+    modelControls.remove.setAttribute('aria-label', named ? 'Remove ' + set.name + ' models' : 'Remove models');
+    const other = named && set.id === models.activeSet ? models.sets.find((item) => item.id !== set.id) ?? null : null;
+    otherRemove.hidden = other === null || !other.onDisk || other.removableBytes === null || Boolean(models.downloadingSet) || models.removing
+      || modelRemoval.isOpen();
+    otherRemoveWords.textContent = other === null ? '' : 'Remove ' + other.name;
+    otherRemove.setAttribute('aria-label', other === null ? '' : 'Remove ' + other.name + ' models');
+    // One request at a time, a choice of set included: a removal never races the choice it would follow.
+    for (const button of [...Object.values(modelControls), otherRemove]) {
+      button.disabled = changingModels !== null || setChoice.choosing();
     }
-    if (models.removing || downloading || !models.onDisk || changingModels !== null) {
-      modelRemoval.close(false);
+    // An open question closes once its set is no longer the one asked about: shown elsewhere, downloading, gone from the
+    // disk, ready or in use differently, or anything removing.
+    const target = removalTarget === null ? set : localModelsSetState(models, removalTarget);
+    const asked = !named || removalTarget === set.id || (other !== null && removalTarget === other.id);
+    if (models.removing || downloading || otherDownloading || !target.onDisk || changingModels !== null
+      || (modelRemoval.isOpen() && (!asked || removalAsked !== removalFacts(target)))) {
+      modelRemoval.close(modelRemoval.isOpen() && cards.local.querySelector('.engine-confirm').contains(document.activeElement));
     }
     showChoices();
+  }
+
+  // The set the card's details describe: the one the choice shows, else the state's one set.
+  function shownSet() {
+    return localModelsSetState(models, setChoice.shown());
+  }
+
+  // What a removal question rests on: whether the set is ready or in use, and whether anything of it is on the disk.
+  function removalFacts(set) {
+    return JSON.stringify([set.ready, set.onDisk, !localModelsHasSets(models) || set.id === models.activeSet]);
   }
 
   // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
@@ -291,23 +351,43 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     if (models === null) {
       return;
     }
-    // Files on disk with none of them verified yet are a partial download, never "0.0 MB".
-    modelRemovalQuestion.textContent = (models.keptBytes === 0
-      ? 'Remove the partly downloaded local models? Getting them back is a new download.'
-      : 'Remove the ' + localModelsSize(models.keptBytes ?? models.totalBytes) + ' of local models? Getting them back is a new download.')
-      + stopsClause(engineRunsNow(shownView, 'local'));
+    const named = localModelsHasSets(models);
+    const set = localModelsSetState(models, removalTarget ?? setChoice.shown());
+    // Exactly what the removal deletes: a set's files but those the other set still claims (State Models). Files on disk
+    // with nothing to free or none verified yet are a partial download, never "0.0 MB".
+    const freed = named ? set.removableBytes : set.keptBytes;
+    const what = named ? set.name + ' models' : 'local models';
+    modelRemovalQuestion.textContent = (freed === 0
+      ? 'Remove the partly downloaded ' + what + '? Getting them back is a new download.'
+      : named
+        ? 'Remove the ' + what + '? This frees ' + localModelsSize(freed ?? set.totalBytes) + '. Getting them back is a new download.'
+        : 'Remove the ' + localModelsSize(freed ?? set.totalBytes) + ' of local models? Getting them back is a new download.')
+      // Only the set in use stops what runs on it (G21).
+      + (!named || set.id === models.activeSet ? stopsClause(engineRunsNow(shownView, 'local')) : '');
   }
 
-  function askModels(name, from = 'engines') {
-    changingModels = postIntent(name, {});
+  function askModels(name, from = 'engines', args = {}) {
+    changingModels = postIntent(name, args);
     changingModelsFrom = from;
     showModelControls();
   }
 
-  modelControls.download.addEventListener('click', () => askModels('download-local-models'));
+  const setArguments = (id) => (localModelsHasSets(models) ? { set: id } : {});
+  modelControls.download.addEventListener('click', () => askModels('download-local-models', 'engines', setArguments(shownSet().id)));
   modelControls.cancel.addEventListener('click', () => askModels('cancel-local-models-download'));
-  modelControls.remove.addEventListener('click', () => modelRemoval.open(showModelControls));
-  modelRemoval.onConfirm(() => askModels('remove-local-models'));
+  modelControls.remove.addEventListener('click', () => {
+    const set = shownSet();
+    removalTarget = set.id;
+    removalAsked = removalFacts(set);
+    modelRemoval.open(showModelControls);
+  });
+  otherRemove.addEventListener('click', () => {
+    const set = localModelsSetState(models, models.sets.find((item) => item.id !== models.activeSet).id);
+    removalTarget = set.id;
+    removalAsked = removalFacts(set);
+    modelRemoval.open(showModelControls);
+  });
+  modelRemoval.onConfirm(() => askModels('remove-local-models', 'engines', setArguments(removalTarget)));
 
   hardwareToggle.addEventListener('click', () => {
     hardwareShown = !hardwareShown;
@@ -391,16 +471,21 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     },
     showModels(state) {
       models = state;
-      localModelsProgress.observe(state);
+      localModelsProgress.observe(state.downloadingSet ? localModelsSetState(state, state.downloadingSet) : state);
+      setChoice.show(state);
       showModelControls();
     },
-    // Session's Engine row starts the download through the card's own request, so one answer serves both.
+    // Session's Engine row starts the chosen set's download through the card's own request, so one answer serves both.
     downloadModels() {
-      if (changingModels === null && models !== null && !models.ready && models.arrivedBytes === null && !models.removing) {
+      const set = models === null ? null : localModelsSetState(models, models.activeSet);
+      if (changingModels === null && set !== null && !set.ready && set.arrivedBytes === null && !models.removing && !models.downloadingSet) {
         askModels('download-local-models', 'session');
       }
     },
     answer(answer) {
+      if (setChoice.answer(answer)) {
+        return true;
+      }
       if (changingModels === answer.id) {
         const fromSession = changingModelsFrom === 'session';
         changingModels = null;

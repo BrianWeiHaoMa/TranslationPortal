@@ -1,8 +1,9 @@
 'use strict';
 
-// Session's Engine setup row while the local engine is selected and its models are not downloaded: the size, the free
-// space and the reference hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running
-// download's progress, beside which setup goes on; and beside them the way to a cloud provider instead (G3).
+// Session's Engine setup row while the local engine is selected and its chosen model set is not downloaded: that set's
+// name, size, the free space and its reference hardware before any download or resume starts there (G2, L5, P5), the
+// start itself, and the running download's progress, beside which setup goes on; beside them the way to Engines' model
+// set choice (G1), and the way to a cloud provider instead (G3).
 function makeEngineSetupRow(words, state, button) {
   const refusal = document.createElement('p');
   refusal.className = 'hint is-error';
@@ -51,14 +52,31 @@ function makeEngineSetupRow(words, state, button) {
     }
   });
 
+  // One click to Engines' model set choice, on the chosen set's radio, where another set can be picked or shown.
+  const chooseSet = document.createElement('button');
+  chooseSet.type = 'button';
+  chooseSet.className = 'btn btn-small';
+  chooseSet.id = 'choose-model-set-from-setup';
+  chooseSet.textContent = 'Choose a model set';
+  chooseSet.setAttribute('aria-describedby', state.id);
+  chooseSet.hidden = true;
+  chooseSet.addEventListener('click', () => {
+    openViewAtControl('engines-view', ['#local-model-set-' + (shownModels?.activeSet ?? ''), '#local-model-sets [role="radio"]'], undefined, 'engine');
+  });
+
+  // The chosen set as the row says it; a state offering one set or none is that set.
+  const chosenOf = (models) => (models === null ? null : localModelsSetState(models, models.activeSet));
+
   function clearRefusalFor(models) {
-    if (models !== null && (models.ready || models.arrivedBytes !== null || models.removing)) {
+    const set = chosenOf(models);
+    if (set !== null && (set.ready || set.arrivedBytes !== null || models.removing)) {
       refusalText = '';
     }
   }
 
   return {
     useProvider,
+    chooseSet,
     // Whether the row's button starts the download rather than opening Engines.
     downloads: () => downloads,
     setRefusal(reason) {
@@ -77,25 +95,33 @@ function makeEngineSetupRow(words, state, button) {
       useProvider.id = only ? 'use-' + only.name + '-from-setup' : 'use-cloud-provider-from-setup';
       useProvider.textContent = only ? 'Use ' + only.label : 'Use a cloud provider';
       useProvider.hidden = lack !== 'engine-not-ready' || view.engine.name !== 'local' || providers.length === 0;
-      const local = lack === 'engine-not-ready' && view.engine.name === 'local' && models !== null && !models.ready;
-      const downloading = local && models.arrivedBytes !== null;
-      downloads = local && !downloading && !models.removing;
+      const set = chosenOf(models);
+      const named = localModelsHasSets(models);
+      const local = lack === 'engine-not-ready' && view.engine.name === 'local' && set !== null && !set.ready;
+      const downloading = local && set.arrivedBytes !== null;
+      // Another set's download refuses this one's until it ends; the row then leads to Engines, where it shows.
+      downloads = local && !downloading && !models.removing && !(named && models.downloadingSet);
+      chooseSet.hidden = !local || !named;
       clearRefusalFor(models);
       syncRefusal();
       progress.hidden = !downloading;
-      progress.value = downloading ? localModelsPercentValue(models) : 0;
+      progress.value = downloading ? localModelsPercentValue(set) : 0;
       // A failed download says why and what to do where it was started, before the hardware for the next try.
-      const failed = local && !downloading && models.failure !== null;
+      const failed = local && !downloading && set.failure !== null;
+      // Every set's size before a download starts here (G2): the chosen one's above, the others' beside its hardware.
+      const others = named ? models.sets.filter((item) => item.id !== set.id) : [];
+      const hardware = [localModelsHardwareWords(set),
+        ...others.map((item) => 'Also offered: ' + item.name + ' · ' + localModelsSize(item.totalBytes) + '.')].join(' ');
       note.hidden = !local || models.removing;
       note.classList.toggle('is-error', failed);
       note.textContent = downloading ? 'You can keep setting up meanwhile.'
-        : failed ? models.failure.text + ' ' + models.failure.action + ' ' + localModelsReferenceHardware
-          : localModelsReferenceHardware;
+        : failed ? set.failure.text + ' ' + set.failure.action + ' ' + hardware : hardware;
       if (local) {
-        state.textContent = localModelsStatusWords(models);
+        const recommended = named && models.recommendedSet === set.id ? ' (recommended)' : '';
+        state.textContent = (named ? set.name + recommended + ' · ' : '') + localModelsStatusWords(set);
       }
       if (downloads) {
-        button.textContent = localModelsDownloadWords(models);
+        button.textContent = localModelsDownloadWords(set);
         button.setAttribute('aria-label', button.textContent + ' · Engine');
       }
     },

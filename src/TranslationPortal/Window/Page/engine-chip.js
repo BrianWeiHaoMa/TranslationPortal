@@ -24,6 +24,7 @@ function makeEngineChip(choose) {
   const readiness = document.getElementById('engine-readiness');
   let state = null;
   let renderedMenuState = null;
+  const setWords = () => engineStates.modelSetName() ? engineStates.modelSetName() + ' model set' : '';
 
   // `waiting`: a choice's save is running; the item stays focusable but does nothing (tpOverlays.bindChipMenu's rule).
   function menuButton(id, iconClass, text, detail, endText, endTagClass, selected, disabled, onClick, waiting = false) {
@@ -65,11 +66,14 @@ function makeEngineChip(choose) {
     }
     const { effective, saved, choosing } = state;
     const engines = engineStates.list();
-    const detailOf = name => engineStates.isReady(name) ? engineStates.caution(name) : engineStates.cause(name) || 'Not ready';
+    // A ready local engine names its model set in use here, never on the chip's resting line (G1).
+    const detailOf = name => engineStates.isReady(name)
+      ? [engineStates.caution(name), engineStates.find(name)?.isLocal ? setWords() : ''].filter(Boolean).join(' · ')
+      : engineStates.cause(name) || 'Not ready';
     // Progress reports must leave a pressed button in place until the user's click or Space release, so a cause alone
     // rewords its row in place; anything else the rows show rebuilds them.
     const menuState = JSON.stringify([effective, saved, choosing,
-      engines.map(item => [item.name, item.label, item.isLocal, engineStates.isReady(item.name), engineStates.caution(item.name)])]);
+      engines.map(item => [item.name, item.label, item.isLocal, engineStates.isReady(item.name), engineStates.caution(item.name)]), setWords()]);
     if (menuState === renderedMenuState) {
       for (const item of engines) {
         const cause = menu.querySelector('#engine-menu-' + item.name + ' .menu-cause');
@@ -150,7 +154,7 @@ function makeEngineChip(choose) {
         readiness.hidden = !words;
         readiness.textContent = words;
         // A narrow header cuts the cause, then a long name, with a sign: the words stay whole on hover and in the text read.
-        chip.title = [engine.label, kind.textContent, words].filter(Boolean).join(' · ');
+        chip.title = [engine.label, kind.textContent, words, engine.isLocal ? setWords() : ''].filter(Boolean).join(' · ');
       }
       menuControl.refresh();
     },

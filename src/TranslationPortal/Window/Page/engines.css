@@ -128,6 +128,23 @@
 .engine-confirm .row {
   flex-wrap: wrap;
 }
+/* The model sets side by side while each has room for its name, its tag and its state, else one under the other. */
+.local-model-sets .local-model-set-choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  gap: 8px;
+}
+.local-model-set { padding: 10px 12px; min-width: 0; }
+.local-model-set > div { min-width: 0; }
+.local-model-set .choice-title { flex-wrap: wrap; row-gap: 2px; }
+.local-model-set .choice-text { font-size: var(--type-sm); }
+.tag-recommended { background: var(--teal-soft); color: var(--teal); }
+.local-model-set-caution {
+  padding: 6px 10px;
+  border: 1px solid var(--amber-line);
+  border-radius: var(--radius-sm);
+  background: var(--amber-soft);
+  color: var(--text);
+}
 .local-model-progress {
   -webkit-appearance: none;
   appearance: none;
