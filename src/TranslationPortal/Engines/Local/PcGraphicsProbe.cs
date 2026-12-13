@@ -25,8 +25,8 @@ internal sealed record PcGraphics(IReadOnlyList<GraphicsAdapter> Adapters, bool 
     internal bool HasUsableNvidiaCard => CudaDriverInstalled && NvidiaCard is not null;
 
     /// <summary>
-    /// The set recommended for <paramref name="graphics"/> (P3 as asked in Q028, from the human's "Standard under 12 GB or
-    /// with no usable card, otherwise High quality"): High quality only for a usable NVIDIA card of 12 GB or more.
+    /// The set recommended for <paramref name="graphics"/> (P3): Standard under 12 GB or with no usable NVIDIA card,
+    /// otherwise High quality.
     /// </summary>
     internal static LocalModelSet Recommend(PcGraphics? graphics) =>
         graphics is { HasUsableNvidiaCard: true, NvidiaCard: { } card } && Math.Round(card.DedicatedBytes / Gibibyte) >= HighQualityGibibytes
