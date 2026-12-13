@@ -1,0 +1,97 @@
+/* The docked transcript's head on one row, and the dock put away (transcript-dock-collapse.js): a 36 px strip beside
+   the view from 1100 px, a 34 px bar below it under that. All colours come from page.css tokens. */
+
+/* Minimize is pinned at the docked head's top right, whatever its row holds; Copy's width (transcript.css) leaves the
+   head one row in the side dock at 1280 x 800, Cancel speech keeping its slot so nothing moves when it can act. */
+/* The pane, not the head, anchors it: a positioned head would paint over the list's first glyph pixel under it. */
+.live-transcript-dock > .transcript-pane { position: relative; }
+.live-transcript-dock .pane-head { padding-right: 38px; }
+.live-transcript-dock .pane-head .dock-minimize { position: absolute; top: 3px; right: 8px; width: 24px; height: 24px; margin: 0; padding: 0; }
+.dock-minimize .i-chevron { rotate: -90deg; }
+
+/* Collapsed: the pane leaves the layout and the Tab order, and the bar or strip takes the dock's place. */
+.live-transcript-dock.is-collapsed > .transcript-pane { display: none; }
+.view-main.has-dock.dock-collapsed,
+.view-main.has-dock.dock-collapsed:has(> .view-content > .scrim:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) 36px;
+  grid-template-rows: minmax(0, 1fr);
+}
+.dock-minimized {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+.dock-restore {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: 600 var(--type-md)/1.2 var(--font);
+  cursor: pointer;
+  overflow: hidden;
+}
+.dock-restore:hover { background: var(--state-hover); }
+.dock-restore:active { background: var(--state-pressed); }
+.dock-restore:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+.dock-restore .i-chevron { rotate: 90deg; }
+.dock-restore-title { writing-mode: vertical-rl; white-space: nowrap; }
+/* Counts, never a coloured surface: the strip stays the panel's own, and a failure is its count on the failure fill (G19). */
+.dock-count {
+  flex: none;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--teal-soft);
+  color: var(--teal);
+  font-size: var(--type-xs);
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  white-space: nowrap;
+}
+.dock-count.is-failed { background: var(--red-fill); color: var(--red-ink); }
+.dock-count-word, .dock-failed-cause { display: none; }
+.dock-min-cancel {
+  flex: none;
+  align-self: center;
+  margin-bottom: 5px;
+  writing-mode: vertical-rl;
+  width: 28px;
+  height: auto;
+  padding: 8px 0;
+  background: var(--red-soft);
+  border-color: var(--red-line);
+  color: var(--text);
+}
+
+@media (width < 1100px) {
+  .dock-minimize .i-chevron { rotate: none; }
+  .view-main.has-dock.dock-collapsed,
+  .view-main.has-dock.dock-collapsed:has(> .view-content > .scrim:not([hidden])) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) 34px;
+  }
+  .dock-minimized { flex-direction: row; align-items: center; }
+  .dock-restore { flex-direction: row; align-self: stretch; justify-content: flex-start; padding: 0 10px; }
+  .dock-restore .i-chevron { rotate: 180deg; }
+  .dock-restore-title { writing-mode: horizontal-tb; }
+  .dock-count-word { display: inline; }
+  /* The latest failure's cause, which quotes nothing of the utterance, in the room the bar has left. */
+  .dock-failed-cause { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); font-size: var(--type-sm); font-weight: 400; }
+  .dock-min-cancel { writing-mode: horizontal-tb; margin: 0 4px 0 0; width: auto; height: 26px; padding: 0 10px; }
+}

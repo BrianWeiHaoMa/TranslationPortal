@@ -231,8 +231,10 @@ public sealed class ChipMenuPageTests
 
         var entry = app.Entry(1);
         var menu = $"{chip}-menu";
+        // The transcript fills from the top, so on Session the menu lies over the new row; docked below Hotkeys it is clear.
         var page = RunAtCssViewport(800, 580, [
-            Deliver(app.View.ToJsonString()), PressKey($"{chip}-chip", "Enter"), Inspect(new { Focus = item, Menu = menu }),
+            Deliver(app.View.ToJsonString()), Click("nav-hotkeys"),
+            PressKey($"{chip}-chip", "Enter"), Inspect(new { Focus = item, Menu = menu }),
             Inspect(new { Menu = menu, OpenAtAcknowledgment = item }), Deliver(entry.ToJsonString()),
         ], MenuFocusInspection);
 

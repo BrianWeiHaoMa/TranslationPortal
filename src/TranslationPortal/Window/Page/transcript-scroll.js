@@ -39,6 +39,8 @@ function makeTranscriptScroll(transcript, shown) {
   let paneMoved = false;
   // The voiced text last revealed for voicing, in the list or the strip, while it awaits its voicing.
   let revealed = null;
+  // Room kept above a short list's first row, which fills from the top (transcript.css), after a bar above it shrank.
+  let roomAbove = 0;
 
   function size() {
     return {
@@ -55,17 +57,28 @@ function makeTranscriptScroll(transcript, shown) {
   }
 
   // When a bar above a held list grows or shrinks without changing its width, adjust scrollTop by the top-edge shift so
-  // the row and Copy button under a stationary pointer keep their viewport position (G18, G21).
+  // the row and Copy button under a stationary pointer keep their viewport position (G18, G21). A short list, which
+  // cannot scroll, takes the shift as room above its first row instead, until it overflows or the pane moves.
   function keepViewport() {
-    if (!held || !pageSize || transcript.clientHeight === 0 || pageSize.width !== transcript.clientWidth) {
+    if (!pageSize || transcript.clientHeight === 0 || pageSize.width !== transcript.clientWidth) {
+      return false;
+    }
+    const short = !held && transcript.scrollHeight <= transcript.clientHeight;
+    if (!held && !short) {
       return false;
     }
     const delta = pageSize.top - transcript.getBoundingClientRect().top;
     if (Math.abs(delta) >= 0.5) {
-      transcript.scrollTop = Math.max(0, transcript.scrollTop - delta);
+      if (held) transcript.scrollTop = Math.max(0, transcript.scrollTop - delta);
+      else keepRoomAbove(Math.max(0, roomAbove + delta));
     }
     settle();
     return true;
+  }
+
+  function keepRoomAbove(room) {
+    roomAbove = room;
+    transcript.style.paddingTop = room > 0 ? room + 'px' : '';
   }
 
   // After the list's box changed size: a following list goes back to its newest line, or to the voiced text awaiting
@@ -216,6 +229,7 @@ function makeTranscriptScroll(transcript, shown) {
   // After the document shows a revision of `entry` in `row`, replacing `previous` ({ row, entry }) when it had one;
   // `previousScroll` is the list's position before the document changed.
   function reveal(row, entry, previous, previousScroll) {
+    if (roomAbove > 0 && transcript.scrollHeight > transcript.clientHeight) keepRoomAbove(0);
     // A scroll by the reader whose event the browser has not delivered yet still counts.
     if (!paneMoved && pageTop !== null && previousScroll !== pageTop && transcript.clientHeight > 0) {
       readerScrolled(pageSize.content - pageSize.height - previousScroll);
@@ -250,6 +264,7 @@ function makeTranscriptScroll(transcript, shown) {
   // After the pane moved between Session and the dock, or the dock appeared, or another view opened.
   function paneShown(revealPending) {
     paneMoved = true;
+    keepRoomAbove(0);
     keepPlace(revealPending);
   }
 
@@ -278,6 +293,7 @@ function makeTranscriptScroll(transcript, shown) {
   // After the dock hid with the pane in it: its position reads 0 until it shows again.
   function paneHidden() {
     paneMoved = true;
+    keepRoomAbove(0);
     pageTop = null;
     pageSize = null;
   }
@@ -328,6 +344,18 @@ function makeTranscriptScroll(transcript, shown) {
     }
   }
 
+  // After the pane came back with entries the reader has not seen (transcript-dock-collapse.js): any earlier hold ends,
+  // and the list stands at its newest row, or with `row` (the latest failure) in view, from its start when it is taller
+  // than the list, held there when that is above the newest row.
+  function showLatest(row) {
+    jumpToLatest();
+    if (row && (row !== transcript.lastElementChild || row.offsetHeight > transcript.clientHeight)) {
+      revealLine(row, transcript, 'nearest');
+      readerScrolled(transcript.scrollHeight - transcript.clientHeight - transcript.scrollTop);
+      settle();
+    }
+  }
+
   // After page.js removed entry `number`'s row (G18): the strip never shows it, and the list is left where it stands, a
   // row that left from below the reader moving nothing; the position is read again so the browser's clamp is the page's.
   function withdrawn(number) {
@@ -335,6 +363,7 @@ function makeTranscriptScroll(transcript, shown) {
     if (revealed?.number === number) revealed = null;
     if (shown.size === 0) {
       endHold();
+      keepRoomAbove(0);
     } else if (pinnedNumber !== null && unseen.size === 0) {
       // Nothing that arrived since the reader scrolled up is left: the strip goes, and the list stays held.
       pinnedNumber = null;
@@ -348,5 +377,5 @@ function makeTranscriptScroll(transcript, shown) {
     settle();
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, keepViewport };
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, keepViewport, showLatest };
 }

@@ -60,12 +60,13 @@
   const transcriptScroll = makeTranscriptScroll(transcript, shown);
   const sessionEntriesBar = makeSessionEntriesBar(() => transcriptScroll.keepViewport());
   const dockHeight = makeTranscriptDockHeight(viewMain, liveDock, transcriptScroll);
+  const dockCollapse = makeTranscriptDockCollapse({ liveDock, viewMain, transcriptPane, transcriptScroll, cancel, shown });
   const transcriptCopy = makeTranscriptCopy({
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
   const rowControls = { rowCopy: transcriptCopy.rowCopy, rowDelay: makeTranscriptDelay(element).rowDelay };
-  const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, session, engineFallback, syncLiveDock, dockHeight });
+  const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
@@ -149,6 +150,7 @@
       if (onSession || needsDock) transcriptScroll.paneShown(false);
       else transcriptScroll.paneHidden();
     }
+    dockCollapse.sync(onSession);
     if (dockMoves) window.tpOverlays.followTrigger();
     // A view change, a dialog, or the first entry can hide Session's setup list: a refusal then names its lacks again.
     refitSetbacks();
@@ -310,6 +312,7 @@
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
     // Directions decides whether a cancel would act, by the rule the cancel runs on; the page infers nothing (G12).
     session.offer(cancel, Boolean(outgoing.cancelCanAct));
+    dockCollapse.cancelOffered(Boolean(outgoing.cancelCanAct));
     session.offer(emptyConversation, Boolean(view.recentConversation && view.recentConversation.count > 0));
     showDetectorFailure(outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + ' Use Cancel speech to retry capture.'
@@ -403,10 +406,11 @@
       syncLiveDock(emptyFocus);
       // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
       transcriptScroll.reveal(row, entry, current, previousScroll);
+      dockCollapse.entryShown(entry);
     }
     dockHeight.fit();
-    // Last before acknowledging, once the dock has its height: a popover over the row or the strip closes (G18).
-    window.tpOverlays?.closeOver([shown.get(entry.number).row, document.getElementById('transcript-pinned')]);
+    // Last before acknowledging, once the dock has its height: a popover over the row, the strip or the collapsed bar closes (G18).
+    window.tpOverlays?.closeOver([shown.get(entry.number).row, document.getElementById('transcript-pinned'), document.getElementById('dock-minimized')]);
     webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
   }
 

@@ -10,8 +10,13 @@
 .pane-head .end { margin-left: auto; }
 .session-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
-/* Reserve enough space inside Copy for its longest result. */
+/* Reserve enough space inside Copy for its longest result. In the dock's narrow column beside a view, Copy says its
+   word alone, keeping room for Copied, so the head keeps one row beside Cancel's slot; only a refused copy grows it. */
 .transcript-copy { inline-size: 9.5em; flex: none; }
+@container transcript-pane (width < 25rem) {
+  .live-transcript-dock .transcript-copy { inline-size: auto; min-inline-size: 4.7em; }
+  .live-transcript-dock .transcript-copy .icon { display: none; }
+}
 .transcript-copy.is-error { color: var(--red); padding-inline: 0; }
 .transcript-copy.is-error .icon { display: none; }
 
@@ -69,9 +74,9 @@
 .link-button { padding: 0; border: 0; background: transparent; color: var(--teal); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .link-button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 
-/* Scrollable transcript anchored to the newest entry at the bottom without clipping top overflow (G18). */
+/* Scrollable transcript filled from the top while short, so a few lines never sit under an empty pane; once it
+   overflows, transcript-scroll.js keeps it at the newest entry or where the reader holds it (G18). */
 .transcript { flex: 1; display: flex; flex-direction: column; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; }
-.transcript > .entry:first-child { margin-top: auto; }
 /* Under a list the reader scrolled up: the entry being voiced, or the latest, at its full height up to the list's,
    scrolling within itself only beyond that (G18); the list gives up its height first. */
 .transcript-pinned { display: flex; flex: 0 1 auto; min-height: 0; border-top: 1px solid var(--border-strong); background: var(--surface); }

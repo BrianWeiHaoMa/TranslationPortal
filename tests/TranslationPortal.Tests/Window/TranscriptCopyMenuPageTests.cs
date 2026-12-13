@@ -142,12 +142,10 @@ public sealed class TranscriptCopyMenuPageTests
     public void An_arriving_entry_closes_an_open_menu_over_its_row_before_its_text_is_acknowledged_and_focus_stays_on_copy(bool dock)
     {
         var second = Outgoing with { Number = 2, Revision = 3, Outcome = null, Delay = null, RecognizedText = "左の建物に入った", TranslatedText = "She went into the building on the left" };
-        // On Session the menu opens below its Copy, over the rows; in the dock, short of room below, it opens above the
-        // row and covers none of the arriving text, so it stays open there.
-        object Answered() => dock
-            ? new { focused = "entry-1-copy-both", expanded = "entry-1-copy" }
-            : new { focused = "entry-1-copy", closed = "entry-1-copy-menu" };
-        PageStep[] Reopen() => dock ? [] : [PressKey("entry-1-copy", "Enter"), Inspect(new { focused = "entry-1-copy-both", expanded = "entry-1-copy" })];
+        // The transcript fills from the top on Session and in the dock alike, so the menu opens below its Copy, over the
+        // rows that arrive, and closes before their text is acknowledged.
+        object Answered() => new { focused = "entry-1-copy", closed = "entry-1-copy-menu" };
+        PageStep[] Reopen() => [PressKey("entry-1-copy", "Enter"), Inspect(new { focused = "entry-1-copy-both", expanded = "entry-1-copy" })];
         var page = RunAtCssViewport(1280, 800, [
             .. ReadySession(),
             .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
@@ -164,7 +162,7 @@ public sealed class TranscriptCopyMenuPageTests
             // Another entry's text to be voiced, in the row below the menu's.
             Deliver(WindowMessages.Entry(second)),
             Inspect(Answered()),
-            .. dock ? Array.Empty<PageStep>() : [PressKey("entry-1-copy", "Enter")],
+            PressKey("entry-1-copy", "Enter"),
             PressKey("entry-1-copy-en", "Enter"),
             Inspect(new { id = "entry-1-copy", label = "Copied" }),
         ], InspectMenu + TranscriptCopyPageTests.InspectLabel.Replace("function inspectPage", "function inspectLabel", StringComparison.Ordinal));
