@@ -51,7 +51,7 @@ public sealed class LocalModelPresetsTests
         string? saved, string ready, string recommended, string starting)
     {
         var onDisk = ready.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var probe = new ScriptedGraphics(recommended == "high-quality"
+        var probe = new StandInGraphics(recommended == "high-quality"
             ? new([new("NVIDIA GeForce RTX 4080", PcGraphics.NvidiaVendorId, 16_376 * MiB)], CudaDriverInstalled: true)
             : null);
 
@@ -348,17 +348,6 @@ public sealed class LocalModelPresetsTests
             var other = translation == StandardModel ? HighQualityModel : StandardModel;
             var files = Source.Manifest.Files.Where(file => file.Name != other).ToList();
             return new(id, id, id, new LocalModelManifest(files, "recognition.bin", translation, "voice.onnx"));
-        }
-    }
-
-    private sealed class ScriptedGraphics(PcGraphics? graphics) : IPcGraphicsProbe
-    {
-        public int Reads { get; private set; }
-
-        public PcGraphics? Read()
-        {
-            Reads++;
-            return graphics;
         }
     }
 }

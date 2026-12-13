@@ -20,12 +20,16 @@ internal static class TranscriptStepMessages
         ["hardware"] = HardwareName(steps.Hardware),
     };
 
-    /// <summary>What the page calls where the local models run: <c>graphics-card</c>, <c>processor-card-failed</c>, <c>processor-no-card</c>, or null.</summary>
+    /// <summary>
+    /// What the page calls where the local models run: <c>graphics-card</c>, <c>processor-card-failed</c>,
+    /// <c>processor-no-card</c>, <c>processor-chosen</c> (Processor only, G2), or null.
+    /// </summary>
     internal static string? HardwareName(LocalModelsHardware? hardware) => hardware switch
     {
         LocalModelsHardware.GraphicsCard => "graphics-card",
         LocalModelsHardware.ProcessorAfterCardFailed => "processor-card-failed",
         LocalModelsHardware.ProcessorWithoutCard => "processor-no-card",
+        LocalModelsHardware.ProcessorByChoice => "processor-chosen",
         _ => null,
     };
 

@@ -35,6 +35,19 @@ internal sealed class ScriptedModelSource
         Manifest = new LocalModelManifest(manifest);
     }
 
+    /// <summary>Files holding the bytes a check gives, such as real model files for the real engine host.</summary>
+    public ScriptedModelSource(params (string Name, byte[] Bytes)[] entries)
+    {
+        var manifest = new List<LocalModelFile>();
+        foreach (var (name, bytes) in entries)
+        {
+            files[name] = bytes;
+            manifest.Add(new(name, Address(name), bytes.Length, Convert.ToHexStringLower(SHA256.HashData(bytes))));
+        }
+
+        Manifest = new LocalModelManifest(manifest);
+    }
+
     /// <summary>Three files; the second is long enough to report progress in its middle. Each revision has other bytes.</summary>
     public static ScriptedModelSource ThreeFiles(int revision = 0) =>
         new(revision, ("recognition.bin", 40_000), ("translation.gguf", 2_621_440), ("voice.onnx", 30_000));

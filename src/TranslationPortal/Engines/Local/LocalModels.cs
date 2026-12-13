@@ -66,7 +66,7 @@ public sealed class LocalModels : IDisposable
         }
     }
 
-    // Until the window chooses a set for this PC, the app serves High quality, the set an earlier build downloaded.
+    // High quality, the set an earlier build downloaded, until the start applies this PC's set (State: Startup on this PC).
     public static LocalModels Open(string dataFolder) => Open(dataFolder, LocalModelPresets.All, LocalModelPresets.HighQuality, null);
 
     // Offline checks supply a manifest of small files, the replies to its addresses and, when they say it, the free space.
@@ -92,6 +92,12 @@ public sealed class LocalModels : IDisposable
             }
         }
     }
+
+    /// <summary>The sets this store serves, in the order the window lists them.</summary>
+    internal IReadOnlyList<LocalModelSet> Sets => sets;
+
+    /// <summary>The set this store serves under <paramref name="id"/>, or null when it serves none by that id.</summary>
+    internal LocalModelSet? Named(string? id) => sets.SingleOrDefault(set => set.Id == id);
 
     /// <summary>The set the engine serves from, whose state <see cref="State"/> and <see cref="Changed"/> say.</summary>
     internal LocalModelSet Active
@@ -130,7 +136,10 @@ public sealed class LocalModels : IDisposable
     /// What a stopped download of the active set keeps for the next one: the bytes of its files present under their final
     /// names, each verified before it was renamed (State Models), and of each other file's partial file no longer than that file.
     /// </summary>
-    public long KeptBytes => files.KeptBytes(Active);
+    public long KeptBytes => KeptBytesOf(Active);
+
+    /// <summary>What a stopped download of <paramref name="set"/> keeps for the next one, as <see cref="KeptBytes"/> says of the active set.</summary>
+    internal long KeptBytesOf(LocalModelSet set) => files.KeptBytes(set);
 
     /// <summary>The exact bytes <see cref="RemoveAsync(LocalModelSet)"/> would delete for <paramref name="set"/>, read now.</summary>
     internal long RemovableBytes(LocalModelSet set) => Listed(() => files.RemovableBytes(set), 0);

@@ -41,6 +41,14 @@ internal interface IPcGraphicsProbe
     PcGraphics? Read();
 }
 
+/// <summary>A probe read once, at its first use, and remembered for the run: the start and the window judge the same reading.</summary>
+internal sealed class PcGraphicsReadOnce(IPcGraphicsProbe probe) : IPcGraphicsProbe
+{
+    private readonly Lazy<PcGraphics?> reading = new(probe.Read);
+
+    public PcGraphics? Read() => reading.Value;
+}
+
 /// <summary>
 /// Reads the adapters through DXGI (<c>IDXGIFactory1::EnumAdapters1</c>, <c>IDXGIAdapter1::GetDesc1</c>), skipping software
 /// adapters, and NVIDIA's driver by the presence of <c>nvcuda.dll</c> in System32: never loading it, so no CUDA code runs

@@ -54,17 +54,17 @@ public sealed class RunningParts
     /// <summary>
     /// Starts the parts with every engine: the local engine over the one store of the models, its host started from
     /// <paramref name="hostPath"/>, and the <paramref name="cloud"/> engines beside it, the app's being each registered
-    /// provider's over its key owner (<see cref="EngineRegistry.OpenProviders"/>). <see cref="Shutdown"/> ends the engine
-    /// host and closes <paramref name="localModels"/>.
+    /// provider's over its key owner (<see cref="EngineRegistry.OpenProviders"/>), and this PC's graphics read through
+    /// <paramref name="graphics"/> at most once. <see cref="Shutdown"/> ends the engine host and closes <paramref name="localModels"/>.
     /// </summary>
     internal static RunningParts StartWithEngines(
         IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
-        IReadOnlyList<IEngine> cloud, WindowHost host)
+        IReadOnlyList<IEngine> cloud, WindowHost host, IPcGraphicsProbe graphics)
     {
         var local = new LocalEngine(localModels, hostPath, EngineHostContainment.Contain);
         try
         {
-            var parts = Start(clock, settings, startAudio, startHotkeys, [local, .. cloud], host);
+            var parts = Start(clock, settings, startAudio, startHotkeys, [local, .. cloud], host, new PcGraphicsReadOnce(graphics));
             parts.local = local;
             parts.models = localModels;
             return parts;
@@ -83,7 +83,12 @@ public sealed class RunningParts
     /// <see cref="Shutdown"/> does, and its failure is thrown.
     /// </summary>
     public static RunningParts Start(
-        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host)
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host) =>
+        Start(clock, settings, startAudio, startHotkeys, engines, host, new PcGraphicsReadOnce(new WindowsGraphicsProbe()));
+
+    private static RunningParts Start(
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host,
+        IPcGraphicsProbe graphics)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(settings);
@@ -102,6 +107,12 @@ public sealed class RunningParts
         {
             var registered = engines.ToArray();
             var localEngine = registered.OfType<LocalEngine>().SingleOrDefault();
+            if (localEngine is not null)
+            {
+                // Before Directions starts, so its first readiness and preparation are this PC's set and processing.
+                LocalModelIntents.ApplyStartup(localEngine, host.Startup?.Current ?? StartupChoices.Defaults, graphics);
+            }
+
             directions = DirectionsPart.Start(
                 clock, settings, listener => audio = startAudio(clock, listener), registered, host,
                 localEngine is null ? null : name =>
@@ -119,7 +130,7 @@ public sealed class RunningParts
             var keyControls = registered.Where(engine => engine is ICloudKeyControls)
                 .ToDictionary(engine => engine.Name, engine => (ICloudKeyControls)engine);
             var keyChanges = keyControls.Count == 0 ? null : new CloudKeyIntents(keyControls, directions, saving);
-            var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions);
+            var modelChanges = localEngine is null ? null : new LocalModelIntents(localEngine, directions, host.Startup, graphics);
             theme = new WindowTheme(settings, host.ColourMode);
             imports = new SettingsImportIntents(settings, directions, hotkeyChanges.Say);
             host.Quit.Attach(directions, audio!.SoundsPlayed, clock);
