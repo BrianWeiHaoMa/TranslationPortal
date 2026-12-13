@@ -24,9 +24,6 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
   const localModelStatus = document.getElementById('local-model-status');
   const modelMeanwhile = document.getElementById('local-model-meanwhile');
   const downloadWords = document.getElementById('download-local-models-words');
-  const runningOnField = document.getElementById('local-running-on-field');
-  const runningOn = document.getElementById('local-running-on');
-  const runningOnHint = document.getElementById('local-running-on-hint');
   const modelControls = {
     download: document.getElementById('download-local-models'),
     cancel: document.getElementById('cancel-local-models-download'),
@@ -46,6 +43,9 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     modelRemoval.close(false);
     showModelControls();
   }, () => changingModels !== null);
+  // This PC's processing preference, the last load's placement and the graphics-card retry (local-engine-controls.js),
+  // below the shown set's own actions, which stay beside that set's status.
+  const processing = makeLocalProcessing(document.querySelector('#local-engine-card .engine-actions'), postIntent);
   // Picking a ready set chooses it, so the set not in use, downloaded or partly, is removed from the detail of the set in
   // use, beside that set's own removal (G2, State Models).
   const otherRemove = document.createElement('button');
@@ -257,12 +257,6 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     if (shownView) comparison.refresh(shownView);
   }
 
-  const runningOnWords = {
-    'graphics-card': 'Graphics card',
-    'processor-card-failed': 'Processor · the graphics card could not be used this run',
-    'processor-no-card': 'Processor · no supported graphics card',
-  };
-
   function showModelControls() {
     // The pill follows readiness from the first view, before the models' own state arrives.
     const localReady = isReady('local');
@@ -276,16 +270,12 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
     const downloading = set.arrivedBytes !== null;
     // Another set's download refuses this one's download and removal until it ends.
     const otherDownloading = named && Boolean(models.downloadingSet) && models.downloadingSet !== set.id;
-    const inUse = !named || set.id === models.activeSet;
     modelsLabel.textContent = named ? set.name + ' models' : 'Local models';
     localModelStatus.textContent = localModelsStatusWords(set);
     modelMeanwhile.hidden = !downloading;
     downloadWords.textContent = localModelsDownloadWords(set);
-    // Said once a load has settled where the models run, and only while they are there to run (State Models).
-    const placed = inUse && models.ready && runningOnWords[models.runningOn] !== undefined;
-    runningOnField.hidden = !placed;
-    runningOn.textContent = placed ? runningOnWords[models.runningOn] : '';
-    runningOnHint.hidden = !placed || models.runningOn !== 'processor-card-failed';
+    // The last load's placement is said, whichever set is shown, while the set in use is there to run (State Models).
+    processing.show(models, models.ready);
     sayRemovalEffects();
     modelProgress.hidden = !downloading;
     modelProgress.value = localModelsPercentValue(set);
@@ -483,7 +473,7 @@ function makeEnginesView(postIntent, onModelRefusal = () => {}) {
       }
     },
     answer(answer) {
-      if (setChoice.answer(answer)) {
+      if (setChoice.answer(answer) || processing.answer(answer)) {
         return true;
       }
       if (changingModels === answer.id) {

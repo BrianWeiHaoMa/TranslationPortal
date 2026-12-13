@@ -66,7 +66,7 @@ public sealed class TranscriptDelayPageTests
             .. dock ? [Click("nav-profiles")] : Array.Empty<PageStep>(),
             .. entries.Select(entry => Deliver(WindowMessages.Entry(entry))),
             PointerClick("#entry-1-delay-button"),
-            Inspect(new { open = 1, list = "Recognizing 0.4 s · Translating 1.6 s · Voicing 0.3 s", waited = "Waited 0.3 s", hint = "Restart TranslationPortal to try the graphics card again" }),
+            Inspect(new { open = 1, list = "Recognizing 0.4 s · Translating 1.6 s · Voicing 0.3 s", waited = "Waited 0.3 s", hint = "Engines offers Try card on next load" }),
             PointerClick("#entry-2-delay-button"),
             Inspect(new { open = 2, hint = "Google" }),
             PointerClick("#entry-3-delay-button"),
@@ -254,6 +254,65 @@ public sealed class TranscriptDelayPageTests
         Assert.Equal("Aurora's service and your network set how long Aurora's steps take.",
             Hint(StandInEngineCatalogue.WithCatalogue(app.View.ToJsonString()), stamped.ToJsonString(), 2));
         Assert.Equal("A shorter conversation memory can make translating faster.", Hint(app.View.ToJsonString(), local, 3));
+    }
+
+    // G2: Processor only is "the models ran on the processor by your choice", true whether or not the entry was translated
+    // (G17); a card that could not be used leads to Try card on next load. Each hint is told from the entry's own steps,
+    // so neither a later load's placement nor a reloaded page rewords an earlier entry.
+    [Fact]
+    public void Where_the_models_ran_is_told_from_each_entrys_own_steps_and_later_loads_reword_none()
+    {
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Settle();
+        TranscriptEntry[] entries =
+        [
+            Entry(1, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(400), Ms(1_600), Ms(300), Ms(300), LocalModelsHardware.ProcessorByChoice)),
+            Entry(2, UtteranceOutcome.Voiced, Ms(1_000), new(Ms(600), null, Ms(300), Ms(100), LocalModelsHardware.ProcessorByChoice))
+                with { TranslatedText = null, TranslatedLanguage = Language.Japanese },
+            Entry(3, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(400), Ms(1_600), Ms(300), Ms(300), LocalModelsHardware.ProcessorAfterCardFailed)),
+            Entry(4, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(1_600), Ms(400), Ms(300), Ms(300), LocalModelsHardware.ProcessorWithoutCard)),
+            Entry(5, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(400), Ms(1_600), Ms(300), Ms(300), LocalModelsHardware.GraphicsCard)),
+        ];
+        // A later load on the card, as the host says it, and an entry it served.
+        var laterLoad = JsonNode.Parse(WindowMessages.LocalModels(new LocalModelsState(true, true, 100, null, null), removing: false, 100,
+            LocalModelsHardware.GraphicsCard))!.AsObject();
+        laterLoad["compute"] = new JsonObject
+        {
+            ["preference"] = "automatic",
+            ["lastLoad"] = "graphics-card",
+            ["canRetryCard"] = false,
+            ["retryArmed"] = false,
+            ["reloadPending"] = false,
+        };
+        var later = Entry(6, UtteranceOutcome.Voiced, Ms(2_600), new(Ms(400), Ms(1_600), Ms(300), Ms(300), LocalModelsHardware.GraphicsCard));
+        string[] Hints(PageStep[] steps) => OperateAtCssViewport(1280, 800, steps, "", page =>
+            Enumerable.Range(1, 5).Select(number =>
+            {
+                page.ClickId($"entry-{number}-delay-button");
+                var hint = page.TextOf($"entry-{number}-delay-steps-hint");
+                page.Key("Escape", 0x1B);
+                return hint;
+            }).ToArray());
+
+        PageStep[] first = [.. app.Sent.Select(Deliver), .. entries.Select(entry => Deliver(WindowMessages.Entry(entry)))];
+        var before = Hints(first);
+        var after = Hints([.. first, Deliver(laterLoad.ToJsonString()), Deliver(WindowMessages.Entry(later))]);
+        // A reloaded page is sent every entry again, after the latest state.
+        var reloaded = Hints([.. app.Sent.Select(Deliver), Deliver(laterLoad.ToJsonString()),
+            .. entries.Append(later).Select(entry => Deliver(WindowMessages.Entry(entry)))]);
+
+        Assert.Equal(
+        [
+            "The models ran on the processor by your choice.",
+            "The models ran on the processor by your choice.",
+            "The models ran on the processor because the graphics card could not be used. After such a fallback, Engines offers Try card on next load.",
+            "The models ran on the processor, as no supported graphics card was found, which is slower.",
+            "A shorter conversation memory can make translating faster.",
+        ], before);
+        Assert.Equal(before, after);
+        Assert.Equal(before, reloaded);
     }
 
     private static TranscriptEntry Entry(int number, UtteranceOutcome? outcome, TimeSpan? delay, StepTimes? steps) => new(

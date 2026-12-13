@@ -42,8 +42,13 @@ function makeTranscriptDelay(element) {
     if (largest === 'Voicing') {
       return 'Shorter turns are recognized and voiced sooner.';
     }
+    // Told from where this entry's own steps ran, never from the latest load, so a later load rewords no earlier entry.
+    // Said of "the models", true whether or not anything was translated (G17).
+    if (steps.hardware === 'processor-chosen') {
+      return 'The models ran on the processor by your choice.';
+    }
     if (steps.hardware === 'processor-card-failed') {
-      return 'The models ran on the processor because the graphics card could not be used this run. Restart TranslationPortal to try the graphics card again.';
+      return 'The models ran on the processor because the graphics card could not be used. After such a fallback, Engines offers Try card on next load.';
     }
     if (steps.hardware === 'processor-no-card') {
       return 'The models ran on the processor, as no supported graphics card was found, which is slower.';

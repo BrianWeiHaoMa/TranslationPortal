@@ -125,13 +125,15 @@ public sealed class EnginesReadinessPageTests
         Assert.Equal("remove-cloud-key", (string?)Assert.Single(Intents(confirmed))["name"]);
     }
 
+    // G2: the detail says where the last successful load placed the models; a new graphics-card attempt is asked for
+    // through `Try card on next load` when the host's policy offers one (LocalComputeChoicePageTests), not by a restart.
     [Theory]
-    [InlineData(null, "", false)]
-    [InlineData(LocalModelsHardware.GraphicsCard, "Graphics card", false)]
-    [InlineData(LocalModelsHardware.ProcessorWithoutCard, "Processor · no supported graphics card", false)]
-    [InlineData(LocalModelsHardware.ProcessorAfterCardFailed, "Processor · the graphics card could not be used this run", true)]
-    public void The_local_card_says_where_the_models_run_once_a_load_settled_and_the_header_chip_never_does(
-        LocalModelsHardware? runningOn, string words, bool restartHint)
+    [InlineData(null, "")]
+    [InlineData(LocalModelsHardware.GraphicsCard, "Graphics card")]
+    [InlineData(LocalModelsHardware.ProcessorWithoutCard, "Processor · no supported graphics card")]
+    [InlineData(LocalModelsHardware.ProcessorAfterCardFailed, "Processor · the graphics card could not be used")]
+    [InlineData(LocalModelsHardware.ProcessorByChoice, "Processor · your choice")]
+    public void The_local_card_says_where_the_last_load_ran_once_it_settled_and_the_header_chip_never_does(LocalModelsHardware? runningOn, string words)
     {
         using var app = new AppRig();
         app.PageLoaded();
@@ -139,15 +141,13 @@ public sealed class EnginesReadinessPageTests
         var loaded = WindowMessages.LocalModels(new LocalModelsState(true, true, total, null, null), removing: false, total, runningOn);
 
         // The view's lede can push the hint below the first screen; it is read after a scroll.
-        var page = Run([.. app.Sent.Select(Deliver), Deliver(loaded), Click(OpenEngines), .. runningOn is null ? Array.Empty<PageStep>() : [Reveal("local-running-on-field")]]);
+        var page = Run([.. app.Sent.Select(Deliver), Deliver(loaded), Click(OpenEngines), .. runningOn is null ? Array.Empty<PageStep>() : [Reveal("local-last-load-field")]]);
 
-        Assert.Equal(runningOn is not null, page.IsShown("local-running-on-field"));
-        Assert.Equal(words, page.TextOf("local-running-on"));
-        Assert.Equal(restartHint, page.IsShown("local-running-on-hint"));
-        if (restartHint)
-        {
-            Assert.Equal("Restart TranslationPortal to try the graphics card again.", page.TextOf("local-running-on-hint"));
-        }
+        Assert.Equal(runningOn is not null, page.IsShown("local-last-load-field"));
+        Assert.Equal(words, page.TextOf("local-last-load"));
+        // One set's own state carries no processing policy: no choice and no attempt is offered from it.
+        Assert.False(page.IsShown("try-card-on-next-load"));
+        Assert.False(page.IsShown("local-processing-field"));
 
         Assert.DoesNotMatch("Processor|Graphics card", page.TextOf("engine-chip"));
     }
