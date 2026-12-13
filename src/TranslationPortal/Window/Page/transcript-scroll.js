@@ -41,6 +41,8 @@ function makeTranscriptScroll(transcript, shown) {
   let revealed = null;
   // Room kept above a short list's first row, which fills from the top (transcript.css), after a bar above it shrank.
   let roomAbove = 0;
+  // Set when a removal left a held list while its pane was hidden: whether its rows all fit is measured once it shows.
+  let fitPending = false;
 
   function size() {
     return {
@@ -203,6 +205,7 @@ function makeTranscriptScroll(transcript, shown) {
   function endHold() {
     revealed = null;
     held = false;
+    fitPending = false;
     anchor = null;
     unseen.clear();
     pinnedNumber = null;
@@ -266,6 +269,7 @@ function makeTranscriptScroll(transcript, shown) {
     paneMoved = true;
     keepRoomAbove(0);
     keepPlace(revealPending);
+    if (fitPending) endHoldIfWhole();
   }
 
   // Held, the reader's passage comes back into view; following, the voiced text awaiting its voicing is revealed (when
@@ -380,5 +384,25 @@ function makeTranscriptScroll(transcript, shown) {
     settle();
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, keepViewport, showLatest };
+  // Once the page has laid itself out after a removal: a held list whose rows now all fit it, measured without the
+  // strip (which can take all of the list's room), stops holding, since no scroll could end a hold on a list that
+  // cannot move. One that still scrolls stays held, even near its bottom, so a voiced text in the strip stays in view.
+  // With the pane hidden, the measure waits for paneShown.
+  function endHoldIfWhole() {
+    if (!held) {
+      return;
+    }
+    const stripShown = !pinned.hidden;
+    pinned.hidden = true;
+    fitPending = transcript.clientHeight === 0;
+    if (!fitPending && transcript.scrollHeight <= transcript.clientHeight) {
+      endHold();
+      settle();
+      return;
+    }
+    // Edge gives back the place it clamped while the list was taller once the strip returns in the same turn.
+    pinned.hidden = !stripShown;
+  }
+
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest };
 }

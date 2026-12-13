@@ -162,6 +162,157 @@ public sealed class TranscriptClearPageTests
         });
     }
 
+    // A reader scrolled up while an utterance arrives, then clearing what finished: what is left fits the list, so the
+    // hold ends with the strip, and the next entries follow instead of pinning a copy of a row already in view. In the
+    // smaller dock the strip takes all of the list's room, and what is left fits only once it goes.
+    [Theory]
+    [InlineData(1280, 800, false, 1)]
+    [InlineData(800, 580, true, 1)]
+    [InlineData(739, 457, true, 8)]
+    public void Clearing_down_to_what_fits_ends_the_hold_and_the_next_entries_follow(int width, int height, bool dock, int sentences)
+    {
+        var text = string.Join(" ", Enumerable.Repeat("Two enemies on the right, watch out.", sentences));
+        OperateAtCssViewport(width, height, [
+            .. ReadySession(ThemeChoice.Light, memoryCount: 0, inCall: dock),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(Entry(Voiced(number)))),
+        ], Probes, page =>
+        {
+            if (dock)
+            {
+                page.ClickId("nav-hotkeys");
+            }
+
+            ScrollUp(page, -600);
+            page.Deliver(Entry(InProgress(17) with { TranslatedText = text }));
+            Assert.True(page.Evaluate<bool>("tpClear.visible('transcript-jump')"), "No pinned strip before the clear");
+
+            page.ClickId("clear-transcript");
+            page.ClickId("clear-transcript-confirm-button");
+            page.Deliver(TranscriptClearMessages.Cleared([.. Enumerable.Range(1, 16)]));
+            Assert.Equal("", page.Evaluate<string>("tpClear.following([17])"));
+
+            page.Deliver(Entry(Voiced(17) with { Revision = 5, TranslatedText = text }));
+            page.Deliver(Entry(Voiced(18)));
+            Assert.Equal("", page.Evaluate<string>("tpClear.following([17, 18])"));
+            return 0;
+        });
+    }
+
+    // In the dock the strip takes most of the list's room: rows left that fit only once the strip is gone still end the
+    // hold, whether the strip's entry left with the cleared ones or is still in progress.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Clearing_ends_the_hold_where_what_is_left_fits_without_the_strip(bool stripEntryCleared)
+    {
+        OperateAtCssViewport(800, 580, [
+            .. ReadySession(ThemeChoice.Dark, memoryCount: 0, inCall: true),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(Entry(Voiced(number)))),
+            Deliver(Entry(InProgress(17) with { Direction = Direction.Incoming })),
+        ], Probes, page =>
+        {
+            page.ClickId("nav-hotkeys");
+            ScrollUp(page, -2000);
+            page.Deliver(Entry(stripEntryCleared
+                ? Voiced(18) with { TranslatedText = string.Join(" ", Enumerable.Repeat("Two enemies on the right, watch out.", 8)) }
+                : InProgress(18) with { Direction = Direction.Incoming }));
+            Assert.True(page.Evaluate<bool>("tpClear.visible('transcript-jump')"), "No pinned strip before the clear");
+
+            page.ClickId("clear-transcript");
+            page.ClickId("clear-transcript-confirm-button");
+            page.Deliver(TranscriptClearMessages.Cleared(stripEntryCleared ? [.. Enumerable.Range(1, 16), 18] : [.. Enumerable.Range(1, 16)]));
+            Assert.Equal("", page.Evaluate<string>(stripEntryCleared ? "tpClear.following([17])" : "tpClear.following([17, 18])"));
+
+            page.Deliver(Entry(InProgress(19)));
+            Assert.True(page.Evaluate<bool>("document.getElementById('transcript-pinned').hidden"), "The next entry pinned the strip again");
+            return 0;
+        });
+    }
+
+    // A capture with no words leaving while the dock is minimized: once restored, what is left fits, so the next entry
+    // follows as it would have with the dock open.
+    [Fact]
+    public void A_withdrawal_while_the_dock_is_minimized_ends_the_hold_once_restored_where_what_is_left_fits()
+    {
+        OperateAtCssViewport(533, 387, [
+            .. ReadySession(ThemeChoice.Light, memoryCount: 0, inCall: true),
+            Deliver(Entry(Voiced(1))),
+            Deliver(Entry(InProgress(2) with { TranslatedText = string.Join(" ", Enumerable.Repeat("Two enemies on the right, watch out.", 6)) })),
+        ], Probes, page =>
+        {
+            page.ClickId("nav-hotkeys");
+            ScrollUp(page, -600);
+            page.Deliver(Entry(InProgress(3) with { Direction = Direction.Incoming }));
+            Assert.True(page.Evaluate<bool>("tpClear.visible('transcript-jump')"), "No pinned strip before minimizing");
+
+            page.ClickId("dock-minimize");
+            page.Deliver(TranscriptWithdrawalMessages.Withdrawn(2));
+            page.Deliver(TranscriptWithdrawalMessages.Withdrawn(3));
+            page.ClickId("dock-restore");
+            page.Deliver(Entry(InProgress(4)));
+            Assert.Equal("", page.Evaluate<string>("tpClear.following([1, 4])"));
+            return 0;
+        });
+    }
+
+    // A list that still scrolls after a row below the reader leaves stays held, even within a row of its bottom: the
+    // strip keeps its entry and the list does not move.
+    [Theory]
+    [InlineData(1280, 800, false)]
+    [InlineData(800, 580, true)]
+    public void A_held_list_that_still_scrolls_keeps_its_hold_when_a_row_below_the_reader_leaves(int width, int height, bool dock)
+    {
+        OperateAtCssViewport(width, height, [
+            .. ReadySession(ThemeChoice.Light, memoryCount: 0, inCall: dock),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(Entry(Voiced(number)))),
+        ], Probes, page =>
+        {
+            if (dock)
+            {
+                page.ClickId("nav-hotkeys");
+            }
+
+            ScrollUp(page, -600);
+            page.Deliver(Entry(InProgress(17)));
+            page.Deliver(Entry(InProgress(18) with { Direction = Direction.Incoming }));
+            var top = page.Evaluate<double>("""
+                (() => {
+                  const list = document.getElementById('transcript');
+                  list.scrollTop = list.scrollHeight - list.clientHeight - list.lastElementChild.offsetHeight - 10;
+                  list.dispatchEvent(new Event('scroll'));
+                  return list.scrollTop;
+                })()
+                """);
+
+            page.Deliver(TranscriptWithdrawalMessages.Withdrawn(18));
+            Assert.True(page.Evaluate<bool>("tpClear.visible('pinned-entry-17')"), "The strip no longer shows entry 17");
+            Assert.Equal(top, page.Evaluate<double>("document.getElementById('transcript').scrollTop"));
+            Assert.True(page.Evaluate<bool>("(() => { const list = document.getElementById('transcript'); return list.scrollHeight > list.clientHeight; })()"));
+            return 0;
+        });
+    }
+
+    // Clear leaving one entry in progress taller than the list: the list still scrolls, so the reader's hold stays.
+    [Fact]
+    public void Clearing_down_to_one_entry_taller_than_the_list_keeps_the_hold()
+    {
+        OperateAtCssViewport(1280, 800, [
+            .. ReadySession(ThemeChoice.Light, memoryCount: 0),
+            .. Enumerable.Range(1, 16).Select(number => Deliver(Entry(Voiced(number)))),
+        ], Probes, page =>
+        {
+            ScrollUp(page, -600);
+            page.Deliver(Entry(InProgress(17) with { TranslatedText = string.Join(" ", Enumerable.Repeat("Two enemies on the right, watch out.", 120)) }));
+            page.ClickId("clear-transcript");
+            page.ClickId("clear-transcript-confirm-button");
+            page.Deliver(TranscriptClearMessages.Cleared([.. Enumerable.Range(1, 16)]));
+            Assert.True(page.Evaluate<bool>("(() => { const list = document.getElementById('transcript'); return list.children.length === 1 && list.scrollHeight > list.clientHeight; })()"),
+                "The entry left does not overflow the list");
+            Assert.True(page.Evaluate<bool>("tpClear.visible('transcript-jump')"), "The hold ended on a list that still scrolls");
+            return 0;
+        });
+    }
+
     [Fact]
     public void The_box_is_offered_only_while_memory_holds_something()
     {
@@ -262,6 +413,13 @@ public sealed class TranscriptClearPageTests
         Assert.Equal("", page.Evaluate<string>("tpClear.popoverFits()"));
     }
 
+    private static void ScrollUp(PointerSession page, double delta)
+    {
+        var list = page.Evaluate<double[]>("(() => { const box = document.getElementById('transcript').getBoundingClientRect(); return [box.left + box.width / 2, box.top + box.height / 2]; })()");
+        page.Wheel(list[0], list[1], delta);
+        page.WaitForScrollSettled("transcript");
+    }
+
     private static string[] ClearIntents(PointerSession page) =>
         [.. page.Intents().Select(text => JsonNode.Parse(text)!.AsObject())
             .Where(intent => (string?)intent["name"] == "clear-transcript")
@@ -354,6 +512,14 @@ public sealed class TranscriptClearPageTests
             const started = performance.now();
             window.chrome.webview.dispatchEvent(new MessageEvent('message', { data: message }));
             return performance.now() - started;
+          },
+          // The list holds exactly `numbers`, shows no pinned strip, and has room to show its rows.
+          following: (numbers) => {
+            const list = document.getElementById('transcript');
+            const rows = [...list.querySelectorAll(':scope > .entry')].map((row) => Number(row.dataset.number));
+            if (rows.join() !== numbers.join()) return 'The list holds ' + rows.join();
+            if (!document.getElementById('transcript-pinned').hidden) return 'The strip still shows ' + document.getElementById('transcript-jump').textContent;
+            return list.clientHeight > 0 ? '' : 'The list has no room';
           },
           // A row's Copy menu and delay steps, gone from the body with it.
           orphans: (number) => ['entry-' + number + '-copy-menu', 'entry-' + number + '-delay-steps', 'entry-' + number + '-copy']

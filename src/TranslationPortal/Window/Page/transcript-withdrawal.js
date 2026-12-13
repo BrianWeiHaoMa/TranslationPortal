@@ -56,6 +56,7 @@ function makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcr
     engineFallback.refresh();
     syncLiveDock();
     dockHeight.fit();
+    transcriptScroll.endHoldIfWhole();
     if (focused && focusLost(focused)) focusAfterRemoval();
   }
 
