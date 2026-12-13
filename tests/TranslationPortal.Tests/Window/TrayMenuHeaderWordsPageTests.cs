@@ -81,7 +81,7 @@ public sealed class TrayMenuHeaderWordsPageTests
                     (el) => ({ text: el.textContent.trim(), active: el.getAttribute('aria-pressed') === 'true' }));
                   const selectedEngine = document.getElementById('engine-name').textContent.trim();
                   const engines = Array.from(document.querySelectorAll('#engine-menu [id^="engine-menu-"]:not(#engine-menu-manage)'),
-                    (el) => Array.from(el.childNodes).filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join('').trim());
+                    (el) => el.querySelector('.menu-item-name').textContent.trim());
                   return { groupLabels, outgoing, incoming, selectedEngine, engines };
                 })()
                 """);

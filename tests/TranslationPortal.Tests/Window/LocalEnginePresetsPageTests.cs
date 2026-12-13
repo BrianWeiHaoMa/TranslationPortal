@@ -428,4 +428,111 @@ public sealed class LocalEnginePresetsPageTests
         Assert.StartsWith("Remove the High quality models? This frees 6.5 MB.", seen.Asked.Question, StringComparison.Ordinal);
         Assert.Equal(("remove-local-models", false, 2), seen.Kept);
     }
+
+    // The Engine menu as a user sees it: each row's words in their colours (the ready set's words beside amber's), and
+    // whatever spills past a row or the menu's edge.
+    private const string EngineMenuSeen = """
+        (() => {
+          const colour = token => {
+            const probe = document.createElement('span');
+            probe.style.color = 'var(' + token + ')';
+            document.getElementById('engine-menu').append(probe);
+            const value = getComputedStyle(probe).color;
+            probe.remove();
+            return value;
+          };
+          const menu = document.getElementById('engine-menu');
+          const edge = menu.getBoundingClientRect().right;
+          const faults = [];
+          for (const item of menu.querySelectorAll('.menu-item')) {
+            if (item.scrollWidth > item.clientWidth + 1) faults.push(item.id + ' overflows by ' + (item.scrollWidth - item.clientWidth));
+            const name = item.querySelector('.menu-item-name');
+            if (name.scrollWidth > name.clientWidth + 1) faults.push(item.id + ' cuts its name');
+            const end = item.querySelector('.end');
+            if (!end && item.id !== 'engine-menu-manage') faults.push(item.id + ' has no end tag');
+            if (end && end.getBoundingClientRect().right > edge + 0.5) faults.push(item.id + ' ends past the menu by ' + Math.round(end.getBoundingClientRect().right - edge));
+          }
+          const local = document.getElementById('engine-menu-local');
+          const setWords = [...local.querySelectorAll('span')].find(span => span.children.length === 0 && span.textContent.includes('model set'));
+          // Cut words still show a sign that they are cut: at least an ellipsis' room.
+          const ellipsis = Math.ceil(parseFloat(getComputedStyle(setWords ?? local).fontSize) * 1.5);
+          if (setWords && setWords.getBoundingClientRect().width < ellipsis) faults.push('the set words are hidden in ' + setWords.getBoundingClientRect().width + ' px');
+          const cause = document.querySelector('#engine-menu-gemini .menu-cause');
+          return {
+            faults,
+            open: !menu.hidden && menu.getClientRects().length > 0,
+            tag: local.querySelector('.tag').textContent,
+            setWords: setWords?.textContent ?? '',
+            setColour: setWords ? getComputedStyle(setWords).color : '',
+            causeColour: cause ? getComputedStyle(cause).color : '',
+            secondary: colour('--text-2'),
+            amber: colour('--amber'),
+          };
+        })()
+        """;
+
+    private sealed record EngineMenuLook(string[] Faults, bool Open, string Tag, string SetWords, string SetColour, string CauseColour, string Secondary, string Amber);
+
+    [Theory]
+    [InlineData("light", TextSize.Standard)]
+    [InlineData("dark", TextSize.Standard)]
+    [InlineData("dark", TextSize.Largest)]
+    public void The_engine_menus_ready_local_row_names_its_set_in_secondary_words_and_fits_wide_and_narrow(string theme, TextSize size)
+    {
+        var source = Source();
+        using var app = App(source, StandInGraphics.Nvidia(16_376), HighQualityModel);
+        Assert.True(app.Settings.ChooseTextSize(size).IsSaved);
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        Assert.True(Ask(app, "choose-engine", 900, """{"engine":"local"}"""));
+        var view = app.View.DeepClone().AsObject();
+        view["theme"]!["shown"] = theme;
+        // Gemini chosen and not yet in effect: Local's row says Keep selected, Gemini's Preparing….
+        var switching = view.DeepClone().AsObject();
+        switching["engine"]!["savedName"] = "gemini";
+        // Local chosen again while Gemini is in effect: Local's row says Preparing….
+        var returning = view.DeepClone().AsObject();
+        returning["engine"]!["name"] = "gemini";
+        returning["engine"]!["label"] = "Gemini";
+        returning["engine"]!["isLocal"] = false;
+
+        var seen = OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Deliver(view.ToJsonString())], "", page =>
+        {
+            var looks = new List<(string At, EngineMenuLook Look)>();
+            void Look(string at) => looks.Add((at, page.Evaluate<EngineMenuLook>(EngineMenuSeen)));
+            foreach (var (width, height) in new[] { (1280, 800), (320, 500) })
+            {
+                page.ResizeViewport(width, height);
+                page.Deliver(view.ToJsonString());
+                page.ClickId("engine-chip");
+                Look(width + "x" + height + " opened by pointer");
+                page.Key("Escape", 0x1B);
+                page.Deliver(switching.ToJsonString());
+                page.Evaluate<bool>("(document.getElementById('engine-chip').focus(), true)");
+                page.KeyWithText("Enter", 0x0D, "\r");
+                Look(width + "x" + height + " opened by Enter while switching");
+                page.Key("Escape", 0x1B);
+                page.Deliver(returning.ToJsonString());
+                page.ClickId("engine-chip");
+                Look(width + "x" + height + " opened by pointer while Local prepares");
+                page.Key("Escape", 0x1B);
+            }
+
+            return looks;
+        });
+
+        Assert.Equal(["Local", "Keep selected", "Preparing…", "Local", "Keep selected", "Preparing…"], seen.Select(seen => seen.Look.Tag));
+        var problems = new List<string>();
+        foreach (var (at, look) in seen)
+        {
+            if (!look.Open) problems.Add(at + ": the menu is not open");
+            problems.AddRange(look.Faults.Select(fault => at + ": " + fault));
+            if (look.SetWords != "High quality model set") problems.Add(at + ": the Local row names \"" + look.SetWords + "\"");
+            // The set in use is neutral information; amber stays with what keeps an engine from serving.
+            if (look.SetColour != look.Secondary) problems.Add($"{at}: the set's words are {look.SetColour}, not secondary {look.Secondary}");
+            if (look.CauseColour != look.Amber) problems.Add($"{at}: Gemini's cause is {look.CauseColour}, not amber {look.Amber}");
+        }
+
+        Assert.True(problems.Count == 0, string.Join(Environment.NewLine, problems));
+    }
 }

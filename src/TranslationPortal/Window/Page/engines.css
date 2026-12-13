@@ -275,6 +275,14 @@
 
 /* An unready engine's cause in the Engine menu; the end tag keeps its kind. */
 .menu-item .menu-cause { margin-inline-start: 8px; color: var(--amber); font-size: var(--type-xs); white-space: nowrap; }
+/* The ready local engine's set in use is information, not a caution: secondary text, never amber. */
+.menu-item .menu-detail { margin-inline-start: 8px; color: var(--text-2); font-size: var(--type-xs); white-space: nowrap; }
+/* A narrow menu or a wider end tag makes the row's words give way so the end tag stays whole inside the menu: the set's
+   words cut first, down to a sign that they are cut, then the cause cuts and a long name wraps whole; the row's title
+   keeps every word. */
+#engine-menu .menu-item-name { flex: 0 1 auto; white-space: normal; overflow-wrap: anywhere; }
+#engine-menu :is(.menu-cause, .menu-detail) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#engine-menu .menu-detail { flex-shrink: 1000; min-width: 3em; }
 
 /* The calm engine failure banner among the direction problems: it keeps its height like they do; its acts sit side by side. */
 .setbacks .engine-fallback { flex: 0 0 auto; overflow-wrap: anywhere; }
