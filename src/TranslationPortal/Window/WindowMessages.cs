@@ -188,6 +188,7 @@ public static class WindowMessages
         ["selectedId"] = profiles.SelectedId,
         ["incomingId"] = profiles.IncomingId,
         ["contextLimit"] = SettingsRules.MaxContextLength,
+        ["voiceStyleLimit"] = SettingsRules.MaxVoiceStyleLength,
         ["languages"] = LanguageMessages.Offered(profiles),
         ["items"] = new JsonArray([.. profiles.Items.Select(profile => (JsonNode)new JsonObject
         {
@@ -197,6 +198,7 @@ public static class WindowMessages
             ["callLanguage"] = profile.CallLanguage.Name(),
             ["languagePair"] = $"{profile.UserLanguage.Words()} → {profile.CallLanguage.Words()}",
             ["context"] = profile.Context,
+            ["voiceStyle"] = profile.VoiceStyle,
         })]),
     };
 

@@ -11,7 +11,7 @@
     <StartupObject>TranslationPortal.Start.Program</StartupObject>
     <ApplicationIcon>Window\TranslationPortal.ico</ApplicationIcon>
     <!-- Older builds reject a newer settings document before they can overwrite choices they cannot read. -->
-    <Version>0.6.0</Version>
+    <Version>0.7.0</Version>
     <VisualCppRuntimeDirectory Condition="'$(VisualCppRuntimeDirectory)' == ''">$(MSBuildProgramFiles32)\Microsoft Visual Studio\2022\BuildTools\VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT</VisualCppRuntimeDirectory>
     <!-- A folder holding NVIDIA's two redistributable archives, extracted as NVIDIA publishes them under
          https://developer.download.nvidia.com/compute/cuda/redist/ (CUDA 12.9.2's cuda_cudart and libcublas). -->

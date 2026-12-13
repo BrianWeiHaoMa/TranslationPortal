@@ -278,7 +278,7 @@ internal sealed class IncomingUtterances(
         Run(
             utterance,
             UtteranceStep.Synthesize,
-            engine => engine.Synthesize(text, utterance.Stamp.Profile.UserLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
+            engine => engine.Synthesize(text, utterance.Stamp.Profile.UserLanguage, utterance.Stamp.Voice, utterance.Abandon.Token, utterance.Stamp.Profile.VoiceStyle),
             Synthesized);
     }
 

@@ -321,7 +321,7 @@ internal sealed partial class OutgoingUtterances(
         Run(
             utterance,
             UtteranceStep.Synthesize,
-            engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token),
+            engine => engine.Synthesize(text, utterance.Stamp.Profile.CallLanguage, utterance.Stamp.Voice, utterance.Abandon.Token, utterance.Stamp.Profile.VoiceStyle),
             Synthesized);
 
     private void Synthesized(OutgoingUtterance utterance, SynthesizedClip clip)

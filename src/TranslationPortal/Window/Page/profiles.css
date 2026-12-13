@@ -102,6 +102,9 @@
 .profile-editor .hint.is-untrue { visibility: hidden; }
 /* Which engine offers a language the selected engine lacks: a line of its own under the pickers, kept while empty. */
 .profile-editor .profile-engine-note { margin: 0; min-height: 1lh; }
+/* The voice style's hint takes the room its limit leaves, so the limit stays one line beside it. */
+.profile-editor .profile-voice-style .hint { flex: 1; min-width: 0; }
+.profile-editor .profile-voice-style .counter { white-space: nowrap; }
 
 /* Below a profile dialog the transcript rests at one entry, and a voiced text being revealed grows it
    (transcript-dock-height.js), leaving the dialog its title and actions. The dialog sits on the dock, so the capture

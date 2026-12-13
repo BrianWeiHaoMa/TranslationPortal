@@ -26,6 +26,36 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
   engineNote.id = 'profile-engine-note';
   engineNote.setAttribute('aria-live', 'polite');
   editor.querySelector('.profile-languages').after(engineNote);
+  // Below the context, which stays first in view when the editor opens on it mid-call (G16, L6).
+  const voiceStyle = document.createElement('input');
+  voiceStyle.className = 'input';
+  voiceStyle.type = 'text';
+  voiceStyle.id = 'profile-voice-style';
+  voiceStyle.placeholder = 'For example: calm and friendly, a little slow';
+  voiceStyle.setAttribute('aria-describedby', 'profile-voice-style-hint profile-voice-style-limit');
+  const voiceStyleLabel = document.createElement('label');
+  voiceStyleLabel.className = 'field-label';
+  voiceStyleLabel.htmlFor = voiceStyle.id;
+  voiceStyleLabel.textContent = 'Voice style';
+  const voiceStyleHint = document.createElement('span');
+  voiceStyleHint.className = 'hint';
+  voiceStyleHint.id = 'profile-voice-style-hint';
+  voiceStyleHint.textContent = 'Optional. A cloud engine voices translations in this style; the local engine’s voice does not change.';
+  const voiceStyleLimit = document.createElement('span');
+  voiceStyleLimit.className = 'counter';
+  voiceStyleLimit.id = 'profile-voice-style-limit';
+  const voiceStyleNotes = document.createElement('div');
+  voiceStyleNotes.className = 'row spread';
+  voiceStyleNotes.append(voiceStyleHint, voiceStyleLimit);
+  const voiceStyleField = document.createElement('div');
+  voiceStyleField.className = 'field profile-voice-style';
+  voiceStyleField.append(voiceStyleLabel, voiceStyle, voiceStyleNotes);
+  context.closest('.field').after(voiceStyleField);
+  // In a short dialog the browser shows only the focused box: its limit below comes into view with it (L6).
+  voiceStyle.addEventListener('focus', () => {
+    voiceStyleNotes.scrollIntoView({ block: 'nearest', container: 'nearest' });
+    voiceStyle.scrollIntoView({ block: 'nearest', container: 'nearest' });
+  });
   const save = document.getElementById('save-profile');
   const cancelEdit = document.getElementById('cancel-profile-edit');
   const deletionScrim = document.getElementById('profile-delete-scrim');
@@ -123,6 +153,9 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     const atLimit = length >= state.contextLimit;
     contextLimit.textContent = length.toLocaleString('en-US') + ' / ' + state.contextLimit.toLocaleString('en-US') + ' characters';
     contextLimit.classList.toggle('is-full', atLimit);
+    const styleLength = voiceStyle.value.length;
+    voiceStyleLimit.textContent = styleLength.toLocaleString('en-US') + ' / ' + state.voiceStyleLimit.toLocaleString('en-US') + ' characters';
+    voiceStyleLimit.classList.toggle('is-full', styleLength >= state.voiceStyleLimit);
     // Said as soon as both languages match, before saving (G17); with nothing translated, the context's hint is not true.
     const revoices = isSameLanguageProfile({ userLanguage: userLanguage.value, callLanguage: callLanguage.value });
     languageNote.textContent = revoices ? sameLanguageEditorWords : '';
@@ -144,13 +177,14 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
       submitted = false;
     }
     const saving = isPending() || isImportLocked();
-    name.disabled = context.disabled = saving;
+    name.disabled = context.disabled = voiceStyle.disabled = saving;
     // A name longer than its row is cut; its title holds it whole.
     name.title = name.value;
     userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
     // An edit with nothing changed would save what is already saved: Save waits for a change, and says so.
     const unchanged = editing !== null && !draftDiffers();
-    save.disabled = saving || unchanged || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit;
+    save.disabled = saving || unchanged || !name.value.trim() || !userLanguage.value || !callLanguage.value || length > state.contextLimit
+      || styleLength > state.voiceStyleLimit;
     if (unchanged) {
       save.title = 'Nothing changed yet.';
     } else {
@@ -166,7 +200,8 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
   }
 
   function describeDeletion() {
-    deletionName.textContent = 'This removes “' + deleting.name + '”, including its languages and context.' + inUseWarning(deleting);
+    const parts = deleting.voiceStyle ? 'its languages, context and voice style' : 'its languages and context';
+    deletionName.textContent = 'This removes “' + deleting.name + '”, including ' + parts + '.' + inUseWarning(deleting);
   }
 
   // Mid-call the context is what the user came to change: its caret goes after the text already there.
@@ -184,7 +219,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
   }
 
   function draftFields() {
-    return JSON.stringify([name.value, context.value, userLanguage.value, callLanguage.value]);
+    return JSON.stringify([name.value, context.value, userLanguage.value, callLanguage.value, voiceStyle.value]);
   }
 
   // Whether the fields differ from what the editor opened with: the one comparison for Save and the discard question.
@@ -235,6 +270,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     duplicating = source;
     name.value = fields.name;
     context.value = fields.context;
+    voiceStyle.value = fields.voiceStyle ?? '';
     editing = profile ? { profile, shownName: name.value, shownContext: context.value } : null;
     fillLanguages(userLanguage, fields.userLanguage);
     fillLanguages(callLanguage, fields.callLanguage);
@@ -321,7 +357,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     }
   }
 
-  for (const input of [name, context, userLanguage, callLanguage]) {
+  for (const input of [name, context, voiceStyle, userLanguage, callLanguage]) {
     input.addEventListener('input', update);
     input.addEventListener('change', update);
     input.addEventListener('focus', () => {
@@ -361,6 +397,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
       userLanguage: userLanguage.value,
       callLanguage: callLanguage.value,
       context: draftContext(),
+      voiceStyle: voiceStyle.value,
     };
     if (editing) {
       fields.id = editing.profile.id;
@@ -397,6 +434,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
         fillLanguages(callLanguage, callLanguage.value);
       }
       context.maxLength = state.contextLimit;
+      voiceStyle.maxLength = state.voiceStyleLimit;
     },
   };
 }

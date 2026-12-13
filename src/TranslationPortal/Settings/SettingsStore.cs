@@ -108,22 +108,23 @@ public sealed partial class SettingsStore
         return new Subscription(this, handler);
     }
 
-    public SettingsResult CreateProfile(string name, Language userLanguage, Language callLanguage, string context, string? afterId = null)
+    public SettingsResult CreateProfile(string name, Language userLanguage, Language callLanguage, string context, string? afterId = null, string voiceStyle = "")
     {
         var id = Guid.NewGuid().ToString("N");
         var result = Change(document => document with
         {
-            Profiles = PlaceNewProfile(document, new Profile(id, name.Trim(), userLanguage, callLanguage, context), afterId),
+            Profiles = PlaceNewProfile(document, new Profile(id, name.Trim(), userLanguage, callLanguage, context, SettingsRules.TrimVoiceStyle(voiceStyle)), afterId),
             SelectedProfileId = document.Profiles.IsEmpty ? id : document.SelectedProfileId,
         });
         return result.IsSaved ? result with { ProfileId = id } : result;
     }
 
-    public SettingsResult EditProfile(string id, string name, Language userLanguage, Language callLanguage, string context) =>
+    public SettingsResult EditProfile(string id, string name, Language userLanguage, Language callLanguage, string context, string? voiceStyle = null) =>
         Change(document => document.FindProfile(id) is { } profile
             ? document with
             {
-                Profiles = document.Profiles.Replace(profile, new Profile(id, name.Trim(), userLanguage, callLanguage, context)),
+                Profiles = document.Profiles.Replace(
+                    profile, new Profile(id, name.Trim(), userLanguage, callLanguage, context, voiceStyle is null ? profile.VoiceStyle : SettingsRules.TrimVoiceStyle(voiceStyle))),
             }
             : Refuse("That profile does not exist."));
 

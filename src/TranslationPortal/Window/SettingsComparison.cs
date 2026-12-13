@@ -114,6 +114,12 @@ internal static class SettingsComparison
                 after.Add("The file's context");
             }
 
+            if (incoming.VoiceStyle != profile.VoiceStyle)
+            {
+                before.Add(VoiceStyle(profile));
+                after.Add(VoiceStyle(incoming));
+            }
+
             if (before.Count > 0)
             {
                 rows.Add(new(ProfilesGroup, profile.Name, string.Join(" · ", before), string.Join(" · ", after)));
@@ -122,7 +128,8 @@ internal static class SettingsComparison
 
         foreach (var incoming in file.Profiles.Where(profile => saved.FindProfile(profile.Id) is null))
         {
-            rows.Add(new(ProfilesGroup, incoming.Name, "Not on this PC", $"Added, {LanguagePair(incoming)}"));
+            var style = incoming.VoiceStyle.Length == 0 ? "" : $" · {VoiceStyle(incoming)}";
+            rows.Add(new(ProfilesGroup, incoming.Name, "Not on this PC", $"Added, {LanguagePair(incoming)}{style}"));
         }
 
         // The Profiles view lists them in their saved order.
@@ -133,6 +140,8 @@ internal static class SettingsComparison
             rows.Add(new(ProfilesGroup, "Order of the profiles", "This PC's order", "The file's order"));
         }
     }
+
+    private static string VoiceStyle(Profile profile) => profile.VoiceStyle.Length == 0 ? "No voice style" : $"Voice style “{profile.VoiceStyle}”";
 
     // By id: profiles may share a name, and the selection is what governs the next utterance (G16).
     private static void AddProfileSelection(

@@ -383,7 +383,7 @@ public sealed class ProfileIntentTests
         }
     }
 
-    private static bool Ask(AppRig app, long id, string name, JsonObject arguments)
+    internal static bool Ask(AppRig app, long id, string name, JsonObject arguments)
     {
         app.PageSays(Message(id, name, arguments));
         app.Settle();
@@ -399,7 +399,7 @@ public sealed class ProfileIntentTests
 
     private static JsonObject Target(string id) => new() { ["id"] = id };
 
-    private static JsonObject Fields(string name, string userLanguage, string callLanguage, string context, string? id = null)
+    internal static JsonObject Fields(string name, string userLanguage, string callLanguage, string context, string? id = null)
     {
         var fields = new JsonObject
         {

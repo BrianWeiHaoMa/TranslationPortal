@@ -262,6 +262,12 @@ function makeProfilesView(postIntent, layoutChanged) {
       preview.title = profile.context;
       main.append(preview);
     }
+    if (profile.voiceStyle) {
+      const style = document.createElement('div');
+      style.className = 'preview';
+      style.textContent = style.title = 'Voice style: ' + profile.voiceStyle;
+      main.append(style);
+    }
 
     // Choosing is the plain button and chosen is words in its slot (one way across Engines, Profiles and Voices); only
     // these buttons select, never a click on the row, which mid-call would empty the conversation memory (G24). With a

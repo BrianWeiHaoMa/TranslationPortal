@@ -9,6 +9,9 @@ public static class SettingsRules
     /// <summary>P6: a context holds at most 2,000 characters, counted as UTF-16 code units.</summary>
     public const int MaxContextLength = 2000;
 
+    /// <summary>P6: a voice style holds at most 100 characters, counted as UTF-16 code units.</summary>
+    public const int MaxVoiceStyleLength = 100;
+
     /// <summary>
     /// G7: the outgoing voice volume is never silent. The floor keeps it audible on a 16-bit endpoint, where a gain
     /// just above 0 would round every sample to silence.
@@ -113,6 +116,11 @@ public static class SettingsRules
             {
                 return $"A context holds at most {MaxContextLength:N0} characters.";
             }
+
+            if (CheckVoiceStyle(profile.VoiceStyle) is { } styleRefusal)
+            {
+                return styleRefusal;
+            }
         }
 
         if (document.SelectedProfileId is not null && !ids.Contains(document.SelectedProfileId))
@@ -199,6 +207,43 @@ public static class SettingsRules
         }
 
         return null;
+    }
+
+    /// <summary>Returns why a voice style breaks a rule (P6), or null when it keeps them: whole one-line text, never cut.</summary>
+    public static string? CheckVoiceStyle(string? style)
+    {
+        if (style is null || !IsWholeText(style))
+        {
+            return HalfCharacter;
+        }
+
+        if (style.Any(character => char.IsControl(character) || character is '\u2028' or '\u2029'))
+        {
+            return "A voice style is one line of text.";
+        }
+
+        return style.Length > MaxVoiceStyleLength ? $"A voice style holds at most {MaxVoiceStyleLength} characters." : null;
+    }
+
+    /// <summary>
+    /// The voice style as saved: its surrounding spaces gone, but never a line break or other control character, which
+    /// stays for <see cref="CheckVoiceStyle"/> to refuse rather than vanish.
+    /// </summary>
+    public static string TrimVoiceStyle(string style)
+    {
+        static bool IsSpace(char character) => char.IsWhiteSpace(character) && !char.IsControl(character) && character is not ('\u2028' or '\u2029');
+        var (start, end) = (0, style.Length);
+        while (start < end && IsSpace(style[start]))
+        {
+            start++;
+        }
+
+        while (end > start && IsSpace(style[end - 1]))
+        {
+            end--;
+        }
+
+        return style[start..end];
     }
 
     /// <summary>

@@ -256,7 +256,7 @@ public sealed class SettingsExportTests : IDisposable
     internal static SettingsDocument ChangeEveryField(SettingsStore settings)
     {
         var apex = settings.CreateProfile("Apex", Language.Japanese, Language.English, "We are playing Apex Legends.").ProfileId!;
-        var chat = settings.CreateProfile("Chat", Language.MandarinChinese, Language.English, "A chat.").ProfileId!;
+        var chat = settings.CreateProfile("Chat", Language.MandarinChinese, Language.English, "A chat.", voiceStyle: "Warm and unhurried").ProfileId!;
         Assert.True(settings.SelectProfile(apex).IsSaved);
         Assert.True(settings.SelectIncomingProfile(chat).IsSaved);
         Assert.True(settings.AssignHotkey(HotkeyAction.PushToTalk, Hotkey.FromScanCode(0x1D, true, HotkeyModifiers.None)).IsSaved);

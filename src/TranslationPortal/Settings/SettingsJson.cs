@@ -54,6 +54,7 @@ internal static class SettingsJson
                 json.WriteString("userLanguage", profile.UserLanguage.Name());
                 json.WriteString("callLanguage", profile.CallLanguage.Name());
                 json.WriteString("context", profile.Context);
+                json.WriteString("voiceStyle", profile.VoiceStyle);
                 json.WriteEndObject();
             }
 
@@ -256,12 +257,15 @@ internal static class SettingsJson
         Expect(element, JsonValueKind.Array).EnumerateArray().Select(item =>
         {
             Expect(item, JsonValueKind.Object);
+            // Absent from files written before profiles held a voice style (G23, G31).
+            var style = Optional(item, "voiceStyle") is { } value ? SettingsRules.TrimVoiceStyle(Expect(value, JsonValueKind.String).GetString()!) : "";
             return new Profile(
                 RequiredString(item, "id"),
                 RequiredString(item, "name"),
                 ParseLanguage(Required(item, "userLanguage")),
                 ParseLanguage(Required(item, "callLanguage")),
-                RequiredString(item, "context"));
+                RequiredString(item, "context"),
+                style);
         }).ToImmutableList();
 
     private static ImmutableDictionary<HotkeyAction, Hotkey> ReadHotkeys(JsonElement element, SettingsDocument defaults)

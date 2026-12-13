@@ -12,7 +12,9 @@ internal static class ProfileIntents
         var id = args.GetValueOrDefault("id");
         // A duplicate names its source, after which it is placed.
         var afterId = editing ? null : args.GetValueOrDefault("afterId");
-        if (args.Count != (editing ? 5 : afterId is null ? 4 : 5) || (editing && string.IsNullOrEmpty(id)) || afterId == ""
+        // Optional: an edit without one keeps the saved style, so a caller that never sends it erases nothing.
+        var voiceStyle = args.GetValueOrDefault("voiceStyle");
+        if (args.Count != (editing ? 5 : afterId is null ? 4 : 5) + (voiceStyle is null ? 0 : 1) || (editing && string.IsNullOrEmpty(id)) || afterId == ""
             || !args.TryGetValue("name", out var name) || !args.TryGetValue("context", out var context)
             || !LanguageNames.TryParse(args.GetValueOrDefault("userLanguage"), out var userLanguage)
             || !LanguageNames.TryParse(args.GetValueOrDefault("callLanguage"), out var callLanguage))
@@ -29,8 +31,8 @@ internal static class ProfileIntents
         }
 
         var result = editing
-            ? settings.EditProfile(id!, name, userLanguage, callLanguage, context)
-            : settings.CreateProfile(name, userLanguage, callLanguage, context, afterId);
+            ? settings.EditProfile(id!, name, userLanguage, callLanguage, context, voiceStyle)
+            : settings.CreateProfile(name, userLanguage, callLanguage, context, afterId, voiceStyle ?? "");
         return Confirm(result, settings, directions, editing ? "Profile changes saved." : "Profile created.");
     }
 
