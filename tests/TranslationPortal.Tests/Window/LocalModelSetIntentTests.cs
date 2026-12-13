@@ -220,19 +220,7 @@ public sealed class LocalModelSetIntentTests
         using var storage = new ScratchFolder();
         using var verifiedHeld = new ManualResetEventSlim(true);
         LocalModels? store = null;
-        using var app = new AppRig(storage: storage, openLocalModels: path =>
-        {
-            store = OpenTwoSets(path, source);
-            // Subscribed before the composition's listeners, so it holds every listener of a verified download's end.
-            store.SetChanged += _ =>
-            {
-                if (store.Download is { Outcome: LocalModelDownloadOutcome.Verified })
-                {
-                    verifiedHeld.Wait();
-                }
-            };
-            return store;
-        });
+        using var app = new AppRig(storage: storage, openLocalModels: path => store = OpenHeldAtVerified(path, source, verifiedHeld));
         app.PageLoaded();
         Assert.True(Ask(app, LocalModelIntents.ChooseName, 1, """{"set":"high-quality"}"""));
 
@@ -246,6 +234,47 @@ public sealed class LocalModelSetIntentTests
         var state = WaitFor(app, state => (string?)state["activeSet"] == "standard");
         Assert.True((bool)state["ready"]!);
         Assert.Contains("\"localModelSet\":\"standard\"", File.ReadAllText(StartupPath(storage)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void No_state_sent_says_a_verified_download_before_its_set_is_in_use_or_its_save_refusal_is_said(bool saveRefused)
+    {
+        var source = TwoSetSource();
+        using var storage = new ScratchFolder();
+        using var verifiedHeld = new ManualResetEventSlim(true);
+        LocalModels? store = null;
+        using var app = new AppRig(storage: storage, openLocalModels: path => store = OpenHeldAtVerified(path, source, verifiedHeld));
+        app.PageLoaded();
+        Assert.True(Ask(app, LocalModelIntents.ChooseName, 1, """{"set":"high-quality"}"""));
+
+        JsonObject settled;
+        using (saveRefused ? app.DenyCreatingSettingsFiles() : null)
+        {
+            verifiedHeld.Reset();
+            try
+            {
+                Assert.True(Ask(app, LocalModelIntents.DownloadName, 2, """{"set":"standard"}"""));
+                Assert.True(SpinWait.SpinUntil(() => store!.Download is { Outcome: LocalModelDownloadOutcome.Verified }, Generous));
+                // Any intent sends the state at once, while the end's listeners are still held.
+                Assert.False(Ask(app, LocalModelIntents.CancelName, 3));
+            }
+            finally
+            {
+                verifiedHeld.Set();
+            }
+
+            settled = WaitFor(app, state => saveRefused ? state["saveRefusal"] is not null : (string?)state["activeSet"] == "standard");
+        }
+
+        // High quality was chosen before any set was downloaded, so a refused save leaves it chosen and not ready.
+        Assert.Equal(saveRefused ? "high-quality" : "standard", (string?)settled["activeSet"]);
+        Assert.Equal(!saveRefused, (bool)settled["ready"]!);
+        Assert.Equal("verified", (string?)settled["download"]?["outcome"]);
+        var torn = Messages(app).Where(state => (string?)state["download"]?["outcome"] == "verified"
+            && (string?)state["activeSet"] != "standard" && state["saveRefusal"] is null).ToList();
+        Assert.True(torn.Count == 0, $"Sent before the promotion settled: {torn.FirstOrDefault()?.ToJsonString()}");
     }
 
     [Fact]
@@ -375,6 +404,20 @@ public sealed class LocalModelSetIntentTests
     }
 
     private static string StartupPath(ScratchFolder storage) => Path.Combine(storage.Path, "startup.json");
+
+    // Both sets, with a listener subscribed before the composition's, so it holds every listener of a verified download's end while held is reset.
+    private static LocalModels OpenHeldAtVerified(string path, ScriptedModelSource source, ManualResetEventSlim held)
+    {
+        var store = OpenTwoSets(path, source);
+        store.SetChanged += _ =>
+        {
+            if (store.Download is { Outcome: LocalModelDownloadOutcome.Verified })
+            {
+                held.Wait();
+            }
+        };
+        return store;
+    }
 
     private static void AssertServing(JsonObject state, string set)
     {

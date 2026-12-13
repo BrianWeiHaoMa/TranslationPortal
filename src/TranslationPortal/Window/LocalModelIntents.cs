@@ -63,18 +63,6 @@ internal sealed class LocalModelIntents
     /// <summary>The local engine's processing preference, last load and graphics-card attempt (G2).</summary>
     public LocalComputePolicy Compute => engine.ComputePolicy;
 
-    /// <summary>Why a verified download did not become this PC's set, until a set is chosen or downloaded again; otherwise null.</summary>
-    public string? SaveRefusal
-    {
-        get
-        {
-            lock (choices)
-            {
-                return saveRefusal;
-            }
-        }
-    }
-
     /// <summary>
     /// Raised, on a pool thread or the thread that made it, at every change of any set's state, of the active set, of the
     /// download attempt, of the save refusal, and of the local engine's processing policy.
@@ -137,6 +125,22 @@ internal sealed class LocalModelIntents
 
     public void WaitForCompletion() => Volatile.Read(ref removal)?.GetAwaiter().GetResult();
 
+    /// <summary>
+    /// The set in use, the latest download attempt and why a verified download did not become this PC's set (until a set
+    /// is chosen or downloaded again; otherwise null), read together once a download that ended has been
+    /// settled, so a verified download is never said beside the set it replaces before its promotion is handled.
+    /// </summary>
+    internal (LocalModelSet Active, LocalModelDownloadAttempt? Download, string? SaveRefusal) Settled()
+    {
+        lock (choices)
+        {
+            // Read first: an attempt that ends after this read is said as still running, and settled by its own listener.
+            var attempt = models.Download;
+            SettleEndedDownload(attempt);
+            return (models.Active, attempt, saveRefusal);
+        }
+    }
+
     /// <summary>The set a download running now targets; null while none runs.</summary>
     public LocalModelSet? Downloading => models.Download is { Outcome: null } attempt ? attempt.Target : null;
 
@@ -162,7 +166,7 @@ internal sealed class LocalModelIntents
         lock (choices)
         {
             // A download that ended but whose end was not yet handled is settled first, so this one never erases its choice.
-            SettleEndedDownload();
+            SettleEndedDownload(models.Download);
             // Named before the download starts: a small set can verify before the start returns.
             var active = models.Active;
             promoteWhenVerified = target == active ? null : target;
@@ -333,7 +337,7 @@ internal sealed class LocalModelIntents
         bool settled;
         lock (choices)
         {
-            settled = SettleEndedDownload();
+            settled = SettleEndedDownload(models.Download);
         }
 
         if (settled)
@@ -342,10 +346,10 @@ internal sealed class LocalModelIntents
         }
     }
 
-    // Under the choices' lock: true when the download a promotion waited for had ended and was handled now.
-    private bool SettleEndedDownload()
+    // Under the choices' lock: true when the download a promotion waited for had ended, as attempt says, and was handled now.
+    private bool SettleEndedDownload(LocalModelDownloadAttempt? attempt)
     {
-        if (promoteWhenVerified is not { } target || models.Download is not { Outcome: { } outcome } attempt || attempt.Target != target)
+        if (promoteWhenVerified is not { } target || attempt is not { Outcome: { } outcome } || attempt.Target != target)
         {
             return false;
         }

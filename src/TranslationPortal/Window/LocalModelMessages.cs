@@ -20,9 +20,8 @@ internal static class LocalModelMessages
     internal static string State(LocalModelIntents intents)
     {
         var models = intents.Models;
-        var active = models.Active;
+        var (active, attempt, saveRefusal) = intents.Settled();
         var state = models.StateOf(active);
-        var attempt = models.Download;
         var downloading = attempt is { Outcome: null } ? attempt.Target : null;
         // Read only between downloads: a running one says its own arrival, and is not made to wait on the disk. The set in
         // use says its kept bytes and the free space while its own download is not running, as before there were sets.
@@ -36,7 +35,7 @@ internal static class LocalModelMessages
         message["graphics"] = Graphics(intents.Graphics);
         message["downloadingSet"] = downloading?.Id;
         message["download"] = attempt is null ? null : new JsonObject { ["set"] = attempt.Target.Id, ["outcome"] = OutcomeName(attempt.Outcome) };
-        message["saveRefusal"] = intents.SaveRefusal;
+        message["saveRefusal"] = saveRefusal;
         message["sets"] = new JsonArray([.. models.Sets.Select(set => Set(models, set, between))]);
         message["compute"] = new JsonObject
         {
