@@ -38,6 +38,8 @@ public sealed class ManualChecksTests
     [InlineData("Incoming translation beside unchanged call-app and other-program sound (product check 2)")]
     [InlineData("Separate profile for the incoming direction (product check 9)")]
     [InlineData("A same-language profile re-voices and never translates")]
+    [InlineData("The local engine's Spanish voices to a native listener")]
+    [InlineData("The real local engine's separate check on a PC with the models")]
     public void The_list_holds_the_check(string title)
     {
         Assert.Contains($"\n## {title}\n", List, StringComparison.Ordinal);
@@ -62,6 +64,7 @@ public sealed class ManualChecksTests
     [InlineData("T3, first half", false)]
     [InlineData("T3, second half", false)]
     [InlineData("The real local engine's check", false)]
+    [InlineData("The local engine's Spanish voices", false)]
     [InlineData("The archive on a PC that never had TranslationPortal", false)]
     public void Near_its_top_the_list_says_where_each_check_is_held_by_titles_it_holds_or_what_it_waits_on(string check, bool waits)
     {

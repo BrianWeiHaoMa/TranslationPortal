@@ -84,6 +84,7 @@ public static class TranslationPrompt
         "en" => "English",
         "ja" => "Japanese",
         "zh" => "Chinese",
+        "es" => "Spanish",
         _ => null,
     };
 }

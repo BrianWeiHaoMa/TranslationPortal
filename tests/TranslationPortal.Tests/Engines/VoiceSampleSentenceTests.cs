@@ -32,6 +32,7 @@ public sealed partial class VoiceSampleSentenceTests
     [InlineData(Language.English)]
     [InlineData(Language.Japanese)]
     [InlineData(Language.MandarinChinese)]
+    [InlineData(Language.Spanish)]
     public void Each_sentence_passes_its_languages_front_end(Language language) =>
         Assert.True(FrontEnds.CanSay(DirectionsPart.SampleSentence(language), language.Name()));
 
@@ -43,7 +44,7 @@ public sealed partial class VoiceSampleSentenceTests
     [InlineData(Language.German, @"\bspreche\b")]
     [InlineData(Language.Russian, @"^[\u0400-\u04FF ,.]+$")]
     [InlineData(Language.Italian, @"\bparlo\b")]
-    public void A_cloud_only_language_has_its_own_sentence_in_plain_words(Language language, string ownWords)
+    public void A_language_beyond_the_first_three_has_its_own_sentence_in_plain_words(Language language, string ownWords)
     {
         var sentence = DirectionsPart.SampleSentence(language);
 

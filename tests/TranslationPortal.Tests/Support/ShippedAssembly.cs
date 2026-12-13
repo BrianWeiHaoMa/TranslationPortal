@@ -68,21 +68,28 @@ internal sealed class ShippedAssembly
     }
 
     /// <summary>The lines of the gzip-compressed text resource <paramref name="name"/>.</summary>
-    internal IEnumerable<string> GzipLines(string name)
-    {
-        var (offset, length) = resources[name];
-        var bytes = new byte[length];
-        using (var file = File.OpenRead(path))
-        {
-            file.Position = offset;
-            file.ReadExactly(bytes);
-        }
+    internal IEnumerable<string> GzipLines(string name) => LinesOf(new GZipStream(new MemoryStream(Bytes(name)), CompressionMode.Decompress));
 
-        using var reader = new StreamReader(new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress), Encoding.UTF8);
+    /// <summary>The lines of the plain UTF-8 text resource <paramref name="name"/>.</summary>
+    internal IEnumerable<string> Lines(string name) => LinesOf(new MemoryStream(Bytes(name)));
+
+    private static IEnumerable<string> LinesOf(Stream text)
+    {
+        using var reader = new StreamReader(text, Encoding.UTF8);
         while (reader.ReadLine() is { } line)
         {
             yield return line;
         }
+    }
+
+    private byte[] Bytes(string name)
+    {
+        var (offset, length) = resources[name];
+        var bytes = new byte[length];
+        using var file = File.OpenRead(path);
+        file.Position = offset;
+        file.ReadExactly(bytes);
+        return bytes;
     }
 
     private static string Name(MetadataReader metadata, TypeDefinition type)

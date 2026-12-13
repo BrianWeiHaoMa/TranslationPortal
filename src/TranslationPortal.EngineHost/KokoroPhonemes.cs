@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace TranslationPortal.EngineHost;
 
 /// <summary>
@@ -136,13 +138,27 @@ public static class KokoroPhonemes
     private static readonly HashSet<long> ClauseEndIds = [.. ClauseEnds.Select(symbol => Vocabulary[symbol])];
 
     /// <summary>
-    /// <paramref name="phonemes"/> as the model's symbol numbers, in passes of at most <see cref="MaxPerPass"/>, each cut
-    /// after the last sentence end that fits, else the last clause end, else the last space, else at the bound. A symbol
-    /// outside the alphabet is left out, as Kokoro's own pipeline does; spaces at a cut are dropped.
+    /// <paramref name="phonemes"/> as a front end's marks that are not sounds leave them for <see cref="Passes"/>: every
+    /// whitespace character a space, and punctuation and pictographs outside the alphabet (Japanese brackets, Spanish
+    /// opening marks, a slash, a tilde or a heart a front end passes on) left out; a letter, digit, combining mark, or a
+    /// mathematical or currency sign, each of which stands for a sound or a word, stays for <see cref="Passes"/> to refuse.
     /// </summary>
+    public static string WithoutSilentMarks(string phonemes) =>
+        new([.. phonemes.Select(symbol => char.IsWhiteSpace(symbol) ? ' ' : symbol)
+            .Where(symbol => Vocabulary.ContainsKey(symbol) || !IsSilent(symbol))]);
+
+    /// <summary>
+    /// <paramref name="phonemes"/> as the model's symbol numbers, in passes of at most <see cref="MaxPerPass"/>, each cut
+    /// after the last sentence end that fits, else the last clause end, else the last space, else at the bound; spaces at a
+    /// cut are dropped, and nothing to speak gives no pass. A symbol outside the alphabet throws rather than being left
+    /// out, so a sound the model cannot make is never silently dropped from what is shown as voiced (G18).
+    /// </summary>
+    /// <exception cref="ArgumentException">A symbol of <paramref name="phonemes"/> is outside the alphabet; the message quotes nothing of it.</exception>
     public static IReadOnlyList<long[]> Passes(string phonemes)
     {
-        var symbols = phonemes.Where(Vocabulary.ContainsKey).Select(symbol => Vocabulary[symbol]).ToList();
+        var symbols = phonemes.Select(symbol => Vocabulary.TryGetValue(symbol, out var id)
+            ? id
+            : throw new ArgumentException("A phoneme is outside the voice model's alphabet.", nameof(phonemes))).ToList();
         List<long[]> passes = [];
         var start = 0;
         while (true)
@@ -174,6 +190,11 @@ public static class KokoroPhonemes
             start = end;
         }
     }
+
+    // Punctuation, pictographs, modifier signs, and the tilde Japanese and Mandarin write to draw a word out ("谢谢～").
+    private static bool IsSilent(char symbol) =>
+        char.IsPunctuation(symbol) || symbol == '~'
+        || CharUnicodeInfo.GetUnicodeCategory(symbol) is UnicodeCategory.OtherSymbol or UnicodeCategory.ModifierSymbol;
 
     // The position just after the last symbol matching within one pass from start, if any.
     private static int? CutAfter(List<long> symbols, int start, Func<long, bool> matches)

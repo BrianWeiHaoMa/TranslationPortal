@@ -8,16 +8,17 @@ using Xunit.Abstractions;
 namespace TranslationPortal.Tests.Engines;
 
 /// <summary>
-/// The one separate check of the real local engine on the CPU (R8): over short utterances covering English, Japanese and
-/// Mandarin Chinese, each spoken by the engine's own voice, recognition, translation and voicing each return output in the
+/// The one separate check of the real local engine on the CPU (R8): over short utterances covering English, Japanese,
+/// Mandarin Chinese and Spanish, each as a source and as a target, each spoken by the engine's own voice, recognition, translation and voicing each return output in the
 /// expected language, the voice judged by recognizing it back, and the text is printed to be read for sense with the
-/// time each step took. It asserts no words and no delay; a language is told by its script. Run by its own command (<see cref="RealModelsFactAttribute"/>); the root <c>dotnet test</c> skips it.
+/// time each step took. It asserts no words and no delay; a language is told by its script, and Spanish from English by its
+/// own letters and commonest words. Run by its own command (<see cref="RealModelsFactAttribute"/>); the root <c>dotnet test</c> skips it.
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class RealEngineCheck(ITestOutputHelper output)
 {
     [RealModelsFact]
-    public async Task Each_step_returns_output_in_the_expected_language_over_short_utterances_in_the_three_languages()
+    public async Task Each_step_returns_output_in_the_expected_language_over_short_utterances_in_each_local_language()
     {
         using var models = LocalModels.Open(RealModelsFactAttribute.DataFolder!);
         Assert.True(models.State.IsReady, $"The models under {RealModelsFactAttribute.DataFolder} do not match the built-in manifest.");
@@ -45,6 +46,8 @@ public sealed class RealEngineCheck(ITestOutputHelper output)
             (Language.English, "Two enemies on the right, watch out.", Language.MandarinChinese),
             (Language.Japanese, "右に敵が二人いる、気をつけて。", Language.English),
             (Language.MandarinChinese, "我们去左边的房子吧。", Language.Japanese),
+            (Language.Spanish, "Hay dos enemigos a la derecha, cuidado.", Language.English),
+            (Language.Japanese, "左の建物に入った。", Language.Spanish),
         ];
         foreach (var (from, said, to) in utterances)
         {
@@ -67,13 +70,38 @@ public sealed class RealEngineCheck(ITestOutputHelper output)
         }
     }
 
-    // Japanese is told apart by its kana, Mandarin by hanzi without kana, English by Latin letters alone.
+    // Read without models: Spanish and English share a script, so letters alone would pass English given for Spanish.
+    [Theory]
+    [InlineData("Hay dos enemigos a la derecha, cuidado.", Language.Spanish)]
+    [InlineData("¿Dónde está?", Language.Spanish)]
+    [InlineData("Entró en el edificio de la izquierda.", Language.Spanish)]
+    [InlineData("There are two enemies on the right, watch out.", Language.English)]
+    [InlineData("She went into the building on the left.", Language.English)]
+    [InlineData("右に敵が二人いる。", Language.Japanese)]
+    [InlineData("我们去左边的房子吧。", Language.MandarinChinese)]
+    public void Each_language_is_told_apart_from_the_others(string text, Language language) =>
+        Assert.All(new[] { Language.English, Language.Japanese, Language.MandarinChinese, Language.Spanish },
+            other => Assert.Equal(other == language, IsIn(text, other)));
+
+    // Japanese is told apart by its kana, Mandarin by hanzi without kana, Spanish and English by Latin letters, Spanish by
+    // its own letters and marks or more of its commonest words than of English's.
     private static bool IsIn(string text, Language language) => language switch
     {
         Language.Japanese => text.Any(symbol => symbol is >= '぀' and <= 'ヿ'),
         Language.MandarinChinese => text.Any(symbol => symbol is >= '一' and <= '鿿') && !text.Any(symbol => symbol is >= '぀' and <= 'ヿ'),
-        _ => text.Any(char.IsAsciiLetter) && !text.Any(symbol => symbol is >= '぀' and <= '鿿'),
+        Language.Spanish => IsLatin(text) && IsSpanish(text),
+        _ => IsLatin(text) && !IsSpanish(text),
     };
+
+    private static bool IsLatin(string text) => text.Any(char.IsAsciiLetter) && !text.Any(symbol => symbol is >= '぀' and <= '鿿');
+
+    private static bool IsSpanish(string text)
+    {
+        string[] spanish = ["el", "la", "los", "las", "de", "del", "que", "y", "en", "un", "una", "es", "hay", "por", "con", "para", "se", "al", "lo", "su"];
+        string[] english = ["the", "is", "are", "to", "of", "and", "on", "in", "you", "it", "we", "there", "they", "she", "he", "out", "into", "at", "let's"];
+        var words = text.ToLowerInvariant().Split([' ', ',', '.', '!', '?', '¿', '¡', ';', ':'], StringSplitOptions.RemoveEmptyEntries);
+        return text.Any("áéíóúñüÁÉÍÓÚÑÜ¿¡".Contains) || words.Count(spanish.Contains) > words.Count(english.Contains);
+    }
 
     private async Task<T> Step<T>(Task<StepResult<T>> step, string what)
     {

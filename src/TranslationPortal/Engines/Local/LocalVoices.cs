@@ -11,8 +11,8 @@ internal sealed record LocalVoice(string Name, Language Language, string Sha256)
 internal sealed record LocalVoiceFiles(string? Model, IReadOnlyDictionary<string, string> Voices);
 
 /// <summary>
-/// The local engine's voices (P3): Kokoro-82M v1.0's 28 English, 5 Japanese and 8 Mandarin voices by the names its
-/// publisher gives them, each keyed to its file in the manifest, and one default per language.
+/// The local engine's voices (P3): Kokoro-82M v1.0's 28 English, 5 Japanese, 8 Mandarin and 3 Spanish voices by the names
+/// its publisher gives them, each keyed to its file in the manifest, and one default per language.
 /// </summary>
 internal static class LocalVoices
 {
@@ -63,6 +63,9 @@ internal static class LocalVoices
         new("zm_yunxi", Language.MandarinChinese, "7243892fb4e560d47014090ddf010f8b8b790f3c6b029ff82b2ac06aa4e27c8b"),
         new("zm_yunxia", Language.MandarinChinese, "6b2b8fc15b3df19a368daebe5c581c7fabf433ee5b8a17ffd6b3d723cff8936d"),
         new("zm_yunyang", Language.MandarinChinese, "261e2c89470534dbbcb8fd98b8fdc495ec94063d9bb6c8277f7be43cccba3f42"),
+        new("ef_dora", Language.Spanish, "f66ec66bd295acb18372e37008533a9a3228483ccd294e7538d5d9294ac9a532"),
+        new("em_alex", Language.Spanish, "27809e9eafdcbcfff90a3016c697568676531de2a2c39cee29c96c7bd6b83e95"),
+        new("em_santa", Language.Spanish, "ad43b774e1ca24d05c6161297d8aeb770ac3d29bb95daf516727af5f7d543683"),
     ];
 
     /// <summary>The voices of <paramref name="language"/>, by name, in the catalogue's order; none for a language not offered.</summary>
@@ -91,13 +94,14 @@ internal static class LocalVoices
 
     /// <summary>
     /// The voice used for <paramref name="language"/> until the user chooses one: the publisher's best-graded English voice
-    /// (`VOICES.md`), and the first listed Japanese and Mandarin ones.
+    /// (`VOICES.md`), and the first listed Japanese, Mandarin and Spanish ones.
     /// </summary>
     internal static string DefaultOf(Language language) => language switch
     {
         Language.English => "af_heart",
         Language.Japanese => "jf_alpha",
         Language.MandarinChinese => "zf_xiaobei",
+        Language.Spanish => "ef_dora",
         _ => throw new ArgumentOutOfRangeException(nameof(language)),
     };
 }

@@ -40,17 +40,19 @@ public sealed class EngineHostTests
     }
 
     [Fact]
-    public async Task A_language_other_than_the_three_is_refused_and_never_guessed()
+    public async Task A_language_other_than_the_four_is_refused_and_never_guessed()
     {
         using var host = new RealEngineHost();
         var loaded = await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel), Generous);
 
         var heard = await host.Answer(host.Send(EngineHostWire.Recognize, language: "auto", samples: new float[16_000]), Generous);
         var told = await host.Answer(host.Send(EngineHostWire.Recognize, language: "zh", samples: new float[16_000]), Generous);
+        var spanish = await host.Answer(host.Send(EngineHostWire.Recognize, language: "es", samples: new float[16_000]), Generous);
 
         Assert.Null(loaded.Cause);
         Assert.Equal(EngineHostWire.Causes.StepFailed, heard.Cause);
         Assert.Equal(EngineHostWire.Causes.NoSpeech, told.Cause);
+        Assert.Equal(EngineHostWire.Causes.NoSpeech, spanish.Cause);
     }
 
     [Fact]

@@ -19,8 +19,8 @@ public sealed class LocalEngineTests
         using var local = new RealLocalEngine();
 
         Assert.Equal(EngineName.Local, local.Engine.Name);
-        Assert.Equal([Language.English, Language.Japanese, Language.MandarinChinese], local.Engine.Languages.Order());
-        // Kokoro-82M v1.0's voices as its publisher lists them (`VOICES.md`): American and British English, Japanese, Mandarin.
+        Assert.Equal([Language.English, Language.Japanese, Language.MandarinChinese, Language.Spanish], local.Engine.Languages.Order());
+        // Kokoro-82M v1.0's voices as its publisher lists them (`VOICES.md`): American and British English, Japanese, Mandarin, Spanish.
         string[] american = ["af_heart", "af_alloy", "af_aoede", "af_bella", "af_jessica", "af_kore", "af_nicole", "af_nova", "af_river", "af_sarah",
             "af_sky", "am_adam", "am_echo", "am_eric", "am_fenrir", "am_liam", "am_michael", "am_onyx", "am_puck", "am_santa"];
         string[] british = ["bf_alice", "bf_emma", "bf_isabella", "bf_lily", "bm_daniel", "bm_fable", "bm_george", "bm_lewis"];
@@ -28,7 +28,8 @@ public sealed class LocalEngineTests
         Assert.Equal(["jf_alpha", "jf_gongitsune", "jf_nezumi", "jf_tebukuro", "jm_kumo"], local.Engine.Voices(Language.Japanese));
         Assert.Equal(["zf_xiaobei", "zf_xiaoni", "zf_xiaoxiao", "zf_xiaoyi", "zm_yunjian", "zm_yunxi", "zm_yunxia", "zm_yunyang"],
             local.Engine.Voices(Language.MandarinChinese));
-        Assert.Equal(["af_heart", "jf_alpha", "zf_xiaobei"], local.Engine.Languages.Order().Select(local.Engine.DefaultVoice));
+        Assert.Equal(["ef_dora", "em_alex", "em_santa"], local.Engine.Voices(Language.Spanish));
+        Assert.Equal(["af_heart", "jf_alpha", "zf_xiaobei", "ef_dora"], local.Engine.Languages.Order().Select(local.Engine.DefaultVoice));
         Assert.Empty(RealLocalEngine.Hosts());
     }
 

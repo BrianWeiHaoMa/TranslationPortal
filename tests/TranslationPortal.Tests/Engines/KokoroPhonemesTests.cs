@@ -35,12 +35,38 @@ public sealed class KokoroPhonemesTests
         Assert.Equal([510, 510, 180], KokoroPhonemes.Passes(unbroken).Select(pass => pass.Length));
     }
 
-    [Fact]
-    public void A_symbol_outside_the_alphabet_is_left_out_and_nothing_to_speak_gives_no_pass()
+    // A sound outside the model's alphabet fails loudly instead of being dropped, so nothing shown goes unvoiced (G18): a
+    // symbol Kokoro cannot speak is refused, where it was once left out as Kokoro's own pipeline does.
+    [Theory]
+    [InlineData("a❓b")]
+    [InlineData("t̪a")]
+    [InlineData("ɱa")]
+    [InlineData("a5")]
+    [InlineData("aZ")]
+    [InlineData("«a»")]
+    [InlineData("a\nb")]
+    public void A_symbol_outside_the_alphabet_is_refused_and_the_refusal_quotes_none_of_it(string phonemes)
     {
-        Assert.Equal(Symbols("ab"), Assert.Single(KokoroPhonemes.Passes("a❓b")));
+        var refused = Assert.Throws<ArgumentException>(() => KokoroPhonemes.Passes(phonemes));
+
+        Assert.Equal("A phoneme is outside the voice model's alphabet. (Parameter 'phonemes')", refused.Message);
+    }
+
+    [Fact]
+    public void Nothing_to_speak_gives_no_pass()
+    {
+        Assert.Empty(KokoroPhonemes.Passes(""));
         Assert.Empty(KokoroPhonemes.Passes("   "));
-        Assert.Empty(KokoroPhonemes.Passes("❓"));
+    }
+
+    [Fact]
+    public void Whitespace_becomes_a_space_and_punctuation_and_pictographs_outside_the_alphabet_are_left_out_but_no_sound_is()
+    {
+        Assert.Equal("a b c ab", KokoroPhonemes.WithoutSilentMarks("a\nb\tc «a»[b]"));
+        Assert.Equal("ab", KokoroPhonemes.WithoutSilentMarks("¿a¡b"));
+        Assert.Equal("a, (b)!", KokoroPhonemes.WithoutSilentMarks("a, (b)!"));
+        Assert.Equal("ab", KokoroPhonemes.WithoutSilentMarks("a~♥♪b"));
+        Assert.Equal("a+ɱt̪5", KokoroPhonemes.WithoutSilentMarks("a+ɱt̪5"));
     }
 
     private static long Symbol(char symbol) => Assert.Single(Assert.Single(KokoroPhonemes.Passes(symbol.ToString())));

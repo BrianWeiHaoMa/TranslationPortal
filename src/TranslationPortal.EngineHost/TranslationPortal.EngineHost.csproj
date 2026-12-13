@@ -27,6 +27,9 @@
     <!-- ONNX Runtime's CPU build runs the voice model (Foundations: Local inference). The app ships the same pinned build
          beside the host, which loads that app-local copy. -->
     <PackageReference Include="Microsoft.ML.OnnxRuntime" />
+    <!-- Kokoro's Spanish front end (Foundations: Local inference), Apache-2.0 with no dependencies; its LICENSE and NOTICE
+         go beside the host from the app's project. -->
+    <PackageReference Include="DotNetG2P.Spanish" GeneratePathProperty="true" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +38,12 @@
     <Content Include="$(PkgWhisper_net)\LICENSE" Condition="'$(PkgWhisper_net)' != ''" Link="Whisper.net.LICENSE.txt"
              CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <Content Include="whisper.cpp.LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- DotNetG2P.Spanish's Apache-2.0 licence and the notice its package ships, by their paths in the pinned package
+         (Apache-2.0 section 4). -->
+    <Content Include="$(PkgDotNetG2P_Spanish)\LICENSE" Condition="'$(PkgDotNetG2P_Spanish)' != ''" Link="DotNetG2P.Spanish.LICENSE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="$(PkgDotNetG2P_Spanish)\NOTICE" Condition="'$(PkgDotNetG2P_Spanish)' != ''" Link="DotNetG2P.Spanish.NOTICE.txt"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <!-- LLamaSharp's licence (v0.30.0), llama.cpp's at the commit LLamaSharp 0.30.0 builds (815a2a5), and those of the
          libraries LLamaSharp brings from outside dotnet/runtime (whose licence is the app's dotnet.LICENSE.txt). Of their
          packages only CommunityToolkit.HighPerformance's carries a licence, whose text its copy here repeats under a line

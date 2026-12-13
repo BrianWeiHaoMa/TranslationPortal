@@ -3,7 +3,7 @@ using TranslationPortal.EngineHost;
 namespace TranslationPortal.Tests.Engines;
 
 /// <summary>
-/// The engine host's three front ends together, which need no model (R8): what local translate returns must be text its
+/// The engine host's four front ends together, which need no model (R8): what local translate returns must be text its
 /// own synthesize speaks (Composition Engines), so a reply holding a word the target language's voice cannot say fails
 /// translation rather than being shown and then not voiced.
 /// </summary>
@@ -21,7 +21,55 @@ public sealed class FrontEndsTests
     public void Only_text_every_word_of_which_the_languages_voice_says_can_be_said(string text, string language, bool said) =>
         Assert.Equal(said, FrontEnds.CanSay(text, language));
 
+    // Punctuation and whitespace the front ends pass on are not sounds: text holding them is said, and what preflight
+    // accepts synthesis speaks, every symbol in the voice model's alphabet.
     [Theory]
+    [InlineData("（テスト）", "ja", "jf_alpha")]
+    [InlineData("「はい」と言った。【注意】", "ja", "jm_kumo")]
+    [InlineData("《ちいかわ》を見た。", "ja", "jf_alpha")]
+    [InlineData("你好/世界", "zh", "zf_xiaobei")]
+    [InlineData("你好-世界[注意]", "zh", "zf_xiaobei")]
+    [InlineData("12/12/2026", "zh", "zm_yunxi")]
+    [InlineData("1/2026", "zh", "zf_xiaobei")]
+    [InlineData("24/7，2026年", "zh", "zf_xiaobei")]
+    [InlineData("Two enemies\non the right.\n\tWatch out!", "en", "af_heart")]
+    [InlineData("Two  enemies,\r\nright.", "en", "bf_emma")]
+    [InlineData("¿Dónde está? ¡Ahí!", "es", "ef_dora")]
+    [InlineData("Dijo «hola» (dos veces) y se fue…", "es", "em_alex")]
+    [InlineData("谢谢～", "zh", "zf_xiaobei")]
+    [InlineData("谢谢♥☆", "zh", "zf_xiaobei")]
+    [InlineData("ありがとう♪", "ja", "jf_alpha")]
+    public void Text_with_punctuation_and_whitespace_is_said_and_preflight_agrees_with_synthesis(string text, string language, string voice)
+    {
+        Assert.True(FrontEnds.CanSay(text, language));
+        var phonemes = FrontEnds.Phonemes(text, language, voice);
+        Assert.NotNull(phonemes);
+        Assert.NotEmpty(KokoroPhonemes.Passes(phonemes));
+    }
+
+    // A front end that passes on a symbol that is no sound and no punctuation leaves it for the alphabet to refuse:
+    // preflight then refuses the text, as synthesis would, rather than voicing it without that symbol.
+    [Theory]
+    [InlineData("你好<世界", "zh", "zf_xiaobei")]
+    public void Text_whose_phonemes_hold_a_symbol_outside_the_alphabet_is_refused_by_preflight_as_by_synthesis(
+        string text, string language, string voice)
+    {
+        var phonemes = FrontEnds.Phonemes(text, language, voice);
+
+        Assert.NotNull(phonemes);
+        Assert.Throws<ArgumentException>(() => KokoroPhonemes.Passes(phonemes));
+        Assert.False(FrontEnds.CanSay(text, language));
+    }
+
+    [Theory]
+    [InlineData("", "es")]
+    [InlineData("¿¡", "es")]
+    [InlineData("「」", "ja")]
+    public void Text_with_nothing_to_speak_is_refused_by_preflight_as_by_synthesis(string text, string language) =>
+        Assert.False(FrontEnds.CanSay(text, language));
+
+    [Theory]
+    [InlineData("¿Hola?", "es", "ef_dora")]
     [InlineData("你好。", "zh", "zf_xiaobei")]
     [InlineData("こんにちは。", "ja", "jm_kumo")]
     [InlineData("Hello.", "en", "bf_emma")]
@@ -29,6 +77,7 @@ public sealed class FrontEndsTests
     {
         Assert.NotNull(FrontEnds.Phonemes(text, language, voice));
         Assert.Null(FrontEnds.Phonemes(text, language, language == "en" ? "jf_alpha" : "af_heart"));
+        Assert.Null(FrontEnds.Phonemes(text, language, language == "es" ? "zf_xiaobei" : "ef_dora"));
         Assert.Null(FrontEnds.Phonemes(text, "fr", voice));
     }
 }

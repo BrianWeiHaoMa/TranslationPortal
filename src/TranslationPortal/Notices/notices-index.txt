@@ -173,3 +173,10 @@ Version: as pinyin-data used it
 Licence: Unicode License v3
 Text: Unicode.LICENSE.txt
 Files: TranslationPortal.EngineHost.dll
+
+Component: DotNetG2P.Spanish
+What: the voice model's Spanish text front end
+Package: DotNetG2P.Spanish 1.10.0
+Licence: Apache-2.0
+Text: DotNetG2P.Spanish.LICENSE.txt, DotNetG2P.Spanish.NOTICE.txt
+Files: DotNetG2P.Spanish.dll

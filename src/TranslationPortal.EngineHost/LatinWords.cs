@@ -6,12 +6,12 @@ namespace TranslationPortal.EngineHost;
 /// <summary>
 /// The Latin-script words inside Japanese or Mandarin text, as a name like "Apex", which those front ends pass on as raw
 /// letters Kokoro's alphabet partly lacks; they are said by the English front end instead, so the name shown is voiced
-/// (G18). Also the one preparation both front ends share.
+/// (G18). Also the one preparation the Japanese, Mandarin and Spanish front ends share.
 /// </summary>
 public static partial class LatinWords
 {
     /// <summary>
-    /// <paramref name="text"/> prepared for a Japanese or Mandarin front end: compatibility forms as the characters they
+    /// <paramref name="text"/> prepared for a Japanese, Mandarin or Spanish front end: compatibility forms as the characters they
     /// stand for, by the English front end's normalization, but the full-width comma, which would otherwise join the numbers
     /// on either side ("500，1000"); emoji and other symbols outside the Basic Multilingual Plane set aside; null when such a
     /// character is a letter or digit, which the front ends cannot read and would leave unsaid.

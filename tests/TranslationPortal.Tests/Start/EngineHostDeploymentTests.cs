@@ -173,6 +173,24 @@ public sealed class EngineHostDeploymentTests
         Assert.Contains("MisakiSharp.ChineseG2P", misakiTypes);
     }
 
+    [Theory]
+    [MemberData(nameof(ShippedFolders))]
+    public void The_app_folder_ships_the_spanish_front_end_with_its_licence_and_notice_and_only_its_curated_exceptions(string folder)
+    {
+        var library = Path.Combine(folder, "DotNetG2P.Spanish.dll");
+
+        Assert.True(File.Exists(library), "DotNetG2P.Spanish.dll is not in the app folder.");
+        Assert.Contains("Apache License", File.ReadAllText(Path.Combine(folder, "DotNetG2P.Spanish.LICENSE.txt")), StringComparison.Ordinal);
+        Assert.Contains("This product includes software and data", File.ReadAllText(Path.Combine(folder, "DotNetG2P.Spanish.NOTICE.txt")), StringComparison.Ordinal);
+        // Its one table holds rows its author curated, none taken from eSpeak or another copyleft source (R9).
+        var assembly = ShippedAssembly.Read(library);
+        var table = Assert.Single(assembly.Resources);
+        var rows = assembly.Lines(table).Skip(1).Where(line => line.Length > 0).Select(line => line.Split('\t')).ToList();
+        Assert.Equal(25, rows.Count);
+        Assert.All(rows, row => Assert.Equal("curated", row[5]));
+        Assert.DoesNotContain(assembly.Types, type => type.Contains("espeak", StringComparison.OrdinalIgnoreCase));
+    }
+
     /// <summary>
     /// Each folder the host runs from: the app's build output, the checks' own folder, from which the rigs start the host
     /// (<see cref="RealLocalEngine.HostPath"/>), when <see cref="PublishedFolderVariable"/> names one, a published folder,

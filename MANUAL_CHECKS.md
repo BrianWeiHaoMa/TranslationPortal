@@ -22,6 +22,7 @@ Where each check of the specifications is held:
 - T3, first half: *T3, first half: the call app's capture carries the call's sound*.
 - T3, second half: *T3, second half: opening the devices lowers no other program's sound*.
 - The real local engine's check: *The real local engine's separate check on a PC with the models*.
+- The local engine's Spanish voices: *The local engine's Spanish voices to a native listener*.
 - The archive on a PC that never had TranslationPortal: *The archive's first start on a fresh Windows 11 PC*.
 
 Every entry has the same parts, and an entry added later keeps them:
@@ -448,10 +449,22 @@ Names of devices are given as Windows shows them; part of a name is enough when 
   dotnet test --filter FullyQualifiedName~TranslationPortal.Tests.Engines.RealEngineCheck --logger "console;verbosity=detailed"
   Remove-Item Env:TRANSLATIONPORTAL_REAL_MODELS
   ```
-  The first line lets the terminal show the Japanese and Mandarin text. Without the variable the check is reported skipped, as in every other `dotnet test` run.
-- **Pass:** one check passes. Its printed lines give, for an English, a Japanese and a Mandarin sentence spoken by the engine's own voice, the text recognized, its translation into Mandarin, English and Japanese, and the length of the voiced translation, each step with the seconds it took. Read the printed text for sense: each recognition is close to the sentence spoken, and each translation means the same in its language.
+  The first line lets the terminal show the Japanese and Mandarin text. Without the variable the real check is reported skipped, as in every other `dotnet test` run; the same filter also runs its seven quick checks of how it tells the languages apart, with or without the variable.
+- **Pass:** every check passes, the real one included. Its printed lines give five sentences spoken by the engine's own voice, one each in English, Japanese, Mandarin, Spanish and Japanese again, then the text recognized, its translation into Mandarin, English, Japanese, English and Spanish, and the length of the voiced translation, each step with the seconds it took. So each of the four languages is both recognized and translated into. Read the printed text for sense: each recognition is close to the sentence spoken, and each translation means the same in its language. The check tells Spanish from English by its accented letters and inverted marks or its commonest words, and asserts no fixed translation.
 - **Failure:** "do not match the built-in manifest": download the models again in Engines. A step that failed prints its cause. A step that returns text in the wrong language, or text that reads as nonsense, names the model at fault: recognition (Whisper), translation (Hy-MT2) or voicing (Kokoro and its front ends).
-- **Settles:** R8's separate check; G4 and P3 for the local engine on the CPU.
+- **Settles:** R8's separate check; G4 and P3 for the local engine on the CPU, its four languages included.
+
+## The local engine's Spanish voices to a native listener
+
+- **Needs:** a signed-in desktop, a chosen microphone and real headphones, and the local models downloaded with the local engine selected. Models downloaded before the local engine offered Spanish show **Partly downloaded**; select **Resume download** to fetch the three Spanish voices. Also needs a native Spanish speaker who listens and judges. Create a Spanish-to-Spanish profile (it only re-voices, so the voice says exactly what the transcript shows) and an English-to-Spanish profile, and select the first with Push-to-talk.
+- **Do:**
+  1. Open **Settings → Voices**, switch to Spanish, and click **Sample** for each of the three voices: Dora, Alex and Santa.
+  2. Choose **Use** for Dora. With outgoing Off, turn on **Test in headphones**. Hold the push-to-talk key and say each of these sentences, one hold each: «El médico medicó al paciente.»; «Quedan 15, no 50.»; «Nos vemos el 12/12/2026.»; «Llego a las 3:15.»; «¿Dónde está Wraith? ¡Ahí, con Ana López!». If the transcript writes a number or date in words, say the next sentence and continue.
+  3. Repeat step 2 with Alex and then with Santa in use.
+  4. Select the English-to-Spanish profile and, still in the headphone test, say «There are two enemies on the right, watch out.» with each of the three voices in use.
+- **Pass:** the listener hears every sample and test sentence as natural Spanish, word for word as the transcript shows it, with nothing left out. «médico» is stressed on its first syllable and «medicó» on its last. «15» and «50» are said as quince and cincuenta, and «no» as no, never número. The date is read as doce de diciembre de dos mil veintiséis and the time as tres y quince, or as the transcript writes them in words. The question and exclamation sound like a question and an exclamation, and the names are said. In step 4 the Spanish translation shown is the one voiced. No sentence is marked failed.
+- **Failure:** the listener names the voice, the sentence and the word mispronounced, left out, or read as another word. A word left out or replaced fails G18. A stress on the wrong syllable, a misread number, date or time, or a voice that does not sound Spanish fails the front end (S11). A test marked failed: write down the cause it gives; such a sentence held a word the Spanish voice cannot say.
+- **Settles:** G7, G18 and G29 for Spanish on the local engine; P3 for the local engine's Spanish; S11.
 
 ## The local engine on the graphics card within four seconds (product check 6)
 

@@ -1,6 +1,7 @@
 <Project>
   <!-- Every package version is pinned exactly here, and only here. -->
   <ItemGroup>
+    <PackageVersion Include="DotNetG2P.Spanish" Version="[1.10.0]" />
     <PackageVersion Include="LLamaSharp" Version="[0.30.0]" />
     <PackageVersion Include="LLamaSharp.Backend.Cpu" Version="[0.30.0]" />
     <PackageVersion Include="LLamaSharp.Backend.Cuda12.Windows" Version="[0.30.0]" />

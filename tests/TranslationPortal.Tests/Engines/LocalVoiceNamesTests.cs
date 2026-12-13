@@ -3,8 +3,8 @@ using TranslationPortal.Engines;
 namespace TranslationPortal.Tests.Engines;
 
 /// <summary>
-/// How the window shows the local engine's 41 voices (P3): a readable name over a second line, accent and gender in
-/// English, gender alone in Japanese and Mandarin, while the publisher's name stays the voice's name (Composition Engines).
+/// How the window shows the local engine's 44 voices (P3): a readable name over a second line, accent and gender in
+/// English, gender alone in Japanese, Mandarin and Spanish, while the publisher's name stays the voice's name (Composition Engines).
 /// </summary>
 public sealed class LocalVoiceNamesTests
 {
@@ -17,13 +17,15 @@ public sealed class LocalVoiceNamesTests
     [InlineData("jm_kumo", "Kumo", "male")]
     [InlineData("zf_xiaobei", "Xiaobei", "female")]
     [InlineData("zm_yunjian", "Yunjian", "male")]
+    [InlineData("ef_dora", "Dora", "female")]
+    [InlineData("em_santa", "Santa", "male")]
     public void A_voice_shows_its_name_over_its_accent_and_gender(string voice, string name, string detail) =>
         Assert.Equal((name, detail), LocalVoices.Describe(voice));
 
     [Fact]
     public void Every_catalogued_voice_has_a_distinct_readable_name_within_its_language()
     {
-        Assert.Equal(41, LocalVoices.All.Count);
+        Assert.Equal(44, LocalVoices.All.Count);
         foreach (var language in LocalVoices.All.GroupBy(voice => voice.Language))
         {
             var shown = language.Select(voice => LocalVoices.Describe(voice.Name)).ToList();

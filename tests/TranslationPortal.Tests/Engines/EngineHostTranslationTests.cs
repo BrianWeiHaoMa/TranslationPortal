@@ -78,8 +78,14 @@ public sealed class EngineHostTranslationTests
     [InlineData("auto", "en", EngineHostTurn.Incoming)]
     [InlineData("ja", "fr", EngineHostTurn.Incoming)]
     [InlineData("ja", "en", "sideways")]
-    public void A_language_other_than_the_three_or_a_turn_without_its_direction_builds_nothing(string from, string to, string direction) =>
+    public void A_language_other_than_the_four_or_a_turn_without_its_direction_builds_nothing(string from, string to, string direction) =>
         Assert.Null(Prompt(Request with { From = from, To = to, Conversation = [new(direction, "words")] }));
+
+    [Theory]
+    [InlineData("es", "en", "Spanish text into English")]
+    [InlineData("ja", "es", "Japanese text into Spanish")]
+    public void Spanish_is_named_as_the_source_and_as_the_target(string from, string to, string named) =>
+        Assert.Contains(named, Prompt(Request with { From = from, To = to }), StringComparison.Ordinal);
 
     // misaki's inline form sets a word's pronunciation, stress or number reading, so the voice would say something
     // other than the text shown.

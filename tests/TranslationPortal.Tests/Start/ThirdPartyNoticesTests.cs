@@ -92,6 +92,8 @@ public sealed class ThirdPartyNoticesTests
             ("Microsoft.Web.WebView2.NOTICE.txt", Path.Combine("microsoft.web.webview2", "1.0.4314.35", "NOTICE.txt")),
             ("dotnet.THIRD-PARTY-NOTICES.txt", Path.Combine("system.numerics.tensors", "10.0.13", "THIRD-PARTY-NOTICES.TXT")),
             ("CommunityToolkit.ThirdPartyNotices.txt", Path.Combine("communitytoolkit.highperformance", "8.4.2", "ThirdPartyNotices.txt")),
+            ("DotNetG2P.Spanish.LICENSE.txt", Path.Combine("dotnetg2p.spanish", "1.10.0", "LICENSE")),
+            ("DotNetG2P.Spanish.NOTICE.txt", Path.Combine("dotnetg2p.spanish", "1.10.0", "NOTICE")),
             .. File.Exists(Path.Combine(folder, "coreclr.dll"))
                 ?
                 [

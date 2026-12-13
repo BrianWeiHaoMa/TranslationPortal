@@ -97,7 +97,7 @@ internal sealed class HostSteps
 
     /// <summary>
     /// Loads the recognition model and, when the request names them, the translation model and the voice model with its
-    /// voices and the three languages' front ends; any failing loads none. A success names the build serving recognition
+    /// voices and the four languages' front ends; any failing loads none. A success names the build serving recognition
     /// and translation each.
     /// </summary>
     private EngineHostAnswer Load(EngineHostRequest request)
@@ -192,8 +192,8 @@ internal sealed class HostSteps
 
     private EngineHostAnswer Recognize(EngineHostRequest request, CancellationToken abandon)
     {
-        // Recognition is told its language and never guesses one (Composition Engines): only the three stored names.
-        if (recognition is null || request.Language is not ("en" or "ja" or "zh") || request.Samples is null)
+        // Recognition is told its language and never guesses one (Composition Engines): only the four stored names.
+        if (recognition is null || request.Language is not ("en" or "ja" or "zh" or "es") || request.Samples is null)
         {
             return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
         }

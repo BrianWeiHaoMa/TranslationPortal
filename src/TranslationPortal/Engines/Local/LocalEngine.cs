@@ -4,7 +4,7 @@ namespace TranslationPortal.Engines;
 
 /// <summary>
 /// The local engine (Composition Engines): ready exactly while the models are downloaded, as <see cref="LocalModels"/>
-/// says, offering English, Japanese and Mandarin Chinese (P3). Its steps run in the engine host
+/// says, offering English, Japanese, Mandarin Chinese and Spanish (P3). Its steps run in the engine host
 /// (<see cref="LocalEngineHost"/>).
 /// </summary>
 public sealed class LocalEngine : IEngine
@@ -12,7 +12,7 @@ public sealed class LocalEngine : IEngine
     internal static readonly StepFailure NotDownloaded = new(FailureCause.EngineError, "The local models are not downloaded.");
 
     private static readonly FrozenSet<Language> Offered =
-        new[] { Language.English, Language.Japanese, Language.MandarinChinese }.ToFrozenSet();
+        new[] { Language.English, Language.Japanese, Language.MandarinChinese, Language.Spanish }.ToFrozenSet();
 
     private readonly LocalModels models;
     private readonly LocalEngineHost host;

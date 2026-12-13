@@ -45,6 +45,25 @@ public sealed class LocalEngineRegistrationTests
     }
 
     [Fact]
+    public void A_spanish_profile_under_the_ready_local_engine_lacks_no_language_and_its_voices_offer_spanish_with_a_default()
+    {
+        using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path));
+        app.MakeEverythingPresent();
+        var created = app.Settings.CreateProfile("Japanese to Spanish", Language.Japanese, Language.Spanish, "");
+        Assert.True(created.IsSaved);
+        Assert.True(app.Settings.SelectProfile(created.ProfileId!).IsSaved);
+        app.PageLoaded();
+
+        Assert.Equal("[]", Lacks(app.View));
+        Assert.Null(app.View["languageLacks"]!["outgoing"]);
+        var spanish = VoicesPage.Voices(app)["languages"]!.AsArray().Single(entry => (string?)entry!["language"] == "es")!;
+        Assert.Equal(["ef_dora", "em_alex", "em_santa"], spanish["voices"]!.AsArray().Select(voice => (string?)voice));
+        Assert.Equal("ef_dora", (string?)spanish["default"]);
+        Assert.True((bool)app.PageAsks("translating", 94)["accepted"]!);
+        WaitForTranslating(app);
+    }
+
+    [Fact]
     public void Without_the_models_the_local_engine_lacks_its_models_and_translating_is_refused()
     {
         using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path, present: false));
