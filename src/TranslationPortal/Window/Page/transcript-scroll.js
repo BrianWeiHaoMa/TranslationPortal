@@ -43,6 +43,8 @@ function makeTranscriptScroll(transcript, shown) {
   let roomAbove = 0;
   // Set when a removal left a held list while its pane was hidden: whether its rows all fit is measured once it shows.
   let fitPending = false;
+  // Shows over a revision's new row what its previous row showed over the same texts (transcript-readings.js).
+  let decorate = () => {};
 
   function size() {
     return {
@@ -232,6 +234,8 @@ function makeTranscriptScroll(transcript, shown) {
   // After the document shows a revision of `entry` in `row`, replacing `previous` ({ row, entry }) when it had one;
   // `previousScroll` is the list's position before the document changed.
   function reveal(row, entry, previous, previousScroll) {
+    // Before anything is measured, so a revision's row stands as tall as the one it replaced.
+    if (previous) decorate(row, previous.row);
     if (roomAbove > 0 && transcript.scrollHeight > transcript.clientHeight) keepRoomAbove(0);
     // A scroll by the reader whose event the browser has not delivered yet still counts.
     if (!paneMoved && pageTop !== null && previousScroll !== pageTop && transcript.clientHeight > 0) {
@@ -413,5 +417,11 @@ function makeTranscriptScroll(transcript, shown) {
     if (voiced) revealLine(voiced, pinnedRow, voiced.offsetHeight > lineView(voiced, pinnedRow).height ? 'start' : 'nearest');
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest, rowsResized };
+  // `each(row, previousRow)` shows over a revision's row what the row it replaced showed over the same texts.
+  function decorateRows(each) {
+    decorate = each;
+  }
+
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest, rowsResized,
+    decorateRows };
 }

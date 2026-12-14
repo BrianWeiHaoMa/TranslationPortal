@@ -86,6 +86,21 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
     return true;
   }
 
+  // The line shows the readings known for its text, when any are and it does not already; true when that changed it.
+  function showKnown(line) {
+    const text = lineText(line);
+    const lineKey = key(line.lang, text);
+    const pieces = known.get(lineKey);
+    // Text without a kanji or hanzi run keeps its line as it is.
+    if (line.dataset.readings === lineKey || !pieces || !pieces.some(([, reading]) => reading !== null)) return false;
+    if (selected(line)) {
+      heldBySelection = true;
+      return false;
+    }
+    show(line, text, pieces);
+    return true;
+  }
+
   // Each readable line shows what is known for its text now, or its text alone while the host is asked.
   function refresh() {
     let changed = false;
@@ -94,20 +109,13 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
         changed = plain(line) || changed;
         continue;
       }
+      if (showKnown(line)) {
+        changed = true;
+        continue;
+      }
       const text = lineText(line);
       const lineKey = key(line.lang, text);
-      if (line.dataset.readings === lineKey || text === '') continue;
-      const pieces = known.get(lineKey);
-      if (pieces) {
-        // Text without a kanji or hanzi run keeps its line as it is.
-        if (!pieces.some(([, reading]) => reading !== null)) continue;
-        if (selected(line)) {
-          heldBySelection = true;
-          continue;
-        }
-        show(line, text, pieces);
-        changed = true;
-      } else if (!waiting.has(lineKey) && !refused.has(lineKey)) {
+      if (line.dataset.readings !== lineKey && text !== '' && !known.has(lineKey) && !waiting.has(lineKey) && !refused.has(lineKey)) {
         waiting.add(lineKey);
         asked.set(postIntent('read-transcript', { language: line.lang, text }), lineKey);
       }
@@ -129,6 +137,15 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
   }
 
   button.addEventListener('click', () => setOn(!on));
+  // A revision's row is built without readings: a line whose text its previous row showed with readings takes them
+  // back before the list measures the row, so the list stands as it would with Readings off. Any other line waits for
+  // the observer, and asking for readings still waits for the row's acknowledgment (G18).
+  transcriptScroll.decorateRows((row, previousRow) => {
+    if (!on) return;
+    for (const line of row.querySelectorAll(lineSelector)) {
+      if (previousRow.querySelector('#' + line.id)?.dataset.readings === key(line.lang, lineText(line))) showKnown(line);
+    }
+  });
   document.addEventListener('selectionchange', () => {
     if (!heldBySelection) return;
     heldBySelection = false;

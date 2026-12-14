@@ -224,6 +224,63 @@ public sealed class TranscriptReadingsPageTests
         });
     }
 
+    // A voiced text taller than the list, revealed from its start for voicing, stays there when its voicing ends, with
+    // Readings on as with them off (G18): also below a newer capture still without text, and when only its readings make
+    // it taller than the list. Each revision's row is built without readings.
+    [Theory]
+    [InlineData("ja", true, false, 40, false)]
+    [InlineData("zh", true, false, 40, false)]
+    [InlineData("ja", false, false, 40, false)]
+    [InlineData("ja", true, true, 40, false)]
+    [InlineData("zh", false, true, 40, false)]
+    [InlineData("ja", true, false, 40, true)]
+    [InlineData("ja", false, false, 40, true)]
+    [InlineData("ja", true, false, 15, false)]
+    public void A_tall_voiced_line_stays_at_its_start_when_its_voicing_ends(string language, bool readings, bool dock, int sentences, bool captureBelow)
+    {
+        var japanese = language == "ja";
+        var sentence = japanese ? "東京駅の北口を出て、大きな銀行の前の信号を右に曲がってください。" : "从北京站的北口出来,在大银行前面的红绿灯向右转。";
+        var voicing = new TranscriptEntry(7, 2, Direction.Outgoing, "Leave the station by the north exit and turn right at the light.",
+            string.Concat(Enumerable.Repeat(sentence, sentences)), null, null, null,
+            RecognizedLanguage: Language.English, TranslatedLanguage: japanese ? Language.Japanese : Language.MandarinChinese, Engine: EngineName.Gemini);
+        PageStep[] entries = [.. Enumerable.Range(1, 6).Select(number => Deliver(Entry(number % 2 == 0 ? Mandarin(number) : Japanese(number))))];
+        OperateAtCssViewport(800, 580, [.. Ready(ThemeChoice.Light, inCall: true), .. entries], Probes, page =>
+        {
+            var answered = new HashSet<long>();
+            if (dock)
+            {
+                page.ClickId("nav-hotkeys");
+            }
+
+            if (readings)
+            {
+                page.ClickId("transcript-readings");
+                AnswerReadings(page, answered);
+            }
+
+            page.Deliver(Entry(voicing));
+            AnswerReadings(page, answered);
+            if (captureBelow)
+            {
+                page.Deliver(Entry(new TranscriptEntry(8, 1, Direction.Incoming, null, null, null, null, null)));
+            }
+
+            page.Deliver(Entry(voicing with { Revision = 3, Delay = TimeSpan.FromMilliseconds(900) }));
+            AnswerReadings(page, answered);
+            Assert.Equal(readings, page.Evaluate<string>("tpReadings.rubies('entry-7-translated')") != "");
+            AssertNone(page.Evaluate<string>("tpReadings.tallAtStart('entry-7-translated')"));
+            const string Place = "[document.getElementById('transcript').scrollTop, document.getElementById('entry-7-translated').getBoundingClientRect().top]";
+            var place = page.Evaluate<double[]>(Place);
+
+            page.Deliver(Entry(voicing with { Revision = 4, Delay = TimeSpan.FromMilliseconds(900), Outcome = UtteranceOutcome.Voiced }));
+            AnswerReadings(page, answered);
+            Assert.Equal(readings, page.Evaluate<string>("tpReadings.rubies('entry-7-translated')") != "");
+            Assert.Equal(place, page.Evaluate<double[]>(Place));
+            AssertNone(page.Evaluate<string>("tpReadings.tallAtStart('entry-7-translated')"));
+            return 0;
+        });
+    }
+
     [Fact]
     public void Readings_are_not_offered_on_a_call_without_japanese_or_mandarin()
     {
@@ -423,6 +480,15 @@ public sealed class TranscriptReadingsPageTests
             const whole = own.height <= box.height;
             return (whole ? own.top >= box.top - 0.5 && own.bottom <= box.bottom + 0.5 : own.top < box.bottom && own.bottom > box.top)
               ? '' : 'The voiced text ' + JSON.stringify(own) + ' is out of the strip ' + JSON.stringify(box);
+          },
+          // A line taller than the list, with its start in the list's view and the list not at its bottom.
+          tallAtStart: (id) => {
+            const list = document.getElementById('transcript');
+            const view = list.getBoundingClientRect();
+            const own = document.getElementById(id).getBoundingClientRect();
+            if (own.height <= list.clientHeight) return 'The line is ' + own.height + ' px in a ' + list.clientHeight + ' px list';
+            if (own.top < view.top + list.clientTop - 0.5 || own.top > view.top + list.clientTop + list.clientHeight / 2) return 'The line\'s start is out of view: ' + JSON.stringify(own) + ' in ' + JSON.stringify(view);
+            return list.scrollHeight - list.clientHeight - list.scrollTop <= 1 ? 'The list is at its bottom' : '';
           },
           noNote: () => {
             const note = document.getElementById('note');
