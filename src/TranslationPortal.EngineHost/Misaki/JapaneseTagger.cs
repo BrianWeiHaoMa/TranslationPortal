@@ -1,5 +1,6 @@
 // Copied from MisakiSharp (https://github.com/Lyrcaxis/MisakiSharp) at commit beb91a9, Apache-2.0; see
-// MisakiSharp.LICENSE.txt and MisakiSharp.NOTICE.txt beside it. Unchanged but for this header.
+// MisakiSharp.LICENSE.txt and MisakiSharp.NOTICE.txt beside it. Changed by TranslationPortal: its tables open through
+// TranslationPortal.MisakiTables, so the app reads the engine host's copy for transcript readings.
 #nullable disable
 namespace MisakiSharp;
 
@@ -174,7 +175,7 @@ public static class JapaneseTagger {
     }
 
     static void LoadConnectionCosts() {
-        using var stream = new GZipStream(typeof(JapaneseTagger).Assembly.GetManifestResourceStream("MisakiSharp.ja_matrix_compact.bin.gz"), CompressionMode.Decompress);
+        using var stream = new GZipStream(TranslationPortal.MisakiTables.Open("MisakiSharp.ja_matrix_compact.bin.gz"), CompressionMode.Decompress);
         using var reader = new BinaryReader(stream);
         var (leftSize, rightSize) = (reader.ReadUInt16(), reader.ReadUInt16());
         (rank, costShift, grandMean) = (reader.ReadUInt16(), reader.ReadUInt16(), reader.ReadInt16());
@@ -201,7 +202,7 @@ public static class JapaneseTagger {
     }
 
     static StreamReader OpenTable(string name)
-        => new(new GZipStream(typeof(JapaneseTagger).Assembly.GetManifestResourceStream($"MisakiSharp.{name}"), CompressionMode.Decompress), Encoding.UTF8);
+        => new(new GZipStream(TranslationPortal.MisakiTables.Open($"MisakiSharp.{name}"), CompressionMode.Decompress), Encoding.UTF8);
 
     static string Unescape(string s) {
         if (!s.Contains('\\')) { return s; }

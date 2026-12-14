@@ -2,7 +2,9 @@
 // MisakiSharp.LICENSE.txt and MisakiSharp.NOTICE.txt beside it. Changed by TranslationPortal: only the Kokoro v1.0 front
 // end and its table, zh_g2p.tsv.gz, remain; the v1.1 front end, its table built from CC-CEDICT (zh_g2p_v2.tsv.gz) and its
 // segmentation tables are removed (R9); Knows is added, and IsHanzi, DigitsToHanzi and
-// IntegerToHanzi made internal, so the app can refuse a hanzi it cannot say and read numbers by the same routine.
+// IntegerToHanzi made internal, so the app can refuse a hanzi it cannot say and read numbers by the same routine; its table
+// opens through TranslationPortal.MisakiTables, and Pinyin gives the readings the app shows over transcript text, through
+// the same phrase lookup as WordToIpa.
 #nullable disable
 namespace MisakiSharp;
 
@@ -16,7 +18,7 @@ using System.Text.RegularExpressions;
 /// </remarks>
 public static partial class ChineseG2P {
     static StreamReader OpenTable(string name)
-        => new(new GZipStream(typeof(ChineseG2P).Assembly.GetManifestResourceStream($"MisakiSharp.{name}"), CompressionMode.Decompress), Encoding.UTF8);
+        => new(new GZipStream(TranslationPortal.MisakiTables.Open($"MisakiSharp.{name}"), CompressionMode.Decompress), Encoding.UTF8);
 
     #region Kokoro v1.0 legacy frontend (misaki 0.7.12)
 
@@ -68,14 +70,32 @@ public static partial class ChineseG2P {
         return words;
     }
 
-    static string WordToIpa(string word) {
-        var sb = new StringBuilder();
+    /// <summary> Each hanzi of the run with its tone-numbered pinyin as <see cref="PhonemizeLegacy"/> resolves it (e.g. "银行" -> yin2, hang2), null for one the table lacks; for display, not speech. </summary>
+    internal static List<(char Hanzi, string Pinyin)> Pinyin(string run) {
+        var readings = new List<(char, string)>();
+        foreach (var word in Segment(run)) {
+            foreach (var (phrase, pinyins) in Phrases(word)) {
+                for (int k = 0; k < phrase.Length; k++) { readings.Add((phrase[k], pinyins is { } known && k < known.Length ? known[k] : null)); }
+            }
+        }
+        return readings;
+    }
+
+    /// <summary> The widest known phrase at each point of the word, with its pinyins (null for a hanzi the table lacks): the one polyphone rule speech and display share. </summary>
+    static IEnumerable<(string Phrase, string[] Pinyins)> Phrases(string word) {
         for (int i = 0; i < word.Length;) {
             int length = Math.Min(legacy.Value.maxPhraseLength, word.Length - i);
             while (length > 1 && !legacy.Value.hanziToPinyin.ContainsKey(word.Substring(i, length))) { length--; }
-            if (legacy.Value.hanziToPinyin.TryGetValue(word.Substring(i, length), out var pinyins))
-                foreach (var pinyin in pinyins) { sb.Append(legacy.Value.pinyinToIpa[pinyin]); }
+            yield return (word.Substring(i, length), legacy.Value.hanziToPinyin.GetValueOrDefault(word.Substring(i, length)));
             i += length;
+        }
+    }
+
+    static string WordToIpa(string word) {
+        var sb = new StringBuilder();
+        foreach (var (_, pinyins) in Phrases(word)) {
+            if (pinyins is not null)
+                foreach (var pinyin in pinyins) { sb.Append(legacy.Value.pinyinToIpa[pinyin]); }
         }
         return sb.ToString();
     }

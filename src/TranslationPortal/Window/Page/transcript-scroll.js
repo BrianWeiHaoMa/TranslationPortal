@@ -404,5 +404,14 @@ function makeTranscriptScroll(transcript, shown) {
     pinned.hidden = !stripShown;
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest };
+  // After rows changed height in place (readings shown or taken away): the reader's passage comes back into view, or a
+  // following list keeps the voiced text awaiting its voicing, else its newest line; the strip's copy keeps its voiced
+  // text awaiting voicing in its view, as when it was pinned, even where the strip has taken all of the list's room.
+  function rowsResized() {
+    if (transcript.clientHeight > 0) keepPlace(true);
+    const voiced = !pinned.hidden && pinnedNumber !== null && awaitsVoicing(pinnedNumber) && pinnedRow.querySelector('.voiced-text');
+    if (voiced) revealLine(voiced, pinnedRow, voiced.offsetHeight > lineView(voiced, pinnedRow).height ? 'start' : 'nearest');
+  }
+
+  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest, rowsResized };
 }

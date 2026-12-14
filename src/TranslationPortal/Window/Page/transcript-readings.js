@@ -1,0 +1,180 @@
+'use strict';
+
+// Readings over the transcript's Japanese and Mandarin Chinese lines: hiragana over kanji and tone-marked pinyin over
+// hanzi, shown as ruby while the user has Readings on (off at every load). The header's switch is offered only while a
+// governing profile or a shown line uses either language. The host reads each text (read-transcript) and answers with
+// its pieces (transcript-readings); the page asks only once a row is shown and acknowledged, since rows are watched
+// after page.js builds, reveals and acknowledges them (G18). Display alone: a line's text is its row's text with the
+// readings left out, and transcript-text.js, which says what Copy copies, reads entries, never the page. A reading that
+// arrives for text no line shows any more (a revision, a removal, Readings turned off) is only kept for that text.
+function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
+  const readable = ['ja', 'zh'];
+  const lineSelector = readable.map((code) => '.line[lang="' + code + '"]').join(', ');
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'btn btn-small btn-ghost transcript-readings';
+  button.id = 'transcript-readings';
+  button.setAttribute('role', 'switch');
+  button.setAttribute('aria-checked', 'false');
+  button.setAttribute('aria-label', 'Readings');
+  button.title = 'Readings: furigana over Japanese, pinyin over Mandarin';
+  const mark = document.createElement('span');
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = 'あ';
+  button.append(mark);
+  button.hidden = true;
+  document.getElementById('copy-transcript').before(button);
+
+  const pinnedRow = transcript.parentElement.querySelector('.transcript-pinned-row');
+  let on = false;
+  let profilesRead = false;
+  // Pieces by language and text, the oldest let go past a bound; requests by intent id until answered, and the texts
+  // whose readings are still to come.
+  const known = new Map();
+  const asked = new Map();
+  const waiting = new Set();
+  // Texts the host refused since Readings last came on, so none is asked again in a loop.
+  const refused = new Set();
+  const keptTexts = 400;
+
+  function key(language, text) {
+    return language + '\n' + text;
+  }
+
+  // The line's own text: its text nodes and each ruby's base, never a reading.
+  function lineText(line) {
+    let text = '';
+    for (const node of line.childNodes) {
+      if (node.nodeName === 'RUBY') {
+        for (const part of node.childNodes) if (part.nodeName !== 'RT') text += part.textContent;
+      } else {
+        text += node.textContent;
+      }
+    }
+    return text;
+  }
+
+  function lines() {
+    return [...transcript.querySelectorAll(lineSelector), ...(pinnedRow ? pinnedRow.querySelectorAll(lineSelector) : [])];
+  }
+
+  function show(line, text, pieces) {
+    const parts = pieces.map(([piece, reading]) => {
+      if (reading === null) return document.createTextNode(piece);
+      const ruby = document.createElement('ruby');
+      const rt = document.createElement('rt');
+      rt.textContent = reading;
+      ruby.append(piece, rt);
+      return ruby;
+    });
+    line.replaceChildren(...parts);
+    line.dataset.readings = key(line.lang, text);
+  }
+
+  // A selection over a line keeps its text until it is let go, so a delayed answer never takes away what the user holds.
+  let heldBySelection = false;
+
+  function selected(line) {
+    const selection = document.getSelection();
+    return Boolean(selection && !selection.isCollapsed && selection.rangeCount > 0 && selection.getRangeAt(0).intersectsNode(line));
+  }
+
+  function plain(line) {
+    if (line.dataset.readings === undefined) return false;
+    line.textContent = lineText(line);
+    delete line.dataset.readings;
+    return true;
+  }
+
+  // Each readable line shows what is known for its text now, or its text alone while the host is asked.
+  function refresh() {
+    let changed = false;
+    for (const line of lines()) {
+      if (!on) {
+        changed = plain(line) || changed;
+        continue;
+      }
+      const text = lineText(line);
+      const lineKey = key(line.lang, text);
+      if (line.dataset.readings === lineKey || text === '') continue;
+      const pieces = known.get(lineKey);
+      if (pieces) {
+        // Text without a kanji or hanzi run keeps its line as it is.
+        if (!pieces.some(([, reading]) => reading !== null)) continue;
+        if (selected(line)) {
+          heldBySelection = true;
+          continue;
+        }
+        show(line, text, pieces);
+        changed = true;
+      } else if (!waiting.has(lineKey) && !refused.has(lineKey)) {
+        waiting.add(lineKey);
+        asked.set(postIntent('read-transcript', { language: line.lang, text }), lineKey);
+      }
+    }
+    // Rows grew or shrank in place: the list keeps the reader's passage, or its newest line (transcript-scroll.js).
+    if (changed) transcriptScroll.rowsResized();
+  }
+
+  function offer() {
+    const present = profilesRead || transcript.querySelector(lineSelector) !== null;
+    if (button.hidden === present) button.hidden = !present;
+  }
+
+  function setOn(value) {
+    on = value;
+    button.setAttribute('aria-checked', String(on));
+    refused.clear();
+    refresh();
+  }
+
+  button.addEventListener('click', () => setOn(!on));
+  document.addEventListener('selectionchange', () => {
+    if (!heldBySelection) return;
+    heldBySelection = false;
+    if (on) refresh();
+  });
+
+  // Rows are added, replaced on a revision and removed directly under the list; the strip's copy is replaced whole.
+  const watch = new MutationObserver(() => {
+    offer();
+    if (on) refresh();
+  });
+  watch.observe(transcript, { childList: true });
+  if (pinnedRow) watch.observe(pinnedRow, { childList: true });
+
+  function governingLanguages(profiles) {
+    const ids = [profiles.selectedId, profiles.incomingId];
+    return profiles.items.filter((item) => ids.includes(item.id)).flatMap((item) => [item.userLanguage, item.callLanguage]);
+  }
+
+  function received(message) {
+    if (message.type === 'view') {
+      profilesRead = governingLanguages(message.profiles).some((code) => readable.includes(code));
+      offer();
+    } else if (message.type === 'transcript-readings') {
+      const lineKey = asked.get(message.id);
+      if (lineKey === undefined) return;
+      waiting.delete(lineKey);
+      known.delete(lineKey);
+      known.set(lineKey, message.pieces);
+      if (known.size > keptTexts) known.delete(known.keys().next().value);
+      if (on) refresh();
+    }
+  }
+
+  // Claims this module's answers, so neither a refusal nor an acceptance reaches the page's general note.
+  function answered(answer) {
+    const lineKey = asked.get(answer.id);
+    if (lineKey === undefined) return false;
+    // An accepted answer follows its readings message.
+    asked.delete(answer.id);
+    if (!answer.accepted) {
+      waiting.delete(lineKey);
+      refused.add(lineKey);
+    }
+    return true;
+  }
+
+  return { received, answered };
+}

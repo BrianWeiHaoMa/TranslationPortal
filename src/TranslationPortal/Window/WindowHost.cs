@@ -60,6 +60,9 @@ public sealed partial class WindowHost : IDirectionsListener
     /// <summary>What the About card opens; without it, its actions are refused.</summary>
     internal AboutIntents? About { get; init; }
 
+    /// <summary>Readings over Japanese and Mandarin transcript text, from the engine host's file beside the app.</summary>
+    internal TranscriptReadingIntents Readings { get; init; } = new(AppContext.BaseDirectory);
+
     /// <summary>The native title and the question a close asks while a direction is on.</summary>
     internal QuitIntents Quit { get; }
 
@@ -319,6 +322,13 @@ public sealed partial class WindowHost : IDirectionsListener
             return;
         }
 
+        if (TranscriptReadingIntents.Handles(intent.Name))
+        {
+            var read = Readings.Ask(id, intent, message => toWindowThread(() => SendForPage(message, generation)), () => generation == pageGeneration);
+            WhenAnswered(read, answer => SendAnswer(id, answer, generation));
+            return;
+        }
+
         if (TryAskStartup(id, intent, generation))
         {
             return;
@@ -468,12 +478,14 @@ public sealed partial class WindowHost : IDirectionsListener
         return IntentAnswer.No("TranslationPortal could not complete the request.");
     }
 
-    private void SendAnswer(long id, IntentAnswer answer, long generation)
+    // Intent IDs start over when the document reloads.
+    private void SendAnswer(long id, IntentAnswer answer, long generation) => SendForPage(WindowMessages.Answer(id, answer), generation);
+
+    private void SendForPage(string message, long generation)
     {
-        // Intent IDs start over when the document reloads.
         if (!awaitingLoad && generation == pageGeneration)
         {
-            send?.Invoke(WindowMessages.Answer(id, answer));
+            send?.Invoke(message);
         }
     }
 

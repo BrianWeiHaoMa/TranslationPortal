@@ -154,6 +154,13 @@
     <ProjectReference Include="..\TranslationPortal.EngineHost\TranslationPortal.EngineHost.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Transcript readings run MisakiSharp's Japanese tagger and Mandarin segmentation, one copy of their source with the
+         host; their tables stay in the host's file alone, which Window/MisakiTables.cs reads (R9, Notices). -->
+    <Compile Include="..\TranslationPortal.EngineHost\Misaki\JapaneseTagger.cs" Link="Window\Misaki\JapaneseTagger.cs" />
+    <Compile Include="..\TranslationPortal.EngineHost\Misaki\ChineseG2P.cs" Link="Window\Misaki\ChineseG2P.cs" />
+  </ItemGroup>
+
   <!-- The host's own files from its output: its executable, Whisper.net, the licences, and only the win-x64 CPU, no-AVX
        and CUDA 12 builds of the Whisper packages, which also lay out Linux, x86 and arm64 builds no win-x64 PC loads. Under a
        self-contained publish the host is built self-contained too, and its runtime files are the app's own. A package

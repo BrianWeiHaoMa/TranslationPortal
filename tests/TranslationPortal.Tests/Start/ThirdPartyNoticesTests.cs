@@ -24,8 +24,10 @@ public sealed class ThirdPartyNoticesTests
         var index = ThirdPartyNoticesIndex.Read(folder);
 
         Assert.Empty(index.Account(folder));
-        // What is built from third-party code or data into this repository's own files is named too.
-        Assert.Contains(index.Components, component => component.Name == "MisakiSharp" && component.Files.SequenceEqual(["TranslationPortal.EngineHost.dll"]));
+        // What is built from third-party code or data into this repository's own files is named too: MisakiSharp's
+        // Japanese tagger and jieba's segmentation are in the app for transcript readings as well as in the host.
+        Assert.Contains(index.Components, component => component.Name == "MisakiSharp" && component.Files.SequenceEqual(["TranslationPortal.dll", "TranslationPortal.EngineHost.dll"]));
+        Assert.Contains(index.Components, component => component.Name == "jieba" && component.Files.SequenceEqual(["TranslationPortal.dll", "TranslationPortal.EngineHost.dll"]));
         Assert.Contains(index.Components, component => component.Name == ".NET application host" && component.Files.Contains("TranslationPortal.exe"));
         Assert.Contains(index.Components, component => component.Files.Contains("SpeechDetector/silero_vad.onnx"));
     }

@@ -119,11 +119,11 @@ Text: System.Linq.Async.LICENSE.txt
 Files: System.Linq.Async.dll, System.Interactive.Async.dll
 
 Component: MisakiSharp
-What: the voice model's English, Japanese and Mandarin text front ends, a port of misaki (Apache-2.0), built into the engine host from MisakiSharp's source with the parts its notice lists removed; its Japanese tagger reimplements MeCab's lattice algorithm from its documented behaviour
+What: the voice model's English, Japanese and Mandarin text front ends, a port of misaki (Apache-2.0), built into the engine host from MisakiSharp's source with the parts its notice lists removed, and its Japanese tagger and Mandarin segmentation, built into the app for the transcript's readings; its Japanese tagger reimplements MeCab's lattice algorithm from its documented behaviour
 Version: commit beb91a9
 Licence: Apache-2.0
 Text: MisakiSharp.LICENSE.txt, MisakiSharp.NOTICE.txt
-Files: TranslationPortal.EngineHost.dll
+Files: TranslationPortal.dll, TranslationPortal.EngineHost.dll
 
 Component: spaCy
 What: the English tokenizer rules MisakiSharp's English front end carries
@@ -154,11 +154,11 @@ Text: Convert-Numbers-to-Japanese.LICENSE.txt
 Files: TranslationPortal.EngineHost.dll
 
 Component: jieba
-What: the Chinese word segmentation and dictionary MisakiSharp's Mandarin front end carries
+What: the Chinese word segmentation and dictionary MisakiSharp's Mandarin front end carries, its segmentation also in the app's transcript readings
 Version: as misaki used it
 Licence: MIT
 Text: jieba.LICENSE.txt
-Files: TranslationPortal.EngineHost.dll
+Files: TranslationPortal.dll, TranslationPortal.EngineHost.dll
 
 Component: pypinyin, pinyin-data and phrase-pinyin-data
 What: the hanzi-to-pinyin data MisakiSharp's Mandarin front end carries

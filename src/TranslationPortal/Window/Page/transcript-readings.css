@@ -1,0 +1,20 @@
+/* The Readings switch in the transcript's header (transcript-readings.js): its mark alone, named by its label and title,
+   so neither Session's head nor the dock's wraps for it. */
+.pane-head .transcript-readings { flex: none; min-width: 26px; padding-inline: 6px; font-weight: 600; }
+.pane-head .transcript-readings[aria-checked="true"] { background: var(--surface-3); color: var(--text); border-color: transparent; box-shadow: inset 0 0 0 1px var(--edge); }
+.live-transcript-dock .pane-head .transcript-readings { min-width: 0; width: 24px; padding: 0; }
+/* Its 24 px come out of the docked head's gaps and button padding, so Readings, Copy, Clear, Cancel's kept slot, Open
+   Session and Minimize stay on the heading's row in the 350 px side dock at 1280 × 800. */
+.live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) { gap: 4px; padding-inline: 6px 36px; }
+.live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) .session-actions { gap: 2px; }
+.live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) .btn:not(.transcript-readings, .transcript-clear, .dock-minimize) { padding-inline: 5px; }
+/* A Session pane narrower than this has no room left in its head: there the switch is not offered. */
+@container transcript-pane (width < 16rem) {
+  .view-content > .transcript-pane .transcript-readings { display: none; }
+}
+
+/* A line showing readings leaves room above each base for its reading, so none is clipped at the list's top edge or
+   laid over the line above. A selection copies the text without them. */
+.transcript-pane .line[data-readings] { line-height: calc(1.1em + 32px); }
+.transcript-pane .line[data-readings] ruby { line-height: 1.1; }
+.transcript-pane .line[data-readings] rt { font-size: var(--type-xs); line-height: 1; user-select: none; }
