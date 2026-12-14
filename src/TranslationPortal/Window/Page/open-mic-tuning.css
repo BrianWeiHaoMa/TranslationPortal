@@ -1,0 +1,11 @@
+/* Open mic sensitivity's three stops, drawn as the voice speeds are (general.css), wrapping only where the card is
+   narrower than they are. Under Push-to-talk only its label dims, with the other timing labels (outgoing.css): the
+   stops, like the steppers' buttons, keep their colours so their words stay readable when hovered or pressed. */
+.open-mic-sensitivity-choices {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+}
+.open-mic-sensitivity-choices .seg {
+  min-width: 64px;
+}

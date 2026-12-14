@@ -1,10 +1,13 @@
 using TranslationPortal.Audio;
 using TranslationPortal.Clock;
+using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
 /// <summary>Classifies one captured audio stream and cuts it into utterances on the Directions thread.</summary>
-internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt, string sourceName = "microphone") : IDisposable
+/// <remarks>Without <paramref name="thresholdsAt"/>, every frame is judged at <see cref="OpenMicSensitivity.Normal"/>.</remarks>
+internal sealed class SpeechDetector(
+    Func<Instant, SpeechTiming> timingAt, string sourceName = "microphone", Func<Instant, SpeechThresholds>? thresholdsAt = null) : IDisposable
 {
     private readonly SpeechBoundaries boundaries = new(timingAt, sourceName);
     private readonly float[] frame = new float[SileroVad.FrameLength];
@@ -139,7 +142,7 @@ internal sealed class SpeechDetector(Func<Instant, SpeechTiming> timingAt, strin
         try
         {
             vad ??= new SileroVad();
-            speech = vad.Classify(frame);
+            speech = vad.Classify(frame, thresholdsAt?.Invoke(frameFirst) ?? OpenMicSensitivity.Normal.Thresholds());
         }
         catch (Exception error) when (SileroVad.IsFailure(error))
         {

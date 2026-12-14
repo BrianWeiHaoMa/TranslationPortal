@@ -128,7 +128,8 @@ internal sealed record OutgoingSettingsView(
     double OriginalVolume,
     double MonitorVolume,
     int? LagLimitMilliseconds,
-    VoiceSpeed VoiceSpeed);
+    VoiceSpeed VoiceSpeed,
+    OpenMicSensitivity Sensitivity);
 
 /// <summary>What Directions hands the window. Called on Directions' thread; it queues and never blocks.</summary>
 public interface IDirectionsListener

@@ -185,6 +185,7 @@ public static class WindowMessages
         ["originalVolume"] = settings.OriginalVolume,
         ["monitorVolume"] = settings.MonitorVolume,
         ["voiceSpeed"] = settings.VoiceSpeed.StoredName(),
+        ["openMicSensitivity"] = settings.Sensitivity.StoredName(),
         ["lagLimitMilliseconds"] = settings.LagLimitMilliseconds,
         ["lagLimitChoicesMilliseconds"] = new JsonArray([.. SettingsRules.OutgoingLagLimitChoicesMilliseconds.Select(choice => (JsonNode)choice)]),
         ["minPauseMilliseconds"] = SettingsRules.MinOpenMicPauseMilliseconds,

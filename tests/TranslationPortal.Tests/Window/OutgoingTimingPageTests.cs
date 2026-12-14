@@ -187,7 +187,7 @@ public sealed class OutgoingTimingPageTests
             const dim = getComputedStyle(probe).color;
             probe.remove();
             const colours = [...group.querySelectorAll('.field-label, .stepper-num')].map((node) => getComputedStyle(node).color);
-            require(colours.length === 4 && colours.every((colour) => (colour === dim) === expected.dimmed),
+            require(colours.length === 5 && colours.every((colour) => (colour === dim) === expected.dimmed),
               'Open mic timing labels and values are ' + JSON.stringify(colours) + ', dim is ' + dim);
             require([...group.querySelectorAll('.field')].every((field) => getComputedStyle(field).opacity === '1'), 'A timing field is faded');
             require(visible(document.getElementById('open-mic-timing-note')) === expected.dimmed, 'The "used when Open mic is chosen" clause disagrees');

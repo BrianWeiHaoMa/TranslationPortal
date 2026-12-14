@@ -19,6 +19,8 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
   const voiceSpeed = makeVoiceSpeedChoice(
     document.getElementById('outgoing-voice-speed'), 'set-outgoing-voice-speed', postConfirmedSetting, pendingSettingValue);
 
+  const sensitivity = makeOpenMicSensitivityChoice(openMicTiming, postConfirmedSetting, pendingSettingValue);
+
   const lagControl = bindConfirmedLagLimit(
     document.getElementById('outgoing-lag-limit'),
     'set-outgoing-lag-limit',
@@ -84,6 +86,7 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
       }
       lagControl.show(next, settings);
       voiceSpeed.show(next);
+      sensitivity.show(next);
       for (const control of numericControls) {
         control.show(next);
       }

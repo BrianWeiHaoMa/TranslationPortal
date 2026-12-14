@@ -99,6 +99,7 @@ internal static class SettingsJson
             json.WriteString("outgoingCaptureStyle", document.OutgoingCaptureStyle.Name());
             json.WriteNumber("openMicPauseMilliseconds", document.OpenMicPauseMilliseconds);
             json.WriteNumber("openMicMaximumMilliseconds", document.OpenMicMaximumMilliseconds);
+            json.WriteString("openMicSensitivity", document.OpenMicSensitivity.StoredName());
             json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
             json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
             json.WriteString("outgoingVoiceSpeed", document.OutgoingVoiceSpeed.StoredName());
@@ -174,6 +175,7 @@ internal static class SettingsJson
                 OpenMicMaximumMilliseconds = Optional(root, "openMicMaximumMilliseconds") is { } maximum
                     ? Expect(maximum, JsonValueKind.Number).GetInt32()
                     : defaults.OpenMicMaximumMilliseconds,
+                OpenMicSensitivity = Optional(root, "openMicSensitivity") is { } sensitivity ? OpenMicSensitivities.Read(Expect(sensitivity, JsonValueKind.String).GetString()) : defaults.OpenMicSensitivity,
                 OutgoingVoiceVolume = Optional(root, "outgoingVoiceVolume") is { } voiceVolume
                     ? Expect(voiceVolume, JsonValueKind.Number).GetDouble()
                     : defaults.OutgoingVoiceVolume,

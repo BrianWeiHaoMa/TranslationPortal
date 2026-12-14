@@ -1,4 +1,5 @@
 using TranslationPortal.Clock;
+using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
@@ -37,7 +38,7 @@ internal sealed class OutgoingStamps
     }
 }
 
-internal sealed record OutgoingStamp(UtteranceStamp? Utterance, SpeechTiming Timing);
+internal sealed record OutgoingStamp(UtteranceStamp? Utterance, SpeechTiming Timing, OpenMicSensitivity Sensitivity);
 
 public sealed partial class DirectionsPart
 {
@@ -55,6 +56,6 @@ public sealed partial class DirectionsPart
         // Readiness controls the live route. Even missing choices end the preceding stamp's interval.
         stamps.Remember(at, new OutgoingStamp(stamp, new SpeechTiming(
             TimeSpan.FromMilliseconds(document!.OpenMicPauseMilliseconds),
-            TimeSpan.FromMilliseconds(document.OpenMicMaximumMilliseconds))));
+            TimeSpan.FromMilliseconds(document.OpenMicMaximumMilliseconds)), document.OpenMicSensitivity));
     }
 }

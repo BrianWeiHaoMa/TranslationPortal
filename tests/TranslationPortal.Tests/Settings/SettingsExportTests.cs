@@ -273,6 +273,7 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
         Assert.True(settings.SetOpenMicPauseMilliseconds(SettingsRules.DefaultOpenMicPauseMilliseconds + 100).IsSaved);
         Assert.True(settings.SetOpenMicMaximumMilliseconds(SettingsRules.DefaultOpenMicMaximumMilliseconds - 1000).IsSaved);
+        Assert.True(settings.SetOpenMicSensitivity(OpenMicSensitivity.High).IsSaved);
         Assert.True(settings.SetOutgoingVoiceVolume(0.6).IsSaved);
         Assert.True(settings.SetOutgoingVoiceSpeed(VoiceSpeed.Faster).IsSaved);
         Assert.True(settings.SetOutgoingOriginalVolume(0.5).IsSaved);

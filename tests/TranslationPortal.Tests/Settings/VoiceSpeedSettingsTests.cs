@@ -60,7 +60,7 @@ public sealed class VoiceSpeedSettingsTests : IDisposable
         var reopened = SettingsStore.Open(otherPc.Path).Current;
         Assert.Equal((VoiceSpeed.Faster, VoiceSpeed.Slowest), (reopened.OutgoingVoiceSpeed, reopened.IncomingVoiceSpeed));
 
-        Assert.Equal(new Version(0, 10, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
         var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 7, 0)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }

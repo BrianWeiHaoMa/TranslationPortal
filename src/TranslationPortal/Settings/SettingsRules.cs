@@ -289,6 +289,11 @@ public static class SettingsRules
             return $"The open-mic maximum utterance length must be from {MinOpenMicMaximumMilliseconds} to {MaxOpenMicMaximumMilliseconds} milliseconds.";
         }
 
+        if (!Enum.IsDefined(document.OpenMicSensitivity))
+        {
+            return "The open mic sensitivity is low, normal or high.";
+        }
+
         return null;
     }
 

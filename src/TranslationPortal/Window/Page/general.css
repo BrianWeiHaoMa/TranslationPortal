@@ -65,7 +65,8 @@
 }
 .text-size-choices .seg,
 .start-mode-choices .seg,
-.voice-speed-choices .seg {
+.voice-speed-choices .seg,
+.open-mic-sensitivity-choices .seg {
   height: 30px;
   min-width: 48px;
   padding-inline: 6px;
@@ -73,7 +74,8 @@
 }
 .text-size-choices .seg[aria-checked="true"],
 .start-mode-choices .seg[aria-checked="true"],
-.voice-speed-choices .seg[aria-checked="true"] {
+.voice-speed-choices .seg[aria-checked="true"],
+.open-mic-sensitivity-choices .seg[aria-checked="true"] {
   background: var(--surface-3);
   color: var(--text);
   font-weight: 600;

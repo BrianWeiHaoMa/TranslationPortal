@@ -55,6 +55,7 @@ internal static class SettingsComparison
         Add(rows, SettingsGroup, "Capture", CaptureStyle(saved.OutgoingCaptureStyle), CaptureStyle(file.OutgoingCaptureStyle));
         Add(rows, SettingsGroup, "Open mic pause length", Seconds(saved.OpenMicPauseMilliseconds), Seconds(file.OpenMicPauseMilliseconds));
         Add(rows, SettingsGroup, "Open mic maximum utterance length", Seconds(saved.OpenMicMaximumMilliseconds), Seconds(file.OpenMicMaximumMilliseconds));
+        Add(rows, SettingsGroup, "Open mic sensitivity", Sensitivity(saved.OpenMicSensitivity), Sensitivity(file.OpenMicSensitivity));
         // Named as the Outgoing view labels them, carrying Outgoing where Incoming shares a label.
         AddVolume(rows, "Outgoing translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
         AddVolume(rows, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
@@ -323,6 +324,13 @@ internal static class SettingsComparison
     private static string Speed(VoiceSpeed speed) => speed == VoiceSpeed.Normal ? "1× (normal)" : speed.StoredName() + "×";
 
     private static string TextSizePercent(TextSize size) => size.Percent().ToString(CultureInfo.InvariantCulture) + "%";
+
+    private static string Sensitivity(OpenMicSensitivity sensitivity) => sensitivity switch
+    {
+        OpenMicSensitivity.Low => "Low",
+        OpenMicSensitivity.High => "High",
+        _ => "Normal",
+    };
 
     private static string CaptureStyle(OutgoingCaptureStyle style) => style == OutgoingCaptureStyle.OpenMic ? "Open mic" : "Push-to-talk";
 

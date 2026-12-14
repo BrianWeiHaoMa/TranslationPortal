@@ -29,7 +29,7 @@ public sealed partial class DirectionsPart
 
         return new(saved.OutgoingCaptureStyle, effectiveStyle, saved.OpenMicPauseMilliseconds,
             saved.OpenMicMaximumMilliseconds, saved.OutgoingVoiceVolume, saved.OutgoingOriginalVolume, saved.MonitorVolume,
-            saved.OutgoingLagLimitMilliseconds, saved.OutgoingVoiceSpeed);
+            saved.OutgoingLagLimitMilliseconds, saved.OutgoingVoiceSpeed, saved.OpenMicSensitivity);
     }
 
     private void TakeOutgoingCaptureChoices(SettingsDocument? before, Instant at)
@@ -173,7 +173,8 @@ public sealed partial class DirectionsPart
 
     private void TakeDetectedSamples(CapturedBlock block)
     {
-        var detector = speechDetector ??= new SpeechDetector(at => stamps.At(at)!.Timing);
+        // Each frame is judged at the sensitivity stamped when it was captured; a change keeps the detector and its state.
+        var detector = speechDetector ??= new SpeechDetector(at => stamps.At(at)!.Timing, thresholdsAt: at => stamps.At(at)!.Sensitivity.Thresholds());
         if (detector.Take(block, ObserveOpenMic) is { } failure)
         {
             FailOpenMic(failure);

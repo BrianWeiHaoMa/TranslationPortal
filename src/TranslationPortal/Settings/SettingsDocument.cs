@@ -44,6 +44,9 @@ public sealed record SettingsDocument
 
     public int OpenMicMaximumMilliseconds { get; init; } = SettingsRules.DefaultOpenMicMaximumMilliseconds;
 
+    /// <summary>How readily open mic hears the user's speech (G9); normal until the user changes it.</summary>
+    public OpenMicSensitivity OpenMicSensitivity { get; init; } = OpenMicSensitivity.Normal;
+
     /// <summary>From <see cref="SettingsRules.MinOutgoingVoiceVolume"/> to 1 (full); never silent (G7).</summary>
     public required double OutgoingVoiceVolume { get; init; }
 

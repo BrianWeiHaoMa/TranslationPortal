@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.ML.OnnxRuntime;
 using TranslationPortal.Audio;
+using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
@@ -28,7 +29,7 @@ internal sealed class SileroVad : IDisposable
         session = new InferenceSession(model, options);
     }
 
-    public bool Classify(float[] frame)
+    public bool Classify(float[] frame, SpeechThresholds thresholds)
     {
         if (Array.Exists(frame, static sample => !float.IsFinite(sample)))
         {
@@ -52,7 +53,7 @@ internal sealed class SileroVad : IDisposable
         nextState.CopyTo(state);
         frame.AsSpan(FrameLength - ContextLength).CopyTo(window);
         // Silero uses a lower threshold once speech begins so scores near the onset threshold do not flicker.
-        speaking = probability[0] >= (speaking ? 0.35f : 0.5f);
+        speaking = probability[0] >= (speaking ? thresholds.Sustain : thresholds.Onset);
         return speaking;
     }
 
