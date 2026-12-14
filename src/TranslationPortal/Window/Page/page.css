@@ -297,6 +297,7 @@ a { color: var(--teal); }
   gap: 8px;
   min-height: 68px;
   padding: 8px 16px;
+  background: var(--header-bg);
   border-bottom: 1px solid var(--border);
   min-width: 0;
 }

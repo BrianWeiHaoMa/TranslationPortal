@@ -3,12 +3,14 @@
    its looks for a headphone test and the user's own voice. */
 
 /* From the smallest admitted window up, every direction segment is at least 44 x 32 px and the header keeps its
-   height: the segmented frame keeps 1 px inside its border, and the switches stay clear of the confirmation toasts'
-   band over the header's lower edge (toasts.css) and of the mode band over its top edge. */
+   height: the segmented frame keeps 1 px inside its border, the Engine and Profile chips are as tall as the switches so
+   the four controls share one toolbar row, and the switches stay clear of the confirmation toasts' band over the
+   header's lower edge (toasts.css) and of the mode band over its top edge. */
 @media (width >= 800px) {
   .status { padding-block: 5px; }
   .status .segmented { padding: 1px; }
   .status .seg { height: 32px; min-width: 44px; justify-content: center; }
+  .status .chip { height: 36px; }
 }
 @media (800px <= width <= 960px) {
   .status { padding-block: 5px 6px; row-gap: 2px; }
