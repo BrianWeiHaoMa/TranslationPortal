@@ -10,6 +10,9 @@ public enum HotkeyAction
 
     /// <summary>Empties the recent conversation as the main window's control does (G11, G24).</summary>
     ClearConversation,
+
+    /// <summary>Replays in the headphones the latest voiced entry still held for replay (G11, G18).</summary>
+    Replay,
 }
 
 /// <summary>A hotkey becoming held, or one of its keys let go.</summary>

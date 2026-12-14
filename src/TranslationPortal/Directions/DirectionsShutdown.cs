@@ -54,6 +54,7 @@ public sealed partial class DirectionsPart
         AbandonRoutePreparation();
         AbandonSelectionPreparation();
         EndHeadphoneTest();
+        StopReplay();
         ExitListening(clearFailedPreparation: true);
         // Not CommitSwitch or SwitchIncoming: a user's switch may unlock or reconsider listening, which a quit never does (G25).
         setback = null;

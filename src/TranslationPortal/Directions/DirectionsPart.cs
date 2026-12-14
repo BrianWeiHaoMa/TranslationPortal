@@ -65,9 +65,10 @@ public sealed partial class DirectionsPart : IDisposable
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
         outgoing = new OutgoingUtterances(
-            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard);
+            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard,
+            replayClips.Offer);
         incoming = new IncomingUtterances(
-            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound);
+            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound, replayClips.Offer);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -131,6 +132,7 @@ public sealed partial class DirectionsPart : IDisposable
         Publish();
         transcript.PublishAll();
         conversationContextSent = null;
+        replaySent = null;
     });
 
     /// <summary>Completes once every event handed before the call has been handled.</summary>
@@ -305,6 +307,9 @@ public sealed partial class DirectionsPart : IDisposable
             case HotkeyAction.ClearConversation:
                 EmptyConversationByHotkey(at);
                 break;
+            case HotkeyAction.Replay:
+                ReplayLatest();
+                break;
         }
     }
 
@@ -397,9 +402,9 @@ public sealed partial class DirectionsPart : IDisposable
             return CancelIntent(intent);
         }
 
-        if (ConversationIntent(intent) is { } conversationAnswer)
+        if ((ConversationIntent(intent) ?? ReplayIntent(intent)) is { } partAnswer)
         {
-            return conversationAnswer;
+            return partAnswer;
         }
 
         if (intent.Name == Intent.ClearTranscriptName)
@@ -502,6 +507,7 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         PublishConversationContext();
+        PublishReplay();
         ReleaseUnusedEngines();
     }
 

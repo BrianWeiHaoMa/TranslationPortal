@@ -1,0 +1,20 @@
+/* Replay sits beside Copy and looks like it: an icon button whose edge shows on hover, on focus, and while it plays. */
+.entry-replay { flex: none; width: 24px; height: 24px; padding: 0; border-color: transparent; background: transparent; color: var(--text-2); }
+.entry:hover .entry-replay,
+.entry .entry-replay:focus-visible,
+.entry .entry-replay[aria-pressed="true"] { border-color: var(--edge-rest); background: var(--surface); }
+.entry .entry-replay:hover,
+.entry .entry-replay:focus-visible { border-color: var(--edge); }
+.entry .entry-replay[aria-pressed="true"] { color: var(--teal); }
+.entry-replay .icon { --icon-size: var(--icon-sm); }
+/* An entry not held for replay shows none: a narrow row's one fixed-height line drops it; a wide row keeps its place,
+   so no row's height moves when Replay comes or goes (the list's hold reads a height change as a resize). */
+.entry-replay.is-unheld { display: none; }
+@media (width > 960px) and (height > 620px) {
+  @container transcript-pane (width >= 35rem) {
+    /* Wide rows: Replay under Copy in Copy's narrow column, over the same two rows as Copy, so the outcome stays right
+       under the direction (control-pointer.css). */
+    .view-content > .transcript-pane .entry-replay { grid-area: 1 / 3 / 3 / 4; margin-top: 28px; }
+    .view-content > .transcript-pane .entry-replay.is-unheld { display: inline-flex; visibility: hidden; }
+  }
+}

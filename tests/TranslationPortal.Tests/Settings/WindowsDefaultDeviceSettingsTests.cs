@@ -61,7 +61,7 @@ public sealed class WindowsDefaultDeviceSettingsTests : IDisposable
         var file = elsewhere.File("new.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 9, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 10, 0), SettingsStore.BuildVersion);
         Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 2, 0)));
 
         var earlier = new JsonObject

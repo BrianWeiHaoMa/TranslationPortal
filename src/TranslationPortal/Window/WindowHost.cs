@@ -228,6 +228,8 @@ public sealed partial class WindowHost : IDirectionsListener
 
     public void ConversationContextChanged(ConversationContext context) => ToPage(ConversationContextMessages.Context(context));
 
+    public void ReplayChanged(ReplayState state) => ToPage(ReplayMessages.State(state));
+
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level)
     {
         if (pendingLevel?.Replace(level) == true)

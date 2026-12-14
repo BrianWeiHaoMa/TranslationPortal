@@ -5,7 +5,7 @@ using static TranslationPortal.Tests.Support.HotkeysPage;
 namespace TranslationPortal.Tests.Window;
 
 /// <summary>
-/// Settings → Hotkeys &amp; sounds at rest: the six hotkey rows read as one table whose key boxes share a left edge and a
+/// Settings → Hotkeys &amp; sounds at rest: the seven hotkey rows read as one table whose key boxes share a left edge and a
 /// width, with the longest combination readable in full and no label squeezed, and the Sounds card is its switch and one
 /// line that still says the warning and the failure sound keep playing (G11, G30).
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class HotkeysColumnPageTests
     [InlineData(1280, 800, false, true)]
     [InlineData(1280, 800, true, true)]
     [InlineData(1100, 800, true, false)]
-    public void The_six_key_boxes_share_one_column_and_hold_the_longest_combinations_whole(int width, int height, bool translating, bool optionalUnassigned)
+    public void The_seven_key_boxes_share_one_column_and_hold_the_longest_combinations_whole(int width, int height, bool translating, bool optionalUnassigned)
     {
         // Translating docks the transcript: a strip under the view at 800 wide, a column beside it from 1100. Beside a
         // 1100-wide window's dock the pane is too narrow for a label and its key side by side, so every row stacks.
@@ -67,7 +67,7 @@ public sealed class HotkeysColumnPageTests
     private const string Inspection = """
         const byId = id => document.getElementById(id);
         const box = element => element.getBoundingClientRect();
-        const rows = ['push-to-talk', 'pass-through', 'cancel', 'incoming', 'off', 'clear-conversation'];
+        const rows = ['push-to-talk', 'pass-through', 'cancel', 'incoming', 'off', 'clear-conversation', 'replay'];
 
         function check(condition, message) {
           if (!condition) throw new Error(message + ' at ' + innerWidth + 'x' + innerHeight);

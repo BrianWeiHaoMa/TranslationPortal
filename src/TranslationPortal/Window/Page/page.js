@@ -66,7 +66,8 @@
     element, copyToClipboard, languageName: profiles.languageLabel,
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
-  const rowControls = { rowCopy: transcriptCopy.rowCopy, ...makeTranscriptDelay(element) };
+  const transcriptReplay = makeTranscriptReplay({ shown, postIntent, element, transcriptScroll });
+  const rowControls = { rowCopy: transcriptCopy.rowCopy, rowReplay: transcriptReplay.rowReplay, ...makeTranscriptDelay(element) };
   const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, rowControls, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
   const transcriptClear = makeTranscriptClear({ shown, postIntent, element, focusAfterRemoval: transcriptWithdrawal.focusAfterRemoval });
   const transcriptReadings = makeTranscriptReadings({ transcript, postIntent, transcriptScroll });
@@ -474,7 +475,7 @@
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, closeToTrayQuestion, conversationContext]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, closeToTrayQuestion, conversationContext]) part.received(message);
   });
 
   for (const button of modeButtons) {

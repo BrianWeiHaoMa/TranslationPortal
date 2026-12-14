@@ -24,6 +24,7 @@ internal static class HotkeyMessages
         (HotkeyAction.Cancel, "cancel"),
         (HotkeyAction.Incoming, "incoming"),
         (HotkeyAction.ClearConversation, "clear-conversation"),
+        (HotkeyAction.Replay, "replay"),
     ];
 
     public static bool TryParseAction(string? name, out HotkeyAction action)

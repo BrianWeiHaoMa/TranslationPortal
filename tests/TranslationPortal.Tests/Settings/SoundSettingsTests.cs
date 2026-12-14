@@ -54,7 +54,7 @@ public sealed class SoundSettingsTests : IDisposable
         Assert.Null(reading.Refusal);
         Assert.True(target.Import(reading.Import!).IsSaved);
         AssertNothingSilencedBeyond(target.Current, modeSoundsSilenced);
-        Assert.Equal(new Version(0, 9, 0), target.Current.Version);
+        Assert.Equal(new Version(0, 10, 0), target.Current.Version);
     }
 
     [Fact]

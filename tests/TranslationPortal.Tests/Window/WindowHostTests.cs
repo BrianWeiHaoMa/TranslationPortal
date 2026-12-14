@@ -66,9 +66,9 @@ public sealed class WindowHostTests
 
         rig.PageLoaded();
 
-        // The whole state again: the hotkeys' state, the import's, the view, and the recent conversation, each as last sent,
-        // and nothing else.
-        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before.Last(IsImport), before.Last(IsView), before.Last(IsConversationContext)],
+        // The whole state again: the hotkeys' state, the import's, the view, the recent conversation, and what replay holds
+        // (G18: the window shows again what it lost), each as last sent, and nothing else.
+        Assert.Equal([before.Last(HotkeysPage.IsHotkeys), before.Last(IsImport), before.Last(IsView), before.Last(IsConversationContext), before.Last(IsReplayState)],
             rig.Sent.Skip(before.Count));
     }
 
@@ -143,4 +143,6 @@ public sealed class WindowHostTests
 
     private static bool IsConversationContext(string text) =>
         (string?)JsonNode.Parse(text)!["type"] == ConversationContextMessages.ContextType;
+
+    private static bool IsReplayState(string text) => (string?)JsonNode.Parse(text)!["type"] == ReplayMessages.StateType;
 }

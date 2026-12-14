@@ -79,6 +79,7 @@ internal sealed class SessionFitStates
             ["cancel"] = "F11",
             ["incoming"] = "F12",
             ["clear-conversation"] = "F7",
+            ["replay"] = "F6",
         };
         foreach (var row in message["rows"]!.AsArray())
         {

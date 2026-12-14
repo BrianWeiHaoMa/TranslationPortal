@@ -28,6 +28,13 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
 
     internal const string ForgetConversationEntryNumber = "number";
 
+    /// <summary>Replay entry <c>number</c> in the headphones from its start (G18), or with <c>stop</c> <c>"true"</c> stop it if it is replaying.</summary>
+    internal const string ReplayEntryName = "replay-entry";
+
+    internal const string ReplayEntryNumber = "number";
+
+    internal const string ReplayEntryStop = "stop";
+
     /// <summary>
     /// Clear the transcript's finished entries (G18), with no arguments, or with <c>emptyConversation</c> <c>"true"</c>
     /// to empty the recent conversation in the same act (G24).

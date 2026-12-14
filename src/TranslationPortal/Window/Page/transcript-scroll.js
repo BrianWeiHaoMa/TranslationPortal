@@ -174,6 +174,8 @@ function makeTranscriptScroll(transcript, shown) {
     const jumpFocused = document.activeElement === jump;
     const copy = shown.get(pinnedNumber).row.cloneNode(true);
     copy.querySelector('.entry-copy')?.replaceWith(jump);
+    // The row's Replay is the list's control: the jump stays the strip's only button.
+    copy.querySelector('.entry-replay')?.remove();
     for (const each of [copy, ...copy.querySelectorAll('[id]')]) {
       if (each !== jump) each.id = 'pinned-' + each.id;
     }

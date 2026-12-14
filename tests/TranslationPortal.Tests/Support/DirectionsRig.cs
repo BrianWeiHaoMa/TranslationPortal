@@ -470,6 +470,28 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
         }
     }
 
+    public List<ReplayState> Replays { get; } = [];
+
+    /// <summary>The replay state Directions last sent, or null before any.</summary>
+    public ReplayState? Replay
+    {
+        get
+        {
+            lock (Replays)
+            {
+                return Replays.Count > 0 ? Replays[^1] : null;
+            }
+        }
+    }
+
+    public void ReplayChanged(ReplayState state)
+    {
+        lock (Replays)
+        {
+            Replays.Add(state);
+        }
+    }
+
     /// <summary>Stops Directions, then deletes the rig's own folder, attempting both whatever fails.</summary>
     public void Dispose() => cleanup.Run();
 }

@@ -167,7 +167,7 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No("Clearing the transcript takes only emptyConversation, and only as \"true\".");
         }
 
-        transcript.ClearFinished();
+        DropFromReplay(transcript.ClearFinished());
         if (alsoConversation)
         {
             EmptyConversationAt(clock.Now);

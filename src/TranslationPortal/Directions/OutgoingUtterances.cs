@@ -19,7 +19,8 @@ namespace TranslationPortal.Directions;
 /// </summary>
 internal sealed partial class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
-    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech) : IClipOwner
+    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech,
+    Action<TranscriptEntry, SynthesizedClip> offerForReplay) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
@@ -228,6 +229,8 @@ internal sealed partial class OutgoingUtterances(
                 current.Utterance.Stamp.Profile.CallLanguage, new(completed.Direction, recognized, completed.TranslatedText));
         }
 
+        offerForReplay(completed, current.Clip);
+
         voicing = null;
         if (current.Utterance.IsTest)
         {
@@ -380,7 +383,7 @@ internal sealed partial class OutgoingUtterances(
         inOrder.Remove(next);
         var clip = next.Clip!;
         next.Clip = null;
-        voicing = new Voicing(next, clips.Take(this));
+        voicing = new Voicing(next, clips.Take(this), clip);
         var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume) { LatestStart = next.LatestStart };
         if (next.IsTest)
         {
@@ -546,11 +549,14 @@ internal sealed partial class OutgoingUtterances(
     }
 
     /// <summary>An utterance whose clip Audio has, and what Audio has reported of it.</summary>
-    private sealed class Voicing(OutgoingUtterance utterance, long clipId)
+    private sealed class Voicing(OutgoingUtterance utterance, long clipId, SynthesizedClip clip)
     {
         public OutgoingUtterance Utterance { get; } = utterance;
 
         public long ClipId { get; } = clipId;
+
+        /// <summary>The voice clip itself, never its monitor copy, kept for replay once voiced (G18).</summary>
+        public SynthesizedClip Clip { get; } = clip;
 
         public bool Started { get; set; }
 

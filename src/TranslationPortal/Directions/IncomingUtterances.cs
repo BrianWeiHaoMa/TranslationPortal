@@ -81,7 +81,7 @@ internal interface IIncomingVoice
 /// </summary>
 internal sealed class IncomingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IIncomingVoice voice,
-    ClipReports clips, IClock clock, Action playFailureSound) : IClipOwner
+    ClipReports clips, IClock clock, Action playFailureSound, Action<TranscriptEntry, SynthesizedClip> offerForReplay) : IClipOwner
 {
     private readonly List<IncomingUtterance> inOrder = [];
     private Voicing? voicing;
@@ -188,7 +188,9 @@ internal sealed class IncomingUtterances(
 
         var outcome = UtteranceRules.OutcomeForClipEnd(end, current.Started);
         var why = UtteranceRules.WhyNotVoicedForClipEnd(end, current.Started, current.StoppedFor);
-        transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome, WhyNotVoiced = why });
+        var completed = transcript.Revise(current.Utterance.Number, entry => entry with { Outcome = outcome, WhyNotVoiced = why });
+        offerForReplay(completed, current.Clip);
+
         voicing = null;
         VoiceNext();
         WakeAtNextLatestStart();
@@ -331,7 +333,7 @@ internal sealed class IncomingUtterances(
         inOrder.Remove(next);
         var clip = next.Clip!;
         next.Clip = null;
-        voicing = new Voicing(next, clips.Take(this));
+        voicing = new Voicing(next, clips.Take(this), clip);
         var playback = new Clip(voicing.ClipId, clip.Samples, clip.SampleRate, voice.Volume) { LatestStart = next.LatestStart };
         voice.PlayOnHeadphones(playback);
     }
@@ -464,11 +466,14 @@ internal sealed class IncomingUtterances(
         WakeAtNextLatestStart();
     }
 
-    private sealed class Voicing(IncomingUtterance utterance, long clipId)
+    private sealed class Voicing(IncomingUtterance utterance, long clipId, SynthesizedClip clip)
     {
         public IncomingUtterance Utterance { get; } = utterance;
 
         public long ClipId { get; } = clipId;
+
+        /// <summary>The voice clip itself, kept for replay once voiced (G18).</summary>
+        public SynthesizedClip Clip { get; } = clip;
 
         public bool Started { get; set; }
 

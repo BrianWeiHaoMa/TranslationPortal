@@ -174,6 +174,7 @@ public sealed partial class DirectionsPart
         }
 
         SupersedeSample();
+        StopReplay();
         sampleSetback = null;
         var asked = new VoiceSample(engine, language, voice);
         sample = asked;

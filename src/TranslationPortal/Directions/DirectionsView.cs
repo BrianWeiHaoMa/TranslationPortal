@@ -157,6 +157,12 @@ public interface IDirectionsListener
     /// </summary>
     void ConversationContextChanged(ConversationContext context);
 
+    /// <summary>
+    /// The entries held for replay, or the one replaying, changed, or a page that loaded needs them (G18). Numbers only,
+    /// nothing of what they said (N3).
+    /// </summary>
+    void ReplayChanged(ReplayState state);
+
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);
 

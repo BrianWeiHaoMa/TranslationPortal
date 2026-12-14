@@ -1,9 +1,9 @@
 'use strict';
 
 // One transcript entry's row, in every form it takes (Session's wide and narrow panes, the dock on other views): its
-// direction, its texts each marked with the language they are in, its outcome or stage with its delay, and its Copy
-// icon (G18). Narrow, the outcome, delay and Copy share one line; wide, transcript.css puts the outcome and delay under
-// the direction and Copy in a column of its own. Its words come from transcript-text.js, its Copy from
+// direction, its texts each marked with the language they are in, its outcome or stage with its delay, its Replay
+// (transcript-replay.js) and its Copy icon (G18). Narrow, the outcome, delay, Replay and Copy share one line; wide,
+// transcript.css puts the outcome and delay under the direction and Copy, with Replay under it, in a column of its own. Its words come from transcript-text.js, its Copy from
 // transcript-copy.js and its delay from transcript-delay.js (each keeps one button per entry across revisions, taken
 // from the entry's previous row); page.js puts the row in the document.
 function buildTranscriptRow(entry, controls, previous, makeEl) {
@@ -92,7 +92,7 @@ function buildTranscriptRow(entry, controls, previous, makeEl) {
   if (entry.delayMilliseconds !== null) {
     status.append(controls.rowDelay(entry, previous?.querySelector('.delay')));
   }
-  meta.append(status, controls.rowCopy(entry, previous?.querySelector('.entry-copy')));
+  meta.append(status, controls.rowReplay(entry, previous?.querySelector('.entry-replay')), controls.rowCopy(entry, previous?.querySelector('.entry-copy')));
   row.append(meta);
   return row;
 }
