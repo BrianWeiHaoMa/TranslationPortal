@@ -184,6 +184,8 @@ class NumericSettingField {
     this.input = input;
     this.stepButtons = document.querySelectorAll('[data-step-target="' + input.id + '"]');
     this.showError = bindNumericError(input, slider ? '%' : ' seconds');
+    // The step grid is the field's own: Edge validates typed drafts against it, and + / − and the arrows snap to it.
+    if (config.stepDelta) input.step = String(config.stepDelta);
     this.edit = 'none';
     numericFields.push(this);
 
@@ -239,8 +241,13 @@ class NumericSettingField {
     return this.edit === 'draft' && Number.isFinite(draft) ? draft : inUnits(this.latest, this.config.units);
   }
 
+  // The next grid value in the direction asked: an off-grid draft, or a value saved by an earlier build such as 1.275 s,
+  // moves to its neighbouring multiple of the step (1.3 up, 1.2 down), never to another off-grid value.
   clampedStep(direction) {
-    const next = Math.round((this.stepBase + direction * this.config.stepDelta) * 1000) / 1000;
+    const delta = this.config.stepDelta;
+    const steps = this.stepBase / delta;
+    const nextSteps = direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1;
+    const next = Math.round(nextSteps * delta * 1000) / 1000;
     return Math.min(Number(this.input.max), Math.max(Number(this.input.min), next));
   }
 
@@ -317,6 +324,16 @@ class NumericSettingField {
     this.syncSteps();
   }
 
+  // A timing field says its default and range up front, ahead of its advice, before any edit.
+  showDefaultAndRange(value) {
+    const hint = document.getElementById(this.input.id + '-hint');
+    if (!hint || hint.querySelector('.numeric-default')) return;
+    const words = document.createElement('span');
+    words.className = 'numeric-default';
+    words.textContent = `Default ${value} s (${this.input.min}–${this.input.max} s). `;
+    hint.prepend(words);
+  }
+
   answered(answer) {
     if (this.edit === 'submitted') {
       // Keeping the spelling of a focused, accepted value lets typing continue (e.g. 1.20 to 1.205).
@@ -330,7 +347,7 @@ class NumericSettingField {
   }
 
   show(next) {
-    const { key, units, minKey, maxKey, slider } = this.config;
+    const { key, units, minKey, maxKey, defaultKey, slider } = this.config;
     const changed = next[key] !== this.saved;
     if (this.saved === undefined) {
       for (const control of slider ? [this.input, slider] : [this.input]) {
@@ -338,6 +355,7 @@ class NumericSettingField {
         if (maxKey) control.max = String(inUnits(next[maxKey], units));
         control.disabled = false;
       }
+      if (defaultKey) this.showDefaultAndRange(inUnits(next[defaultKey], units));
     }
     this.saved = next[key];
     // Preserve an active edit or gesture. An unfocused control follows the host even

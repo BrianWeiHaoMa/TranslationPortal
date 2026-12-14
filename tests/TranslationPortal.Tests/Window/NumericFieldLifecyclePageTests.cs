@@ -275,14 +275,14 @@ public sealed class NumericFieldLifecyclePageTests
     }
 
     [Theory]
-    [InlineData("nav-outgoing", "open-mic-pause", "set-open-mic-pause", "0.8", "0.9", "0.85", "0.95", "0.15", "0.1", "4.95", "5", "0.855", "855")]
-    [InlineData("nav-outgoing", "open-mic-maximum", "set-open-mic-maximum", "15", "16", "15.25", "16.25", "1.25", "1", "59.25", "60", "15.125", "15125")]
-    [InlineData("nav-incoming", "incoming-pause", "set-incoming-pause", "0.8", "0.9", "0.85", "0.95", "0.15", "0.1", "4.95", "5", "0.855", "855")]
-    [InlineData("nav-incoming", "incoming-maximum", "set-incoming-maximum", "15", "16", "15.25", "16.25", "1.25", "1", "59.25", "60", "15.125", "15125")]
-    public void Arrow_keys_step_length_fields_by_button_step_clamp_at_bounds_and_accept_milliseconds(
+    [InlineData("nav-outgoing", "open-mic-pause", "set-open-mic-pause", "0.8", "0.9", "0.85", "0.9", "0.8", "0.15", "0.1", "4.95", "5", "0.855", "0.1", "1.2", "1200")]
+    [InlineData("nav-outgoing", "open-mic-maximum", "set-open-mic-maximum", "15", "16", "15.25", "16", "15", "1.25", "1", "59.25", "60", "15.125", "1", "17", "17000")]
+    [InlineData("nav-incoming", "incoming-pause", "set-incoming-pause", "0.8", "0.9", "0.85", "0.9", "0.8", "0.15", "0.1", "4.95", "5", "0.855", "0.1", "1.2", "1200")]
+    [InlineData("nav-incoming", "incoming-maximum", "set-incoming-maximum", "15", "16", "15.25", "16", "15", "1.25", "1", "59.25", "60", "15.125", "1", "17", "17000")]
+    public void Arrow_keys_snap_length_fields_to_the_button_step_clamp_at_bounds_and_refuse_finer_values(
         string navId, string fieldId, string intent, string initial, string steppedUp,
-        string between, string betweenUp, string nearMin, string min, string nearMax, string max,
-        string millisecondTyped, string millisecondWire)
+        string between, string betweenUp, string betweenDown, string nearMin, string min, string nearMax, string max,
+        string offGridTyped, string increment, string gridTyped, string gridWire)
     {
         using var app = new AppRig();
         app.PageLoaded();
@@ -299,12 +299,14 @@ public sealed class NumericFieldLifecyclePageTests
             page.Key("ArrowDown", 40);
             Assert.Equal(initial, page.Evaluate<string>($"document.getElementById('{fieldId}').value"));
 
-            // From a typed value between steps, ArrowUp/Down still step by the button step.
+            // From a typed value between steps, ArrowUp/Down move to the neighbouring step, never to another value between.
             ReplaceFieldText(page, fieldId, between);
             page.Key("ArrowUp", 38);
             Assert.Equal(betweenUp, page.Evaluate<string>($"document.getElementById('{fieldId}').value"));
+            ReplaceFieldText(page, fieldId, between);
             page.Key("ArrowDown", 40);
-            Assert.Equal(between, page.Evaluate<string>($"document.getElementById('{fieldId}').value"));
+            Assert.Equal(betweenDown, page.Evaluate<string>($"document.getElementById('{fieldId}').value"));
+            Assert.True(page.Evaluate<bool>($"document.getElementById('{fieldId}-error').hidden"));
 
             // At lower and upper bounds, arrows clamp and never leave an out-of-range value.
             ReplaceFieldText(page, fieldId, nearMin);
@@ -321,15 +323,19 @@ public sealed class NumericFieldLifecyclePageTests
             Assert.Equal(max, page.Evaluate<string>($"document.getElementById('{fieldId}').value"));
             Assert.True(page.Evaluate<bool>($"document.getElementById('{fieldId}-error').hidden"));
 
-            // A value typed to a millisecond is still accepted and saved.
-            ReplaceFieldText(page, fieldId, millisecondTyped);
-            Assert.True(page.Evaluate<bool>($"document.getElementById('{fieldId}').validity.valid"));
+            // A value finer than the step says the step and is not saved; a value on the step is saved in milliseconds.
+            ReplaceFieldText(page, fieldId, offGridTyped);
+            Assert.False(page.Evaluate<bool>($"document.getElementById('{fieldId}-error').hidden"));
+            Assert.Contains($"in increments of {increment} seconds", page.Evaluate<string>($"document.getElementById('{fieldId}-error').textContent"));
+            page.KeyWithText("Enter", 13, "\r");
+            Assert.Empty(page.Intents());
+            ReplaceFieldText(page, fieldId, gridTyped);
             Assert.True(page.Evaluate<bool>($"document.getElementById('{fieldId}-error').hidden"));
             page.KeyWithText("Enter", 13, "\r");
             var request = Assert.Single(page.Intents());
             var json = JsonNode.Parse(request)!;
             Assert.Equal(intent, (string?)json["name"]);
-            Assert.Equal(millisecondWire, (string?)json["arguments"]!["value"]);
+            Assert.Equal(gridWire, (string?)json["arguments"]!["value"]);
             return true;
         });
     }

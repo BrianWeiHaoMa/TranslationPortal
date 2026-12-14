@@ -11,8 +11,9 @@ window.tpOverlays = (() => {
   }
 
   // canOpen, when given, can leave a closed popover closed so the trigger's own click acts instead (an entry's Copy
-  // with one text copies it at once).
-  function bindPopover(chip, menu, onOpen, canOpen) {
+  // with one text copies it at once). keepClear, when given, is a control under the trigger that the popover must not
+  // cover: opening below, it starts under that control instead of under the trigger.
+  function bindPopover(chip, menu, onOpen, canOpen, keepClear) {
     function position() {
       const rect = chip.getBoundingClientRect();
       const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -20,12 +21,13 @@ window.tpOverlays = (() => {
       menu.style.maxWidth = Math.max(0, window.innerWidth - minLeft - 8) + 'px';
       const width = menu.offsetWidth;
       const left = Math.max(minLeft, Math.min(rect.right - width, window.innerWidth - width - 8));
-      const below = window.innerHeight - rect.bottom - 12;
+      const bottom = Math.max(rect.bottom, keepClear?.getBoundingClientRect().bottom ?? rect.bottom);
+      const below = window.innerHeight - bottom - 12;
       const above = rect.top - 12;
       const openAbove = menu.scrollHeight > below && above > below;
       menu.style.maxHeight = Math.max(0, openAbove ? above : below) + 'px';
       menu.style.left = left + 'px';
-      menu.style.top = (openAbove ? rect.top - 4 - menu.offsetHeight : rect.bottom + 4) + 'px';
+      menu.style.top = (openAbove ? rect.top - 4 - menu.offsetHeight : bottom + 4) + 'px';
     }
     function close(restoreFocus) {
       if (menu.hidden) {

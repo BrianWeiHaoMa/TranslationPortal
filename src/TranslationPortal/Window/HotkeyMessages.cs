@@ -103,6 +103,7 @@ internal static class HotkeyMessages
             ["cueVolume"] = state.Document.CueVolume,
             ["cueVolumeMin"] = SettingsRules.MinCueVolume,
             ["cueVolumeMax"] = SettingsRules.MaxCueVolume,
+            ["cueVolumeDefault"] = SettingsRules.DefaultCueVolume,
             ["pushToTalkTapsCancel"] = state.Document.PushToTalkTapsCancel,
         }.ToJsonString();
     }

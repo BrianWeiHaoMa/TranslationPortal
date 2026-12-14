@@ -35,9 +35,54 @@ public sealed partial class DirectionsPart
         };
         if (!silenced)
         {
-            // The default volume plays each sound exactly as made, as builds before the setting did.
-            router!.PlaySound(sound, current.CueVolume / SettingsRules.DefaultCueVolume);
+            router!.PlaySound(sound, CueGain(current));
         }
+    }
+
+    // The default volume plays each sound exactly as made, as builds before the setting did.
+    private static double CueGain(SettingsDocument document) => document.CueVolume / SettingsRules.DefaultCueVolume;
+
+    /// <summary>
+    /// From any thread: plays one cue on the headphones at the saved cue volume, so the user hears the volume they chose,
+    /// unless every sound is silenced or TranslationPortal is quitting. It answers no group's setting: the volume governs
+    /// every group, so a preview plays while any one is silenced (G30). Like every product sound it plays only while the
+    /// headphones are present, and never on the virtual microphone.
+    /// </summary>
+    public void PreviewCueVolume() => thread.Post(() => PlayCueVolumePreview());
+
+    // On Directions' thread (R1). False when nothing played.
+    private bool PlayCueVolumePreview()
+    {
+        if (shuttingDown || document is not { SoundEffectsSilenced: false } current)
+        {
+            return false;
+        }
+
+        // The translating sound stands for every cue: it is the one heard most.
+        return router!.PlaySound(ProductSound.EnteredTranslating, CueGain(current));
+    }
+
+    // The page's Test beside Cue volume: zero arguments, answered by whether the cue played.
+    private IntentAnswer? CuePreviewIntent(Intent intent)
+    {
+        if (intent.Name != Intent.PreviewCueVolumeName)
+        {
+            return null;
+        }
+
+        if (intent.Arguments.Count != 0)
+        {
+            return IntentAnswer.No("Testing the cue volume takes no arguments.");
+        }
+
+        if (document is { SoundEffectsSilenced: true })
+        {
+            return IntentAnswer.No("Sound effects are off. Turn Sound effects on to hear the cue volume.");
+        }
+
+        return PlayCueVolumePreview()
+            ? IntentAnswer.Yes
+            : IntentAnswer.No("The cue could not play. Connect your headphones, or choose headphones in Audio.");
     }
 
     private void PlayModeSound(OutgoingMode entered) => PlayCue(ModeSound(entered), SoundGroup.ModeAndCancel);

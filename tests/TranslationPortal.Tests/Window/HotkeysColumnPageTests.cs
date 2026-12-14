@@ -177,8 +177,10 @@ public sealed class HotkeysColumnPageTests
           const switches = [...card.querySelectorAll('button[role="switch"]')].map(one => one.id);
           check(JSON.stringify(switches) === JSON.stringify(['sound-effects-switch', 'mode-sounds-switch', 'press-sound-switch', 'warning-sounds-switch']),
             'The Sounds card holds the switches ' + JSON.stringify(switches));
-          check(card.querySelectorAll('input[type="range"]').length === 1 && card.querySelectorAll('button, input').length === 5,
-            'The Sounds card holds other controls than its four switches and its volume');
+          // Beside the volume, Test plays one cue at it.
+          check(card.querySelectorAll('input[type="range"]').length === 1 && card.querySelectorAll('button, input').length === 6
+            && byId('preview-cue-volume')?.closest('.card') === card,
+            'The Sounds card holds other controls than its four switches, its volume and its Test');
           const text = hint.textContent;
           for (const sound of ['Translating', 'Pass-through', 'Off', 'Incoming on and off', 'Cancel', 'Clear conversation memory']) {
             check(text.includes(sound), 'The line does not name ' + sound);

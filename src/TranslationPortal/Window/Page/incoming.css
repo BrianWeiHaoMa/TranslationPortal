@@ -14,11 +14,11 @@
   margin-top: 2px;
   color: var(--text-2);
 }
-/* The whole row toggles listening, as its label stretched over it; the info button and the switch stay on top. */
+/* The row toggles listening, as its label stretched over it; its explanation and the switch stay on top, readable and selectable. */
 .listening-toggle-row { position: relative; }
 .listening-toggle-row label { cursor: pointer; }
 .listening-toggle-row label::after { content: ""; position: absolute; inset: 0; }
-.listening-toggle-row .info-button, .listening-toggle-row .switch-wrap { position: relative; z-index: 1; }
+.listening-toggle-row .sub, .listening-toggle-row .switch-wrap { position: relative; z-index: 1; }
 @container view-content (max-width: 720px) {
   .incoming-columns {
     grid-template-columns: minmax(0, 1fr);

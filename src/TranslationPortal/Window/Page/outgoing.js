@@ -9,8 +9,8 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
   const getSettings = () => settings;
 
   const numericControls = [
-    { input: document.getElementById('open-mic-pause'), key: 'pauseMilliseconds', intent: 'set-open-mic-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
-    { input: document.getElementById('open-mic-maximum'), key: 'maximumMilliseconds', intent: 'set-open-mic-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
+    { input: document.getElementById('open-mic-pause'), key: 'pauseMilliseconds', intent: 'set-open-mic-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', defaultKey: 'defaultPauseMilliseconds', stepDelta: 0.1 },
+    { input: document.getElementById('open-mic-maximum'), key: 'maximumMilliseconds', intent: 'set-open-mic-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', defaultKey: 'defaultMaximumMilliseconds', stepDelta: 1 },
     { input: document.getElementById('outgoing-voice-volume'), key: 'voiceVolume', intent: 'set-outgoing-voice-volume', units: 2, minKey: 'minVoiceVolume', slider: document.getElementById('slider-outgoing-voice-volume') },
     { input: document.getElementById('outgoing-original-volume'), key: 'originalVolume', intent: 'set-outgoing-original-volume', units: 2, slider: document.getElementById('slider-outgoing-original-volume'), sliderWrap: document.getElementById('outgoing-original-slider-wrap'), ownVoiceDisclosure: document.getElementById('outgoing-original-state') },
     { input: document.getElementById('monitor-volume'), key: 'monitorVolume', intent: 'set-monitor-volume', units: 2, slider: document.getElementById('slider-monitor-volume') },

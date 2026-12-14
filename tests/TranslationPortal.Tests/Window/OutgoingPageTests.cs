@@ -23,28 +23,28 @@ public sealed class OutgoingPageTests
             AssertValues(defaults, "push-to-talk", "0.8", "15", "100", "0", "0");
 
             var edit = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
-                ChangeValue(Pause, "0.201"), ChangeValue(Maximum, "2.375"),
+                ChangeValue(Pause, "0.2"), ChangeValue(Maximum, "3"),
                 ChangeValue(Voice, "71.5"), ChangeValue(Original, "30"), ChangeValue(MonitorVolume, "42"));
             AssertValues(edit, "push-to-talk", "0.8", "15", "100", "0", "0");
             Assert.Equal(6, SendIntents(app, edit));
             var saved = app.Settings.Current;
-            Assert.Equal((OutgoingCaptureStyle.OpenMic, 201, 2375),
+            Assert.Equal((OutgoingCaptureStyle.OpenMic, 200, 3000),
                 (saved.OutgoingCaptureStyle, saved.OpenMicPauseMilliseconds, saved.OpenMicMaximumMilliseconds));
             Assert.Equal((0.715, 0.30, 0.42), (saved.OutgoingVoiceVolume, saved.OutgoingOriginalVolume, saved.MonitorVolume));
 
             var navigated = Run(Show(app), Click(Outgoing), Click("nav-session"), Click(Outgoing));
-            AssertValues(navigated, "open-mic", "0.201", "2.375", "71.5", "30", "42");
+            AssertValues(navigated, "open-mic", "0.2", "3", "71.5", "30", "42");
 
             app.PageFails();
             app.PageLoaded();
-            AssertValues(Run(Show(app), Click(Outgoing)), "open-mic", "0.201", "2.375", "71.5", "30", "42");
+            AssertValues(Run(Show(app), Click(Outgoing)), "open-mic", "0.2", "3", "71.5", "30", "42");
         }
 
         using var restarted = new AppRig(storage: storage);
         restarted.PageLoaded();
         Assert.Equal("off", restarted.Mode);
         Assert.Empty(restarted.EntriesSent);
-        AssertValues(Run(Show(restarted), Click(Outgoing)), "open-mic", "0.201", "2.375", "71.5", "30", "42");
+        AssertValues(Run(Show(restarted), Click(Outgoing)), "open-mic", "0.2", "3", "71.5", "30", "42");
     }
 
     [Fact]
@@ -65,15 +65,15 @@ public sealed class OutgoingPageTests
         app.PageLoaded();
         var firstView = Show(app);
         var before = app.Sent.Count;
-        var save = ChangeValue(Pause, "0.201");
+        var save = ChangeValue(Pause, "0.2");
         Assert.Equal(1, SendIntents(app, Run(firstView, Click(Outgoing), save)));
 
-        var page = Run([firstView, Click(Outgoing), save, FocusId(Pause), TypeIn(Pause, "0.350"),
+        var page = Run([firstView, Click(Outgoing), save, FocusId(Pause), TypeIn(Pause, "0.4"),
             .. app.Sent.Skip(before).Select(Deliver), CommitValue(Pause)]);
-        Assert.Equal(["201", "350"], Intents(page).Select(message => (string?)JsonNode.Parse(message)!["arguments"]!["value"]));
+        Assert.Equal(["200", "400"], Intents(page).Select(message => (string?)JsonNode.Parse(message)!["arguments"]!["value"]));
         app.PageSays(Intents(page).Last());
         Assert.True((bool)Answer(app, 2)["accepted"]!);
-        Assert.Equal(350, app.Settings.Current.OpenMicPauseMilliseconds);
+        Assert.Equal(400, app.Settings.Current.OpenMicPauseMilliseconds);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class OutgoingPageTests
         app.PageLoaded();
         var page = Run(Show(app), Click(Outgoing), StepValueUp(Pause), StepValueUp(Pause), StepValueUp(Pause), CommitValue(Pause, enter: true));
         Assert.Equal(1, SendIntents(app, page));
-        Assert.Equal(803, app.Settings.Current.OpenMicPauseMilliseconds);
+        Assert.Equal(1100, app.Settings.Current.OpenMicPauseMilliseconds);
     }
 
     [Fact]
@@ -93,9 +93,9 @@ public sealed class OutgoingPageTests
         app.PageLoaded();
 
         // An accessibility value action can dispatch input and change without focusing the field.
-        var page = Run(Show(app), Click(Outgoing), SetValueWithoutFocus(Pause, "0.201"));
+        var page = Run(Show(app), Click(Outgoing), SetValueWithoutFocus(Pause, "0.2"));
         Assert.Equal(1, SendIntents(app, page));
-        Assert.Equal(201, app.Settings.Current.OpenMicPauseMilliseconds);
+        Assert.Equal(200, app.Settings.Current.OpenMicPauseMilliseconds);
     }
 
     [Fact]
@@ -106,11 +106,11 @@ public sealed class OutgoingPageTests
         app.MakeHeadphonesPresent();
         app.PageLoaded();
         var before = app.Sent.Count;
-        PageStep[] edit = [Show(app), Click(Outgoing), ChangeValue(Pause, "0.201")];
+        PageStep[] edit = [Show(app), Click(Outgoing), ChangeValue(Pause, "0.2")];
         Assert.Equal(1, SendIntents(app, RunAtSize(800, 560, edit)));
 
         var saved = RunAtSize(800, 560, [.. edit, .. app.Sent.Skip(before).Select(Deliver)]);
-        Assert.Equal("0.201", saved.FieldValues[Pause]);
+        Assert.Equal("0.2", saved.FieldValues[Pause]);
         Assert.True(saved.IsHidden("save-feedback"));
         Assert.False(saved.IsDisabled("start-headphone-test"));
     }

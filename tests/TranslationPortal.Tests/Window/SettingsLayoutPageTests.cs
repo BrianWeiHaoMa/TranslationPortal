@@ -178,22 +178,22 @@ public sealed class SettingsLayoutPageTests
             Show(app), Click("nav-outgoing"),
             Hint(Original, "microphone.*translation.*(key|push-to-talk).*open mic"),
             Hint(MonitorVolume, "translation.*headphones"),
-            Hint(Pause, "sentences cut off.*longer.*slow to start.*shorter"),
-            Hint(Maximum, "utterance ends.*capture.*new one"),
+            Hint(Pause, "default 0.8 s \\(0.1–5 s\\).*sentences cut off.*longer.*slow to start.*shorter"),
+            Hint(Maximum, "default 15 s \\(1–60 s\\).*utterance ends.*capture.*new one"),
             .. OpenedHint("outgoing-lag-info", LagLimit, "translation.*skipped.*not voiced"),
             Click("nav-audio-devices"),
             Hint("call-app-choice", "sound.*unchanged"),
             Click("nav-incoming"),
-            Hint("incoming-pause", "sentences cut off.*longer.*slow to start.*shorter"),
-            Hint("incoming-maximum", "capture.*new utterance"),
+            Hint("incoming-pause", "default 0.8 s \\(0.1–5 s\\).*sentences cut off.*longer.*slow to start.*shorter"),
+            Hint("incoming-maximum", "default 15 s \\(1–60 s\\).*capture.*new utterance"),
             .. OpenedHint("incoming-lag-info", "incoming-lag-limit", "stale speech.*skipped"),
-            .. OpenedHint("listening-info", "listening", "conversation memory.*never voiced.*first direction switch"),
+            Hint("listening", "conversation memory.*heard and never voiced.*first direction switch"),
             Click("nav-hotkeys"),
             Hint("sound-effects-switch", "headphones only.*never sent to the call"),
             Hint("mode-sounds-switch", "translating.*pass-through.*off.*incoming.*cancel"),
             Hint("warning-sounds-switch", "refused switches.*failed utterances"),
             Click("nav-general"),
-            Hint("recent-conversation-length", "both sides.*engine.*0.*keep conversation memory empty"),
+            Hint("recent-conversation-length", "both sides.*engine.*0.*keep conversation memory empty.*default: 8"),
             Inspect(new { id = "export-settings", words = "(never|no).*cloud key.*(call|transcript)", disclosure = true }),
         ], AccessibleHints);
 
@@ -202,8 +202,8 @@ public sealed class SettingsLayoutPageTests
 
     private static PageStep Hint(string id, string words) => Inspect(new { id, words });
 
-    // The pause, lag-limit and listening explanations are kept behind an info button, "opened by click or keyboard",
-    // instead of standing as permanent paragraphs: their control's description is read in the opened popover.
+    // The lag-limit explanations are kept behind an info button, "opened by click or keyboard", instead of standing as
+    // permanent paragraphs: their control's description is read in the opened popover. Listening's stands inline (G25).
     private static PageStep[] OpenedHint(string button, string id, string words) => [Reveal(button), Click(button), Hint(id, words), Click(button)];
 
     private const string SettingsItems = """

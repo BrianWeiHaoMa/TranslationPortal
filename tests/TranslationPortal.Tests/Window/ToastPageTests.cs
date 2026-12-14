@@ -210,7 +210,7 @@ public sealed class ToastPageTests
     {
         using var app = new AppRig();
         app.PageLoaded();
-        PageStep[] edit = [Show(app), Click(Outgoing), FocusId(Pause), InstallPageTimers(), TypeIn(Pause, "1.275"), CommitValue(Pause, enter: true)];
+        PageStep[] edit = [Show(app), Click(Outgoing), FocusId(Pause), InstallPageTimers(), TypeIn(Pause, "1.3"), CommitValue(Pause, enter: true)];
         var request = Assert.Single(Intents(RunAtCssViewport(800, 580, edit, ToastInspection)));
         var before = app.Sent.Count;
         app.PageSays(request);
@@ -219,9 +219,9 @@ public sealed class ToastPageTests
             [
                 .. edit,
                 .. app.Sent.Skip(before).Select(Deliver),
-                Inspect(new { toasts = new[] { SaveFeedback.ChangeSaved }, focused = Pause, value = "1.275", live = true }),
+                Inspect(new { toasts = new[] { SaveFeedback.ChangeSaved }, focused = Pause, value = "1.3", live = true }),
                 AdvancePageTimers(Lifetime),
-                Inspect(new { toasts = Array.Empty<string>(), focused = Pause, value = "1.275" }),
+                Inspect(new { toasts = Array.Empty<string>(), focused = Pause, value = "1.3" }),
             ], ToastInspection);
         Assert.Equal(Pause, confirmed.FocusedId);
     }

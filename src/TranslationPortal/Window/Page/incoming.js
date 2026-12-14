@@ -102,8 +102,8 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
 
   const volumeSlider = document.getElementById('slider-incoming-voice-volume');
   const numericControls = [
-    { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', stepDelta: 0.1 },
-    { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', stepDelta: 1 },
+    { input: document.getElementById('incoming-pause'), key: 'pauseMilliseconds', intent: 'set-incoming-pause', units: -3, minKey: 'minPauseMilliseconds', maxKey: 'maxPauseMilliseconds', defaultKey: 'defaultPauseMilliseconds', stepDelta: 0.1 },
+    { input: document.getElementById('incoming-maximum'), key: 'maximumMilliseconds', intent: 'set-incoming-maximum', units: -3, minKey: 'minMaximumMilliseconds', maxKey: 'maxMaximumMilliseconds', defaultKey: 'defaultMaximumMilliseconds', stepDelta: 1 },
     { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: incomingVolumeIntent, units: 2, minKey: 'minVoiceVolume', slider: volumeSlider },
   ].map((config) => new NumericSettingField(config, { postConfirmedSetting, pendingSettingValue }));
 

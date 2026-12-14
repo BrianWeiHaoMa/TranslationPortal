@@ -35,7 +35,7 @@ public sealed class OutgoingCaptureAcceptanceTests
         app.Advance(Ms(160));
 
         // The detector sees the speech and its final pause at these samples in this fixture.
-        Assert.Equal(signal[5120..(31_744 + 201 * Rate / 1000)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(signal[5120..(31_744 + 200 * Rate / 1000)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
         Assert.Equal(Language.Japanese, CompleteSpeech(app, Translation).Language);
         app.Advance(Ms(400));
         Assert.Empty(app.ClipFrames());
@@ -53,13 +53,13 @@ public sealed class OutgoingCaptureAcceptanceTests
         {
             var microphone = app.MakeEverythingPresent(new(Rate, 1));
             app.PageLoaded();
-            OpenMicFromPage(app, maximum: "1.011");
+            OpenMicFromPage(app, maximum: "1");
             StartTranslatingFromPage(app);
             var signal = SpeechSamples.Vowels(2 * Rate + Rate / 4);
             microphone.Feed(signal);
             app.Advance(Ms(1600));
 
-            const int length = 1011 * Rate / 1000;
+            const int length = Rate;
             Assert.Equal(signal[Onset..(Onset + length)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
             Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseCaptureStyle("push-to-talk")), 20));
             var profile = app.Settings.Current.SelectedProfile!;
@@ -102,8 +102,8 @@ public sealed class OutgoingCaptureAcceptanceTests
         Assert.Empty(restarted.EntriesSent);
         var settings = Run(Show(restarted), Click(Outgoing));
         Assert.Equal("push-to-talk", SelectedCaptureStyle(settings));
-        Assert.Equal("0.201", settings.FieldValues[Pause]);
-        Assert.Equal("1.011", settings.FieldValues[Maximum]);
+        Assert.Equal("0.2", settings.FieldValues[Pause]);
+        Assert.Equal("1", settings.FieldValues[Maximum]);
         Assert.Equal("Gemini", settings.TextOf("engine-name"));
     }
 
@@ -178,7 +178,7 @@ public sealed class OutgoingCaptureAcceptanceTests
         app.PageChoosesEngine(EngineName.Gemini, 90);
         app.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
         var page = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
-            ChangeValue(Pause, "0.201"), ChangeValue(Maximum, maximum));
+            ChangeValue(Pause, "0.2"), ChangeValue(Maximum, maximum));
         Assert.Equal(3, SendIntents(app, page));
     }
 

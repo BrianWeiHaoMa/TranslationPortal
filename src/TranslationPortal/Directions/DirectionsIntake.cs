@@ -41,6 +41,9 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
     /// </summary>
     internal const string ClearTranscriptName = "clear-transcript";
 
+    /// <summary>Play one cue on the headphones at the saved cue volume (G30), with no arguments.</summary>
+    internal const string PreviewCueVolumeName = "preview-cue-volume";
+
     /// <summary>Speak the one line of <c>text</c> the user typed as an outgoing utterance (G7, G29).</summary>
     internal const string SayTextName = "say-text";
 

@@ -202,6 +202,8 @@ public static class IncomingMessages
         ["maxPauseMilliseconds"] = SettingsRules.MaxIncomingPauseMilliseconds,
         ["minMaximumMilliseconds"] = SettingsRules.MinIncomingMaximumMilliseconds,
         ["maxMaximumMilliseconds"] = SettingsRules.MaxIncomingMaximumMilliseconds,
+        ["defaultPauseMilliseconds"] = SettingsRules.DefaultIncomingPauseMilliseconds,
+        ["defaultMaximumMilliseconds"] = SettingsRules.DefaultIncomingMaximumMilliseconds,
         ["minVoiceVolume"] = SettingsRules.MinIncomingVoiceVolume,
         ["listening"] = settings.Listening,
     };

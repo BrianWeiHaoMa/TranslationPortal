@@ -177,6 +177,9 @@ function makeHotkeysView(postIntent) {
   }
 
   return {
+    showHeadphones(present) {
+      sounds.showHeadphones(present);
+    },
     show(message) {
       state = message;
       render();

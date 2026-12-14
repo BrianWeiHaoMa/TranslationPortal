@@ -4,6 +4,8 @@
 // voice samples; Cue volume sets how loud they play, never silent; three switches each silence one group (G30). Each
 // control shows only what the host's view says is saved, so a refused save leaves the saved choice shown. While Sound
 // effects is off the volume and the three groups keep their saved values, unusable, under a note that says why.
+// Test plays one cue at the saved volume, and the host plays one after each save that changed it, so the user hears
+// what they chose; both need the headphones, so Test waits for them.
 function makeSoundsCard(postIntent, container) {
   const groups = [
     { key: 'modeSoundsSilenced', intent: 'set-mode-sounds-silenced', id: 'mode-sounds', title: 'Mode &amp; cancel cues',
@@ -24,9 +26,11 @@ function makeSoundsCard(postIntent, container) {
     + switchRow('sound-effects', 'Sound effects', 'Short cues in your headphones only. Never sent to the call.')
     + '<p class="sounds-off-note" id="sounds-off-note" hidden>Sound effects are off, so none of these play. '
     + 'Turn Sound effects on to use them.</p>'
-    + '<div class="sounds-volume-row"><label class="title" id="cue-volume-label" for="cue-volume">Cue volume</label>'
+    + '<div class="sounds-volume-row"><div class="cue-volume-text"><label class="title" id="cue-volume-label" for="cue-volume">Cue volume</label>'
+    + '<p class="sub" id="cue-volume-hint"></p></div>'
     + '<div class="slider"><input type="range" class="slider-range" id="cue-volume" step="5" aria-labelledby="cue-volume-label" disabled>'
-    + '<span class="slider-readout" id="cue-volume-value" aria-hidden="true"></span></div></div>'
+    + '<span class="slider-readout" id="cue-volume-value" aria-hidden="true"></span></div>'
+    + '<button type="button" class="btn btn-small" id="preview-cue-volume" aria-label="Test cue volume" aria-describedby="cue-volume-hint" disabled>Test</button></div>'
     + '<div class="sounds-groups">' + groups.map((group) => switchRow(group.id, group.title, group.hint)).join('') + '</div>';
   container.append(card);
 
@@ -37,7 +41,12 @@ function makeSoundsCard(postIntent, container) {
   const note = card.querySelector('#sounds-off-note');
   const slider = card.querySelector('#cue-volume');
   const readout = card.querySelector('#cue-volume-value');
+  const test = card.querySelector('#preview-cue-volume');
+  const hint = card.querySelector('#cue-volume-hint');
   let saved = null;
+  let headphonesPresent = false;
+  // Each Test asked and not yet answered: every press plays, and a refusal says why.
+  const testing = new Set();
   // The intent awaiting an answer, by its number, for each choice.
   const pending = new Map();
   // A volume asked for while another was being saved: sent once that answer comes.
@@ -66,7 +75,9 @@ function makeSoundsCard(postIntent, container) {
     if (saved !== null) {
       slider.min = String(percent(saved.cueVolumeMin));
       slider.max = String(percent(saved.cueVolumeMax));
-      if (!pending.has('cueVolume') && queuedVolume === null) {
+      hint.textContent = 'Default: ' + percent(saved.cueVolumeDefault) + '%';
+      // A thumb the pointer still holds keeps where the user put it until its release saves it.
+      if (!pending.has('cueVolume') && queuedVolume === null && !slider.matches(':active')) {
         slider.value = String(percent(saved.cueVolume));
       }
     }
@@ -75,11 +86,9 @@ function makeSoundsCard(postIntent, container) {
     slider.setAttribute('aria-valuetext', saved === null ? '' : shown + '%');
     setSliderFill(slider, shown);
     slider.disabled = saved === null || off;
-    if (off) {
-      slider.setAttribute('aria-describedby', 'sounds-off-note');
-    } else {
-      slider.removeAttribute('aria-describedby');
-    }
+    slider.setAttribute('aria-describedby', 'cue-volume-hint' + (off ? ' sounds-off-note' : ''));
+    test.disabled = saved === null || off || !headphonesPresent;
+    test.setAttribute('aria-describedby', 'cue-volume-hint' + (off ? ' sounds-off-note' : ''));
   }
 
   function ask(choice, value) {
@@ -115,8 +124,20 @@ function makeSoundsCard(postIntent, container) {
     }
   });
 
+  test.addEventListener('click', () => {
+    if (!test.disabled) {
+      testing.add(postIntent('preview-cue-volume', {}));
+    }
+  });
+
   sync();
   return {
+    showHeadphones(present) {
+      if (headphonesPresent !== Boolean(present)) {
+        headphonesPresent = Boolean(present);
+        sync();
+      }
+    },
     show(view) {
       if (typeof view.soundEffectsSilenced === 'boolean' && typeof view.cueVolume === 'number') {
         saved = view;
@@ -124,6 +145,12 @@ function makeSoundsCard(postIntent, container) {
       }
     },
     answer(answer) {
+      if (testing.delete(answer.id)) {
+        if (!answer.accepted) {
+          window.tpToasts.show('cue-preview', answer.reason);
+        }
+        return true;
+      }
       for (const [key, id] of pending) {
         if (id === answer.id) {
           pending.delete(key);

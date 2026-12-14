@@ -402,7 +402,7 @@ public sealed partial class DirectionsPart : IDisposable
             return CancelIntent(intent);
         }
 
-        if ((ConversationIntent(intent) ?? ReplayIntent(intent) ?? SayTextIntent(intent)) is { } partAnswer)
+        if ((ConversationIntent(intent) ?? ReplayIntent(intent) ?? SayTextIntent(intent) ?? CuePreviewIntent(intent)) is { } partAnswer)
         {
             return partAnswer;
         }

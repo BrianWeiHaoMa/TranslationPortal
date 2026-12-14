@@ -136,9 +136,17 @@
   align-items: center;
   gap: 8px 14px;
 }
-.sounds-volume-row .title {
+.sounds-volume-row .cue-volume-text {
   flex: 1 1 8rem;
+  min-width: 0;
+}
+.sounds-volume-row .title {
   font-weight: 600;
+}
+.sounds-volume-row .sub {
+  margin-top: 2px;
+  font-size: var(--type-sm);
+  color: var(--text-2);
 }
 .sounds-volume-row .slider {
   flex: 1 1 14rem;
@@ -162,6 +170,7 @@
 .sounds-card.is-silenced .sounds-groups .text {
   color: var(--text-3);
 }
+.sounds-card.is-silenced .sounds-volume-row .sub,
 .sounds-card.is-silenced .sounds-groups .sub {
   color: var(--text-3);
 }

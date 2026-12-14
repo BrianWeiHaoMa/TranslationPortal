@@ -333,7 +333,7 @@ function makeGeneralView(postIntent) {
           length.add(new Option(String(count), String(count)));
         }
         if (lengthHint) {
-          lengthHint.textContent = `${minLength} to ${maxLength} utterances from both sides, given to the engine with every translation. Choose ${minLength} to keep conversation memory empty.`;
+          lengthHint.textContent = `${minLength} to ${maxLength} utterances from both sides, given to the engine with every translation. Choose ${minLength} to keep conversation memory empty. Default: ${conversation.defaultLength}.`;
         }
       }
       confirmed = String(conversation.length);

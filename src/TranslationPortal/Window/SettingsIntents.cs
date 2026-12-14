@@ -300,7 +300,18 @@ internal sealed class SettingsIntents : IDisposable
         Register<bool>("set-sound-effects-silenced", "Sound effects", TryBoolean, settings.SetSoundEffectsSilenced);
         Register<bool>("set-press-sound-silenced", "Push-to-talk outside Translating", TryBoolean, settings.SetPressSoundSilenced);
         Register<bool>("set-warning-sounds-silenced", "Warnings & failures", TryBoolean, settings.SetWarningSoundsSilenced);
-        Register<double>("set-cue-volume", "Cue volume", TryVolume, settings.SetCueVolume);
+        handlers.Add("set-cue-volume", intent =>
+        {
+            // Only a save that changed the volume previews it: not an equal value, a refusal, startup, or an import (G23, G30).
+            var before = settings.Current.CueVolume;
+            var answer = SaveAndApplySetting<double>(intent, "Cue volume", TryVolume, settings.SetCueVolume, directions);
+            if (answer.Accepted && settings.Current.CueVolume != before)
+            {
+                directions.PreviewCueVolume();
+            }
+
+            return answer;
+        });
         Register<bool>("set-push-to-talk-taps-cancel", "Tap twice to cancel", TryBoolean, settings.SetPushToTalkTapsCancel);
         Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
         Register<VoiceSpeed>("set-outgoing-voice-speed", "Outgoing voice speed", VoiceSpeeds.TryParse, settings.SetOutgoingVoiceSpeed);

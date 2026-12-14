@@ -112,6 +112,7 @@ public static class WindowMessages
                 ["maxTextLength"] = RecentConversation.MaxTextLength,
                 ["minLength"] = SettingsRules.MinRecentConversationLength,
                 ["maxLength"] = SettingsRules.MaxRecentConversationLength,
+                ["defaultLength"] = SettingsRules.DefaultRecentConversationLength,
             },
             ["headphoneTest"] = new JsonObject
             {
@@ -190,6 +191,8 @@ public static class WindowMessages
         ["maxPauseMilliseconds"] = SettingsRules.MaxOpenMicPauseMilliseconds,
         ["minMaximumMilliseconds"] = SettingsRules.MinOpenMicMaximumMilliseconds,
         ["maxMaximumMilliseconds"] = SettingsRules.MaxOpenMicMaximumMilliseconds,
+        ["defaultPauseMilliseconds"] = SettingsRules.DefaultOpenMicPauseMilliseconds,
+        ["defaultMaximumMilliseconds"] = SettingsRules.DefaultOpenMicMaximumMilliseconds,
         ["minVoiceVolume"] = SettingsRules.MinOutgoingVoiceVolume,
     };
 

@@ -40,12 +40,12 @@ public sealed class NumericSettingsPageTests
             PageStep[] edit = [
                 Show(app), Click(Outgoing), FocusId(Pause), InstallClock(),
                 TypeIn(Pause, "1"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
-                TypeIn(Pause, "1.25"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
-                TypeIn(Pause, "1.275"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+                TypeIn(Pause, "1.2"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
+                TypeIn(Pause, "1.3"), AdvanceClock(TypingPauseMilliseconds, requests: 0),
                 CommitValue(Pause, enter: true), AdvanceClock(TypingPauseMilliseconds, requests: 1),
             ];
             var pending = RunAtCssViewport(800, 580, edit, NumericInspection);
-            var request = SaveRequest(pending, "set-open-mic-pause", "1275");
+            var request = SaveRequest(pending, "set-open-mic-pause", "1300");
             Assert.Equal(Pause, pending.FocusedId);
 
             var before = app.Sent.Count;
@@ -54,13 +54,13 @@ public sealed class NumericSettingsPageTests
             var saved = RunAtCssViewport(800, 580,
                 [.. edit, .. app.Sent.Skip(before).Select(Deliver), CommitValue(Pause), AdvanceClock(TypingPauseMilliseconds, requests: 1)],
                 NumericInspection);
-            Assert.Equal("1.275", saved.FieldValues[Pause]);
+            Assert.Equal("1.3", saved.FieldValues[Pause]);
             Assert.True(saved.IsHidden("save-feedback"));
         }
 
         using var restarted = new AppRig(storage: storage);
         restarted.PageLoaded();
-        Assert.Equal("1.275", Run(Show(restarted), Click(Outgoing)).FieldValues[Pause]);
+        Assert.Equal("1.3", Run(Show(restarted), Click(Outgoing)).FieldValues[Pause]);
     }
 
     [Theory]
@@ -123,8 +123,8 @@ public sealed class NumericSettingsPageTests
     }
 
     [Theory]
-    [InlineData(Outgoing, Pause, "", "0.1", "5", "0.201", "set-open-mic-pause", "201", 800, 580)]
-    [InlineData(Outgoing, Pause, "0.099", "0.1", "5", "0.201", "set-open-mic-pause", "201", 800, 580)]
+    [InlineData(Outgoing, Pause, "", "0.1", "5", "0.2", "set-open-mic-pause", "200", 800, 580)]
+    [InlineData(Outgoing, Pause, "0.099", "0.1", "5", "0.2", "set-open-mic-pause", "200", 800, 580)]
     [InlineData(Outgoing, Voice, "0", "1", "100", "37.5", "set-outgoing-voice-volume", "0.375", 800, 580)]
     [InlineData(Incoming, IncomingVoice, "0", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 800, 580)]
     [InlineData(Incoming, IncomingVoice, "100.00000000000001", "1", "100", "73.5", "set-incoming-voice-volume", "0.735", 680, 480)]
@@ -367,7 +367,7 @@ public sealed class NumericSettingsPageTests
         app.PageLoaded();
         var corrected = Run(Show(app), Click(Outgoing), FocusId(Pause), TypeIn(Pause, "0.099"),
             PointerClick("[data-step-target='open-mic-pause'][data-step-dir='1']"));
-        SaveRequest(corrected, "set-open-mic-pause", "199");
+        SaveRequest(corrected, "set-open-mic-pause", "100");
         Assert.True(corrected.IsHidden(Pause + "-error"));
     }
 
@@ -478,15 +478,14 @@ public sealed class NumericSettingsPageTests
         }
 
         function checkRangeError(id, bounds, expected) {
-          const input = document.getElementById(id);
-          const field = input.closest('.field');
           const numbers = text => (text.match(/\d+(?:\.\d+)?/g) ?? []).map(Number);
           const hasBounds = text => {
             const displayed = numbers(text);
             return bounds.every(bound => displayed.includes(Number(bound)));
           };
-          const error = [...field.querySelectorAll('*')].reverse()
-            .find(element => element.getClientRects().length && hasBounds(element.innerText ?? ''));
+          // The field's own error line: its hint states the range up front too, so a search of the field would find that.
+          const line = document.getElementById(id + '-error');
+          const error = line?.getClientRects().length && hasBounds(line.innerText ?? '') ? line : null;
           if (Boolean(error) !== expected) {
             throw new Error('Expected ' + (expected ? 'a' : 'no') + ' visible range error beside #' + id + ' (' + bounds.join(' to ') + ')');
           }

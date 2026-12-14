@@ -16,7 +16,8 @@ namespace TranslationPortal.Tests.Window;
 /// </summary>
 public sealed class OutgoingTimingPageTests
 {
-    private const string Advice = "Sentences cut off? Make it longer. Translations slow to start? Make it shorter.";
+    // The default and range lead, before any edit (G9, G13); the advice follows.
+    private const string Advice = "Default 0.8 s (0.1–5 s). Sentences cut off? Make it longer. Translations slow to start? Make it shorter.";
 
     private static PageRun RunPage(int width, int height, PageStep[] steps) => RunAtCssViewport(width, height, steps, Inspection);
 

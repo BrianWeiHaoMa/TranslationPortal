@@ -18,14 +18,13 @@ public sealed class InfoPopoverPageTests
     {
         { "nav-outgoing", "outgoing-lag-info", "outgoing-lag-hint", "outgoing-lag-limit", "skipped.*not voiced.*does not make translating faster" },
         { "nav-incoming", "incoming-lag-info", "incoming-lag-hint", "incoming-lag-limit", "skipped.*not voiced.*does not make translating faster" },
-        { "nav-incoming", "listening-info", "listening-hint", "listening", "recognizes.*listening starts after your first direction switch" },
         { "nav-hotkeys", "hotkeys-administrator-info", "hotkeys-administrator-note", null, "runs as administrator.*TranslationPortal.*administrator too" },
     };
 
     private static readonly (string Tab, string Button)[] Buttons =
     [
         ("nav-outgoing", "outgoing-lag-info"),
-        ("nav-incoming", "incoming-lag-info"), ("nav-incoming", "listening-info"), ("nav-hotkeys", "hotkeys-administrator-info"),
+        ("nav-incoming", "incoming-lag-info"), ("nav-hotkeys", "hotkeys-administrator-info"),
     ];
 
     [Theory]
@@ -90,10 +89,10 @@ public sealed class InfoPopoverPageTests
         Assert.True((bool)app.PageAsks("translating")["accepted"]!);
         app.Settle();
         RunAtCssViewport(1280, 800, [
-            .. app.Sent.Take(beforeSwitch).Select(Deliver), Click("nav-incoming"), Reveal("listening-info"),
-            Click("listening-info"), Inspect(new { Action = "dock", Dock = "none" }),
+            .. app.Sent.Take(beforeSwitch).Select(Deliver), Click("nav-incoming"), Reveal("incoming-lag-info"),
+            Click("incoming-lag-info"), Inspect(new { Action = "dock", Dock = "none" }),
             .. app.Sent.Skip(beforeSwitch).Select(Deliver),
-            Inspect(new { Action = "dock", Dock = "beside" }), Inspect(new { Action = "anchored", Button = "listening-info" }),
+            Inspect(new { Action = "dock", Dock = "beside" }), Inspect(new { Action = "anchored", Button = "incoming-lag-info" }),
         ], Inspection);
     }
 
@@ -101,13 +100,12 @@ public sealed class InfoPopoverPageTests
     public void A_chip_menu_and_an_explanation_close_each_other_and_Escape_closes_only_the_explanation()
     {
         RunAtCssViewport(800, 580, [
-            .. PageState(), Click("nav-incoming"), Reveal("listening-info"),
-            Inspect(new { Action = "row-toggles", Button = "listening-info", Control = "listening" }),
-            Click("listening-info"), Click("engine-chip"),
-            Inspect(new { Action = "exchanged", Open = "engine-menu", Closed = "listening-hint" }),
-            Click("listening-info"), Inspect(new { Action = "exchanged", Open = "listening-hint", Closed = "engine-menu" }),
-            PressKey("listening-info", "Escape"),
-            Inspect(new { Action = "closed", Button = "listening-info", Popover = "listening-hint", Focus = "listening-info" }),
+            .. PageState(), Click("nav-incoming"), Reveal("incoming-lag-info"),
+            Click("incoming-lag-info"), Click("engine-chip"),
+            Inspect(new { Action = "exchanged", Open = "engine-menu", Closed = "incoming-lag-hint" }),
+            Click("incoming-lag-info"), Inspect(new { Action = "exchanged", Open = "incoming-lag-hint", Closed = "engine-menu" }),
+            PressKey("incoming-lag-info", "Escape"),
+            Inspect(new { Action = "closed", Button = "incoming-lag-info", Popover = "incoming-lag-hint", Focus = "incoming-lag-info" }),
             Inspect(new { Action = "view", Panel = "incoming-view" }),
         ], Inspection);
     }
@@ -148,6 +146,8 @@ public sealed class InfoPopoverPageTests
             Inspect(new { Action = "inline", Selector = "#outgoing-original-hint", Words = "microphone beside the translation" }),
             Click("nav-incoming"),
             Inspect(new { Action = "inline", Selector = "#call-app-unchanged-note", Words = "own sound always plays unchanged" }),
+            Inspect(new { Action = "inline", Selector = "#listening-hint", Words = "marked Heard and never voiced.*after your first direction switch" }),
+            Inspect(new { Action = "row-toggles", Control = "listening" }),
             Click("nav-general"),
             Inspect(new { Action = "inline", Selector = "#general-view p.dim", Words = "never holds your cloud key" }),
             Click("nav-engines"),
@@ -237,8 +237,14 @@ public sealed class InfoPopoverPageTests
           check(p.left >= rail.right, '#' + popover.id + ' overlaps the rail');
           check(wholeOnTop(popover) && window.standInTextVisible(popover), '#' + popover.id + ' is clipped or covered');
           check(popover.scrollHeight <= popover.clientHeight + 1, '#' + popover.id + ' cuts its words at ' + innerHeight + 'px');
+          // A lag limit's stepper under the button stays uncovered by its explanation.
+          const stepper = button.closest('.field')?.querySelector('.stepper-input');
+          if (stepper) {
+            const s = box(stepper);
+            check(p.bottom <= s.top + 1 || p.top >= s.bottom - 1, '#' + popover.id + ' covers its own stepper');
+          }
           const roomAbove = b.top;
-          const roomBelow = innerHeight - b.bottom;
+          const roomBelow = innerHeight - (stepper ? Math.max(b.bottom, box(stepper).bottom) : b.bottom);
           const above = p.bottom <= b.top + 1;
           check(above || p.top >= b.bottom - 1, '#' + popover.id + ' covers its own button');
           if (above) check(roomAbove > roomBelow, '#' + popover.id + ' opened above with more room below');
@@ -294,20 +300,22 @@ public sealed class InfoPopoverPageTests
               const b = box(button);
               check(p.left >= 0 && p.top >= 0 && p.right <= innerWidth && p.bottom <= innerHeight && b.top >= 0 && b.bottom <= innerHeight,
                 '#' + popover.id + ' or its button left the window after the layout changed');
-              check(Math.abs(p.top - b.bottom - 4) < 1 || Math.abs(p.bottom - b.top + 4) < 1, '#' + popover.id + ' stayed behind its button');
+              const stepper = button.closest('.field')?.querySelector('.stepper-input');
+              const under = Math.max(b.bottom, stepper ? box(stepper).bottom : b.bottom);
+              check(Math.abs(p.top - under - 4) < 1 || Math.abs(p.bottom - b.top + 4) < 1, '#' + popover.id + ' stayed behind its button');
             }
           } else if (Action === 'exchanged') {
             check(!byId(expected.Open).hidden, '#' + expected.Open + ' did not open');
             check(byId(expected.Closed).hidden, '#' + expected.Closed + ' stayed open beside #' + expected.Open);
           } else if (Action === 'row-toggles') {
-            // The blank between the info button and the switch still belongs to the switch's label, as the whole row did.
-            const b = box(byId(expected.Button));
-            const control = byId(expected.Control);
+            // The blank between the switch's title and the switch still belongs to the switch's label, as the whole row does.
+            const label = document.querySelector('label[for="' + expected.Control + '"]');
+            label.scrollIntoView({ block: 'center' });
+            const b = box(label);
+            const control = byId(expected.Control).closest('.switch-wrap');
             const x = (b.right + box(control).left) / 2;
             const hit = document.elementFromPoint(x, b.top + b.height / 2);
-            check(hit?.closest('label')?.htmlFor === expected.Control, 'The row beside #' + expected.Button + ' no longer toggles #' + expected.Control);
-            check(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.closest('button') === byId(expected.Button),
-              '#' + expected.Button + ' is covered by the row');
+            check(hit?.closest('label')?.htmlFor === expected.Control, 'The row beside #' + label.textContent + ' no longer toggles #' + expected.Control);
           } else if (Action === 'view') {
             check(isRenderedVisible(byId(expected.Panel)), 'Escape left #' + expected.Panel);
           } else if (Action === 'open-at-acknowledgment') {

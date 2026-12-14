@@ -339,10 +339,10 @@ public sealed class IncomingPageTests
                 defaults.FieldValues.Keys.Where(id => id.StartsWith("incoming-", StringComparison.Ordinal)).Order(StringComparer.Ordinal).ToArray());
 
             var edit = Run([.. app.Sent.Select(Deliver), Click(NavIncoming),
-                ChangeValue(Pause, "0.25"), ChangeValue(Maximum, "4.5"), ChangeValue(Voice, "65"), ChooseOption(LagLimit, "2000")]);
+                ChangeValue(Pause, "0.3"), ChangeValue(Maximum, "4"), ChangeValue(Voice, "65"), ChooseOption(LagLimit, "2000")]);
             Assert.Equal(4, SendIntents(app, edit, firstId: 1));
             var saved = app.Settings.Current;
-            Assert.Equal((250, 4500, 0.65, 2000),
+            Assert.Equal((300, 4000, 0.65, 2000),
                 (saved.IncomingPauseMilliseconds, saved.IncomingMaximumMilliseconds, saved.IncomingVoiceVolume, saved.IncomingLagLimitMilliseconds));
 
             // Silent incoming voice volume (0%) is refused while focused and reverts on blur (G13).
@@ -362,8 +362,8 @@ public sealed class IncomingPageTests
             string[] ids = [Pause, Maximum, Voice, LagLimit];
             var compact = RunAtSize(800, 560, [.. app.Sent.Select(Deliver), Click(NavIncoming),
                 .. ids.SelectMany(id => new[] { Reveal(id), WithinViewport(id) })]);
-            Assert.Equal("0.25", compact.FieldValues[Pause]);
-            Assert.Equal("4.5", compact.FieldValues[Maximum]);
+            Assert.Equal("0.3", compact.FieldValues[Pause]);
+            Assert.Equal("4", compact.FieldValues[Maximum]);
             Assert.Equal("65", compact.FieldValues[Voice]);
             Assert.Equal("2000", compact.SelectedValues[LagLimit]);
         }
@@ -373,8 +373,8 @@ public sealed class IncomingPageTests
         restarted.PageLoaded();
         Assert.False((bool)restarted.View["incoming"]!["on"]!);
         var afterRestart = Run([.. restarted.Sent.Select(Deliver), Click(NavIncoming)]);
-        Assert.Equal("0.25", afterRestart.FieldValues[Pause]);
-        Assert.Equal("4.5", afterRestart.FieldValues[Maximum]);
+        Assert.Equal("0.3", afterRestart.FieldValues[Pause]);
+        Assert.Equal("4", afterRestart.FieldValues[Maximum]);
         Assert.Equal("65", afterRestart.FieldValues[Voice]);
         Assert.Equal("2000", afterRestart.SelectedValues[LagLimit]);
     }

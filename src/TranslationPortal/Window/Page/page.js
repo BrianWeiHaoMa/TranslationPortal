@@ -343,6 +343,7 @@
     outgoingSettings.show(view);
     general.show(view);
     audioDevices.show(view);
+    hotkeys.showHeadphones(view.headphones.present);
     callAppCard.show(view);
     microphoneMeters.show(view.microphoneMeter);
     waiting.hidden = true;
