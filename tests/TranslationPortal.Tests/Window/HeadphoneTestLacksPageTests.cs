@@ -82,11 +82,12 @@ public sealed class HeadphoneTestLacksPageTests
             page.Deliver(afterHeadphones);
             Assert.Equal("Test needs: No profile yet", CheckReasonFits());
 
-            // Virtual microphone is still missing, yet the test has no lacks left and enables cleanly.
+            // Virtual microphone is still missing, yet the test has no lacks left and enables cleanly, described now by the
+            // note that only the user will hear it.
             page.Deliver(testReadyNoCable);
             Assert.True(page.Evaluate<bool>("document.getElementById('start-headphone-test-reason').hidden"));
             Assert.False(page.Evaluate<bool>("document.getElementById('start-headphone-test').disabled"));
-            Assert.Null(page.Evaluate<string?>("document.getElementById('start-headphone-test').getAttribute('aria-describedby')"));
+            Assert.Equal("start-headphone-test-note", page.Evaluate<string?>("document.getElementById('start-headphone-test').getAttribute('aria-describedby')"));
             return true;
         });
     }

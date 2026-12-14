@@ -44,6 +44,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     </div>
     <div class="row engine-actions">
       <button type="submit" form="${name}-key-form" class="btn" id="save-${name}-key" disabled>Check and save key</button>
+      <button type="button" class="btn btn-ghost" id="open-${name}-key-page" hidden></button>
       <button type="button" class="btn btn-ghost" id="cancel-${name}-key-replacement" hidden>Cancel</button>
       <button type="button" class="btn" id="check-${name}-key" hidden>Check again</button>
       <button type="button" class="btn" id="replace-${name}-key" disabled>Replace</button>
@@ -64,6 +65,12 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
   const replace = part('replace-' + name + '-key');
   const cancelReplacement = part('cancel-' + name + '-key-replacement');
   const remove = part('remove-' + name + '-key');
+  // The provider's own key page, from the host's words: the page holds no address of its own (R3), and nothing typed
+  // goes with it (G3).
+  const keyPage = part('open-' + name + '-key-page');
+  const keyAddress = webAddressOf({ address: engine.provider?.keyAddress });
+  keyPage.textContent = 'Open ' + keySource;
+  keyPage.setAttribute('aria-label', 'Open ' + keySource + ' in your browser');
   const status = part(name + '-key-status');
   const keyNotice = part(name + '-key-feedback');
   const removalQuestion = part(name + '-remove-question');
@@ -102,6 +109,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     replace.disabled = busy;
     // All key actions sit in the detail's footer row beside local models' actions; hide it only when nothing stands in it.
     save.hidden = !formOpen;
+    keyPage.hidden = !formOpen || !keyAddress;
     cancelReplacement.hidden = !stored || !formOpen;
     cancelReplacement.disabled = busy;
     remove.hidden = !stored || removal.isOpen();
@@ -163,6 +171,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     removal.open(showControls);
   });
   recheck.addEventListener('click', () => ask('check-cloud-key', {}));
+  keyPage.addEventListener('click', () => window.open(keyAddress, '_blank', 'noopener'));
   removal.onConfirm(() => {
     input.value = '';
     ask('remove-cloud-key', {});

@@ -1,0 +1,14 @@
+/* Session's Engine setup row: one line per engine, so the choice between them says what each means. All colours come
+   from page.css tokens. */
+
+#session-readiness .setup-engine-choice {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+}
+#session-readiness .setup-engine-choice[hidden] { display: none; }
+/* Plain lines of text, not setup rows: none of the rows' flex layout, padding or rule. */
+#session-readiness .setup-engine-choice li { display: block; padding: 0; border-top: 0; overflow-wrap: anywhere; }
+#session-readiness .setup-engine-choice strong { display: inline; font-weight: 600; }

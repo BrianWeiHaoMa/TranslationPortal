@@ -8,8 +8,70 @@ your headphones in Japanese beside their own voice. It runs on 64-bit Windows 11
 you choose its microphone, such as Discord.
 
 
-Install first
--------------
+Start
+-----
+
+1. Extract the whole archive into a folder you can write to, such as one in your Documents folder, and keep the
+   files and folders in it together.
+2. Start TranslationPortal.exe from that folder. If Windows says it protected your PC from an unrecognized app,
+   choose More info, then Run anyway.
+3. The window opens on Session with both the outgoing and incoming directions off. Later, for your call, choose the
+   virtual microphone line at the foot of the navigation rail to open Audio, which shows the call input name or where
+   to get VB-CABLE if it is missing.
+
+To start it next time without opening the folder, right-click TranslationPortal.exe and choose Pin to Start, or
+Show more options, then Pin to taskbar. Starting TranslationPortal.exe again while it runs brings its window forward
+instead of starting a second copy.
+
+
+Try it in your headphones first
+-------------------------------
+
+You can hear your translations privately before you install anything: the headphone test needs no VB-CABLE and no
+call app, and only you hear it. Until everything is ready, Session's empty transcript shows Set up your session with
+four rows, Engine, Microphone & headphones, Profile and Virtual microphone. Some row buttons act right on Session
+(Download models, Use Windows defaults, and Get VB-CABLE when VB-CABLE is missing); the rest open Engines, Audio or
+Profiles. Whenever you finish a step on another view, the strip at the top offers Next for the next unfinished step
+(passing over a download that is already running) or Back to Session. Steps 1 to 3 follow the first three rows; once
+they are ready, step 4 tries the test. If you stop a test while a row is still missing, Remaining setup keeps showing it
+above the transcript.
+
+1. Engine. On Session's Engine row, Local engine is selected first. The row says in one line each what Local engine
+   and Gemini mean (their languages, where your speech goes, their cost and what readies them), and shows the model
+   set's download size and reference hardware: choose Download models right there to start downloading while you
+   finish the other steps, and the local models then run on this PC without sending your speech, the call's speech,
+   recognized text or profile context off it. To use Gemini instead, choose Use Gemini on the Engine row to jump to
+   Gemini's key field in Engines (or open Engines from the navigation rail or the Engine menu in the header). Engines
+   lists Local engine under On this PC and Gemini under Cloud providers; choosing one in the list shows its detail
+   beside it, where Local engine also offers Download models. In Gemini's detail, choose Open Google AI Studio to make
+   a key in your browser, paste it as the Google AI Studio API key and choose Check and save key. Saving the key
+   selects Gemini if the selected Local engine is unready; otherwise choose Select at the top of Gemini's detail.
+   Gemini sends your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context
+   and recent conversation to Google.
+   The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
+   such as Gemini offers more. Each engine's detail lists the languages it offers, and Compare all, at the top of
+   Engines, shows every engine side by side. A profile in a language the selected engine lacks stays saved; Session
+   then names that language and the engine that offers it.
+2. Microphone & headphones. On Session's Microphone & headphones row, choose Use Windows defaults to pick Windows'
+   default microphone and headphones at once (when usable defaults exist), or choose Audio to pick them yourself. In
+   Audio, under On this PC, choose your microphone and headphones, watch the level move as you speak, and choose Play
+   test sound. While a download runs, Session's main button moves on to this step and then the profile.
+3. Profile. Choose Profiles on the Profile row. In Profiles, choose Create your first profile. Enter a Profile name,
+   set Your language and Call's language, add any Context, and choose Save profile. Your first profile is selected
+   automatically.
+4. Test in headphones. With outgoing Off, choose Test in headphones on Session's empty transcript; while only the
+   virtual microphone is still missing it is Session's main button, and the strip at the top of the view where you
+   finished your last step offers Try in headphones, which goes back to Session and starts the test. Until your
+   engine, microphone, headphones and profile are ready, the line under the button lists what is still needed. Once
+   a test is on, or once the transcript has entries while outgoing is Off, the Test in headphones switch at the top of
+   the transcript appears so you can turn the test off or start another. Hold F8, say a sentence and release it: you
+   hear its translation in your headphones only, and the call hears nothing. The test stays on until you turn that
+   switch off, leave Off, or your microphone, headphones, engine or profile stops being ready, and works without
+   VB-CABLE.
+
+
+Install VB-CABLE for your call
+------------------------------
 
 VB-CABLE, VB-Audio's virtual audio device: https://vb-audio.com/Cable/
 
@@ -18,58 +80,14 @@ it as if it were a microphone. Nothing else needs to be installed: everything el
 this folder, and TranslationPortal itself needs no administrator rights.
 
 
-Start
------
-
-1. Extract the whole archive into a folder you can write to, such as one in your Documents folder, and keep the
-   files and folders in it together.
-2. Start TranslationPortal.exe from that folder. If Windows says it protected your PC from an unrecognized app,
-   choose More info, then Run anyway.
-3. The window opens on Session with both the outgoing and incoming directions off. Choose the virtual microphone line
-   at the foot of the navigation rail to open Audio, which shows the call input name or where to get VB-CABLE if it
-   is missing.
-
-To start it next time without opening the folder, right-click TranslationPortal.exe and choose Pin to Start, or
-Show more options, then Pin to taskbar. Starting TranslationPortal.exe again while it runs brings its window forward
-instead of starting a second copy.
-
-
 To make your first call
 -----------------------
 
-Until everything is ready, Session's empty transcript shows Set up your session with four rows, Engine, Microphone &
-headphones, Profile and Virtual microphone. Some row buttons act right on Session (Download models, Use Windows
-defaults, and Get VB-CABLE when VB-CABLE is missing); the rest open Engines, Audio or Profiles. Whenever you finish a
-step on another view, the strip at the top offers Next for the next unfinished step (passing over a download that is
-already running) or Back to Session. Steps 1 to 4 follow those rows; once all four are ready the list closes, and if
-you stop a test while a row is still missing, Remaining setup keeps showing it above the transcript.
-
-1. Engine. On Session's Engine row, Local engine is selected first and shows its download size and reference hardware:
-   choose Download models right there to start downloading while you finish the other steps, and the local models then
-   run on this PC without sending your speech, the call's speech, recognized text or profile context off it. To use
-   Gemini instead, choose Use Gemini on the Engine row to jump to Gemini's key field in Engines (or open Engines from
-   the navigation rail or the Engine menu in the header). Engines lists Local engine under On this PC and Gemini under
-   Cloud providers; choosing one in the list shows its detail beside it, where Local engine also offers Download
-   models. In Gemini's detail, enter a Google AI Studio API key and choose Check and save key. Saving the key selects
-   Gemini if the selected Local engine is unready; otherwise choose Select at the top of Gemini's detail. Gemini sends
-   your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context and recent
-   conversation to Google.
-   The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
-   such as Gemini offers more. Each engine's detail lists the languages it offers, and Compare all, at the top of
-   Engines, shows every engine side by side. A profile in a language the selected engine lacks stays saved; Session
-   then names that language and the engine that offers it.
-2. Microphone & headphones. On Session's Microphone & headphones row, choose Use Windows defaults to pick Windows'
-   default microphone and headphones at once (when usable defaults exist), or choose Audio to pick them yourself. In
-   Audio, under On this PC, choose your microphone and headphones, watch the level move as you speak, and choose Play
-   test sound.
-3. Profile. Choose Profiles on the Profile row. In Profiles, choose Create your first profile. Enter a Profile name,
-   set Your language and Call's language, add any Context, and choose Save profile. Your first profile is selected
-   automatically.
-4. Virtual microphone and your call app. On Session's Virtual microphone row, if VB-CABLE is missing, choose Get
+5. Virtual microphone and your call app. On Session's Virtual microphone row, if VB-CABLE is missing, choose Get
    VB-CABLE to open its download page in your browser (or Audio if VB-CABLE is installed but disabled). Once VB-CABLE is
-   installed, open Audio (choose Call app steps on that row while the setup list is open, or Audio in the navigation
-   rail). In Audio, under Your call app, choose your running call app. Then, in that call app's voice or audio
-   settings:
+   installed, open Audio (choose Set up call app beside Start translating on Session, Call app steps on that row while
+   the setup list is open, or Audio in the navigation rail). In Audio, under Your call app, choose your running call
+   app. Then, in that call app's voice or audio settings:
    - choose the virtual microphone Audio names, "CABLE Output (VB-Audio Virtual Cable)" as VB-CABLE installs it,
      as the microphone (input device) — Audio has a Copy name button beside it;
    - set it to transmit on voice activity, not its own push-to-talk, because a translation is voiced after you stop
@@ -77,12 +95,6 @@ you stop a test while a row is still missing, Remaining setup keeps showing it a
    - keep your headphones as its speaker (output device).
    The last step's Pass-through button switches to Pass-through so you can check that the call hears you; afterwards
    choose Off under Outgoing in the header and return to Session.
-5. Test in headphones. With outgoing Off, choose Test in headphones on Session's empty transcript (until your engine,
-   microphone, headphones and profile are ready, the line under it lists what is still needed). Once a test is on, or
-   once the transcript has entries while outgoing is Off, the Test in headphones switch at the top of the transcript
-   appears so you can turn the test off or start another. Hold F8, say a sentence and release it: you hear its
-   translation in your headphones only, and the call hears nothing. The test stays on until you turn that switch off,
-   leave Off, or your microphone, headphones, engine or profile stops being ready, and works without VB-CABLE.
 6. Start translating. Once your engine, microphone, profile and virtual microphone are ready, choose Start translating
    on Session (shown on the empty transcript and kept above the transcript after a headphone test once the test is off;
    if your chosen call app is running and Incoming can start too, it reads Start call · Translating + Incoming and
@@ -142,6 +154,21 @@ Third-party notices
 
 THIRD-PARTY-NOTICES.txt in this folder names every third-party component in this folder and every model
 TranslationPortal downloads, with each one's licence. The licence texts it names are in this folder.
+
+
+Update an existing copy
+-----------------------
+
+Your settings, profiles, Gemini key and downloaded models are in %LOCALAPPDATA%\TranslationPortal, not in this folder:
+keep that folder, and a new version picks them up.
+
+1. Quit TranslationPortal: close its window, or, while Keep running when I close the window is on in Settings →
+   General, right-click its icon in the notification area and choose Quit TranslationPortal.
+2. Extract the new archive into a new, empty folder beside this one, not inside it.
+3. Delete this folder, then move the new folder to this folder's exact place and name. Do not copy the new files into
+   this folder: files left from the old version can stop the new one from working. Start with Windows then keeps
+   starting the new version, since it starts TranslationPortal.exe from the same place.
+4. Start TranslationPortal.exe there, and check the version under About in Settings → General.
 
 
 Remove TranslationPortal

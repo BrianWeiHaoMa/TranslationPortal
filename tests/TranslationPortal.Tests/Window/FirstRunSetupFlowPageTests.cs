@@ -100,7 +100,7 @@ public sealed class FirstRunSetupFlowPageTests
     }
 
     [Fact]
-    public void A_view_opened_from_setup_follows_its_line_to_the_next_one_on_the_same_view_and_back_to_Session()
+    public void A_view_opened_from_setup_offers_the_private_test_while_only_the_cable_is_left_and_follows_its_line_back_to_Session()
     {
         using var app = new AppRig(withCable: false);
         app.MakeEverythingPresent();
@@ -117,13 +117,13 @@ public sealed class FirstRunSetupFlowPageTests
             Deliver(devicesMissing),
             Click("setup-devices"),
             Strip("audio-devices-view", null, null, null),
+            // The headphone test needs no virtual microphone, so it is offered instead of the cable's step.
             Deliver(cableMissing),
-            Strip("audio-devices-view", "Microphone & headphones ready", "Next: Virtual microphone", null),
-            // The next line is fixed on the same view: the strip follows the line, so it waits for the cable.
-            Click("setup-return-next"),
-            Strip("audio-devices-view", null, null, $"#audio-virtual-mic-remedy a[href=\"{CableAddress}\"]"),
+            Strip("audio-devices-view", "Microphone & headphones ready", null, null),
+            Inspect(new { op = "try", offered = true }),
             Deliver(ready),
-            Strip("audio-devices-view", "Virtual microphone ready", null, null),
+            Strip("audio-devices-view", "Microphone & headphones ready", null, null),
+            Inspect(new { op = "try", offered = false }),
             Click("setup-return-session"),
             Strip("session-view", null, null, null),
         ], Script);
@@ -480,6 +480,8 @@ public sealed class FirstRunSetupFlowPageTests
             if (wide && label.getBoundingClientRect().right > words.left + 0.5) throw Error('Count overlaps Session');
             if (document.getElementById('nav-session-left-count').textContent !== String(expected.left)) throw Error('Count text');
             if (!item.getAttribute('aria-describedby')?.includes('nav-session-left')) throw Error('Count not described');
+          } else if (expected.op === 'try') {
+            if (visible(document.getElementById('setup-return-try')) !== expected.offered) throw Error('Try in headphones offered: ' + !expected.offered);
           } else if (expected.op === 'strip') {
             const strip = document.getElementById('setup-return');
             if (shownView() !== expected.view) throw Error('On ' + shownView() + ', expected ' + expected.view);

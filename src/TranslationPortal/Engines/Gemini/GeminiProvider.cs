@@ -21,12 +21,14 @@ internal static class GeminiProvider
                 + "for a limited time to check for misuse; with billing turned on, it does not train on them. On the free tier outside the "
                 + "EEA, the UK and Switzerland, people at Google may read them and use them to improve its products: send nothing personal there",
             CostInBrief: "Free tier or paid",
+            PrivacyInBrief: "Sent to Google",
             Models: $"Recognition {GeminiCatalogue.RecognitionModel}, translation {GeminiCatalogue.TranslationModel}, voice {GeminiCatalogue.SynthesisModel}"),
         Provider: new(
             Maker: "Google",
             KeySource: "Google AI Studio",
             RejectedKeyHelp: "In Google AI Studio, open Get API key, copy the whole key, and paste it here.",
-            KeyHowTo: "Signed in with a Google account, create a key at aistudio.google.com under Get API key."));
+            KeyHowTo: "Signed in with a Google account, create a key at aistudio.google.com under Get API key.",
+            KeyAddress: new Uri("https://aistudio.google.com/apikey")));
 
     // The file name and its bytes are what earlier builds stored; renaming either would lose a saved key (G23).
     internal static readonly CloudProvider Keys = new(

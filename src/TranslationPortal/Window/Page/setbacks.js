@@ -117,6 +117,11 @@ function openFix(lack, offeredBy = null) {
   if (view) openViewAtControl(view, fixingControlSelectors(lack, offeredBy), undefined, setupLineOfLack(lack));
 }
 
+// A ready virtual microphone still has its step in the call app, which Audio's steps tell (N1: they only instruct).
+function openCallAppSteps() {
+  openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start', 'virtual-microphone');
+}
+
 // A target inside the view (a card's heading) is brought into sight and focused, so the user lands on what fixes the
 // lack and not on what is above it.
 function openMessageView(view, targetId) {

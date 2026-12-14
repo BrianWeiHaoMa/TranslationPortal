@@ -38,7 +38,7 @@ public sealed partial class PublishedArchiveTests
     [Fact]
     public void The_text_names_vb_cable_and_where_to_get_it_as_the_one_thing_to_install_and_asks_for_nothing_else()
     {
-        var install = Section("Install first");
+        var install = Section("Install VB-CABLE for your call");
 
         Assert.Contains("VB-CABLE", install, StringComparison.Ordinal);
         Assert.Single(Address().Matches(install));
@@ -65,7 +65,7 @@ public sealed partial class PublishedArchiveTests
     [Fact]
     public void The_engine_step_says_the_engines_differ_in_languages_and_where_each_engines_are_listed()
     {
-        var engine = Regex.Replace(Section("To make your first call"), @"\s+", " ");
+        var engine = Regex.Replace(Section("Try it in your headphones first"), @"\s+", " ");
         engine = engine[engine.IndexOf("1. Engine.", StringComparison.Ordinal)..engine.IndexOf("2. Microphone & headphones.", StringComparison.Ordinal)];
 
         // True of this build and of one with more cloud providers (G4): the three every engine offers, more on a cloud one.
@@ -80,15 +80,23 @@ public sealed partial class PublishedArchiveTests
     [Fact]
     public void The_first_call_takes_the_apps_setup_steps_in_order_apart_from_what_is_optional_naming_each_control_one_way()
     {
-        var firstCall = Regex.Replace(Section("To make your first call"), @"\s+", " ");
+        var firstCall = Regex.Replace(Section("Try it in your headphones first") + Section("To make your first call"), @"\s+", " ");
         var optional = Regex.Replace(Section("Optional"), @"\s+", " ");
-        Assert.True(UserText.IndexOf("\nTo make your first call\n", StringComparison.Ordinal) < UserText.IndexOf("\nOptional\n", StringComparison.Ordinal));
+        // The private test needs no VB-CABLE (G29), so the text leads with it: the test, then what to install, then the call.
+        var sections = new[] { "Start", "Try it in your headphones first", "Install VB-CABLE for your call", "To make your first call", "Optional" }
+            .Select(heading => UserText.IndexOf($"\n{heading}\n", StringComparison.Ordinal)).ToList();
+        Assert.DoesNotContain(-1, sections);
+        Assert.Equal(sections.Order(), sections);
 
-        // The order of Session's setup list, then the test and the first translation.
-        var steps = new[] { "1. Engine.", "2. Microphone & headphones.", "3. Profile.", "4. Virtual microphone and your call app.", "5. Test in headphones.", "6. Start translating." }
+        // The order of Session's first three setup rows, the private test, then the call's setup and the first translation.
+        var steps = new[] { "1. Engine.", "2. Microphone & headphones.", "3. Profile.", "4. Test in headphones.", "5. Virtual microphone and your call app.", "6. Start translating." }
             .Select(step => firstCall.IndexOf(step, StringComparison.Ordinal)).ToList();
         Assert.DoesNotContain(-1, steps);
         Assert.Equal(steps.Order(), steps);
+        Assert.Contains("only you hear it", firstCall, StringComparison.Ordinal);
+        Assert.Contains("offers Try in headphones", firstCall, StringComparison.Ordinal);
+        Assert.Contains("Set up call app beside Start translating", firstCall, StringComparison.Ordinal);
+        Assert.Contains("Open Google AI Studio", firstCall, StringComparison.Ordinal);
 
         Assert.Contains("In Audio, under Your call app, choose your running call app", firstCall, StringComparison.Ordinal);
         Assert.Contains("Your first profile is selected automatically", firstCall, StringComparison.Ordinal);
@@ -131,6 +139,28 @@ public sealed partial class PublishedArchiveTests
             "   remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:",
             remove, StringComparison.Ordinal);
         _ = RemovalCommand();
+    }
+
+    [Fact]
+    public void The_text_says_how_to_update_in_place_keeping_settings_and_Start_with_Windows_before_removal()
+    {
+        Assert.True(UserText.IndexOf("\nUpdate an existing copy\n", StringComparison.Ordinal) < UserText.IndexOf("\nRemove TranslationPortal\n", StringComparison.Ordinal));
+        var update = Regex.Replace(Section("Update an existing copy"), @"\s+", " ");
+
+        // Start with Windows names the old path (S15), so the new copy takes that exact place, whole, not merged in.
+        foreach (var said in new[]
+        {
+            @"%LOCALAPPDATA%\TranslationPortal", "keep that folder",
+            "right-click its icon in the notification area and choose Quit TranslationPortal",
+            "a new, empty folder beside this one, not inside it",
+            "move the new folder to this folder's exact place and name", "Do not copy the new files into this folder",
+            "Start with Windows then keeps starting the new version", "version under About in Settings → General",
+        })
+        {
+            Assert.Contains(said, update, StringComparison.Ordinal);
+        }
+
+        Assert.DoesNotContain("Delete the folder %LOCALAPPDATA%", update, StringComparison.Ordinal);
     }
 
     [Fact]

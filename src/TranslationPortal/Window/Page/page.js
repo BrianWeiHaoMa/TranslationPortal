@@ -228,6 +228,7 @@
     openView,
     // A press that leaves the view runs whole through this: at once, or after a changed profile draft is let go.
     leaveView: (act) => profiles.whenDraftLetGo(act),
+    startHeadphoneTest,
     isImportInFlight: () => importInFlight,
     setImportInFlight: (flag) => {
       importInFlight = Boolean(flag);
@@ -262,7 +263,7 @@
   }
 
   function startHeadphoneTest() {
-    postIntent('start-headphone-test', {});
+    sessionStart.askHeadphoneTest();
   }
 
   function showHeadphoneTest(mode, test, settings) {
@@ -438,6 +439,7 @@
       showView(message);
       voices.show(message);
     } else if (message.type === 'answer') {
+      sessionStart.answered(message);
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
       showSaveFeedback(message);

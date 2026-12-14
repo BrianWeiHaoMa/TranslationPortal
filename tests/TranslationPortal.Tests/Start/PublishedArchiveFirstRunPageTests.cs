@@ -13,7 +13,7 @@ using static TranslationPortal.Tests.Support.HeadlessPage;
 namespace TranslationPortal.Tests.Start;
 
 /// <summary>
-/// Holds the archive's README ("To make your first call" and Optional's Profiles note) directly against the live page
+/// Holds the archive's README (its private test and first call steps, and Optional's Profiles note) directly against the live page
 /// rendered in headless Edge, so every control the text names matches the visible label in the state the step describes.
 /// </summary>
 public sealed partial class PublishedArchiveTests
@@ -52,7 +52,7 @@ public sealed partial class PublishedArchiveTests
         // and the test switch appears only once active or with entries.
         Assert.Contains("without sending your speech, the call's speech, recognized text or profile context off it", parts.Step1, StringComparison.Ordinal);
         Assert.Contains("Gemini sends your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context and recent conversation to Google.", parts.Step1, StringComparison.Ordinal);
-        Assert.Contains("Once a test is on, or once the transcript has entries while outgoing is Off, the Test in headphones switch at the top of the transcript appears", parts.Step5, StringComparison.Ordinal);
+        Assert.Contains("Once a test is on, or once the transcript has entries while outgoing is Off, the Test in headphones switch at the top of the transcript appears", parts.Test, StringComparison.Ordinal);
     }
 
     private static void CheckFirstRunWithCable(FirstCallSections parts)
@@ -79,8 +79,8 @@ public sealed partial class PublishedArchiveTests
             AssertShownAndNamed(page, "#use-windows-default-devices", parts.Intro, parts.Step2);
             AssertShownAndNamed(page, "#setup-devices", parts.Step2);
             AssertShownAndNamed(page, "#setup-profile", parts.Step3);
-            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.Step4);
-            AssertShownAndNamed(page, "#start-headphone-test-label", parts.Step5);
+            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.CallApp);
+            AssertShownAndNamed(page, "#start-headphone-test-label", parts.Test);
             Assert.True(page.Evaluate<bool>("document.getElementById('start-headphone-test').disabled"));
             Assert.StartsWith("Test needs:", page.TextOf("start-headphone-test-reason"));
             Assert.True(page.Evaluate<bool>("tpReadmeCheck.isHidden('#headphone-test-switch')"));
@@ -99,10 +99,10 @@ public sealed partial class PublishedArchiveTests
             page.ClickId("nav-audio-devices");
             AssertShownAndNamed(page, "#audio-this-pc-title", parts.Step2);
             AssertShownAndNamed(page, "#headphone-test", parts.Step2);
-            AssertShownAndNamed(page, "#audio-call-app-title", parts.Step4);
-            AssertShownAndNamed(page, "#audio-virtual-mic-name", parts.Step4);
-            AssertShownAndNamed(page, "#copy-virtual-mic-name", parts.Step4);
-            AssertShownAndNamed(page, "#call-app-check-label", parts.Step4);
+            AssertShownAndNamed(page, "#audio-call-app-title", parts.CallApp);
+            AssertShownAndNamed(page, "#audio-virtual-mic-name", parts.CallApp);
+            AssertShownAndNamed(page, "#copy-virtual-mic-name", parts.CallApp);
+            AssertShownAndNamed(page, "#call-app-check-label", parts.CallApp);
 
             page.ClickId("nav-profiles");
             AssertShownAndNamed(page, "#create-first-profile", parts.Step3);
@@ -135,14 +135,14 @@ public sealed partial class PublishedArchiveTests
 
         OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver)], ReadmeCheckHelpers, page =>
         {
-            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.Intro, parts.Step4);
+            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.Intro, parts.CallApp);
             Assert.True(page.Evaluate<bool>("tpReadmeCheck.isHidden('#headphone-test-switch')"));
 
             page.ClickId("start-headphone-test");
             app.PageSays(Assert.Single(page.Intents(), i => (string?)JsonNode.Parse(i)!["name"] == "start-headphone-test"));
             app.WaitForView(v => (bool?)v["headphoneTest"]!["awaitingHold"] == true);
             page.Deliver(app.View.ToJsonString());
-            AssertShownAndNamed(page, "#headphone-test-switch .test-switch-long", parts.Step5);
+            AssertShownAndNamed(page, "#headphone-test-switch .test-switch-long", parts.Test);
 
             app.Hold();
             app.Steps.EndRecognize("こんにちは");
@@ -161,8 +161,8 @@ public sealed partial class PublishedArchiveTests
             page.Deliver(app.View.ToJsonString());
 
             AssertShownAndNamed(page, "#session-entries-setup-heading", parts.Intro);
-            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.Step4);
-            AssertShownAndNamed(page, "#headphone-test-switch .test-switch-long", parts.Step5);
+            AssertShownAndNamed(page, "#setup-virtual-microphone", parts.CallApp);
+            AssertShownAndNamed(page, "#headphone-test-switch .test-switch-long", parts.Test);
             return true;
         });
     }
@@ -180,8 +180,8 @@ public sealed partial class PublishedArchiveTests
         OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver)], ReadmeCheckHelpers, page =>
         {
             Assert.Equal("Start translating", AssertShownAndNamed(page, "#start-call-label", parts.Step6));
-            AssertShownAndNamed(page, "#start-headphone-test-label", parts.Step5);
-            AssertShownAndNamed(page, "#outgoing-off", parts.Step4);
+            AssertShownAndNamed(page, "#start-headphone-test-label", parts.Test);
+            AssertShownAndNamed(page, "#outgoing-off", parts.CallApp);
             AssertShownAndNamed(page, "#outgoing-translating", parts.Step6);
             Assert.True(page.Evaluate<bool>("tpReadmeCheck.isHidden('#headphone-test-switch')"));
 
@@ -223,7 +223,7 @@ public sealed partial class PublishedArchiveTests
 
     private static FirstCallSections FirstCallParts()
     {
-        var firstCall = Regex.Replace(Section("To make your first call"), @"\s+", " ");
+        var firstCall = Regex.Replace(Section("Try it in your headphones first") + Section("To make your first call"), @"\s+", " ");
 
         // Strip each step's heading so a step's heading never masks a missing or wrong control label in its body.
         string BodyAfter(string heading, string? nextHeading)
@@ -245,11 +245,11 @@ public sealed partial class PublishedArchiveTests
             firstCall[..firstCall.IndexOf("1. Engine.", StringComparison.Ordinal)],
             BodyAfter("1. Engine.", "2. Microphone & headphones."),
             BodyAfter("2. Microphone & headphones.", "3. Profile."),
-            BodyAfter("3. Profile.", "4. Virtual microphone and your call app."),
-            BodyAfter("4. Virtual microphone and your call app.", "5. Test in headphones."),
-            BodyAfter("5. Test in headphones.", "6. Start translating."),
+            BodyAfter("3. Profile.", "4. Test in headphones."),
+            BodyAfter("5. Virtual microphone and your call app.", "6. Start translating."),
+            BodyAfter("4. Test in headphones.", "5. Virtual microphone and your call app."),
             BodyAfter("6. Start translating.", null));
     }
 
-    private sealed record FirstCallSections(string Intro, string Step1, string Step2, string Step3, string Step4, string Step5, string Step6);
+    private sealed record FirstCallSections(string Intro, string Step1, string Step2, string Step3, string CallApp, string Test, string Step6);
 }

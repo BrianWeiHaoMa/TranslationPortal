@@ -15,6 +15,7 @@ internal static class LocalDescription
             Speed: "Quickest on an NVIDIA graphics card, slower on the processor",
             Cost: "Free",
             Privacy: "Nothing of what you say: its audio, text, context, and voice style stay on this PC",
-            CostInBrief: "Free"),
+            CostInBrief: "Free",
+            PrivacyInBrief: "Stays on this PC"),
         Provider: null);
 }

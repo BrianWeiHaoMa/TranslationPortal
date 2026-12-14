@@ -1,8 +1,9 @@
 'use strict';
 
 // What Session shows beside headphone-test entries before any call utterance arrives (G6, G18, G21, G29):
-// the same #session-readiness list (showing only its unready rows), #start-call and #incoming-key-line move out of
-// #transcript-empty into a compact bar above #transcript on Session, and move back if the last entry is withdrawn.
+// the same #session-readiness list (showing only its unready rows), #start-call (with #setup-call-app) and
+// #incoming-key-line move out of #transcript-empty into a compact bar above #transcript on Session, and move back if the
+// last entry is withdrawn.
 // Kept hidden once an ordinary call entry is in the transcript, and hidden in the live transcript dock on other views.
 function makeSessionEntriesBar(onLayout) {
   const testStatus = document.getElementById('headphone-test-status');
@@ -11,6 +12,7 @@ function makeSessionEntriesBar(onLayout) {
   const testReason = document.getElementById('start-headphone-test-reason');
   const readiness = document.getElementById('session-readiness');
   const startCall = document.getElementById('start-call');
+  const callAppSteps = document.getElementById('setup-call-app');
   const keyLine = document.getElementById('incoming-key-line');
 
   const bar = document.createElement('div');
@@ -43,7 +45,7 @@ function makeSessionEntriesBar(onLayout) {
 
   function sync(nextEmpty = isEmpty, nextOnSession = onSession, nextHasCallEntry = hasCallEntry, preservedFocus = null) {
     const active = preservedFocus ?? document.activeElement;
-    const tracked = active && (readiness.contains(active) || active === startCall || keyLine.contains(active)) ? active : null;
+    const tracked = active && (readiness.contains(active) || active === startCall || active === callAppSteps || keyLine.contains(active)) ? active : null;
     const emptyChanged = nextEmpty !== isEmpty;
     isEmpty = nextEmpty;
     onSession = nextOnSession;
@@ -51,11 +53,11 @@ function makeSessionEntriesBar(onLayout) {
     if (emptyChanged) {
       if (isEmpty) {
         emptyHint.after(readiness);
-        emptyActions.prepend(startCall);
+        emptyActions.prepend(startCall, callAppSteps);
         testReason.after(keyLine);
       } else {
         setupSection.append(readiness);
-        startSection.append(startCall, keyLine);
+        startSection.append(startCall, callAppSteps, keyLine);
       }
     }
     if (isEmpty || hasCallEntry || !onSession) {

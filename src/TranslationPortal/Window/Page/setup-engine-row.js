@@ -1,9 +1,10 @@
 'use strict';
 
-// Session's Engine setup row while the local engine is selected and its chosen model set is not downloaded: that set's
-// name, size, the free space and its reference hardware before any download or resume starts there (G2, L5, P5), the
-// start itself, and the running download's progress, beside which setup goes on; beside them the way to Engines' model
-// set choice (G1), and the way to a cloud provider instead (G3).
+// Session's Engine setup row while the local engine is selected and its chosen model set is not downloaded: what each
+// engine means in a line of the host's own words (G1, G2, G3), that set's name, size, the free space and its reference
+// hardware before any download or resume starts there (G2, L5, P5), the start itself, and the running download's
+// progress, beside which setup goes on; beside them the way to Engines' model set choice (G1), and the way to a cloud
+// provider instead (G3).
 function makeEngineSetupRow(words, state, button) {
   const refusal = document.createElement('p');
   refusal.className = 'hint is-error';
@@ -20,7 +21,12 @@ function makeEngineSetupRow(words, state, button) {
   note.className = 'hint';
   note.id = 'setup-engine-note';
   note.hidden = true;
-  words.append(refusal, progress, note);
+  const choice = document.createElement('ul');
+  choice.className = 'setup-engine-choice';
+  choice.id = 'setup-engine-choice';
+  choice.setAttribute('aria-label', 'What each engine means');
+  choice.hidden = true;
+  words.append(refusal, progress, note, choice);
   let downloads = false;
   let refusalText = '';
   let shownModels = null;
@@ -63,6 +69,27 @@ function makeEngineSetupRow(words, state, button) {
   chooseSet.addEventListener('click', () => {
     openViewAtControl('engines-view', ['#local-model-set-' + (shownModels?.activeSet ?? ''), '#local-model-sets [role="radio"]'], undefined, 'engine');
   });
+
+  // One line per engine: its languages, where an utterance goes, its cost and what readies it. A long language list is
+  // counted, so the line stays a line.
+  function sayChoice(view) {
+    const lines = engineStates.list().map((engine) => {
+      const codes = engine.languages ?? [];
+      const languages = codes.length > 4 ? codes.length + ' languages' : engineLanguageList(view.profiles.languages, codes);
+      const said = [languages, engine.rows?.privacyInBrief, engine.rows?.costInBrief, engine.rows?.getReady].filter(Boolean);
+      return [engine.label, engine.isLocal ? 'Local' : 'Cloud', said.join(' · ')];
+    });
+    const key = JSON.stringify(lines);
+    if (choice.dataset.said === key) return;
+    choice.dataset.said = key;
+    choice.replaceChildren(...lines.map(([label, kind, said]) => {
+      const item = document.createElement('li');
+      const name = document.createElement('strong');
+      name.textContent = label + ' (' + kind + ')';
+      item.append(name, ' ' + said);
+      return item;
+    }));
+  }
 
   // The chosen set as the row says it; a state offering one set or none is that set.
   const chosenOf = (models) => (models === null ? null : localModelsSetState(models, models.activeSet));
@@ -111,11 +138,15 @@ function makeEngineSetupRow(words, state, button) {
       // Every set's size before a download starts here (G2): the chosen one's above, the others' beside its hardware.
       const others = named ? models.sets.filter((item) => item.id !== set.id) : [];
       const hardware = [localModelsHardwareWords(set),
-        ...others.map((item) => 'Also offered: ' + item.name + ' · ' + localModelsSize(item.totalBytes) + '.')].join(' ');
+        ...others.map((item) => 'Also offered: ' + item.name + (models.recommendedSet === item.id ? ' (recommended)' : '')
+          + ' · ' + localModelsSize(item.totalBytes) + '.')].join(' ');
       note.hidden = !local || models.removing;
       note.classList.toggle('is-error', failed);
       note.textContent = downloading ? 'You can keep setting up meanwhile.'
         : failed ? set.failure.text + ' ' + set.failure.action + ' ' + hardware : hardware;
+      // The choice between engines is offered until a download starts; then the row follows the download.
+      choice.hidden = !local || downloading || models.removing || useProvider.hidden;
+      if (!choice.hidden) sayChoice(view);
       if (local) {
         const recommended = named && models.recommendedSet === set.id ? ' (recommended)' : '';
         state.textContent = (named ? set.name + recommended + ' · ' : '') + localModelsStatusWords(set);

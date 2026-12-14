@@ -12,6 +12,21 @@
   const back = document.getElementById('setup-return-session');
   const left = document.getElementById('nav-session-left');
   const leftCount = document.getElementById('nav-session-left-count');
+  // While the private headphone test can already run, it leads instead of the virtual microphone's steps (G29).
+  const tryNote = document.createElement('span');
+  tryNote.className = 'setup-return-try-note';
+  tryNote.id = 'setup-return-try-note';
+  tryNote.textContent = 'Ready to try · only you will hear it';
+  tryNote.hidden = true;
+  done.after(tryNote);
+  const tryTest = document.createElement('button');
+  tryTest.type = 'button';
+  tryTest.className = 'btn btn-small btn-primary';
+  tryTest.id = 'setup-return-try';
+  tryTest.textContent = 'Try in headphones';
+  tryTest.setAttribute('aria-describedby', tryNote.id);
+  tryTest.hidden = true;
+  next.before(tryTest);
   let view = null;
   let hasCallEntry = false;
   // What this visit is watching on `view`: unready setup line ids (`ids`) and the watched line that became ready (`doneId`).
@@ -22,13 +37,6 @@
     return setupLines(view)
       .filter(line => !line.ready && fixingView(line.lack, line.offeredBy)?.[0] === targetView)
       .map(line => line.id);
-  }
-
-  // Next passes over a local download already running, since nothing there needs the user until it finishes or fails;
-  // every other unready engine state (not started, paused, failed, missing cloud key, lacking language) stays actionable.
-  function nextActionable(lines) {
-    return lines.find(item => !item.ready
-      && !(item.id === 'engine' && item.lack === 'engine-not-ready' && engineStates.isDownloading(view.engine.name)));
   }
 
   function render() {
@@ -54,8 +62,11 @@
     const line = followed?.doneId ? lines.find(item => item.id === followed.doneId && item.ready) : null;
     strip.hidden = !line;
     if (strip.hidden) return;
-    const following = nextActionable(lines);
+    const testLeads = headphoneTestLeads(view, lines);
+    const following = testLeads ? null : actionableSetupLine(view, lines);
     done.textContent = line.label + ' ready';
+    tryNote.hidden = !testLeads;
+    tryTest.hidden = !testLeads;
     next.hidden = !following;
     next.textContent = following ? 'Next: ' + following.label : '';
     next.dataset.line = following?.id ?? '';
@@ -82,6 +93,13 @@
     if (line) openFix(line.lack, line.offeredBy);
   });
   back.addEventListener('click', () => openMessageView('session-view'));
+  // Straight to Session with the test asked for; the host's answer says any lack that arrived meanwhile (G29).
+  // Focus rests on Session's rail item: the test's own controls change while it starts.
+  tryTest.addEventListener('click', () => window.tpShell.leaveView(() => {
+    window.tpShell.openView('session-view');
+    document.querySelector('[data-view="session-view"][aria-current="page"]')?.focus();
+    window.tpShell.startHeadphoneTest();
+  }));
 
   window.tpSetupReturn = {
     opened,

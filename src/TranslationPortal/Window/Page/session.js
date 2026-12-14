@@ -43,10 +43,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       if (engineRow?.downloads()) downloadModels();
       // The host's address goes to the user's own browser as a new window; the page itself never leaves (S5).
       else if (address) window.open(address, '_blank', 'noopener');
-      // A ready virtual microphone still has its step in the call app, which Audio's steps tell (N1: they only instruct).
-      else if (id === 'virtual-microphone' && row.classList.contains('is-ready')) {
-        openViewAtControl('audio-devices-view', ['#virtual-microphone-heading'], 'start', 'virtual-microphone');
-      } else openFix(button.dataset.lack, button.dataset.offeredBy || null);
+      else if (id === 'virtual-microphone' && row.classList.contains('is-ready')) openCallAppSteps();
+      else openFix(button.dataset.lack, button.dataset.offeredBy || null);
     });
     row.append(words, ...(defaultsButton ? [defaultsButton] : []), button, ...(engineRow ? [engineRow.chooseSet, engineRow.useProvider] : []));
     readiness.append(row);
@@ -141,7 +139,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         readinessRows[line.id](line, view);
       }
     }
-    syncSessionPrimary(readiness, lines);
+    syncSessionPrimary(readiness, lines, view);
   }
 
   function renderEmptyHint(view) {

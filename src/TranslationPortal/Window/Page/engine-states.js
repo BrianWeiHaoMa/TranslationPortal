@@ -47,6 +47,12 @@ const engineStates = (() => {
     isDownloading(name) {
       return Boolean(find(name)?.isLocal && models !== null && !models.ready && !models.removing && downloadingState() !== null);
     },
+    // Whether a running download will ready the local engine with nothing more from the user: the set in use, or another
+    // set, which the host makes the set in use once its files are verified.
+    isReadiedByDownload(name) {
+      return this.isDownloading(name) || Boolean(find(name)?.isLocal && models !== null && !models.ready && !models.removing
+        && localModelsHasSets(models) && models.downloadingSet);
+    },
     // The name of the local model set in use, where the host offers more than one (G1); empty otherwise.
     modelSetName() {
       return localModelsHasSets(models) ? localModelsSetState(models, models.activeSet).name : '';

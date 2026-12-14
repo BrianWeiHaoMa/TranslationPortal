@@ -51,6 +51,7 @@ internal static class EngineMessages
                 ["cost"] = description.Rows.Cost,
                 ["privacy"] = description.Rows.Privacy,
                 ["costInBrief"] = description.Rows.CostInBrief,
+                ["privacyInBrief"] = description.Rows.PrivacyInBrief,
                 ["models"] = description.Rows.Models,
             },
             ["provider"] = description.Provider is not { } provider ? null : new JsonObject
@@ -59,6 +60,7 @@ internal static class EngineMessages
                 ["keySource"] = provider.KeySource,
                 ["rejectedKeyHelp"] = provider.RejectedKeyHelp,
                 ["keyHowTo"] = provider.KeyHowTo,
+                ["keyAddress"] = provider.KeyAddress.AbsoluteUri,
             },
         };
     }

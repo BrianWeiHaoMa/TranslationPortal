@@ -61,12 +61,31 @@ function setupListShown(view, lines = setupLines(view)) {
   return !view.headphoneTest.active && view.outgoing.mode !== 'translating' && lines.some(line => !line.ready);
 }
 
-// Session's one primary button: the first visible button of the first unready setup row while any row is unready,
-// and Start translating alone once every row is ready.
-function syncSessionPrimary(readiness, lines) {
-  const firstUnready = lines.find(line => !line.ready)?.id ?? null;
+// The first unready setup line the user can act on now. A local download already running (of any set) is passed over,
+// since nothing there needs the user until it finishes or fails; every other unready engine state (not started, paused, failed, missing
+// cloud key, lacking language) stays actionable. The engine line itself stays unready meanwhile (G21).
+function actionableSetupLine(view, lines = setupLines(view)) {
+  return lines.find(line => !line.ready
+    && !(line.id === 'engine' && line.lack === 'engine-not-ready' && engineStates.isReadiedByDownload(view.engine.name))) ?? null;
+}
+
+// The headphone test needs no virtual microphone (G29): while it is the only line unready and the test lacks nothing,
+// the private test leads instead of the cable's own steps.
+function headphoneTestLeads(view, lines = setupLines(view)) {
+  const unready = lines.filter(line => !line.ready);
+  return view.outgoing.mode === 'off' && !view.headphoneTest.active && view.headphoneTest.lacks.length === 0
+    && unready.length === 1 && unready[0].id === 'virtual-microphone';
+}
+
+// Session's one primary button: the first visible button of the first actionable setup row, the empty transcript's
+// headphone test while it leads (after a test, the cable's own button again), and Start translating alone once every
+// row is ready.
+function syncSessionPrimary(readiness, lines, view) {
+  const startTest = document.getElementById('start-headphone-test');
+  const testLeads = headphoneTestLeads(view, lines) && !startTest.hidden;
+  const lead = testLeads ? null : actionableSetupLine(view, lines)?.id ?? null;
   for (const row of readiness.querySelectorAll('li')) {
-    const isFirst = !readiness.hidden && row.dataset.setupLine === firstUnready;
+    const isFirst = !readiness.hidden && row.dataset.setupLine === lead;
     let picked = false;
     for (const button of row.querySelectorAll('button')) {
       const primary = isFirst && !picked && !button.hidden;
@@ -74,9 +93,10 @@ function syncSessionPrimary(readiness, lines) {
       if (primary) picked = true;
     }
   }
+  startTest.classList.toggle('btn-primary', testLeads);
   const startCall = document.getElementById('start-call');
   if (startCall) {
-    startCall.classList.toggle('btn-primary', !startCall.hidden && firstUnready === null);
+    startCall.classList.toggle('btn-primary', !startCall.hidden && lines.every(line => line.ready));
   }
 }
 

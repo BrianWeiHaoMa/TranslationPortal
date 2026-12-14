@@ -32,7 +32,8 @@ function makeHeadphoneTestSwitch(postIntent) {
   }
 
   toggle.addEventListener('click', () => {
-    postIntent(toggle.getAttribute('aria-checked') === 'true' ? 'stop-headphone-test' : 'start-headphone-test', {});
+    if (toggle.getAttribute('aria-checked') === 'true') postIntent('stop-headphone-test', {});
+    else window.tpShell.startHeadphoneTest();
   });
 
   return {

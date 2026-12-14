@@ -40,6 +40,7 @@ internal static class StandInEngineCatalogue
             ["cost"] = $"{provider.Label} charges for each use",
             ["privacy"] = $"Utterances go to {provider.Label}",
             ["costInBrief"] = "Pay per use",
+            ["privacyInBrief"] = $"Sent to {provider.Label}",
             ["models"] = $"Recognition {provider.Name}-listen-2, translation {provider.Name}-text-4, voice {provider.Name}-speak-1",
         },
         ["provider"] = new JsonObject
@@ -48,6 +49,7 @@ internal static class StandInEngineCatalogue
             ["keySource"] = provider.Label + " Console",
             ["rejectedKeyHelp"] = $"In {provider.Label} Console, copy the whole key, and paste it here.",
             ["keyHowTo"] = $"Create a key in {provider.Label} Console.",
+            ["keyAddress"] = $"https://{provider.Name}.example/keys",
         },
     };
 

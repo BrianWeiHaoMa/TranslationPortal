@@ -103,9 +103,10 @@ public sealed class SessionPrimaryActionPageTests
             Deliver(freshView),
             Deliver(modelsAbsent),
             Inspect(new { expected = new[] { "setup-engine" }, startVisible = false, secondary = new[] { "use-gemini-from-setup" } }),
-            // Pressing Download models starts a download; the row is still unready so #setup-engine stays the one primary.
+            // Pressing Download models starts a download; the row stays unready, but nothing there needs the user until it
+            // ends, so the primary moves on to the devices while the way to Gemini stays offered.
             Deliver(modelsDownloading),
-            Inspect(new { expected = new[] { "setup-engine" }, startVisible = false, secondary = new[] { "use-gemini-from-setup" } }),
+            Inspect(new { expected = new[] { "use-windows-default-devices" }, startVisible = false, secondary = new[] { "use-gemini-from-setup", "setup-devices" } }),
             // Local models readiness message arrives before follow-up view: primary moves immediately to Devices' first button.
             Deliver(modelsReady),
             Inspect(new { expected = new[] { "use-windows-default-devices" }, startVisible = false, secondary = new[] { "setup-devices" } }),
@@ -126,9 +127,10 @@ public sealed class SessionPrimaryActionPageTests
             Inspect(new { expected = Array.Empty<string>(), startVisible = false, secondary = Array.Empty<string>() }),
             Deliver(cloudReadyView),
             Inspect(new { expected = new[] { "start-call" }, startVisible = true, secondary = Array.Empty<string>() }),
-            // Only virtual microphone missing -> #setup-virtual-microphone ("Get VB-CABLE") is primary.
+            // Only virtual microphone missing -> the private test needs no cable, so Test in headphones leads and
+            // #setup-virtual-microphone ("Get VB-CABLE") stays offered beside it.
             Deliver(onlyCableMissing),
-            Inspect(new { expected = new[] { "setup-virtual-microphone" }, startVisible = false, secondary = Array.Empty<string>() }),
+            Inspect(new { expected = new[] { "start-headphone-test" }, startVisible = false, secondary = new[] { "setup-virtual-microphone" } }),
             // Active headphone test while cable unready -> setup hidden, 0 primary buttons.
             Deliver(headphoneTestView),
             Inspect(new { expected = Array.Empty<string>(), startVisible = false, secondary = Array.Empty<string>() }),
