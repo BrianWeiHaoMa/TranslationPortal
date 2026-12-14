@@ -7,6 +7,9 @@ public enum HotkeyAction
     Off,
     Cancel,
     Incoming,
+
+    /// <summary>Empties the recent conversation as the main window's control does (G11, G24).</summary>
+    ClearConversation,
 }
 
 /// <summary>A hotkey becoming held, or one of its keys let go.</summary>

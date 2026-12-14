@@ -436,7 +436,7 @@ public sealed partial class DirectionsPart
         }
         else
         {
-            PlayFailureSound();
+            PlayIncomingFailureSound();
         }
     }
 

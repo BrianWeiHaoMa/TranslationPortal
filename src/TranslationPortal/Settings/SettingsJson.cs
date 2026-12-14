@@ -17,6 +17,7 @@ internal static class SettingsJson
         (HotkeyAction.Off, "off"),
         (HotkeyAction.Cancel, "cancel"),
         (HotkeyAction.Incoming, "incoming"),
+        (HotkeyAction.ClearConversation, "clearConversation"),
     ];
 
     private static readonly (HotkeyModifiers Modifier, string Name)[] ModifierNames =

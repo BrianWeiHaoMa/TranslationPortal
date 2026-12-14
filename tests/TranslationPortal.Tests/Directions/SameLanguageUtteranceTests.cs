@@ -314,7 +314,7 @@ public sealed class SameLanguageUtteranceTests
         rig.Advance(Ms(600));
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
         Assert.Equal(FailureCause.ProviderUnreachable, rig.Entry(1).Failure?.Cause);
-        HeardCues.AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
+        HeardCues.AssertCue(ProductSound.IncomingFailure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
 
         SpeakInCall(rig, app);
         rig.EndRecognize("Again");

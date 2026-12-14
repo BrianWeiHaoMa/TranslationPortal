@@ -12,7 +12,8 @@ function makeHotkeysView(postIntent) {
   const rowRefusals = new Map(assignButtons.map((button) => {
     const hotkey = button.dataset.hotkey;
     const box = document.getElementById(hotkey + '-hotkey-box');
-    const label = hotkey === 'pass-through' ? button.closest('.hotkey-row').querySelector('.title').textContent : hotkey;
+    const title = button.closest('.hotkey-row').querySelector('.title').textContent;
+    const label = hotkey === 'pass-through' ? title : title.toLowerCase();
     return [
       hotkey,
       makeFeedback(hotkey + '-hotkey-refusal', 'the refusal of the ' + label + ' hotkey', {
@@ -160,6 +161,8 @@ function makeHotkeysView(postIntent) {
     if (clear) {
       clear.addEventListener('click', () => {
         clears.set(postIntent('clear-hotkey', { hotkey: button.dataset.hotkey }), button.dataset.hotkey);
+        // Clear is disabled at once and hidden once cleared: focus moves to the row's own button rather than to nothing.
+        button.focus({ preventScroll: true });
         render();
       });
     }

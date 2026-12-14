@@ -129,6 +129,7 @@ internal static class HotkeysPage
         (HotkeyAction.Cancel, 0x3D, "Launch Second Application"),
         (HotkeyAction.Incoming, 0x3E, "Browser Favourites Button"),
         (HotkeyAction.Off, 0x3F, "Microphone Mute Toggle Key"),
+        (HotkeyAction.ClearConversation, 0x40, "Launch First Application"),
     ];
 
     public static bool IsHotkeys(string text) => (string?)JsonNode.Parse(text)!["type"] == HotkeyMessages.HotkeysType;

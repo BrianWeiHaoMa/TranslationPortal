@@ -23,6 +23,7 @@ internal static class HotkeyMessages
         (HotkeyAction.Off, "off"),
         (HotkeyAction.Cancel, "cancel"),
         (HotkeyAction.Incoming, "incoming"),
+        (HotkeyAction.ClearConversation, "clear-conversation"),
     ];
 
     public static bool TryParseAction(string? name, out HotkeyAction action)
@@ -43,7 +44,12 @@ internal static class HotkeyMessages
     public static string Name(HotkeyAction action) => Rows.First(row => row.Action == action).Name;
 
     /// <summary>The hotkey's name within a sentence, as "the off hotkey".</summary>
-    public static string Label(HotkeyAction action) => action == HotkeyAction.PassThrough ? Hotkey.TranslateOnOffLabel : Name(action);
+    public static string Label(HotkeyAction action) => action switch
+    {
+        HotkeyAction.PassThrough => Hotkey.TranslateOnOffLabel,
+        HotkeyAction.ClearConversation => "clear conversation memory",
+        _ => Name(action),
+    };
 
     public static string Capitalized(HotkeyAction action)
     {

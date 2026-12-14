@@ -243,7 +243,7 @@ public sealed class HeadphonesTests
     }
 
     [Fact]
-    public void Each_of_the_eight_sounds_is_short_and_not_silent_and_no_two_have_the_same_samples()
+    public void Each_product_sound_is_short_and_not_silent_and_no_two_have_the_same_samples()
     {
         var heard = new List<float[]>();
         foreach (var sound in Enum.GetValues<ProductSound>())
@@ -261,7 +261,7 @@ public sealed class HeadphonesTests
             heard.Add(handed[first..(last + 1)]);
         }
 
-        Assert.Equal(9, heard.Count);
+        Assert.Equal(11, heard.Count);
         for (var one = 0; one < heard.Count; one++)
         {
             for (var other = one + 1; other < heard.Count; other++)

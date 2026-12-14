@@ -101,7 +101,7 @@ public sealed class IncomingProfileAndEngineTests
         Assert.Equal(PrepError, rig.Entry(1).Failure);
         Assert.Empty(rig.Local.Steps);
         rig.Advance(Ms(600));
-        HeardCues.AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
+        HeardCues.AssertCue(ProductSound.IncomingFailure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
 
         // Next utterance retries prepare() off-thread and succeeds normally.
         app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
@@ -132,7 +132,7 @@ public sealed class IncomingProfileAndEngineTests
 
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
         Assert.Equal(FailureCause.EngineError, rig.Entry(1).Failure?.Cause);
-        HeardCues.AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
+        HeardCues.AssertCue(ProductSound.IncomingFailure, Signals.Channel(headphones.Handed[soundStart..], 2, 0), tolerance: 1e-4f);
 
         // Next utterance still works.
         app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);

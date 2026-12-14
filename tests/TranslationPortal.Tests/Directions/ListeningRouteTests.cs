@@ -165,7 +165,7 @@ public sealed class ListeningRouteTests
 
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
         Assert.Equal(FailureCause.EngineError, rig.Entry(1).Failure?.Cause);
-        AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[beforeFail..], 2, 0), tolerance: 1e-4f);
+        AssertCue(ProductSound.IncomingFailure, Signals.Channel(headphones.Handed[beforeFail..], 2, 0), tolerance: 1e-4f);
 
         // Next utterance still succeeds as Heard.
         discord.LoopbackEndpoint.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
@@ -285,7 +285,7 @@ public sealed class ListeningRouteTests
 
         Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
         Assert.Equal(prepError, rig.Entry(1).Failure);
-        AssertCue(ProductSound.Failure, Signals.Channel(headphones.Handed[beforeFail..], 2, 0), tolerance: 1e-4f);
+        AssertCue(ProductSound.IncomingFailure, Signals.Channel(headphones.Handed[beforeFail..], 2, 0), tolerance: 1e-4f);
 
         // Second listening utterance retries prepare() off-thread and succeeds as Heard.
         discord.LoopbackEndpoint.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);

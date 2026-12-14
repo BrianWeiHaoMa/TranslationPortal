@@ -170,7 +170,7 @@ public sealed partial class DirectionsPart
         transcript.ClearFinished();
         if (alsoConversation)
         {
-            EmptyConversationFromWindow();
+            EmptyConversationAt(clock.Now);
         }
 
         Publish();

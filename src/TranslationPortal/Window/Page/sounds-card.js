@@ -7,7 +7,7 @@
 function makeSoundsCard(postIntent, container) {
   const groups = [
     { key: 'modeSoundsSilenced', intent: 'set-mode-sounds-silenced', id: 'mode-sounds', title: 'Mode &amp; cancel cues',
-      hint: 'Translating, Pass-through, Off, Incoming on and off, and Cancel.' },
+      hint: 'Translating, Pass-through, Off, Incoming on and off, Cancel, and Clear conversation memory.' },
     { key: 'pressSoundSilenced', intent: 'set-press-sound-silenced', id: 'press-sound', title: 'Push-to-talk outside Translating',
       hint: 'The Off or Pass-through sound once per hold, so you know your voice is not being translated.' },
     { key: 'warningSoundsSilenced', intent: 'set-warning-sounds-silenced', id: 'warning-sounds', title: 'Warnings &amp; failures',

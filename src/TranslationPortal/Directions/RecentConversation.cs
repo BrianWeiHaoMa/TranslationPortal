@@ -1,3 +1,4 @@
+using TranslationPortal.Clock;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 
@@ -225,20 +226,28 @@ public sealed partial class DirectionsPart
             return IntentAnswer.No("Clearing conversation memory takes no arguments.");
         }
 
-        EmptyConversationFromWindow();
+        EmptyConversationAt(clock.Now);
         Publish();
         return new(true, "Conversation memory cleared.");
     }
 
-    // The main window's one emptying, by its own control or with a transcript clear. It raises the generation even when
-    // nothing is held, so an utterance already begun never enters what follows, and restamps the running routes at that
-    // instant, so speech begun after it does (G24).
-    private void EmptyConversationFromWindow()
+    // The one emptying by the user, by the main window's control, with a transcript clear, or by the clear-memory hotkey
+    // at its press's instant. It raises the generation even when nothing is held, so an utterance already begun never
+    // enters what follows, and restamps the running routes at that instant, so speech begun after it does (G24).
+    private void EmptyConversationAt(Instant at)
     {
-        var at = clock.Now;
         conversation.StartGeneration();
         RememberOutgoingStamp(at);
         RememberIncomingStamp(at);
+    }
+
+    // The clear-memory hotkey's emptying: the window's own, at any time and whatever is held, answered by the eighth
+    // sound so it is heard without a look at the window; the window's control plays none (G11, G24, G30).
+    private void EmptyConversationByHotkey(Instant at)
+    {
+        EmptyConversationAt(at);
+        Publish();
+        PlayConversationEmptiedSound();
     }
 
     private RecentConversationView RecentConversationState() => new(

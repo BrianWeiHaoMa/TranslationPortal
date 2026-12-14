@@ -85,6 +85,10 @@ function makeSessionMemory(postIntent) {
       }
       capButton.hidden = !told;
     },
+    // The clear-memory hotkey, when assigned, is named in Clear's tooltip rather than as a chip: the card has no room (G11).
+    showHotkey(words) {
+      clear.title = words ? `Clear conversation memory (${words})` : 'Clear conversation memory';
+    },
     answer: (answer) => saves.answer(answer),
   };
 }

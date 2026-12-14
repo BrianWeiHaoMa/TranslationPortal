@@ -67,7 +67,7 @@ public sealed partial class DirectionsPart : IDisposable
         outgoing = new OutgoingUtterances(
             transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard);
         incoming = new IncomingUtterances(
-            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayFailureSound);
+            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -301,6 +301,9 @@ public sealed partial class DirectionsPart : IDisposable
                 break;
             case HotkeyAction.Incoming:
                 SwitchIncoming(!incomingOn && preparingRoute is not { IncomingRequested: true });
+                break;
+            case HotkeyAction.ClearConversation:
+                EmptyConversationByHotkey(at);
                 break;
         }
     }

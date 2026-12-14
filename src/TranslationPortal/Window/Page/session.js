@@ -389,6 +389,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         }
       }
       cards.showHotkeys(message);
+      memory.showHotkey(hotkeyWords.get('clear-conversation'));
       if (lastView) {
         renderOutgoingSpeak(lastView);
         renderEmptyHint(lastView);

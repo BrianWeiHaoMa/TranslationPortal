@@ -8,13 +8,13 @@ public sealed partial class DirectionsPart
     /// <summary>The three groups G30 lets the user silence one by one.</summary>
     private enum SoundGroup
     {
-        /// <summary>The five mode sounds and the cancel's.</summary>
+        /// <summary>The five mode sounds, the cancel's, and the clear-memory hotkey's.</summary>
         ModeAndCancel,
 
         /// <summary>A push-to-talk press outside translating, which plays that mode's own sound.</summary>
         PushToTalkPress,
 
-        /// <summary>The warning and the failure sound (G19).</summary>
+        /// <summary>The warning and both failure sounds (G19).</summary>
         WarningsAndFailures,
     }
 
@@ -70,5 +70,12 @@ public sealed partial class DirectionsPart
 
     private void PlayWarningSound() => PlayCue(ProductSound.Warning, SoundGroup.WarningsAndFailures);
 
+    /// <summary>An outgoing or test utterance's failure (G19, G29).</summary>
     private void PlayFailureSound() => PlayCue(ProductSound.Failure, SoundGroup.WarningsAndFailures);
+
+    /// <summary>An incoming or listening utterance's failure, its own sound so the ear tells the directions apart (G19, G30).</summary>
+    private void PlayIncomingFailureSound() => PlayCue(ProductSound.IncomingFailure, SoundGroup.WarningsAndFailures);
+
+    /// <summary>The eighth sound, for the clear-memory hotkey's emptying, grouped with the mode sounds (G30).</summary>
+    private void PlayConversationEmptiedSound() => PlayCue(ProductSound.ConversationEmptied, SoundGroup.ModeAndCancel);
 }

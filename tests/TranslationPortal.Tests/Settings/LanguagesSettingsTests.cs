@@ -62,9 +62,13 @@ public sealed class LanguagesSettingsTests : IDisposable
         var file = elsewhere.File("new.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 8, 0), SettingsStore.BuildVersion);
-        Assert.Equal("0.8.0", (string?)JsonNode.Parse(File.ReadAllText(data.File(SettingsStore.FileName)))!["version"]);
+        Assert.Equal(new Version(0, 9, 0), SettingsStore.BuildVersion);
+        Assert.Equal("0.9.0", (string?)JsonNode.Parse(File.ReadAllText(data.File(SettingsStore.FileName)))!["version"]);
         var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 6, 0)));
+        Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
+
+        // The build before the clear-memory hotkey refuses it too, rather than dropping an assigned key (G31).
+        refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 8, 0)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }
 
