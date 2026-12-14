@@ -8,6 +8,12 @@
 .live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) { gap: 4px; padding-inline: 6px 36px; }
 .live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) .session-actions { gap: 2px; }
 .live-transcript-dock .pane-head:has(.transcript-readings:not([hidden])) .btn:not(.transcript-readings, .transcript-clear, .dock-minimize) { padding-inline: 5px; }
+/* When the headphone test's switch splits the docked head onto two rows (transcript.css), Readings moves with Copy
+   onto the right side of the second row instead of staying stranded on the left. */
+@container transcript-pane (width < 35rem) {
+  .live-transcript-dock .pane-head:has(.test-switch:not([hidden])):has(.transcript-readings:not([hidden])) .transcript-readings { margin-left: auto; }
+  .live-transcript-dock .pane-head:has(.test-switch:not([hidden])):has(.transcript-readings:not([hidden])) #copy-transcript { margin-left: 0; }
+}
 /* A Session pane narrower than this has no room left in its head: there the switch is not offered. */
 @container transcript-pane (width < 16rem) {
   .view-content > .transcript-pane .transcript-readings { display: none; }

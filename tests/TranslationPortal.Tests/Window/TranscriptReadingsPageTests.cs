@@ -247,6 +247,37 @@ public sealed class TranscriptReadingsPageTests
         });
     }
 
+    // In a docked head whose second row holds the controls under the headphone test's switch, Readings stays grouped
+    // beside Copy on the right rather than stranded alone on the left edge (transcript.css, transcript-readings.css).
+    [Theory]
+    [InlineData(1280, 800, ThemeChoice.Light)]
+    [InlineData(533, 387, ThemeChoice.Dark)]
+    public void Docked_with_the_headphone_test_switch_readings_stays_grouped_beside_copy(int width, int height, ThemeChoice theme)
+    {
+        OperateAtCssViewport(width, height, [.. Ready(theme, inCall: false), Deliver(Entry(Japanese(1))), Deliver(Entry(Mandarin(2)))], Probes, page =>
+        {
+            var answered = new HashSet<long>();
+            page.ClickId("nav-hotkeys");
+            AssertNone(page.Evaluate<string>("tpReadings.headFits()"));
+            var row = page.Evaluate<double[]>("""
+                (() => {
+                  const readings = document.getElementById('transcript-readings').getBoundingClientRect();
+                  const copy = document.getElementById('copy-transcript').getBoundingClientRect();
+                  return [readings.right, copy.left, Math.abs(readings.top + readings.height / 2 - (copy.top + copy.height / 2))];
+                })()
+                """);
+            Assert.True(row[2] <= 3, $"Readings and Copy are not on the same row: vertical delta {row[2]:F1} px.");
+            Assert.True(row[1] - row[0] is >= 0 and <= 12, $"Readings is stranded away from Copy: gap {row[1] - row[0]:F1} px.");
+
+            page.ClickId("transcript-readings");
+            AnswerReadings(page, answered);
+            Assert.Equal("右[みぎ] 敵[てき] 二人[ふたり]", page.Evaluate<string>("tpReadings.rubies('entry-1-recognized')"));
+            AssertNone(page.Evaluate<string>("tpReadings.headFits()"));
+            AssertNone(page.Evaluate<string>("tpReadings.fits()"));
+            return 0;
+        });
+    }
+
     private static void AssertNone(string problem) => Assert.True(problem.Length == 0, problem);
 
     private static List<JsonObject> ReadIntents(PointerSession page) =>
