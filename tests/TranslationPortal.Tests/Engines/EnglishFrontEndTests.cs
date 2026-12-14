@@ -74,6 +74,28 @@ public sealed class EnglishFrontEndTests
     public void A_text_with_a_word_that_cannot_be_said_has_no_phonemes(string text) =>
         Assert.Null(FrontEnd.Phonemes(text, "af_heart"));
 
+    // Text that reaches synthesis from no engine step, as a typed line under a same-language profile, can hold misaki's
+    // inline form, which would voice other words than those shown (G18): such text has no phonemes, so synthesis fails.
+    [Theory]
+    [InlineData("Say [hello](/kˈæt/) now.", "af_heart")]
+    [InlineData("Say [hello](/kˈæt/) now.", "bf_emma")]
+    [InlineData("[Two](+2) enemies.", "af_heart")]
+    [InlineData("Wait [3](#a#) seconds.", "am_michael")]
+    [InlineData("Move [left](then right).", "af_heart")]
+    [InlineData("It is [here]().", "af_heart")]
+    [InlineData("Say ［hello］（/kˈæt/） now.", "af_heart")]
+    [InlineData("Say [hello]😀(/kˈæt/) now.", "af_heart")]
+    [InlineData("Say ［hello］⑴ now.", "af_heart")]
+    public void A_text_holding_an_inline_form_has_no_phonemes(string text, string voice) =>
+        Assert.Null(FrontEnd.Phonemes(text, voice));
+
+    [Theory]
+    [InlineData("Brackets [alone] and (alone) stay.")]
+    [InlineData("Say [hello] (now).")]
+    [InlineData("Say ［hello］ now.")]
+    public void Brackets_that_make_no_inline_form_are_said(string text) =>
+        Assert.NotNull(FrontEnd.Phonemes(text, "af_heart"));
+
     [Theory]
     [InlineData("jf_alpha")]
     [InlineData("zf_xiaobei")]

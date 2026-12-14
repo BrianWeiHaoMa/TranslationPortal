@@ -35,8 +35,9 @@ public sealed partial class EnglishFrontEnd
     /// <summary>
     /// <paramref name="text"/> as the phonemes <paramref name="voice"/> speaks, numbers in words and every word the
     /// lexicon lacks spelled; null when the voice is not an English one, or a word cannot be said, as one in another
-    /// script, since the translation shown must be what is voiced (G18). Symbols that are not words, as emoji, are not
-    /// said.
+    /// script, since the translation shown must be what is voiced (G18); null too when the text holds an inline form misaki
+    /// reads as a control, as a typed line under a same-language profile can (Composition Engines). Symbols that are not
+    /// words, as emoji, are not said.
     /// </summary>
     public string? Phonemes(string text, string voice)
     {
@@ -46,7 +47,13 @@ public sealed partial class EnglishFrontEnd
             return null;
         }
 
-        var phonemes = dialect.Phonemize(SpokenNumbers.English(Normalized(text))).Phonemes;
+        var said = SpokenNumbers.English(Normalized(text));
+        if (ReplyText.HoldsInlineForm(said))
+        {
+            return null;
+        }
+
+        var phonemes = dialect.Phonemize(said).Phonemes;
         return phonemes.Contains(Unknown, StringComparison.Ordinal) ? null : phonemes;
     }
 

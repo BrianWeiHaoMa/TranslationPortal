@@ -46,6 +46,12 @@ public static partial class ReplyText
         return string.Concat(units.Select(unit => unit.Shown)).Trim();
     }
 
+    /// <summary>
+    /// Whether <paramref name="read"/>, text as the voice front end reads it (after <see cref="EnglishFrontEnd.Normalized"/>),
+    /// holds one of misaki's inline forms.
+    /// </summary>
+    public static bool HoldsInlineForm(string read) => InlineForm().IsMatch(read);
+
     // Each character of the text as shown and as the front end sees it where that matters to a form: as its
     // normalization when that holds a bracket or nothing, as an emoji the front end sets aside. Any other character is
     // seen as shown, so the brackets stay as written wherever they make no form.
