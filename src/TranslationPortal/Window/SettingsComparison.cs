@@ -59,10 +59,12 @@ internal static class SettingsComparison
         AddVolume(rows, "Outgoing translated voice", saved.OutgoingVoiceVolume, file.OutgoingVoiceVolume);
         AddVolume(rows, "Your mic in the call", saved.OutgoingOriginalVolume, file.OutgoingOriginalVolume);
         AddVolume(rows, "Hear the translation", saved.MonitorVolume, file.MonitorVolume);
+        Add(rows, SettingsGroup, "Outgoing voice speed", Speed(saved.OutgoingVoiceSpeed), Speed(file.OutgoingVoiceSpeed));
         Add(rows, SettingsGroup, "Outgoing lag limit", LagLimit(saved.OutgoingLagLimitMilliseconds), LagLimit(file.OutgoingLagLimitMilliseconds));
         Add(rows, SettingsGroup, "Incoming pause length", Seconds(saved.IncomingPauseMilliseconds), Seconds(file.IncomingPauseMilliseconds));
         Add(rows, SettingsGroup, "Incoming maximum utterance length", Seconds(saved.IncomingMaximumMilliseconds), Seconds(file.IncomingMaximumMilliseconds));
         AddVolume(rows, "Incoming translated voice", saved.IncomingVoiceVolume, file.IncomingVoiceVolume);
+        Add(rows, SettingsGroup, "Incoming voice speed", Speed(saved.IncomingVoiceSpeed), Speed(file.IncomingVoiceSpeed));
         Add(rows, SettingsGroup, "Incoming lag limit", LagLimit(saved.IncomingLagLimitMilliseconds), LagLimit(file.IncomingLagLimitMilliseconds));
         Add(rows, SettingsGroup, "Listen while Incoming is off", saved.Listening ? "On" : "Off", file.Listening ? "On" : "Off");
         // Named as the Sounds card on Hotkeys & sounds labels them.
@@ -317,6 +319,8 @@ internal static class SettingsComparison
         ThemeChoice.Dark => "Dark",
         _ => "Match Windows",
     };
+
+    private static string Speed(VoiceSpeed speed) => speed == VoiceSpeed.Normal ? "1× (normal)" : speed.StoredName() + "×";
 
     private static string TextSizePercent(TextSize size) => size.Percent().ToString(CultureInfo.InvariantCulture) + "%";
 

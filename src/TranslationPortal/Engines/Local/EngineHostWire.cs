@@ -82,6 +82,18 @@ internal static class EngineHostWire
 
     internal static EngineHostRequest? ReadRequest(string line) => Read<EngineHostRequest>(line);
 
+    /// <summary>
+    /// The speed factor a synthesis request asks for: 1, the voice's own pace, when it names none; null, failing the step,
+    /// when it is not a positive finite number, which the voice model cannot speak at.
+    /// </summary>
+    internal static float? SpeedOf(EngineHostRequest request) =>
+        request.Speed switch
+        {
+            null => 1f,
+            { } speed when float.IsFinite(speed) && speed > 0f => speed,
+            _ => null,
+        };
+
     internal static EngineHostAnswer? ReadAnswer(string line) => Read<EngineHostAnswer>(line);
 
     /// <summary>Mono samples as their little-endian 32-bit float bytes in base64.</summary>
@@ -129,14 +141,15 @@ internal static class EngineHostWire
 /// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths and each voice's by its name,
 /// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples,
 /// <see cref="EngineHostWire.Translate"/> with the text, the stored names of its two languages, the context and the
-/// conversation in order, <see cref="EngineHostWire.Synthesize"/> with the text, the language's stored name and the voice's
-/// name, or <see cref="EngineHostWire.Abandon"/> naming an earlier request's <paramref name="Id"/>.
+/// conversation in order, <see cref="EngineHostWire.Synthesize"/> with the text, the language's stored name, the voice's
+/// name and the speed factor (<see cref="EngineHostWire.SpeedOf"/>), or <see cref="EngineHostWire.Abandon"/> naming an
+/// earlier request's <paramref name="Id"/>.
 /// </summary>
 internal sealed record EngineHostRequest(
     long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null,
     string? TranslationModel = null, string? Text = null, string? From = null, string? To = null, string? Context = null,
     IReadOnlyList<EngineHostTurn>? Conversation = null, string? VoiceModel = null, IReadOnlyDictionary<string, string>? Voices = null,
-    string? Voice = null);
+    string? Voice = null, float? Speed = null);
 
 /// <summary>
 /// One utterance of the recent conversation: its direction (<see cref="Outgoing"/> or <see cref="Incoming"/>), its

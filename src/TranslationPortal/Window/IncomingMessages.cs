@@ -193,6 +193,7 @@ public static class IncomingMessages
     private static JsonObject Settings(IncomingSettingsView settings) => new()
     {
         ["voiceVolume"] = settings.VoiceVolume,
+        ["voiceSpeed"] = settings.VoiceSpeed.StoredName(),
         ["pauseMilliseconds"] = settings.PauseMilliseconds,
         ["maximumMilliseconds"] = settings.MaximumMilliseconds,
         ["lagLimitMilliseconds"] = settings.LagLimitMilliseconds,

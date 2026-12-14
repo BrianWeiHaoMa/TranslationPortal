@@ -56,6 +56,28 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
     /// <summary>The text of the element with <paramref name="id"/> as it stands now.</summary>
     public string TextOf(string id) => Evaluate<string>("document.getElementById(" + JsonSerializer.Serialize(id) + ").textContent");
 
+    /// <summary>
+    /// Hands the page's intents after the first <paramref name="relayed"/> to <paramref name="app"/>, and its messages
+    /// sent meanwhile back to the page; returns the intents relayed so far.
+    /// </summary>
+    public int Relay(AppRig app, int relayed)
+    {
+        var intents = Intents();
+        var sentBefore = app.Sent.Count;
+        foreach (var intent in intents.Skip(relayed))
+        {
+            app.PageSays(intent);
+        }
+
+        app.Settle();
+        foreach (var message in app.Sent.Skip(sentBefore).ToArray())
+        {
+            Deliver(message);
+        }
+
+        return intents.Length;
+    }
+
     /// <summary>Every intent the page has posted so far, in order.</summary>
     public string[] Intents() => Evaluate<string[]>("window.standInPosted.filter((message) => JSON.parse(message).type === 'intent')");
 

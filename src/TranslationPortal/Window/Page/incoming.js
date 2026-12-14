@@ -107,6 +107,9 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
     { input: document.getElementById('incoming-voice-volume'), key: 'voiceVolume', intent: incomingVolumeIntent, units: 2, minKey: 'minVoiceVolume', slider: volumeSlider },
   ].map((config) => new NumericSettingField(config, { postConfirmedSetting, pendingSettingValue }));
 
+  const voiceSpeed = makeVoiceSpeedChoice(
+    document.getElementById('incoming-voice-speed'), 'set-incoming-voice-speed', postConfirmedSetting, pendingSettingValue);
+
   const lagControl = bindConfirmedLagLimit(
     document.getElementById('incoming-lag-limit'),
     'set-incoming-lag-limit',
@@ -162,6 +165,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
 
       const next = incoming.settings;
       lagControl.show(next, settings);
+      voiceSpeed.show(next);
       listening.checked = Boolean(next.listening);
       listening.disabled = false;
       for (const control of numericControls) {

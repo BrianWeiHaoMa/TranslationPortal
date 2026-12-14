@@ -46,6 +46,6 @@ public sealed class GeminiEngine(CloudKeys keys) : IEngine, ICloudKeyControls
         speech.Translate(text, from, to, context, conversation, abandon);
 
     public Task<StepResult<SynthesizedClip>> Synthesize(
-        string text, Language language, string voice, CancellationToken abandon, string style = "") =>
-        speech.Synthesize(text, language, voice, abandon, style);
+        string text, Language language, string voice, CancellationToken abandon, string style = "", VoiceSpeed speed = VoiceSpeed.Normal) =>
+        speech.Synthesize(text, language, voice, abandon, style, speed);
 }

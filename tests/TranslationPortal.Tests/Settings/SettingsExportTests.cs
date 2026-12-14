@@ -274,6 +274,7 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetOpenMicPauseMilliseconds(SettingsRules.DefaultOpenMicPauseMilliseconds + 100).IsSaved);
         Assert.True(settings.SetOpenMicMaximumMilliseconds(SettingsRules.DefaultOpenMicMaximumMilliseconds - 1000).IsSaved);
         Assert.True(settings.SetOutgoingVoiceVolume(0.6).IsSaved);
+        Assert.True(settings.SetOutgoingVoiceSpeed(VoiceSpeed.Faster).IsSaved);
         Assert.True(settings.SetOutgoingOriginalVolume(0.5).IsSaved);
         Assert.True(settings.SetModeSoundsSilenced(true).IsSaved);
         Assert.True(settings.SetSoundEffectsSilenced(true).IsSaved);
@@ -285,6 +286,7 @@ public sealed class SettingsExportTests : IDisposable
         Assert.True(settings.SetRecentConversationLength(3).IsSaved);
         Assert.True(settings.SetOutgoingLagLimitMilliseconds(SettingsRules.MinOutgoingLagLimitMilliseconds).IsSaved);
         Assert.True(settings.SetIncomingVoiceVolume(0.65).IsSaved);
+        Assert.True(settings.SetIncomingVoiceSpeed(VoiceSpeed.Slowest).IsSaved);
         Assert.True(settings.SetIncomingPauseMilliseconds(SettingsRules.DefaultIncomingPauseMilliseconds + 150).IsSaved);
         Assert.True(settings.SetIncomingMaximumMilliseconds(SettingsRules.DefaultIncomingMaximumMilliseconds - 2000).IsSaved);
         Assert.True(settings.SetIncomingLagLimitMilliseconds(SettingsRules.MinIncomingLagLimitMilliseconds).IsSaved);

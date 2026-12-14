@@ -64,14 +64,16 @@
   max-width: 100%;
 }
 .text-size-choices .seg,
-.start-mode-choices .seg {
+.start-mode-choices .seg,
+.voice-speed-choices .seg {
   height: 30px;
   min-width: 48px;
   padding-inline: 6px;
   justify-content: center;
 }
 .text-size-choices .seg[aria-checked="true"],
-.start-mode-choices .seg[aria-checked="true"] {
+.start-mode-choices .seg[aria-checked="true"],
+.voice-speed-choices .seg[aria-checked="true"] {
   background: var(--surface-3);
   color: var(--text);
   font-weight: 600;

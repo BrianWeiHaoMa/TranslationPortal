@@ -99,6 +99,7 @@ internal static class SettingsJson
             json.WriteNumber("openMicMaximumMilliseconds", document.OpenMicMaximumMilliseconds);
             json.WriteNumber("outgoingVoiceVolume", document.OutgoingVoiceVolume);
             json.WriteNumber("outgoingOriginalVolume", document.OutgoingOriginalVolume);
+            json.WriteString("outgoingVoiceSpeed", document.OutgoingVoiceSpeed.StoredName());
             json.WriteBoolean("modeSoundsSilenced", document.ModeSoundsSilenced);
             json.WriteBoolean("soundEffectsSilenced", document.SoundEffectsSilenced);
             json.WriteBoolean("pressSoundSilenced", document.PressSoundSilenced);
@@ -110,6 +111,7 @@ internal static class SettingsJson
             json.WritePropertyName("outgoingLagLimitMilliseconds");
             WriteNullableInt(json, document.OutgoingLagLimitMilliseconds);
             json.WriteNumber("incomingVoiceVolume", document.IncomingVoiceVolume);
+            json.WriteString("incomingVoiceSpeed", document.IncomingVoiceSpeed.StoredName());
             json.WriteNumber("incomingPauseMilliseconds", document.IncomingPauseMilliseconds);
             json.WriteNumber("incomingMaximumMilliseconds", document.IncomingMaximumMilliseconds);
             json.WritePropertyName("incomingLagLimitMilliseconds");
@@ -176,6 +178,7 @@ internal static class SettingsJson
                 OutgoingOriginalVolume = Optional(root, "outgoingOriginalVolume") is { } originalVolume
                     ? Expect(originalVolume, JsonValueKind.Number).GetDouble()
                     : defaults.OutgoingOriginalVolume,
+                OutgoingVoiceSpeed = Optional(root, "outgoingVoiceSpeed") is { } outgoingSpeed ? ParseVoiceSpeed(outgoingSpeed) : defaults.OutgoingVoiceSpeed,
                 ModeSoundsSilenced = Optional(root, "modeSoundsSilenced")?.GetBoolean() ?? defaults.ModeSoundsSilenced,
                 SoundEffectsSilenced = Optional(root, "soundEffectsSilenced")?.GetBoolean() ?? defaults.SoundEffectsSilenced,
                 PressSoundSilenced = Optional(root, "pressSoundSilenced")?.GetBoolean() ?? defaults.PressSoundSilenced,
@@ -196,6 +199,7 @@ internal static class SettingsJson
                 IncomingVoiceVolume = Optional(root, "incomingVoiceVolume") is { } incomingVoiceVolume
                     ? Expect(incomingVoiceVolume, JsonValueKind.Number).GetDouble()
                     : defaults.IncomingVoiceVolume,
+                IncomingVoiceSpeed = Optional(root, "incomingVoiceSpeed") is { } incomingSpeed ? ParseVoiceSpeed(incomingSpeed) : defaults.IncomingVoiceSpeed,
                 IncomingPauseMilliseconds = Optional(root, "incomingPauseMilliseconds") is { } incomingPause
                     ? Expect(incomingPause, JsonValueKind.Number).GetInt32()
                     : defaults.IncomingPauseMilliseconds,
@@ -462,6 +466,9 @@ internal static class SettingsJson
         ThemeChoiceNames.TryParse(Expect(element, JsonValueKind.String).GetString(), out var theme)
             ? theme
             : throw new FormatException("Not a theme.");
+
+    private static VoiceSpeed ParseVoiceSpeed(JsonElement element) =>
+        VoiceSpeeds.TryParse(Expect(element, JsonValueKind.String).GetString(), out var speed) ? speed : throw new FormatException("Not a voice speed.");
 
     private static TextSize ParseTextSize(JsonElement element) =>
         Expect(element, JsonValueKind.Number).TryGetInt32(out var percent) && TextSizes.TryParse(percent, out var size)

@@ -183,6 +183,7 @@ public sealed partial class DirectionsPart
         {
             // A superseded sample's step is left to end, never abandoned: the local engine ends its host when an
             // abandoned step does not answer at once, and the next utterance would then wait for the models to load.
+            // A sample is the voice itself: no style and the normal speed, whatever either direction's speed (Composition Engines).
             synthesis = engine.Synthesize(SampleText(engineName, language), language, voice, samplesShutdown.Token);
         }
         catch (Exception thrown) when (thrown is not OutOfMemoryException)

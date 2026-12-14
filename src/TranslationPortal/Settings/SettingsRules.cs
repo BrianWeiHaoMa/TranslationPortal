@@ -358,6 +358,11 @@ public static class SettingsRules
             return "The cue volume is from 10% to 100%; it is never silent.";
         }
 
+        if (!Enum.IsDefined(document.OutgoingVoiceSpeed) || !Enum.IsDefined(document.IncomingVoiceSpeed))
+        {
+            return "A voice speed is 0.8×, 0.9×, normal, 1.15× or 1.3×.";
+        }
+
         return null;
     }
 }

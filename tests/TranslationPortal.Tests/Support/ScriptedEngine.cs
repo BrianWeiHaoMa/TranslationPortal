@@ -215,8 +215,8 @@ public class ScriptedEngine(EngineName name) : IEngine, IEngineReloads
         Open<string>(new TranslateGiven(text, from, to, context, conversation), abandon);
 
     public Task<StepResult<SynthesizedClip>> Synthesize(
-        string text, Language language, string voice, CancellationToken abandon, string style = "") =>
-        Open<SynthesizedClip>(new SynthesizeGiven(text, language, voice, style), abandon);
+        string text, Language language, string voice, CancellationToken abandon, string style = "", VoiceSpeed speed = VoiceSpeed.Normal) =>
+        Open<SynthesizedClip>(new SynthesizeGiven(text, language, voice, style, speed), abandon);
 
     public Task<StepFailure?> Prepare(CancellationToken abandon)
     {
@@ -284,7 +284,7 @@ public sealed record RecognizeGiven(float[] Samples, Language Language);
 
 public sealed record TranslateGiven(string Text, Language From, Language To, string Context, IReadOnlyList<ConversationTurn> Conversation);
 
-public sealed record SynthesizeGiven(string Text, Language Language, string Voice, string Style = "");
+public sealed record SynthesizeGiven(string Text, Language Language, string Voice, string Style = "", VoiceSpeed Speed = VoiceSpeed.Normal);
 
 public sealed class ScriptedPreparation(bool blockBeforeReturning) : IDisposable
 {

@@ -149,7 +149,7 @@ internal sealed class HostSteps
     /// </summary>
     private EngineHostAnswer Synthesize(EngineHostRequest request, CancellationToken abandon)
     {
-        if (voice is null || request.Text is null || request.Voice is null)
+        if (voice is null || request.Text is null || request.Voice is null || EngineHostWire.SpeedOf(request) is not { } speed)
         {
             return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
         }
@@ -158,7 +158,7 @@ internal sealed class HostSteps
         {
             // Each language's front end turns text into the phonemes the one voice model speaks.
             var phonemes = request.Language is { } language ? frontEnds?.Phonemes(request.Text, language, request.Voice) : null;
-            var clip = phonemes is null ? null : voice.Speak(phonemes, request.Voice, abandon);
+            var clip = phonemes is null ? null : voice.Speak(phonemes, request.Voice, speed, abandon);
             return abandon.IsCancellationRequested ? new(request.Id, Cause: EngineHostWire.Causes.Abandoned)
                 : clip is null ? new(request.Id, Cause: EngineHostWire.Causes.StepFailed)
                 : new(request.Id, Samples: EngineHostWire.Samples(clip), SampleRate: HostVoice.SampleRate);

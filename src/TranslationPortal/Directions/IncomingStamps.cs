@@ -60,7 +60,7 @@ public sealed partial class DirectionsPart
             var lagLimit = incomingOn && document.IncomingLagLimitMilliseconds is { } milliseconds
                 ? TimeSpan.FromMilliseconds(milliseconds)
                 : (TimeSpan?)null;
-            stamp = new UtteranceStamp(engine, profile, voice, incomingFailedPreparation, conversation.Generation, lagLimit);
+            stamp = new UtteranceStamp(engine, profile, voice, incomingFailedPreparation, conversation.Generation, lagLimit, document.IncomingVoiceSpeed);
         }
 
         incomingStamps.Remember(at, new IncomingStamp(stamp, new SpeechTiming(

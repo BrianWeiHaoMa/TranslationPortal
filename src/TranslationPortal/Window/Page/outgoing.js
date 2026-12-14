@@ -16,6 +16,9 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
     { input: document.getElementById('monitor-volume'), key: 'monitorVolume', intent: 'set-monitor-volume', units: 2, slider: document.getElementById('slider-monitor-volume') },
   ].map((config) => new NumericSettingField(config, { postConfirmedSetting, pendingSettingValue }));
 
+  const voiceSpeed = makeVoiceSpeedChoice(
+    document.getElementById('outgoing-voice-speed'), 'set-outgoing-voice-speed', postConfirmedSetting, pendingSettingValue);
+
   const lagControl = bindConfirmedLagLimit(
     document.getElementById('outgoing-lag-limit'),
     'set-outgoing-lag-limit',
@@ -80,6 +83,7 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
         renderCaptureStyle(next.captureStyle);
       }
       lagControl.show(next, settings);
+      voiceSpeed.show(next);
       for (const control of numericControls) {
         control.show(next);
       }

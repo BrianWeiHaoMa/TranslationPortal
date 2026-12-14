@@ -52,10 +52,10 @@ internal sealed class HostVoice : IDisposable
     }
 
     /// <summary>
-    /// <paramref name="phonemes"/> spoken in <paramref name="voice"/>, every pass joined in order into one clip; null when
-    /// the voice is not loaded, the string holds nothing to speak, or the computation was abandoned.
+    /// <paramref name="phonemes"/> spoken in <paramref name="voice"/> at <paramref name="speed"/>, every pass joined in order
+    /// into one clip; null when the voice is not loaded, the string holds nothing to speak, or the computation was abandoned.
     /// </summary>
-    internal float[]? Speak(string phonemes, string voice, CancellationToken abandon)
+    internal float[]? Speak(string phonemes, string voice, float speed, CancellationToken abandon)
     {
         if (!styles.TryGetValue(voice, out var style) || KokoroPhonemes.Passes(phonemes) is not { Count: > 0 } passes)
         {
@@ -76,13 +76,7 @@ internal sealed class HostVoice : IDisposable
             long[] ids = [0, .. pass, 0];
             try
             {
-                using var outputs = session.Run(
-                [
-                    NamedOnnxValue.CreateFromTensor("input_ids", new DenseTensor<long>(ids, [1, ids.Length])),
-                    NamedOnnxValue.CreateFromTensor(
-                        "style", new DenseTensor<float>(style.AsMemory((pass.Length - 1) * StyleWidth, StyleWidth), [1, StyleWidth])),
-                    NamedOnnxValue.CreateFromTensor("speed", new DenseTensor<float>(new[] { 1f }, [1])),
-                ], ["waveform"], run);
+                using var outputs = session.Run(KokoroInputs.For(ids, style.AsMemory((pass.Length - 1) * StyleWidth, StyleWidth), speed), ["waveform"], run);
                 clip.AddRange(outputs[0].AsEnumerable<float>());
             }
             catch (OnnxRuntimeException) when (abandon.IsCancellationRequested)

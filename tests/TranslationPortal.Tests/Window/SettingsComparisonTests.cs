@@ -77,6 +77,19 @@ public sealed class SettingsComparisonTests
     }
 
     [Fact]
+    public void Each_directions_voice_speed_is_said_alone_as_its_stop()
+    {
+        var saved = SettingsDocument.Defaults(SettingsStore.BuildVersion);
+
+        Assert.Equal(["Settings | Outgoing voice speed | 1× (normal) | 1.15×"], Rows(saved, saved with { OutgoingVoiceSpeed = VoiceSpeed.Faster }));
+        Assert.Equal(["Settings | Incoming voice speed | 0.8× | 1× (normal)"], Rows(saved with { IncomingVoiceSpeed = VoiceSpeed.Slowest }, saved));
+        Assert.Equal(
+            ["Settings | Outgoing voice speed | 0.9× | 1.3×", "Settings | Incoming voice speed | 1.3× | 0.9×"],
+            Rows(saved with { OutgoingVoiceSpeed = VoiceSpeed.Slower, IncomingVoiceSpeed = VoiceSpeed.Fastest },
+                saved with { OutgoingVoiceSpeed = VoiceSpeed.Fastest, IncomingVoiceSpeed = VoiceSpeed.Slower }));
+    }
+
+    [Fact]
     public void Profiles_only_reordered_are_still_said_to_differ()
     {
         using var data = new ScratchFolder();

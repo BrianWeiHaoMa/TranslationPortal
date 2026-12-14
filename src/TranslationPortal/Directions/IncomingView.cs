@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using TranslationPortal.Audio;
+using TranslationPortal.Engines;
 using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
@@ -59,14 +60,16 @@ public sealed record IncomingSettingsView(
     int PauseMilliseconds,
     int MaximumMilliseconds,
     int? LagLimitMilliseconds,
-    bool Listening)
+    bool Listening,
+    VoiceSpeed VoiceSpeed)
 {
     public static readonly IncomingSettingsView Default = new(
         1.0,
         SettingsRules.DefaultIncomingPauseMilliseconds,
         SettingsRules.DefaultIncomingMaximumMilliseconds,
         null,
-        false);
+        false,
+        VoiceSpeed.Normal);
 }
 
 /// <summary>The incoming direction's view state: on/off, pending preparation, lacks, setback, call app, settings, detector failure, and listening state.</summary>

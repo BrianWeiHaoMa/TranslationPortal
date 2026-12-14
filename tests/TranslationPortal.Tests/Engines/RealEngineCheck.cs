@@ -80,6 +80,13 @@ public sealed class RealEngineCheck(ITestOutputHelper output)
             Print($"  \"{heardBack}\"");
             Assert.True(IsIn(heardBack, to), $"The voiced translation is not heard as {to}.");
         }
+
+        // Kokoro is given the speed factor (S11): the slowest stop speaks the same words for longer than the fastest.
+        const string Paced = "Two enemies on the right, watch out.";
+        var slow = await Step(engine.Synthesize(Paced, Language.English, engine.DefaultVoice(Language.English), CancellationToken.None, speed: VoiceSpeed.Slowest), "voiced at 0.8x");
+        var fast = await Step(engine.Synthesize(Paced, Language.English, engine.DefaultVoice(Language.English), CancellationToken.None, speed: VoiceSpeed.Fastest), "voiced at 1.3x");
+        Print($"  {slow.Samples.Length / (double)slow.SampleRate:F1} s at 0.8x, {fast.Samples.Length / (double)fast.SampleRate:F1} s at 1.3x");
+        Assert.True(slow.Samples.Length > fast.Samples.Length * 1.3, "The slowest speed does not speak for longer than the fastest.");
     }
 
     // Read without models: Spanish and English share a script, so letters alone would pass English given for Spanish.

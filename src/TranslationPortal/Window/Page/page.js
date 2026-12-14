@@ -132,6 +132,8 @@
       || shown.size > 0
     );
     const dockMoves = liveDock.hidden === needsDock;
+    // The dock narrows the view, whose columns can then stack taller: a control in use and in sight stays in sight.
+    const keptInSight = dockMoves && needsDock && document.activeElement !== document.body && window.tpOverlays.inSight(document.activeElement) ? document.activeElement : null;
     liveDock.hidden = !needsDock;
     viewMain.classList.toggle('has-dock', needsDock);
     // The dock rests at one entry under a dialog: it follows the list's end into its new height as a move would.
@@ -156,6 +158,7 @@
     }
     dockCollapse.sync(onSession);
     if (dockMoves) window.tpOverlays.followTrigger();
+    if (keptInSight && !window.tpOverlays.inSight(keptInSight)) keptInSight.scrollIntoView({ block: 'nearest', container: 'nearest' });
     // A view change, a dialog, or the first entry can hide Session's setup list: a refusal then names its lacks again.
     refitSetbacks();
   }

@@ -164,6 +164,7 @@
                   <label class="field-label" id="outgoing-voice-volume-label" for="outgoing-voice-volume">Translated voice</label>
                   <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                 </div>
+                <div class="field"><span class="field-label" id="outgoing-voice-speed-label">Voice speed</span><div class="segmented voice-speed-choices" id="outgoing-voice-speed" role="radiogroup" aria-labelledby="outgoing-voice-speed-label"></div></div>
                 <div class="field">
                   <div class="field-label"><label id="outgoing-original-volume-label" for="outgoing-original-volume">Your mic in the call</label><span class="muted is-own-voice" id="outgoing-original-state" hidden></span></div>
                   <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-labelledby="outgoing-original-volume-label" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
@@ -193,6 +194,7 @@
                 <label class="field-label" id="incoming-voice-volume-label" for="incoming-voice-volume">Translated voice</label>
                 <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-labelledby="incoming-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
               </div>
+              <div class="field"><span class="field-label" id="incoming-voice-speed-label">Voice speed</span><div class="segmented voice-speed-choices" id="incoming-voice-speed" role="radiogroup" aria-labelledby="incoming-voice-speed-label"></div></div>
               <div class="divider"></div>
               <div class="unchanged-box"><i class="icon i-info" aria-hidden="true"></i><p class="hint dim" id="call-app-unchanged-note">The call app's own sound always plays unchanged. TranslationPortal never changes any program's volume or mute. The call app is chosen on Audio.</p></div>
             </section>
@@ -496,6 +498,7 @@
 <script src="profile-editor.js"></script>
 <script src="profiles.js"></script>
 <script src="settings-controls.js"></script>
+<script src="voice-speed.js"></script>
 <script src="outgoing.js"></script>
 <script src="incoming.js"></script>
 <script src="import-lacks.js"></script>

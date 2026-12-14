@@ -51,14 +51,14 @@ public sealed class ConversationContextInspectorPageTests
 
             // The middle one, whose transcript entry was cleared, by pointer: focus goes to the next row's Forget.
             page.ClickId("context-forget-2");
-            Relay(app, page, 0);
+            page.Relay(app, 0);
             Assert.Equal([1, 3], Rows(page));
             Assert.Equal("context-forget-3", page.Evaluate<string>("document.activeElement.id"));
             Assert.Contains("transcript entry stays", page.Evaluate<string>("document.querySelector('.context-feedback').textContent"), StringComparison.Ordinal);
 
             // The last one, still in the transcript, by keys: its entry stays and focus goes to the remaining row.
             page.KeyWithText("Enter", 0x0D, "\r");
-            Relay(app, page, 1);
+            page.Relay(app, 1);
             Assert.Equal([1], Rows(page));
             Assert.Equal("context-forget-1", page.Evaluate<string>("document.activeElement.id"));
             Assert.Equal("Third", page.TextOf("entry-3-translated"));
@@ -229,23 +229,4 @@ public sealed class ConversationContextInspectorPageTests
           return close.height > 0 && close.bottom <= box.bottom + 0.5;
         })()
         """));
-
-    // Hands the page's new intents to the host and the host's new messages to the page; returns the intents relayed so far.
-    private static int Relay(AppRig app, PointerSession page, int relayed)
-    {
-        var intents = page.Intents();
-        var sentBefore = app.Sent.Count;
-        foreach (var intent in intents.Skip(relayed))
-        {
-            app.PageSays(intent);
-        }
-
-        app.Settle();
-        foreach (var message in app.Sent.Skip(sentBefore).ToArray())
-        {
-            page.Deliver(message);
-        }
-
-        return intents.Length;
-    }
 }

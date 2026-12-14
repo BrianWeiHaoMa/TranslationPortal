@@ -303,6 +303,8 @@ internal sealed class SettingsIntents : IDisposable
         Register<double>("set-cue-volume", "Cue volume", TryVolume, settings.SetCueVolume);
         Register<bool>("set-push-to-talk-taps-cancel", "Tap twice to cancel", TryBoolean, settings.SetPushToTalkTapsCancel);
         Register<double>("set-incoming-voice-volume", "Incoming translated voice volume", TryVolume, settings.SetIncomingVoiceVolume);
+        Register<VoiceSpeed>("set-outgoing-voice-speed", "Outgoing voice speed", VoiceSpeeds.TryParse, settings.SetOutgoingVoiceSpeed);
+        Register<VoiceSpeed>("set-incoming-voice-speed", "Incoming voice speed", VoiceSpeeds.TryParse, settings.SetIncomingVoiceSpeed);
         Register<int>("set-incoming-pause", "Incoming pause length", TryNonNegativeInteger, settings.SetIncomingPauseMilliseconds);
         Register<int>("set-incoming-maximum", "Incoming maximum utterance length", TryNonNegativeInteger, settings.SetIncomingMaximumMilliseconds);
         Register<int?>("set-incoming-lag-limit", "Incoming lag limit", TryLagLimit, settings.SetIncomingLagLimitMilliseconds);

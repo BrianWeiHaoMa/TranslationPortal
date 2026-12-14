@@ -107,16 +107,16 @@ internal sealed partial class LocalEngineHost
 
     /// <summary>
     /// <paramref name="text"/> spoken by the host in <paramref name="voice"/>, one of <paramref name="language"/>'s, as one
-    /// whole clip at the voice model's rate.
+    /// whole clip at the voice model's rate, at <paramref name="speed"/>.
     /// </summary>
-    internal async Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon)
+    internal async Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, VoiceSpeed speed, CancellationToken abandon)
     {
-        if (!LocalVoices.Of(language).Contains(voice))
+        if (!LocalVoices.Of(language).Contains(voice) || !Enum.IsDefined(speed))
         {
             return StepResult<SynthesizedClip>.Failed(SynthesisError);
         }
 
-        return await Step(id => new EngineHostRequest(id, EngineHostWire.Synthesize, Language: language.Name(), Text: text, Voice: voice), abandon)
+        return await Step(id => SynthesisRequest(id, text, language, voice, speed), abandon)
             .ConfigureAwait(false) switch
         {
             { Failure: { } failure } => StepResult<SynthesizedClip>.Failed(failure),
@@ -124,6 +124,10 @@ internal sealed partial class LocalEngineHost
             _ => StepResult<SynthesizedClip>.Failed(SynthesisError),
         };
     }
+
+    /// <summary>The request asking the host to speak <paramref name="text"/> at <paramref name="speed"/>'s factor (S11).</summary>
+    internal static EngineHostRequest SynthesisRequest(long id, string text, Language language, string voice, VoiceSpeed speed) =>
+        new(id, EngineHostWire.Synthesize, Language: language.Name(), Text: text, Voice: voice, Speed: speed.Factor());
 
     /// <summary>The host's answer to the request <paramref name="ask"/> builds, with where that host runs, or the failure that ended the step without one.</summary>
     private async Task<(EngineHostAnswer? Answer, StepFailure? Failure, LocalModelsHardware? ServedOn)> Step(Func<long, EngineHostRequest> ask, CancellationToken abandon)

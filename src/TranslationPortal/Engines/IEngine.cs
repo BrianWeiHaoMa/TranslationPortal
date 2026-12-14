@@ -42,8 +42,11 @@ public interface IEngine
     /// <summary>
     /// <paramref name="text"/> spoken in <paramref name="voice"/>, as one whole clip. <paramref name="style"/> is how the
     /// voice should deliver it, which an engine may ignore; it never changes the words spoken (G18). Blank is no style.
+    /// <paramref name="speed"/> is how fast it is spoken: a voice model that takes no numeric speed is given a non-normal
+    /// one as part of the delivery style (Composition Engines).
     /// </summary>
-    Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, CancellationToken abandon, string style = "");
+    Task<StepResult<SynthesizedClip>> Synthesize(
+        string text, Language language, string voice, CancellationToken abandon, string style = "", VoiceSpeed speed = VoiceSpeed.Normal);
 
     /// <summary>Ends when the engine can serve (null), or in a failure.</summary>
     Task<StepFailure?> Prepare(CancellationToken abandon);

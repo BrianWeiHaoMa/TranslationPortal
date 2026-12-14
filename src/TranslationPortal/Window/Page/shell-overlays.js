@@ -215,16 +215,21 @@ window.tpOverlays = (() => {
   // the popover follows its trigger while the window and every clipping box still show the trigger, and otherwise
   // closes, so it never floats over what replaced the trigger. A jump of the layout (not the user's scroll) needs the
   // whole trigger shown, so the popover never hangs past the window's edge beside a trigger the jump cut off.
-  function followTrigger(whole = true) {
-    if (!activePopover) return;
-    const trigger = activePopover.trigger.getBoundingClientRect();
-    let shown = trigger.width > 0 && (whole ? trigger.top >= 0 && trigger.bottom <= innerHeight : trigger.bottom > 0 && trigger.top < innerHeight);
-    for (let box = activePopover.trigger.parentElement; shown && box; box = box.parentElement) {
+  // Whether the element is in sight, whole or in part, inside the window and every box that scrolls or clips it.
+  function inSight(element, whole = true) {
+    const rect = element.getBoundingClientRect();
+    let shown = rect.width > 0 && (whole ? rect.top >= 0 && rect.bottom <= innerHeight : rect.bottom > 0 && rect.top < innerHeight);
+    for (let box = element.parentElement; shown && box; box = box.parentElement) {
       if (getComputedStyle(box).overflowY === 'visible') continue;
       const clip = box.getBoundingClientRect();
-      shown = whole ? trigger.top >= clip.top - 1 && trigger.bottom <= clip.bottom + 1 : trigger.bottom > clip.top && trigger.top < clip.bottom;
+      shown = whole ? rect.top >= clip.top - 1 && rect.bottom <= clip.bottom + 1 : rect.bottom > clip.top && rect.top < clip.bottom;
     }
-    if (shown) activePopover.position();
+    return shown;
+  }
+
+  function followTrigger(whole = true) {
+    if (!activePopover) return;
+    if (inSight(activePopover.trigger, whole)) activePopover.position();
     else activePopover.close(false);
   }
   document.addEventListener('scroll', event => {
@@ -237,5 +242,5 @@ window.tpOverlays = (() => {
     if (activePopover.panel.contains(focused)) focused.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
 
-  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, closeOver, followTrigger };
+  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, closeOver, followTrigger, inSight };
 })();

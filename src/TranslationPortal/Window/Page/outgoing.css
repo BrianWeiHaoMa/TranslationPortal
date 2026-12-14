@@ -39,6 +39,13 @@
 /* Dimmed by colour, not opacity, so the editable fields keep their text and edge contrast. */
 .open-mic-timing.is-dimmed .field-label,
 .open-mic-timing.is-dimmed .stepper-num { color: var(--text-3); font-weight: 400; }
+/* Each direction's voice speed (Incoming's too): five stops drawn as General's text sizes (general.css), wrapping only
+   where the card is narrower than they are. */
+.voice-speed-choices {
+  flex-wrap: wrap;
+  align-self: flex-start;
+  max-width: 100%;
+}
 @container view-content (max-width: 720px) {
   .outgoing-columns {
     grid-template-columns: minmax(0, 1fr);

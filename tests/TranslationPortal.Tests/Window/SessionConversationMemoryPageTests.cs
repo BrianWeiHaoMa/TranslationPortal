@@ -49,7 +49,7 @@ public sealed class SessionConversationMemoryPageTests
                     }
                 }
 
-                answered = Relay(app, page, answered);
+                answered = page.Relay(app, answered);
                 Assert.Equal(expected, app.Settings.Current.RecentConversationLength);
                 Assert.Equal((expected.ToString(), expected.ToString()), (Value(page, Limit), Value(page, GeneralLimit)));
                 Assert.Equal(shown, page.Evaluate<string>($"document.getElementById('{Limit}').selectedOptions[0].text"));
@@ -77,7 +77,7 @@ public sealed class SessionConversationMemoryPageTests
             using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 page.KeyWithText("3", 0x33, "3");
-                Relay(app, page, 0);
+                page.Relay(app, 0);
             }
 
             Assert.Equal(6, app.Settings.Current.RecentConversationLength);
@@ -115,7 +115,7 @@ public sealed class SessionConversationMemoryPageTests
             Assert.Equal("conversation-cap-info", page.Evaluate<string>("document.activeElement.id"));
 
             page.ClickId("empty-conversation");
-            Relay(app, page, 0);
+            page.Relay(app, 0);
             Assert.Equal("none", (string?)app.View["recentConversation"]!["capEviction"]);
             Assert.True(page.Evaluate<bool>("document.getElementById('conversation-cap-info').hidden"));
             Assert.Equal("0 of", page.TextOf("recent-conversation-count"));
@@ -192,23 +192,4 @@ public sealed class SessionConversationMemoryPageTests
 
     private static string Value(PointerSession page, string id) =>
         page.Evaluate<string>($"document.getElementById('{id}').value");
-
-    // Hands the page's new intents to the host and the host's new messages to the page; returns the intents relayed so far.
-    private static int Relay(AppRig app, PointerSession page, int relayed)
-    {
-        var intents = page.Intents();
-        var sentBefore = app.Sent.Count;
-        foreach (var intent in intents.Skip(relayed))
-        {
-            app.PageSays(intent);
-        }
-
-        app.Settle();
-        foreach (var message in app.Sent.Skip(sentBefore).ToArray())
-        {
-            page.Deliver(message);
-        }
-
-        return intents.Length;
-    }
 }

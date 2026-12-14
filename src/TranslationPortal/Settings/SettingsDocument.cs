@@ -50,6 +50,9 @@ public sealed record SettingsDocument
     /// <summary>From 0 (silent) to 1 (full); silent until the user changes it (G26).</summary>
     public required double OutgoingOriginalVolume { get; init; }
 
+    /// <summary>How fast outgoing utterances and tests are voiced; normal until the user changes it (G7, G29).</summary>
+    public VoiceSpeed OutgoingVoiceSpeed { get; init; } = VoiceSpeed.Normal;
+
     /// <summary>Silences the five mode sounds and the cancel's (G30); off until the user chooses it.</summary>
     public bool ModeSoundsSilenced { get; init; }
 
@@ -85,6 +88,9 @@ public sealed record SettingsDocument
 
     /// <summary>From <see cref="SettingsRules.MinIncomingVoiceVolume"/> to 1 (full); never silent (G13).</summary>
     public double IncomingVoiceVolume { get; init; } = 1.0;
+
+    /// <summary>How fast incoming utterances are voiced; normal until the user changes it (G13).</summary>
+    public VoiceSpeed IncomingVoiceSpeed { get; init; } = VoiceSpeed.Normal;
 
     public int IncomingPauseMilliseconds { get; init; } = SettingsRules.DefaultIncomingPauseMilliseconds;
 

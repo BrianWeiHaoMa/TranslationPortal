@@ -8,11 +8,12 @@ namespace TranslationPortal.Directions;
 /// <summary>
 /// What an utterance is stamped with when it begins (the stamp entry, G1, G16): the selected engine, the profile
 /// governing its direction as it then stands, the voice for the call's language, the conversation generation, any
-/// applicable preparation failure, and the outgoing lag limit then saved, null for none (G27).
-/// Every step uses the stamp, never the current selection.
+/// applicable preparation failure, the outgoing lag limit then saved, null for none (G27), and its direction's voice
+/// speed then saved (G7, G13). Every step uses the stamp, never the current selection.
 /// </summary>
 internal sealed record UtteranceStamp(
-    IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation, long ConversationGeneration, TimeSpan? LagLimit)
+    IEngine Engine, Profile Profile, string Voice, FailedPreparation? Preparation, long ConversationGeneration, TimeSpan? LagLimit,
+    VoiceSpeed Speed)
 {
     /// <summary>
     /// The stamp of an utterance beginning now: the voice chosen for the call's language when the engine offers it,
@@ -23,7 +24,7 @@ internal sealed record UtteranceStamp(
     {
         var voice = VoiceInUse(document, engine, profile.CallLanguage);
         var lagLimit = document.OutgoingLagLimitMilliseconds is { } milliseconds ? TimeSpan.FromMilliseconds(milliseconds) : (TimeSpan?)null;
-        return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration, lagLimit);
+        return new UtteranceStamp(engine, profile, voice, preparation, conversationGeneration, lagLimit, document.OutgoingVoiceSpeed);
     }
 
     /// <summary>The voice chosen for <paramref name="language"/> when <paramref name="engine"/> offers it, and otherwise the engine's default.</summary>

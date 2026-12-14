@@ -104,37 +104,52 @@ internal sealed partial class GeminiSpeech(
     };
 
     internal Task<StepResult<SynthesizedClip>> Synthesize(
-        string text, Language language, string voice, CancellationToken abandon, string style = "") =>
-        Run(() => SynthesizeWhole(text, language, voice, style, abandon), SynthesisError, abandon);
+        string text, Language language, string voice, CancellationToken abandon, string style = "", VoiceSpeed speed = VoiceSpeed.Normal) =>
+        Run(() => SynthesizeWhole(text, language, voice, style, speed, abandon), SynthesisError, abandon);
 
     private Task<StepResult<SynthesizedClip>> SynthesizeWhole(
-        string text, Language language, string voice, string style, CancellationToken abandon)
+        string text, Language language, string voice, string style, VoiceSpeed speed, CancellationToken abandon)
     {
         var trimmedStyle = style.Trim();
         if (!GeminiCatalogue.Languages.Contains(language) || !GeminiCatalogue.Voices.Contains(voice) || !IsSpeakable(text) ||
-            !IsStyle(trimmedStyle))
+            !IsStyle(trimmedStyle) || !Enum.IsDefined(speed))
         {
             return Task.FromResult(StepResult<SynthesizedClip>.Failed(SynthesisError));
         }
 
         var request = new Interaction(
             GeminiCatalogue.SynthesisModel,
-            Input: new[] { new { type = "user_input", content = new[] { SpokenText(text, trimmedStyle) } } },
+            Input: new[] { new { type = "user_input", content = new[] { SpokenText(text, Delivery(trimmedStyle, speed)) } } },
             GenerationConfig: new { speech_config = new[] { new { voice, language = GeminiCatalogue.SynthesisCode(language) } } },
             ResponseFormat: new { type = "audio", mime_type = GeminiWave.MediaType, sample_rate = GeminiWave.VoiceRate });
         return Interact(request, parts => ReadSynthesis(parts, abandon), SynthesisError, abandon);
     }
 
     // The style rides beside the words as the voice's delivery, never inside them, so the text stays the verbatim transcript
-    // (G18). One global voice means one speaker, so the annotation names none; a blank style sends no annotation at all.
-    private static object SpokenText(string text, string trimmedStyle) => trimmedStyle.Length == 0
+    // (G18). One global voice means one speaker, so the annotation names none; a blank delivery sends no annotation at all.
+    private static object SpokenText(string text, string delivery) => delivery.Length == 0
         ? new { type = "text", text = ValidUnicode(text) }
         : new
         {
             type = "text",
             text = ValidUnicode(text),
-            annotations = new[] { new { type = "speech_metadata", style = ValidUnicode(trimmedStyle) } },
+            annotations = new[] { new { type = "speech_metadata", style = ValidUnicode(delivery) } },
         };
+
+    // The speech model takes no numeric speed, so a non-normal one is said as part of the delivery, after the profile's
+    // own voice style (Composition Engines, G16). Each phrase speaks of pace alone, adding no manner the style may not want.
+    private static string Delivery(string trimmedStyle, VoiceSpeed speed)
+    {
+        var pace = speed switch
+        {
+            VoiceSpeed.Slowest => "speaking slowly",
+            VoiceSpeed.Slower => "speaking slightly slowly",
+            VoiceSpeed.Faster => "speaking at a brisk pace",
+            VoiceSpeed.Fastest => "speaking quickly",
+            _ => "",
+        };
+        return pace.Length == 0 ? trimmedStyle : trimmedStyle.Length == 0 ? pace : $"{trimmedStyle}; {pace}";
+    }
 
     // Encoding a long hold and decoding a complete clip both belong off Directions' event thread.
     private static Task<StepResult<T>> Run<T>(Func<Task<StepResult<T>>> step, StepFailure stepError, CancellationToken abandon) =>
