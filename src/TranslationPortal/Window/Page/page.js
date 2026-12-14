@@ -300,9 +300,12 @@
       button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
     }
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
-    outgoingNow.textContent = '· ' + outgoingHeaderEffect(mode, outgoing.carriesOwnVoice, headphoneTestActive);
+    const listening = cableListening(view.virtualMicrophone, mode);
+    const headerEffect = outgoingHeaderEffect(mode, outgoing.carriesOwnVoice, headphoneTestActive, listening);
+    outgoingNow.textContent = '· ' + headerEffect;
+    outgoingNow.title = capitalized(mode === 'off' ? headerEffect : outgoingListeningWords(mode, outgoing.carriesOwnVoice, listening));
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '')
-      + (mode === 'off' && headphoneTestActive ? ' is-test' : '');
+      + (mode === 'off' && headphoneTestActive ? ' is-test' : '') + (listening.unused ? ' is-unused' : '');
     const requestedMode = outgoing.setback?.mode;
     const passThrough = requestedMode === 'pass-through';
     const bothTurnedOff = bothDirectionsTurnedOff(view);

@@ -4,18 +4,15 @@
 // steps that point the chosen call app at it by hand (N1), with a Pass-through check. The rail's foot says the same
 // virtual-microphone state.
 
-// Who records from the virtual microphone, as Windows' sessions on it say: "In use by …" whenever a program does, in
-// any mode, and "Not in use by any program" only while translating, when a call app not listening means the call hears
-// nothing; nothing while that is unknown or the virtual microphone is not working.
+// Who records from the virtual microphone, as Windows' sessions on it say (`cableListening`): "In use by …" whenever a
+// program does, in any mode, and the warning that no app listens only while Outgoing sends something, when a call app
+// not listening means the call hears nothing; nothing while that is unknown or the virtual microphone is not working.
 function virtualMicrophoneUse(vm, mode) {
-  const programs = vm && vm.present ? vm.recordingPrograms : null;
-  if (!Array.isArray(programs)) {
-    return { text: '', unused: false };
+  const listening = cableListening(vm, mode);
+  if (listening.programs.length > 0) {
+    return { text: 'In use by ' + listening.programs.join(', '), unused: false };
   }
-  if (programs.length > 0) {
-    return { text: 'In use by ' + programs.join(', '), unused: false };
-  }
-  return mode === 'translating' ? { text: 'Not in use by any program', unused: true } : { text: '', unused: false };
+  return listening.unused ? { text: capitalized(listening.warning), unused: true } : { text: '', unused: false };
 }
 
 // Each running program by its name, and by its place as well where two share a name; Session's call-app menu says the same.
@@ -92,8 +89,16 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const stepCheck = document.getElementById('call-app-step-check');
   const check = document.getElementById('call-app-check-pass-through');
   const checkLabel = document.getElementById('call-app-check-label');
-  // Beside the check: why it waits for the microphone (G21), or, while translating, that it puts your own voice on the
-  // call. Its slot keeps its space, so nothing moves when the words come and go.
+  // The check's first half: Off, where the call app should hear silence, before Pass-through's own voice.
+  const checkOff = document.createElement('button');
+  checkOff.type = 'button';
+  checkOff.className = 'btn btn-small';
+  checkOff.id = 'call-app-check-off';
+  checkOff.innerHTML = '<i class="icon i-power" aria-hidden="true"></i><span>Off</span>';
+  check.before(checkOff);
+  // Beside the check: why it waits for the microphone (G21), which half is on and what the call app should hear, or,
+  // while translating, that it puts your own voice on the call. Its slot keeps its space, and the buttons keep their
+  // words, so nothing moves when the mode changes.
   const checkWords = document.createElement('p');
   checkWords.className = 'action-feedback';
   checkWords.id = 'call-app-check-feedback';
@@ -147,12 +152,15 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     const signature = JSON.stringify([words, currentVirtualMicName]);
     if (signature !== renderedSteps) {
       vmName.textContent = currentVirtualMicName;
-      stepChoose.replaceChildren((app === 'your call app' ? 'In your call app' : 'In ' + app) + ', choose ', vmName, ' as the input device.');
+      stepChoose.replaceChildren((app === 'your call app' ? 'In your call app' : 'In ' + app) + ', choose ', vmName,
+        ' as the input device. Keep your headphones as the output device.');
       stepChooseWhere.textContent = words.chooseWhere;
       stepActivity.textContent = words.activity;
       stepActivityWhere.textContent = words.activityWhere;
       stepActivityWhere.hidden = !words.activityWhere;
-      stepCheck.textContent = 'Check it: switch to Pass-through and speak; ' + (app === 'your call app' ? "your call app's" : app + "'s") + ' input bar should move.';
+      // Audible, so it tells the cable from the user's own microphone, which a moving input bar cannot.
+      stepCheck.textContent = "Check it: say 'test' in Off, then in Pass-through. Use "
+        + (app === 'your call app' ? "your call app's" : app + "'s") + ' mic test or ask a listener: silence first, then your voice.';
       renderedSteps = signature;
     }
     const passing = mode === 'pass-through';
@@ -160,10 +168,18 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     // Pass-through without its microphone can only be refused: the check waits for it, as the test sound waits for the
     // headphones, by Directions' own account of what pass-through lacks.
     const noMicrophone = !passing && Boolean(view.outgoing?.passThroughLacks?.includes('microphone'));
+    const off = mode === 'off';
+    const focused = document.activeElement;
+    checkOff.disabled = off;
     check.disabled = passing || noMicrophone;
-    checkLabel.textContent = passing ? 'In Pass-through · speak now' : translating ? 'Switch to Pass-through' : 'Pass-through';
+    checkLabel.textContent = 'Pass-through';
+    // The half just switched to takes no click; focus moves on to the other half rather than to nothing.
+    const other = focused === checkOff ? check : focused === check ? checkOff : null;
+    if (other && focused.disabled) (other.disabled ? document.getElementById('call-app-title') : other)?.focus({ preventScroll: true });
     checkFeedback.noted(noMicrophone ? unreadyDeviceWords(view.microphone, 'microphone')
-      : translating ? 'The call will hear your own voice.' : '');
+      : translating ? 'The call will hear your own voice.'
+        : passing ? "In Pass-through: say 'test'. The call should hear your voice."
+          : "In Off: say 'test'. The call should hear silence.");
   }
 
   function showVirtualMicrophone(vm) {
@@ -177,6 +193,8 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
     vmState.className = 'state ' + (present ? 'ok' : 'bad');
     // Without a virtual microphone the steps have nothing to name: its install remedy stands in their place, and the
     // chooser above stays usable.
+    // Focus inside steps about to hide goes to the card's heading rather than to nothing.
+    if (!present && steps.contains(document.activeElement)) document.getElementById('call-app-title')?.focus({ preventScroll: true });
     steps.hidden = !present;
     vmMissingBox.hidden = present;
     if (present) {
@@ -194,9 +212,11 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       line.textContent = use.text;
       line.classList.toggle('is-unused', use.unused);
     }
-    // The rail's line can be cut short; its whole text stays readable on hover and in the button's name.
+    // The rail's line can be cut short; its whole text stays readable on hover and in the button's name. Below 1080 px
+    // the line shows only beside a hovered or focused icon, so the icon's dot turns amber too.
     railUse.hidden = !use.text;
     railMicrophone.title = use.text;
+    railMicrophone.toggleAttribute('data-unused', use.unused);
   }
 
   vmCopy.addEventListener('click', () => {
@@ -214,6 +234,7 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   // The same switch as the header's: refusals (G21), the end of a headphone test (G29) and the mode's sound (G30)
   // all come with it.
   check.addEventListener('click', () => postIntent('outgoing-mode', { mode: 'pass-through' }));
+  checkOff.addEventListener('click', () => postIntent('outgoing-mode', { mode: 'off' }));
 
   return {
     show(view) {

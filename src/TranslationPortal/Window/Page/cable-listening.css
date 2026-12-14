@@ -1,0 +1,6 @@
+/* Who listens on the virtual microphone (`cableListening`, mode-words.js): nobody, while Outgoing sends something, is
+   amber wherever it is said, and below 1080 px, where the rail's foot is its icon alone, on the icon's dot. */
+.status-label .now.is-unused { color: var(--amber); }
+#capture-style-status.is-one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#capture-style-status.is-unused, #session-outgoing-push-to-talk.is-unused { color: var(--amber); }
+.rail-foot[data-state="Installed"][data-unused] .rail-microphone-icon::after { background: var(--amber); }

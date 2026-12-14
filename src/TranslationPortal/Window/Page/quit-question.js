@@ -31,7 +31,8 @@ function makeQuitQuestion(postIntent) {
     if (incomingOn) on.push('Incoming is on');
     const what = on.length > 1 ? 'both' : 'it';
     return on.join(' and ') + '. Quitting turns ' + what + ' off'
-      + (outgoing === 'off' ? '.' : ', and a call app set to the virtual microphone then hears nothing.');
+      + (outgoing === 'off' ? '.' : ', and a call app set to the virtual microphone then hears nothing.'
+        + ' To keep talking after you quit, choose your own microphone in that call app.');
   }
 
   function ask(message) {

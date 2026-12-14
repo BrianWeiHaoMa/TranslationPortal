@@ -167,7 +167,11 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     // Off names the first thing missing as the box's title, the microphone and the cable first (G21).
     const lack = outgoing.passThroughLacks[0] ?? outgoing.translatingLacks[0] ?? null;
     const noSpeech = noSpeechHeardLine(view, capturing);
+    // Who listens on the virtual microphone; with nobody, the warning keeps a line of the box in every sending state.
+    const listening = cableListening(view.virtualMicrophone, mode);
+    const listeningLine = capitalized(outgoingListeningWords(mode, outgoing.carriesOwnVoice, listening));
     let spareLine = '';
+    let subListens = false;
 
     const switching = mode === 'translating' && settings && settings.effectiveCaptureStyle !== settings.captureStyle;
     outSpeak.className = 'speak';
@@ -175,7 +179,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     outSpeakTitle.removeAttribute('title');
     outSpeakTitle.parentElement.classList.remove('is-line');
     outSpeakSub.title = '';
-    outSpeakSub.classList.remove('is-entry');
+    outSpeakSub.classList.remove('is-entry', 'is-one-line', 'is-unused');
     if (capturing) {
       outSpeak.classList.add('is-capturing');
       outSpeakIcon.className = 'icon i-mic';
@@ -187,12 +191,14 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
         ? captureStyleName(settings.effectiveCaptureStyle) + ' finishing · '
           + captureStyleName(settings.captureStyle) + ' next'
         : capturePrompt;
+      if (listening.unused && mode !== 'off') spareLine = listeningLine;
     } else if (mode === 'translating') {
       outSpeak.classList.add('is-live');
       if (switching) {
         outSpeakIcon.className = 'icon i-translate';
         outSpeakTitle.textContent = captureStyleName(settings.effectiveCaptureStyle) + ' is finishing';
         outSpeakSub.textContent = captureStyleName(settings.captureStyle) + ' is next';
+        if (listening.unused) spareLine = listeningLine;
       } else if (settings?.effectiveCaptureStyle === 'open-mic') {
         outSpeakIcon.className = 'icon i-mic';
         outSpeakTitle.textContent = outgoing.speechDetectionFailure ? 'Open mic paused' : 'Speak anytime';
@@ -203,14 +209,15 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       if (!switching) {
         // Did the last sentence go out: the newest call utterance's stage or outcome and its text, in one fixed place
         // (G18). The own-voice disclosure keeps its own line, so no utterance's length can push it out (G26).
-        const effect = outgoingModeEffectLine(mode, outgoing.carriesOwnVoice);
-        const openMic = settings?.effectiveCaptureStyle === 'open-mic';
+        const effect = listeningLine;
+        const openMic = settings?.effectiveCaptureStyle === 'open-mic' && !listening.unused;
         // No words is no entry, but still the newest outgoing utterance's outcome (G19).
         const outcome = noSpeech || (latestCallEntry ? callEntryWords(latestCallEntry) : '');
-        outSpeakSub.textContent = outcome || (openMic ? 'Open mic · ' + outgoingModeEffect(mode, outgoing.carriesOwnVoice) : effect);
+        outSpeakSub.textContent = outcome || (openMic ? 'Open mic · ' + outgoingListeningWords(mode, outgoing.carriesOwnVoice, listening) : effect);
         outSpeakSub.title = outSpeakSub.textContent;
         outSpeakSub.classList.toggle('is-entry', Boolean(outcome));
-        if (outcome && outgoing.carriesOwnVoice) {
+        subListens = !outcome;
+        if (outcome && (outgoing.carriesOwnVoice || listening.unused)) {
           spareLine = effect;
           // Three lines are the box's room: the key's words keep one line, whole in the title.
           outSpeakTitle.parentElement.classList.add('is-line');
@@ -221,7 +228,8 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeak.classList.add('is-pass');
       outSpeakIcon.className = 'icon i-pass';
       outSpeakTitle.textContent = 'Pass-through';
-      outSpeakSub.textContent = outgoingModeEffectLine(mode, false);
+      outSpeakSub.textContent = listeningLine;
+      subListens = true;
     } else if (testActive) {
       outSpeak.classList.add('is-live');
       outSpeakIcon.className = 'icon i-test';
@@ -250,6 +258,17 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     outPushToTalk.textContent = spareLine;
     outPushToTalk.title = spareLine;
     outPushToTalk.classList.toggle('is-own-voice', spareLine !== '' && !keyShown && spareLine !== noSpeech);
+    const spareWarns = listening.unused && spareLine === listeningLine;
+    outPushToTalk.classList.toggle('is-unused', spareWarns);
+    // Who listens, or nobody, keeps one line: a long list of programs is cut short, whole in the line's title. With the
+    // warning on the spare line the box's other two keep one line each, so the warning stays inside the box.
+    if (spareWarns) {
+      outSpeakTitle.parentElement.classList.add('is-line');
+      outSpeakTitle.title = outSpeakTitle.textContent;
+    }
+    outSpeakSub.classList.toggle('is-one-line', spareWarns || (subListens && (listening.unused || listening.named !== '')));
+    if (spareWarns || subListens) outSpeakSub.title = outSpeakSub.textContent;
+    outSpeakSub.classList.toggle('is-unused', subListens && listening.unused);
     cards.fitOutgoingPair();
   }
 

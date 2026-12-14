@@ -12,15 +12,55 @@ function outgoingModeEffect(mode, carriesOwnVoice) {
   return outgoingModeEffects[mode === 'translating' && carriesOwnVoice ? 'translating-own-voice' : mode];
 }
 
+// Who listens on the virtual microphone, as Windows' recording sessions on it hint: a session is not proof of what the
+// far end hears, so the words say "listening", never "hears". `unused` (nobody, while Outgoing sends something) is the
+// one alarm, and only when the list is known and the virtual microphone works; unknown, missing or off say nothing.
+function cableListening(vm, mode) {
+  const present = Boolean(vm && vm.present);
+  const programs = present && Array.isArray(vm.recordingPrograms) ? vm.recordingPrograms : null;
+  const sending = mode === 'translating' || mode === 'pass-through';
+  const cable = present ? cableShortName(vm) : '';
+  return {
+    unused: programs !== null && programs.length === 0 && sending,
+    programs: programs ?? [],
+    warning: 'no app listening on ' + cable,
+    named: programs && programs.length > 0 ? programs.join(', ') + ' listening' : '',
+  };
+}
+
+// The virtual microphone as a call app lists it (G20), without the driver's own parenthesis: "CABLE Output".
+function cableShortName(vm) {
+  const name = (vm && (vm.name || vm.says)) || 'the virtual microphone';
+  return name.replace(/\s*\([^)]*\)\s*$/, '') || name;
+}
+
 // The header's Outgoing words: the mode's effect, or while a headphone test is on, which it is only in off (G29), the
-// test, which only the user hears. No longer than the longest effect, so the header's switches never move for it.
-function outgoingHeaderEffect(mode, carriesOwnVoice, testActive) {
+// test, which only the user hears. No longer than the longest effect, so the header's switches never move for it; with
+// nobody listening, the warning, cut short in the header's width and whole in its title.
+function outgoingHeaderEffect(mode, carriesOwnVoice, testActive, listening) {
+  if (listening?.unused) {
+    return outgoingListeningWords(mode, carriesOwnVoice, listening);
+  }
   return mode === 'off' && testActive ? 'headphone test · only you hear' : outgoingModeEffect(mode, carriesOwnVoice);
 }
 
 // The same phrase opening a line of its own.
 function outgoingModeEffectLine(mode, carriesOwnVoice) {
-  const words = outgoingModeEffect(mode, carriesOwnVoice);
+  return capitalized(outgoingModeEffect(mode, carriesOwnVoice));
+}
+
+// The mode's effect as Windows' sessions qualify it: with nobody listening the warning, after the own voice's
+// disclosure while that is live (G26), since the own voice is on the virtual microphone whoever listens; otherwise
+// the effect, after whoever listens.
+function outgoingListeningWords(mode, carriesOwnVoice, listening) {
+  if (listening.unused) {
+    return mode === 'translating' && carriesOwnVoice ? 'own voice live · ' + listening.warning : listening.warning;
+  }
+  const effect = outgoingModeEffect(mode, carriesOwnVoice);
+  return listening.named && mode !== 'off' ? listening.named + ' · ' + effect : effect;
+}
+
+function capitalized(words) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

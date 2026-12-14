@@ -134,6 +134,16 @@
 .device-card .steps-list .action-row {
   margin-top: 6px;
 }
+/* The routing check's two halves, Off then Pass-through, side by side while they fit, and its words on a line of their
+   own below them, whole, since they say which half is on and what the call app should hear. */
+.device-card .steps-list .action-row:has(#call-app-check-off) {
+  flex-wrap: wrap;
+}
+#call-app-check-feedback {
+  flex-basis: 100%;
+  max-height: none;
+  display: block;
+}
 .device-card .steps-list .example:empty,
 .device-card .steps-list .example[hidden] {
   display: none;

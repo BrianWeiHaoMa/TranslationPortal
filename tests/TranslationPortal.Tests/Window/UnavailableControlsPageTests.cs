@@ -19,6 +19,7 @@ namespace TranslationPortal.Tests.Window;
 public sealed class UnavailableControlsPageTests
 {
     private const string Check = "call-app-check-pass-through";
+    private const string InOff = "In Off: say 'test'. The call should hear silence.";
     private const string CheckWords = "call-app-check-feedback";
     private const string Sample = "sample-voice-en-en-voice-2";
 
@@ -48,7 +49,8 @@ public sealed class UnavailableControlsPageTests
         rig.PageLoaded();
         var present = Run([.. rig.Sent.Select(Deliver), Click("nav-audio-devices")]);
         Assert.False(present.IsDisabled(Check));
-        Assert.Equal("", present.TextOf(CheckWords));
+        // INTENT A-93: in Off the check's line gives its first half ("say \"test\" in Off, then in Pass-through").
+        Assert.Equal(InOff, present.TextOf(CheckWords));
 
         microphone.Remove();
         rig.Settle();
@@ -70,7 +72,7 @@ public sealed class UnavailableControlsPageTests
             }
 
             Assert.False(page.Evaluate<bool>($"document.getElementById('{Check}').disabled"));
-            Assert.Equal("", page.TextOf(CheckWords));
+            Assert.Equal(InOff, page.TextOf(CheckWords));
             page.ClickId(Check);
             Assert.Equal("outgoing-mode", (string?)JsonNode.Parse(Assert.Single(page.Intents()))!["name"]);
             return true;
@@ -86,14 +88,16 @@ public sealed class UnavailableControlsPageTests
         Assert.True(rig.Settings.SetModeSoundsSilenced(true).IsSaved);
         rig.PageLoaded();
         var off = Run([.. rig.Sent.Select(Deliver), Click("nav-audio-devices")]);
+        // INTENT A-93: the check is "say \"test\" in Off, then in Pass-through"; the line beside it says which half is on,
+        // while the buttons keep their words so neither moves the other.
         Assert.Equal("Pass-through", off.TextOf("call-app-check-label"));
-        Assert.Equal("", off.TextOf(CheckWords));
+        Assert.Equal(InOff, off.TextOf(CheckWords));
 
         rig.Tap(KeyboardKey.F9);
         Assert.Equal("translating", rig.Mode);
         OperateAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver), Click("nav-audio-devices")], "", page =>
         {
-            Assert.Equal("Switch to Pass-through", page.TextOf("call-app-check-label"));
+            Assert.Equal("Pass-through", page.TextOf("call-app-check-label"));
             Assert.Equal("The call will hear your own voice.", page.TextOf(CheckWords));
             page.ClickId(Check);
             var ask = JsonNode.Parse(Assert.Single(page.Intents()))!;
@@ -104,8 +108,8 @@ public sealed class UnavailableControlsPageTests
         rig.Tap(KeyboardKey.F9);
         Assert.Equal("pass-through", rig.Mode);
         var passing = Run([.. rig.Sent.Select(Deliver), Click("nav-audio-devices")]);
-        Assert.Equal("In Pass-through · speak now", passing.TextOf("call-app-check-label"));
-        Assert.Equal("", passing.TextOf(CheckWords));
+        Assert.Equal("Pass-through", passing.TextOf("call-app-check-label"));
+        Assert.Equal("In Pass-through: say 'test'. The call should hear your voice.", passing.TextOf(CheckWords));
     }
 
     [Fact]

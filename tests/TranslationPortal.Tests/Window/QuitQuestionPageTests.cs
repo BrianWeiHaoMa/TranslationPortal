@@ -25,7 +25,8 @@ public sealed class QuitQuestionPageTests
         Assert.Equal("quit-minimize", run.FocusedId);
         Assert.Equal("Quit TranslationPortal?", run.TextOf("quit-question-title"));
         Assert.Equal(
-            "Outgoing is translating. Quitting turns it off, and a call app set to the virtual microphone then hears nothing.",
+            "Outgoing is translating. Quitting turns it off, and a call app set to the virtual microphone then hears nothing."
+                + " To keep talking after you quit, choose your own microphone in that call app.",
             run.TextOf("quit-question-detail"));
     }
 
@@ -104,12 +105,30 @@ public sealed class QuitQuestionPageTests
         var run = RunAtCssViewport(800, 580, [.. state.Select(Deliver), Deliver(question)]);
 
         Assert.Equal(
-            "Outgoing is translating and Incoming is on. Quitting turns both off, and a call app set to the virtual microphone then hears nothing.",
+            "Outgoing is translating and Incoming is on. Quitting turns both off, and a call app set to the virtual microphone then hears nothing."
+                + " To keep talking after you quit, choose your own microphone in that call app.",
             run.TextOf("quit-question-detail"));
     }
 
     /// <summary>The host's messages with Outgoing translating, and the question a user close then sends.</summary>
-    private static (List<string> State, string Question) AskedWhileTranslating(bool incomingOn)
+    // INTENT A-93 (PO-1): "PO-1 finishes the active quit warning with the actual recovery": reselecting the user's own
+    // microphone, whenever Outgoing sends something to the virtual microphone, and never while it is off.
+    [Theory]
+    [InlineData("pass-through", false, "Outgoing is in pass-through. Quitting turns it off, and a call app set to the virtual microphone then hears nothing."
+        + " To keep talking after you quit, choose your own microphone in that call app.")]
+    [InlineData("off", true, "Incoming is on. Quitting turns it off.")]
+    public void The_own_microphone_is_named_only_while_outgoing_sends(string outgoing, bool incomingOn, string says)
+    {
+        var (state, question) = Asked(outgoing, incomingOn);
+
+        var run = RunAtCssViewport(800, 580, [.. state.Select(Deliver), Deliver(question)]);
+
+        Assert.Equal(says, run.TextOf("quit-question-detail"));
+    }
+
+    private static (List<string> State, string Question) AskedWhileTranslating(bool incomingOn) => Asked("translating", incomingOn);
+
+    private static (List<string> State, string Question) Asked(string outgoing, bool incomingOn)
     {
         using var app = new AppRig();
         app.MakeEverythingPresent();
@@ -122,7 +141,11 @@ public sealed class QuitQuestionPageTests
         }
 
         app.PageLoaded();
-        Assert.True((bool)app.PageAsks("translating")["accepted"]!);
+        if (outgoing != "off")
+        {
+            Assert.True((bool)app.PageAsks(outgoing)["accepted"]!);
+        }
+
         if (incomingOn)
         {
             Assert.True((bool)app.PageAsksIncoming("on", 2)["accepted"]!);

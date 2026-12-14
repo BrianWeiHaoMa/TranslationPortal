@@ -25,8 +25,10 @@ public sealed class CallAppCardPageTests
         rig.PageLoaded();
         var none = Run([.. rig.Sent.Select(Deliver), Click(OpenAudio)]);
         var noneSteps = Steps(none);
-        Assert.Contains("In your call app, choose CABLE Output (VB-Audio Virtual Cable) as the input device.", noneSteps, StringComparison.Ordinal);
-        Assert.Contains("your call app's input bar should move", noneSteps, StringComparison.Ordinal);
+        // The audible check (INTENT A-93: "Audio's routing check gains a version a person can hear (say \"test\" in Off, then
+        // in Pass-through)"; PO-1 carries "leave headphones as output" into the same instruction).
+        Assert.Contains("In your call app, choose CABLE Output (VB-Audio Virtual Cable) as the input device. Keep your headphones as the output device.", noneSteps, StringComparison.Ordinal);
+        Assert.Contains("Check it: say 'test' in Off, then in Pass-through. Use your call app's mic test or ask a listener: silence first, then your voice.", noneSteps, StringComparison.Ordinal);
         Assert.DoesNotContain("Discord", noneSteps, StringComparison.Ordinal);
         Assert.Equal("CABLE Output (VB-Audio Virtual Cable)", none.TextOf("audio-virtual-mic-name"));
 
@@ -36,7 +38,7 @@ public sealed class CallAppCardPageTests
         var teams = Steps(Run([.. rig.Sent.Select(Deliver), Click(OpenAudio)]));
         Assert.Contains("In Microsoft Teams, choose", teams, StringComparison.Ordinal);
         Assert.Contains("Microsoft Teams's own push-to-talk", teams, StringComparison.Ordinal);
-        Assert.Contains("Check it: switch to Pass-through and speak; Microsoft Teams's input bar should move.", teams, StringComparison.Ordinal);
+        Assert.Contains("Use Microsoft Teams's mic test or ask a listener", teams, StringComparison.Ordinal);
         Assert.DoesNotContain("Discord", teams, StringComparison.Ordinal);
         Assert.DoesNotContain("User Settings", teams, StringComparison.Ordinal);
 
@@ -47,7 +49,7 @@ public sealed class CallAppCardPageTests
         Assert.Contains("In Discord, choose CABLE Output (VB-Audio Virtual Cable) as the input device.", discord, StringComparison.Ordinal);
         Assert.Contains("User Settings → Voice & Video → Input Device", discord, StringComparison.Ordinal);
         Assert.Contains("User Settings → Voice & Video → Input Mode → Voice Activity", discord, StringComparison.Ordinal);
-        Assert.Contains("Discord's input bar should move.", discord, StringComparison.Ordinal);
+        Assert.Contains("Use Discord's mic test or ask a listener", discord, StringComparison.Ordinal);
         Assert.DoesNotContain("Teams", discord, StringComparison.Ordinal);
 
         // Another program at Discord's path keeps its own name in the steps, as the chooser shows it.
@@ -109,7 +111,10 @@ public sealed class CallAppCardPageTests
 
         var passing = Run([.. rig.Sent.Select(Deliver), Click(OpenAudio)]);
         Assert.True(passing.IsDisabled(Check));
-        Assert.Equal("In Pass-through · speak now", passing.TextOf("call-app-check-label"));
+        // The button keeps its words and the state goes to the line beside it, so the Off half beside it never moves
+        // (INTENT A-93: Audio's check is "say \"test\" in Off, then in Pass-through"; review policy: no layout shift).
+        Assert.Equal("Pass-through", passing.TextOf("call-app-check-label"));
+        Assert.Equal("In Pass-through: say 'test'. The call should hear your voice.", passing.TextOf("call-app-check-feedback"));
     }
 
     [Fact]

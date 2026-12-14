@@ -10,8 +10,8 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// Whether a program records from the virtual microphone, on Audio's virtual-microphone section and the rail's foot:
-/// "In use by …" whenever one does, "Not in use by any program" only while translating with none, and nothing while it
-/// is unknown, while no program records outside translating, or without VB-CABLE; one line on the rail, never
+/// "In use by …" whenever one does, "No app listening on CABLE Output" only while translating or in pass-through with
+/// none, and nothing while it is unknown, while no program records outside translating, or without VB-CABLE; one line on the rail, never
 /// overflowing it or the card.
 /// </summary>
 public sealed class VirtualMicrophoneInUsePageTests
@@ -36,10 +36,19 @@ public sealed class VirtualMicrophoneInUsePageTests
         app.Advance(Poll);
         AssertSays(app, "");
 
-        // Translating with nobody recording: the call hears nothing, and the line says so.
+        // Translating with nobody recording: the call hears nothing, and the line says so (INTENT A-93: "when the list is
+        // known and empty while translating or in pass-through, the header, Session and the rail's dot say \"no app
+        // listening on CABLE Output\"").
         Assert.True((bool)app.PageAsks("translating", 1)["accepted"]!);
         app.Settle();
-        AssertSays(app, "Not in use by any program", unused: true);
+        AssertSays(app, "No app listening on CABLE Output", unused: true);
+
+        // Pass-through with nobody recording: the user's own voice reaches no call either.
+        Assert.True((bool)app.PageAsks("pass-through", 4)["accepted"]!);
+        app.Settle();
+        AssertSays(app, "No app listening on CABLE Output", unused: true);
+        Assert.True((bool)app.PageAsks("translating", 5)["accepted"]!);
+        app.Settle();
 
         // Discord opens its microphone with nothing else changing: the next read names it.
         app.Edge.CableRecording.Sessions = [new CaptureSession(50, true, false, null)];
