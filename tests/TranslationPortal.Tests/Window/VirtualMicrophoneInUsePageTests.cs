@@ -36,9 +36,7 @@ public sealed class VirtualMicrophoneInUsePageTests
         app.Advance(Poll);
         AssertSays(app, "");
 
-        // Translating with nobody recording: the call hears nothing, and the line says so (INTENT A-93: "when the list is
-        // known and empty while translating or in pass-through, the header, Session and the rail's dot say \"no app
-        // listening on CABLE Output\"").
+        // Translating with nobody recording: no app listens on the virtual microphone, and the line says so (G6, G20).
         Assert.True((bool)app.PageAsks("translating", 1)["accepted"]!);
         app.Settle();
         AssertSays(app, "No app listening on CABLE Output", unused: true);

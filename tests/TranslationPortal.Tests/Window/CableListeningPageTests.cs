@@ -9,7 +9,7 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// Whether an app listens on the virtual microphone, as Windows' recording sessions on it hint, where the user looks
-/// mid-call (INTENT A-93): with the list known and empty while translating or in pass-through, the header, Session's
+/// mid-call (G6, G20): with the list known and empty while translating or in pass-through, the header, Session's
 /// Outgoing box, Audio and the rail's foot (its icon's dot below 1080 px) warn in amber that no app listens; a listening
 /// program is named; unknown, a virtual microphone not working, and Off raise nothing. Modes are switched by real
 /// pointer and key input on the shipped page, relayed to the composition.

@@ -110,9 +110,8 @@ public sealed class QuitQuestionPageTests
             run.TextOf("quit-question-detail"));
     }
 
-    /// <summary>The host's messages with Outgoing translating, and the question a user close then sends.</summary>
-    // INTENT A-93 (PO-1): "PO-1 finishes the active quit warning with the actual recovery": reselecting the user's own
-    // microphone, whenever Outgoing sends something to the virtual microphone, and never while it is off.
+    // Whenever Outgoing sends something to the virtual microphone, quitting reminds the user to choose their own
+    // microphone in the call app (N1); while Outgoing is off, the virtual microphone is already silent.
     [Theory]
     [InlineData("pass-through", false, "Outgoing is in pass-through. Quitting turns it off, and a call app set to the virtual microphone then hears nothing."
         + " To keep talking after you quit, choose your own microphone in that call app.")]
@@ -126,6 +125,7 @@ public sealed class QuitQuestionPageTests
         Assert.Equal(says, run.TextOf("quit-question-detail"));
     }
 
+    /// <summary>The host's messages with Outgoing translating, and the question a user close then sends.</summary>
     private static (List<string> State, string Question) AskedWhileTranslating(bool incomingOn) => Asked("translating", incomingOn);
 
     private static (List<string> State, string Question) Asked(string outgoing, bool incomingOn)

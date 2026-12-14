@@ -49,7 +49,7 @@ public sealed class UnavailableControlsPageTests
         rig.PageLoaded();
         var present = Run([.. rig.Sent.Select(Deliver), Click("nav-audio-devices")]);
         Assert.False(present.IsDisabled(Check));
-        // INTENT A-93: in Off the check's line gives its first half ("say \"test\" in Off, then in Pass-through").
+        // In Off, the routing check's feedback line gives its first half (say 'test' in Off, then in Pass-through).
         Assert.Equal(InOff, present.TextOf(CheckWords));
 
         microphone.Remove();
@@ -88,8 +88,7 @@ public sealed class UnavailableControlsPageTests
         Assert.True(rig.Settings.SetModeSoundsSilenced(true).IsSaved);
         rig.PageLoaded();
         var off = Run([.. rig.Sent.Select(Deliver), Click("nav-audio-devices")]);
-        // INTENT A-93: the check is "say \"test\" in Off, then in Pass-through"; the line beside it says which half is on,
-        // while the buttons keep their words so neither moves the other.
+        // The routing check says which half is on in the line below, while the buttons keep their words so neither moves.
         Assert.Equal("Pass-through", off.TextOf("call-app-check-label"));
         Assert.Equal(InOff, off.TextOf(CheckWords));
 
