@@ -84,6 +84,10 @@ internal sealed class PointerSession(Func<string, JsonObject?, JsonNode> page)
     /// <summary>Text typed into the focused field, as the keyboard's characters would enter it.</summary>
     public void TypeText(string text) => page("Input.insertText", new JsonObject { ["text"] = text });
 
+    /// <summary>An input method composing <paramref name="text"/> in the focused field, not yet committed.</summary>
+    public void Compose(string text) =>
+        page("Input.imeSetComposition", new JsonObject { ["text"] = text, ["selectionStart"] = text.Length, ["selectionEnd"] = text.Length });
+
     public void Press(double x, double y) => Mouse("mousePressed", x, y, "left", 1);
 
     public void Release(double x, double y) => Mouse("mouseReleased", x, y, "left", 0);

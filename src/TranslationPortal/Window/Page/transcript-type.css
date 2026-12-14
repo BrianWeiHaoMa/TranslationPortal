@@ -1,0 +1,14 @@
+/* Type to speak (transcript-type.js): the transcript pane's last row, below the list and its pinned strip, never in
+   the pane's head, whose docked row must stay one line while translating. Folded, it is one small button. */
+.transcript-type { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 3px 8px; border-top: 1px solid var(--border); background: var(--surface); }
+.transcript-type[hidden], .transcript-type-field[hidden], .transcript-type-feedback[hidden] { display: none; }
+.transcript-type-field { display: flex; flex: 1 1 12rem; align-items: center; gap: 6px; min-width: 0; }
+.transcript-type-input { flex: 1 1 auto; min-width: 0; height: 28px; padding: 0 10px; }
+.transcript-type-send, .transcript-type-close { flex: none; }
+.transcript-type-feedback { flex: 1 1 100%; margin: 0; color: var(--red); font-size: var(--type-sm); overflow-wrap: anywhere; }
+/* Under a profile dialog the dock rests at one entry's strip (transcript-dock-height.js), and below a view (page.css,
+   under 1100 px) neither its list nor the view above can spare a row: the bar stays on Session and the dock beside. */
+#view-main:has(> .view-content > .scrim:not([hidden])) .transcript-type { display: none; }
+@media (width < 1100px) {
+  .live-transcript-dock .transcript-type { display: none; }
+}

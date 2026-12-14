@@ -66,9 +66,12 @@ internal sealed partial class OutgoingUtterances(
     public OutgoingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool isTest) =>
         Open(begun, stamp, isTest, detected: true);
 
-    private OutgoingUtterance Open(Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
+    // A typed line's entry carries its text from the first revision and is never shown capturing.
+    private OutgoingUtterance Open(Instant begun, UtteranceStamp stamp, bool isTest, bool detected, string? typed = null)
     {
-        var utterance = new OutgoingUtterance(transcript.Open(Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name, capturing: true).Number, begun, stamp, isTest, detected);
+        var entry = transcript.Open(
+            Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name, capturing: typed is null, recognizedText: typed);
+        var utterance = new OutgoingUtterance(entry.Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
         noSpeech.Began(utterance.Number);
         return utterance;
@@ -283,6 +286,13 @@ internal sealed partial class OutgoingUtterances(
             return;
         }
 
+        // A typed line's submitted text is already its entry's recognized text (G7): no recognition.
+        if (utterance.Typed)
+        {
+            TranslateOrVoice(utterance, transcript.Latest(utterance.Number)!);
+            return;
+        }
+
         var samples = utterance.TakeSamples();
         Run(utterance, UtteranceStep.Recognize, engine => engine.Recognize(samples, utterance.Stamp.Profile.UserLanguage, utterance.Abandon.Token), Recognized);
     }
@@ -290,11 +300,15 @@ internal sealed partial class OutgoingUtterances(
     private void Recognized(OutgoingUtterance utterance, string text)
     {
         var recognized = transcript.Revise(utterance.Number, entry => entry with { RecognizedText = text });
-        if (SkipIfLate(utterance))
+        if (!SkipIfLate(utterance))
         {
-            return;
+            TranslateOrVoice(utterance, recognized);
         }
+    }
 
+    private void TranslateOrVoice(OutgoingUtterance utterance, TranscriptEntry recognized)
+    {
+        var text = recognized.RecognizedText!;
         var profile = utterance.Stamp.Profile;
         if (profile.IsSameLanguage)
         {

@@ -83,9 +83,9 @@ internal sealed class Transcript(IDirectionsListener listener)
     /// </summary>
     public TranscriptEntry Open(
         Direction direction, bool isTest, Language recognizedLanguage, Language translatedLanguage, EngineName engine,
-        bool capturing = false)
+        bool capturing = false, string? recognizedText = null)
     {
-        var entry = new TranscriptEntry(++lastNumber, 1, direction, null, null, null, null, IsTest: isTest,
+        var entry = new TranscriptEntry(++lastNumber, 1, direction, recognizedText, null, null, null, IsTest: isTest,
             RecognizedLanguage: recognizedLanguage, TranslatedLanguage: translatedLanguage, Engine: engine, Capturing: capturing);
         entries.Add(entry.Number, entry);
         listener.EntryChanged(entry, replayed: false);

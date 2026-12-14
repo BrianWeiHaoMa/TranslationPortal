@@ -250,7 +250,7 @@ public static class SettingsRules
     /// Whether every surrogate is paired. A lone one (a pasted emoji cut in half) would be written as U+FFFD and read
     /// back as other text than was saved.
     /// </summary>
-    private static bool IsWholeText(string? text)
+    internal static bool IsWholeText(string? text)
     {
         if (text is null)
         {

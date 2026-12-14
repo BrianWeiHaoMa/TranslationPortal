@@ -85,6 +85,9 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public bool Detected { get; } = detected;
 
+    /// <summary>A line the user typed: its submitted text stands as its recognized text, with no samples (G7).</summary>
+    public bool Typed { get; private set; }
+
     public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
 
     /// <summary>Abandons its steps: an abandoned step's result is discarded (Composition Engines).</summary>
@@ -112,6 +115,16 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
         {
             Phase = UtterancePhase.Captured;
         }
+    }
+
+    /// <summary>A typed line submitted at <paramref name="at"/>: it begins and ends there, its steps ready to begin.</summary>
+    public void Submit(Instant at)
+    {
+        Typed = true;
+        End = at;
+        Ended = at;
+        heldSamples = null;
+        Phase = UtterancePhase.Captured;
     }
 
     public void CompleteDetection(SpeechEnded end)

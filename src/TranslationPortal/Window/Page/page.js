@@ -67,6 +67,7 @@
     entries: () => Array.from(shown.values(), (each) => each.entry).sort((one, other) => one.number - other.number),
   });
   const transcriptReplay = makeTranscriptReplay({ shown, postIntent, element, transcriptScroll });
+  const transcriptType = makeTranscriptType({ transcriptPane, postIntent });
   const rowControls = { rowCopy: transcriptCopy.rowCopy, rowReplay: transcriptReplay.rowReplay, ...makeTranscriptDelay(element) };
   const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, rowControls, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
   const transcriptClear = makeTranscriptClear({ shown, postIntent, element, focusAfterRemoval: transcriptWithdrawal.focusAfterRemoval });
@@ -353,7 +354,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || conversationContext.answered(answer) || transcriptReadings.answered(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || conversationContext.answered(answer) || transcriptReadings.answered(answer) || transcriptType.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -475,7 +476,7 @@
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, closeToTrayQuestion, conversationContext]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, closeToTrayQuestion, conversationContext]) part.received(message);
   });
 
   for (const button of modeButtons) {

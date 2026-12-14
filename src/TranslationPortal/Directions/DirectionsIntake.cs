@@ -41,6 +41,14 @@ public sealed record Intent(string Name, IReadOnlyDictionary<string, string> Arg
     /// </summary>
     internal const string ClearTranscriptName = "clear-transcript";
 
+    /// <summary>Speak the one line of <c>text</c> the user typed as an outgoing utterance (G7, G29).</summary>
+    internal const string SayTextName = "say-text";
+
+    internal const string SayTextText = "text";
+
+    /// <summary>Present as <c>"true"</c> when the page sent the line from a headphone test, which never reaches a call.</summary>
+    internal const string SayTextTest = "test";
+
     /// <summary>Play a sample of the voice named by <c>voice</c>, of the <c>engine</c> the page lists, for <c>language</c> (G29).</summary>
     public const string SampleVoiceName = "sample-voice";
 

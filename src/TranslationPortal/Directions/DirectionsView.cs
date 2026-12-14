@@ -94,6 +94,9 @@ public sealed record DirectionsView(
     /// <summary>A cancel handled now would stop, discard, end, or retry something (G12); the page enables its control by it.</summary>
     internal bool CancelCanAct { get; init; }
 
+    /// <summary>A typed line would be spoken now: translating, or a headphone test that is ready (G7, G29).</summary>
+    internal bool CanSayText { get; init; }
+
     /// <summary>The newest outgoing utterance had no words, and no outgoing utterance has begun since (G19).</summary>
     internal bool NoSpeechHeard { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }

@@ -402,7 +402,7 @@ public sealed partial class DirectionsPart : IDisposable
             return CancelIntent(intent);
         }
 
-        if ((ConversationIntent(intent) ?? ReplayIntent(intent)) is { } partAnswer)
+        if ((ConversationIntent(intent) ?? ReplayIntent(intent) ?? SayTextIntent(intent)) is { } partAnswer)
         {
             return partAnswer;
         }
@@ -539,6 +539,7 @@ public sealed partial class DirectionsPart : IDisposable
             Profiles = new(document.Profiles, document.SelectedProfileId, document.SeparateIncomingProfileId, facts.Engine?.Languages, EnginesLanguages()),
             SpeechDetectionFailure = speechDetectionFailure,
             CancelCanAct = CancelCanAct,
+            CanSayText = CanSayText,
             NoSpeechHeard = noSpeechHeard.Shown,
             OutgoingSettings = OutgoingSettingsForView(document),
             RecentConversation = RecentConversationState(),
