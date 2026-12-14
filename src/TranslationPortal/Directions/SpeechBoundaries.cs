@@ -7,9 +7,23 @@ internal abstract record SpeechBoundary(Instant At);
 
 internal sealed record SpeechStarted(Instant At) : SpeechBoundary(At);
 
-internal sealed record SpeechEnded(Instant At, float[] Samples) : SpeechBoundary(At);
+/// <summary>An utterance's end and what ended it: its pause reaching the pause length, or the maximum length (G9, G10).</summary>
+internal sealed record SpeechEnded(Instant At, float[] Samples, SpeechCut Cut = SpeechCut.Pause) : SpeechBoundary(At);
+
+public enum SpeechCut
+{
+    Pause,
+    Maximum,
+}
 
 internal readonly record struct SpeechTiming(TimeSpan Pause, TimeSpan Maximum);
+
+/// <summary>
+/// Where the current period stands on the capture timeline, for showing it: the reported start, or null while no
+/// utterance is under way; the start of the quiet since its last speech; the timing stamped at its start; and the end
+/// of the last frame taken.
+/// </summary>
+internal readonly record struct SpeechProgress(Instant? Begun, Instant? QuietSince, SpeechTiming Timing, Instant? Through);
 
 /// <summary>
 /// Cuts contiguous, speech-classified microphone frames into utterances on the capture timeline.
@@ -38,6 +52,11 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, str
     }
 
     public Instant? UnreportedStart => reportedStart ? null : begun;
+
+    // A period a maximum reserved during a pause is no utterance until speech resumes, so it shows as none.
+    public SpeechProgress Progress => reportedStart
+        ? new(begun, quietSince, timing, nextFrame)
+        : new(null, null, timing, nextFrame);
 
     /// <summary>
     /// Reports boundaries synchronously in capture order. An end contains the samples from the start up to the end.
@@ -100,7 +119,8 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, str
                 return;
             }
 
-            if (reportedStart && !Report(new SpeechEnded(end, captured.ToArray()), observe))
+            var cut = endsInPause ? SpeechCut.Pause : SpeechCut.Maximum;
+            if (reportedStart && !Report(new SpeechEnded(end, captured.ToArray(), cut), observe))
             {
                 return;
             }

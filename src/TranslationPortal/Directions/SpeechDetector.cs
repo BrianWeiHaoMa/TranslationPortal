@@ -25,6 +25,9 @@ internal sealed class SpeechDetector(
     /// <summary>The oldest instant that can still produce a start. Its choices must remain available.</summary>
     public Instant? UnreportedStart => boundaries.UnreportedStart ?? (buffered > 0 ? frameFirst : nextBlock);
 
+    /// <summary>Where the current period stands, through the last frame classified; read-only.</summary>
+    public SpeechProgress Progress => boundaries.Progress;
+
     /// <summary>
     /// Reports boundaries synchronously, retaining a partial frame for the next delivery. Returning false or calling
     /// Reset from the observer drops the rest of the delivery. The caller identifies the stream and trims audio before

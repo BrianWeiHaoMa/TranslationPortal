@@ -54,8 +54,10 @@ public sealed partial class DirectionsPart
             ? UtteranceStamp.Take(document!, engine, profile, failedPreparation, conversation.Generation)
             : null;
         // Readiness controls the live route. Even missing choices end the preceding stamp's interval.
-        stamps.Remember(at, new OutgoingStamp(stamp, new SpeechTiming(
-            TimeSpan.FromMilliseconds(document!.OpenMicPauseMilliseconds),
-            TimeSpan.FromMilliseconds(document.OpenMicMaximumMilliseconds)), document.OpenMicSensitivity));
+        stamps.Remember(at, new OutgoingStamp(stamp, SavedOpenMicTiming(), document!.OpenMicSensitivity));
     }
+
+    /// <summary>The open mic pause and maximum lengths saved now, as an utterance beginning now would be stamped with them.</summary>
+    private SpeechTiming SavedOpenMicTiming() => new(
+        TimeSpan.FromMilliseconds(document!.OpenMicPauseMilliseconds), TimeSpan.FromMilliseconds(document.OpenMicMaximumMilliseconds));
 }

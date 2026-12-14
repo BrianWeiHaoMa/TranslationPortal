@@ -171,6 +171,9 @@ public sealed partial class WindowHost : IDirectionsListener
             case PageMicrophoneChooser chooser when !awaitingLoad && send is not null:
                 Attached()?.HandMicrophoneChooser(chooser.Visit);
                 break;
+            case PageOpenMicMeter meter when !awaitingLoad && send is not null:
+                Attached()?.HandOpenMicMeter(meter.Visit);
+                break;
             case PageAcknowledged acknowledged:
                 Attached()?.HandAcknowledgment(acknowledged.Number, acknowledged.Revision);
                 break;

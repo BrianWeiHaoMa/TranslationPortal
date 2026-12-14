@@ -141,6 +141,8 @@ public sealed partial class DirectionsPart
             TakeDetectedSamples(block.Slice(start, null));
         }
 
+        MirrorOpenMicMeter(block);
+
         if (OpenMicEffective)
         {
             stamps.ForgetBefore(speechDetector?.UnreportedStart ?? block.End);
@@ -194,6 +196,7 @@ public sealed partial class DirectionsPart
         }
         else if (boundary is SpeechEnded ended && detectedSpeech is { } active)
         {
+            NoteOpenMicMeterEnd(ended);
             detectedSpeech = null;
             outgoing.CompleteDetection(active, ended);
             if (ended.At >= switchToHoldAfter)

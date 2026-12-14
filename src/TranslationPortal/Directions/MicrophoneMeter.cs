@@ -50,6 +50,7 @@ public sealed partial class DirectionsPart
         meterPageGeneration = generation;
         meterPageAvailable = available;
         chooserVisit = null;
+        ResetOpenMicMeterPage();
         ResetMicrophoneReading();
     }
 

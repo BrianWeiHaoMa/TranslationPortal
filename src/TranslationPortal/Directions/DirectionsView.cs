@@ -111,6 +111,9 @@ public sealed record DirectionsView(
     /// <summary>A switch into a speech route waits for its engine's preparation, which can still refuse it (G5, G21).</summary>
     internal bool RoutePreparing { get; init; }
 
+    /// <summary>What the open mic timing meter on Settings → Outgoing can show, and the visit whose Test timing runs.</summary>
+    public OpenMicPreviewView OpenMicPreview { get; init; } = new(OpenMicPreviewState.NoMicrophone, null, null);
+
     internal OutgoingLacks LacksFor(OutgoingMode target) => target switch
     {
         OutgoingMode.PassThrough => PassThroughLacks,
@@ -169,6 +172,9 @@ public interface IDirectionsListener
 
     /// <summary>The latest measured peak while a meter is in use, separate from the view state.</summary>
     void MicrophoneLevelChanged(MicrophoneMeterLevel level);
+
+    /// <summary>A reading of the open mic timing meter while the page shows it, separate from the view state.</summary>
+    void OpenMicMeterChanged(OpenMicMeterReading reading);
 
     /// <summary>
     /// A selection emptied a recent conversation that held something (G24): once, when it happened, and never as part of

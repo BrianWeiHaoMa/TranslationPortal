@@ -417,6 +417,11 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
     public void MicrophoneLevelChanged(MicrophoneMeterLevel level) => MicrophoneLevels.Add(level);
 
+    public void OpenMicMeterChanged(OpenMicMeterReading reading) => OpenMicMeterReadings.Add(reading);
+
+    /// <summary>Every open mic timing meter reading, in the order Directions sent them.</summary>
+    public List<OpenMicMeterReading> OpenMicMeterReadings { get; } = [];
+
     public void ConversationEmptied(ConversationSelection selection) => ConversationsEmptied.Add(selection.Cause);
 
     /// <summary>Each emptying of a held recent conversation Directions announced, in order.</summary>

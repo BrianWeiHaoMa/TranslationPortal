@@ -9,3 +9,52 @@
 .open-mic-sensitivity-choices .seg {
   min-width: 64px;
 }
+
+/* The timing meter: Test timing beside a one-line status, then three bars (drawn as every microphone meter is,
+   microphone-meter.css) with their numbers in reserved columns, so nothing moves as readings arrive. Its words keep
+   their colours under Push-to-talk: the meter can test either way. */
+.open-mic-meter {
+  gap: 8px;
+}
+.open-mic-meter-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.open-mic-meter-status {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 1.4em;
+  margin: 0;
+  line-height: 1.4;
+  color: var(--text-2);
+  font-size: var(--type-md);
+}
+.open-mic-meter .open-mic-meter-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(60px, 1fr) max-content;
+  align-items: center;
+  gap: 6px 10px;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+}
+/* Wide enough for the longest reading, 60.0 / 60.0 s, so the bars never narrow as digits are added. */
+.open-mic-meter-value {
+  min-width: 14ch;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.open-mic-meter:not(.is-running) .open-mic-meter-rows {
+  color: var(--text-3);
+}
+.open-mic-meter-last {
+  min-height: 1.4em;
+  margin: 0;
+  line-height: 1.4;
+}
+/* Two lines kept for the note, so a failure's shorter words replacing it mid-test move nothing below. */
+.open-mic-meter-note {
+  min-height: 2.8em;
+  line-height: 1.4;
+}

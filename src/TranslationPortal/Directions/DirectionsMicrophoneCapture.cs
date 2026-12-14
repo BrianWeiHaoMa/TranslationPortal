@@ -6,8 +6,8 @@ namespace TranslationPortal.Directions;
 /// <summary>
 /// When Directions keeps the microphone's capture open: while the outgoing direction passes the microphone through or
 /// translates, a headphone test is on, a route for either is being prepared, or Audio's microphone chooser shows its
-/// level in a visible window. Ten seconds after the last of these ends the capture closes, so a resting app holds no
-/// microphone (Captured sound). An explicit demand opens it at once and takes Audio's answer before anything commits (G21).
+/// level in a visible window, or Test timing runs (OpenMicPreview.cs). Ten seconds after the last of these ends the
+/// capture closes, so a resting app holds no microphone (Captured sound); a capture only Test timing held closes at once. An explicit demand opens it at once and takes Audio's answer before anything commits (G21).
 /// </summary>
 public sealed partial class DirectionsPart
 {
@@ -15,13 +15,16 @@ public sealed partial class DirectionsPart
 
     private bool windowVisible = true;
     private bool microphoneCaptureEnded;
+    private bool microphoneDemandedOnlyByPreview;
     private long microphoneReportFloor;
     private Instant? microphoneClosesAt;
     private IDisposable? microphoneCloseWake;
 
     private bool MicrophoneChooserShown => chooserVisit is not null && meterPageAvailable && windowVisible;
 
-    private bool MicrophoneCaptureDemanded => microphone is not null
+    private bool MicrophoneCaptureDemanded => microphone is not null && (MicrophoneDemandedBeyondPreview || OpenMicPreviewDemanded);
+
+    private bool MicrophoneDemandedBeyondPreview => microphone is not null
         && (mode != OutgoingMode.Off || HeadphoneTestActive || MicrophoneChooserShown
             || preparingRoute is { TranslatingRequested: true } or { TestRequested: true });
 
@@ -79,6 +82,7 @@ public sealed partial class DirectionsPart
 
         if (MicrophoneCaptureDemanded)
         {
+            microphoneDemandedOnlyByPreview = !MicrophoneDemandedBeyondPreview;
             StopMicrophoneCloseWake();
             if (capture is null && DemandMicrophone())
             {
@@ -94,8 +98,8 @@ public sealed partial class DirectionsPart
         }
 
         var now = clock.Now;
-        // A microphone no longer chosen or no longer there has nothing to keep open.
-        if (microphone is null || runningMicrophoneId is null || microphoneClosesAt <= now)
+        // A microphone no longer chosen or no longer there has nothing to keep open; Test timing's own capture ends with it.
+        if (microphone is null || runningMicrophoneId is null || microphoneClosesAt <= now || microphoneDemandedOnlyByPreview)
         {
             CloseMicrophoneCapture();
             Publish();
@@ -119,6 +123,7 @@ public sealed partial class DirectionsPart
     private void CloseMicrophoneCapture()
     {
         StopMicrophoneCloseWake();
+        microphoneDemandedOnlyByPreview = false;
         var streamBefore = reportedMicrophoneStream;
         capture?.Dispose();
         capture = null;

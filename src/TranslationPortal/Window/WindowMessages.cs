@@ -98,6 +98,7 @@ public static class WindowMessages
                 ["noSpeechHeard"] = view.NoSpeechHeard,
             },
             ["outgoingSettings"] = view.OutgoingSettings is { } outgoingSettings ? OutgoingSettings(outgoingSettings) : null,
+            ["openMicPreview"] = OpenMicMeterMessages.Preview(view.OpenMicPreview),
             ["recentConversation"] = new JsonObject
             {
                 ["length"] = view.RecentConversation.Length,
@@ -337,6 +338,11 @@ public static class WindowMessages
                 JsonValue scalar when scalar.TryGetValue<int>(out var number) && number > 0 => new PageMicrophoneChooser(number),
                 _ => null,
             };
+        }
+
+        if (OpenMicMeterMessages.ReadVisit(type, message) is { } meterVisit)
+        {
+            return meterVisit;
         }
 
         if (type == AcknowledgedType)

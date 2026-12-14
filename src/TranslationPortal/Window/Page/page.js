@@ -73,6 +73,7 @@
   const transcriptClear = makeTranscriptClear({ shown, postIntent, element, focusAfterRemoval: transcriptWithdrawal.focusAfterRemoval });
   const transcriptReadings = makeTranscriptReadings({ transcript, postIntent, transcriptScroll });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
+  const openMicMeter = makeOpenMicTimingMeter(postIntent, (visit) => webview.postMessage({ type: 'open-mic-meter-visit', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
     focusReturn: () => modeButtons.find((button) => button.dataset.mode === currentMode),
     onDismiss: syncSetbacks,
@@ -482,7 +483,7 @@
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, closeToTrayQuestion, conversationContext]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
   });
 
   for (const button of modeButtons) {

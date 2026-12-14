@@ -147,6 +147,7 @@ public sealed partial class DirectionsPart : IDisposable
             AbandonRoutePreparation();
             AbandonSelectionPreparation();
             speechDetector?.Dispose();
+            previewDetector?.Dispose();
             EndMicrophoneCapture();
             outgoing.AbandonAll();
             DisposeIncoming();
@@ -182,6 +183,7 @@ public sealed partial class DirectionsPart : IDisposable
         document = handed;
         TakeConversationSettings(before, handed);
         RememberOutgoingStamp(takenAt);
+        RememberPreviewStamp(takenAt);
         RememberIncomingStamp(takenAt);
         if (handed.MonitorVolume != monitorBefore)
         {
@@ -271,6 +273,7 @@ public sealed partial class DirectionsPart : IDisposable
         if (block.MicrophoneStream == reportedMicrophoneStream)
         {
             TakeOpenMic(block);
+            TakeOpenMicPreview(block);
         }
 
         // A held interval also takes eligible samples already queued from the previous chosen microphone.
@@ -402,7 +405,8 @@ public sealed partial class DirectionsPart : IDisposable
             return CancelIntent(intent);
         }
 
-        if ((ConversationIntent(intent) ?? ReplayIntent(intent) ?? SayTextIntent(intent) ?? CuePreviewIntent(intent)) is { } partAnswer)
+        if ((ConversationIntent(intent) ?? ReplayIntent(intent) ?? SayTextIntent(intent) ?? CuePreviewIntent(intent)
+            ?? OpenMicMeterIntent(intent)) is { } partAnswer)
         {
             return partAnswer;
         }
@@ -497,6 +501,7 @@ public sealed partial class DirectionsPart : IDisposable
 
     private void AfterEvent()
     {
+        KeepOpenMicPreviewToState();
         KeepMicrophoneCaptureToDemand();
         // Engine and clip reports can change the recent conversation (its count, a budget eviction at the same count, whether
         // Clear would act), whether a cancel can act, or whether no speech was heard, alone.
@@ -547,6 +552,7 @@ public sealed partial class DirectionsPart : IDisposable
             Incoming = IncomingState(),
             LocalModelsPreparing = LocalModelsPreparing(),
             RoutePreparing = preparingRoute is not null,
+            OpenMicPreview = OpenMicPreviewForView(),
         };
         view = WithSetbackOccurrences(view);
         if (view != lastView)
