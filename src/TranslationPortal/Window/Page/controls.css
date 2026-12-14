@@ -100,6 +100,7 @@
   /* Caret moves scroll the padding into view with the first or last line, as the wheel does. */
   scroll-padding-block: 12px;
 }
+:is(input, textarea)::placeholder { color: var(--text-3); opacity: 1; }
 .textarea:focus-visible {
   outline: none;
   border-color: var(--teal);
@@ -138,6 +139,8 @@
 .menu-item .end { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 8px; font-size: var(--type-sm); color: var(--text-2); }
 .menu-item.is-selected { background: var(--surface); }
 .menu-item.is-selected .i-check { color: var(--teal); }
+/* The trigger's ring, drawn inside the row so the menu's edge never clips it; the browser's own ring vanishes on dark menus. */
+.menu-item:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 .menu-label { padding: 6px 10px 4px; font-size: var(--type-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
 .menu-rule { height: 1px; margin: 4px 0; background: var(--border-strong); }
 .menu-note { padding: 6px 10px; font-size: var(--type-sm); color: var(--text-2); white-space: normal; }
@@ -275,7 +278,7 @@
   inset: 2px auto 2px 2px;
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--thumb);
+  background: var(--knob);
   transition: transform .12s ease;
 }
 button.switch-track { cursor: pointer; }
@@ -289,8 +292,14 @@ button.switch-track { cursor: pointer; }
   border-color: var(--violet);
 }
 .switch-track[aria-checked="true"]::after, [aria-checked="true"] .switch-track::after, .switch-input:checked + .switch-track::after {
+  background: var(--teal-ink);
   transform: translateX(calc(var(--switch-width) - var(--switch-height)));
 }
+.switch-track.incoming[aria-checked="true"]::after, [aria-checked="true"] .switch-track.incoming::after, .switch-input:checked + .switch-track.incoming::after {
+  background: var(--violet-ink);
+}
+/* An off switch in a menu row keeps its edge >= 3:1 on the row's hovered and pressed layers. */
+.menu-item:not([aria-checked="true"]) .switch-track { border-color: var(--text-2); }
 .switch-track:focus-visible, .switch-input:focus-visible + .switch-track { outline: 2px solid var(--teal); outline-offset: 2px; }
 .switch-track:disabled, .switch-input:disabled + .switch-track { opacity: .5; }
 .switch-track:disabled, .switch-input:disabled { cursor: default; }
@@ -298,7 +307,7 @@ button.switch-track { cursor: pointer; }
 /* Slider with a value */
 .slider { display: flex; align-items: center; gap: 14px; --fill: var(--teal-fill); --halo: var(--teal-soft); }
 .slider.incoming { --fill: var(--violet-fill); --halo: var(--violet-soft); }
-.slider.own-voice { --fill: var(--amber-fill); --halo: var(--amber-soft); }
+.slider.own-voice { --fill: var(--amber-track); --halo: var(--amber-soft); }
 .slider.plain { --fill: var(--text-2); --halo: var(--surface-3); }
 .slider-range { -webkit-appearance: none; appearance: none; flex: 1; min-width: 80px; height: 4px; margin: 0; border-radius: var(--radius-sm); background: linear-gradient(to right, var(--fill) 0 var(--v, 0%), var(--surface-3) var(--v, 0%) 100%); box-shadow: inset 0 0 0 1px var(--border-strong); cursor: pointer; }
 .slider-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 16px; height: 16px; border-radius: 50%; background: var(--thumb); border: 1px solid var(--edge); box-shadow: 0 0 0 4px var(--halo); }

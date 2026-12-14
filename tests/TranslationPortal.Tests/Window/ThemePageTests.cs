@@ -19,7 +19,7 @@ public sealed partial class ThemePageTests
     private static readonly string Page = Path.Combine(RepositoryRoot.Path, "src", "TranslationPortal", "Window", "Page");
 
     private static readonly Palette Light = new("light", "rgb(243, 245, 248)", "rgb(255, 255, 255)", "rgb(23, 32, 43)");
-    private static readonly Palette Dark = new("dark", "rgb(12, 15, 19)", "rgb(25, 32, 42)", "rgb(231, 236, 242)");
+    private static readonly Palette Dark = new("dark", "rgb(15, 19, 24)", "rgb(27, 35, 48)", "rgb(231, 236, 242)");
 
     [Theory]
     [InlineData(true, true, ThemeChoice.Light, false)]

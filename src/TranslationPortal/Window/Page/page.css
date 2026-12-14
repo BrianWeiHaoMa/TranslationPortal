@@ -7,19 +7,22 @@
   --scroll-thumb: rgba(170, 180, 192, .52);
   --scroll-thumb-hover: rgba(170, 180, 192, .72);
   --scroll-thumb-active: rgba(170, 180, 192, .92);
-  --bg: #0c0f13;
-  --rail: #080a0d;
-  --surface: #19202a;
-  --surface-2: #1f2731;
-  --surface-3: #252e3a;
+  /* Depth ladder, each step lighter: rail, page, status header, cards, controls, raised menus. */
+  --rail: #0b0e12;
+  --bg: #0f1318;
+  --header-bg: #131820;
+  --surface: #1b2330;
+  --surface-2: #212a37;
+  --surface-3: #26303f;
   --border: #2e3846;
-  --border-strong: #354253;
-  /* Operable control edge: >= 3:1 on --surface-3 (#252e3a -> 3.29:1) and every darker surface. */
-  --edge: #6d7d92;
-  /* Calmer resting control edge: >= 3:1 on --surface-2 (#1f2731 -> 3.07:1) and darker surfaces. */
-  --edge-rest: #627286;
+  --border-strong: #324054;
+  /* Operable control edge: >= 3:1 on --surface-3 (#26303f -> 3.53:1) and every darker surface. */
+  --edge: #73859c;
+  /* Calmer resting control edge: >= 3:1 on --surface-2 (#212a37 -> 3.07:1) and darker surfaces. */
+  --edge-rest: #64758a;
   --text: #e7ecf2;
-  --text-2: #aab4c0;
+  /* >= 4.5:1 under the pressed layer on --surface-3 and every darker surface. */
+  --text-2: #b4bdc9;
   --text-3: #8d99a7;
 
   --teal: #34d1bf;
@@ -39,19 +42,23 @@
   --amber-line: rgba(242, 181, 68, .5);
   --amber-fill: #f2b544;
   --amber-ink: #2a1d03;
+  /* A slider's own-voice fill: >= 3:1 on the cards it sits on. */
+  --amber-track: #f2b544;
 
   --red: #ff6b6b;
   --red-soft: rgba(255, 107, 107, .13);
   --red-line: rgba(255, 107, 107, .4);
-  --red-fill: #ff6b6b;
-  --red-ink: #2b0606;
+  /* Crimson under white ink, >= 4.5:1 even under the pressed layer. */
+  --red-fill: #b3262e;
+  --red-ink: #ffffff;
 
   --green: #5fd394;
   --green-soft: rgba(95, 211, 148, .13);
   --green-fill: #5fd394;
   --green-ink: #04210f;
 
-  --blue: #7db4ff;
+  /* >= 4.5:1 on its tint over a raised menu, hovered and pressed too. */
+  --blue: #b8d9ff;
   --blue-soft: rgba(125, 180, 255, .14);
 
   /* Pointer states (control-pointer.css): a layer over any control's own fill, hovered and pressed. */
@@ -59,18 +66,20 @@
   --state-pressed: rgba(255, 255, 255, .14);
   --rail-selected: rgba(52, 209, 191, .13);
   --thumb: #ffffff;
+  /* A switch's knob when off: >= 3:1 on the off track. On, it takes the track's ink. */
+  --knob: #ffffff;
   --fill-edge: rgba(0, 0, 0, 0);
   --scrim: rgba(5, 7, 10, .62);
-  --swatch-dark-bg: #0c0f13;
-  --swatch-dark-rail: #080a0d;
-  --swatch-dark-surface: #1f2731;
+  --swatch-dark-bg: #0f1318;
+  --swatch-dark-rail: #0b0e12;
+  --swatch-dark-surface: #212a37;
   --swatch-dark-accent: #34d1bf;
   --swatch-light-bg: #f3f5f8;
   --swatch-light-rail: #e2e7ee;
   --swatch-light-surface: #ffffff;
   --swatch-light-accent: #0a7469;
 
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .04), 0 2px 4px rgba(0, 0, 0, .28);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, .05), 0 2px 6px rgba(0, 0, 0, .32);
   --shadow-menu: 0 14px 34px rgba(0, 0, 0, .5);
   --shadow-dialog: 0 24px 60px rgba(0, 0, 0, .55);
   --type-xs: 11px;
@@ -137,6 +146,7 @@
   --scroll-thumb-active: rgba(70, 83, 100, .92);
   --bg: #f3f5f8;
   --rail: #e9edf2;
+  --header-bg: #fafbfd;
   --surface: #ffffff;
   --surface-2: #f3f5f8;
   --surface-3: #e2e7ee;
@@ -153,8 +163,9 @@
   --teal: #0a7469;
   --teal-soft: rgba(10, 116, 105, .12);
   --teal-line: rgba(10, 116, 105, .45);
-  --teal-fill: #25bfae;
-  --teal-ink: #04211d;
+  /* Deep teal under white ink, as violet and red fills are. */
+  --teal-fill: #0a7469;
+  --teal-ink: #ffffff;
 
   --violet: #6336d1;
   --violet-soft: rgba(99, 54, 209, .12);
@@ -167,6 +178,7 @@
   --amber-line: rgba(176, 108, 0, .55);
   --amber-fill: #f2b544;
   --amber-ink: #2a1d03;
+  --amber-track: #8f5200;
 
   --red: #c02626;
   --red-soft: rgba(192, 38, 38, .1);
@@ -179,18 +191,19 @@
   --green-fill: #15783a;
   --green-ink: #ffffff;
 
-  --blue: #1a5ac8;
+  --blue: #164da9;
   --blue-soft: rgba(26, 90, 200, .12);
 
   --state-hover: rgba(23, 32, 43, .05);
   --state-pressed: rgba(23, 32, 43, .09);
   --rail-selected: #ffffff;
   --thumb: #ffffff;
+  --knob: #465364;
   --fill-edge: rgba(0, 0, 0, .22);
   --scrim: rgba(23, 32, 43, .35);
-  --swatch-dark-bg: #0c0f13;
-  --swatch-dark-rail: #080a0d;
-  --swatch-dark-surface: #1f2731;
+  --swatch-dark-bg: #0f1318;
+  --swatch-dark-rail: #0b0e12;
+  --swatch-dark-surface: #212a37;
   --swatch-dark-accent: #34d1bf;
   --swatch-light-bg: #f3f5f8;
   --swatch-light-rail: #e2e7ee;
@@ -355,6 +368,7 @@ a { color: var(--teal); }
 .refusal-title { font-weight: 600; }
 .lacks { margin: 6px 0 0; padding-left: 18px; }
 .lacks .remedy { color: var(--text-2); }
+.refusal a { color: var(--text); }
 .note { border-color: var(--border-strong); background: var(--surface); }
 .note.is-error { border-color: var(--red-line); background: var(--red-soft); }
 .view-chrome > .note { min-height: 0; max-height: 18vh; overflow-y: auto; }

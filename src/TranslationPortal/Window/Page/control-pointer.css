@@ -42,6 +42,12 @@
 .switch-input:not(:disabled):active + .switch-track {
   --state-layer: var(--state-pressed);
 }
+/* Secondary words in a hovered or pressed control take the full text colour, which the state layer leaves >= 4.5:1. */
+:is(.menu-item, .choice):not(:disabled, [aria-disabled="true"]):is(:hover, :active) :is(.end, .choice-text, .menu-detail, .menu-cause),
+.rail button:not(:disabled):is(:hover, :active) .nav-left,
+#incoming-summary-call-app:not(:disabled):is(:hover, :active) {
+  color: var(--text);
+}
 /* Resting borders lift to the full operable edge on hover so controls at rest stay calmer than the control in use. */
 :is(.btn:not(.btn-primary, .btn-danger-solid, .btn-ghost, .entry-copy, :where(#cancel:enabled)),
     .chip:not(.is-open),
@@ -58,7 +64,7 @@
 /* Sliders: the pointer takes 24 px of height; the drawn track stays 4 px, centred where it was, and darkens under the
    pointer. */
 :is(.slider-range, .mini-range) {
-  --slider-track: var(--border-strong);
+  --slider-track: var(--edge-rest);
   height: 24px;
   background: linear-gradient(to right, var(--fill) 0 var(--v, 0%), var(--slider-track) var(--v, 0%) 100%) center / 100% 4px no-repeat;
   box-shadow: none;

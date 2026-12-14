@@ -46,6 +46,8 @@
 .profiles-empty-card .actions { margin-top: 6px; }
 .profile-row-menu .menu-item.is-danger,
 .profile-row-menu .menu-item.is-danger .icon { color: var(--red); }
+/* Hovered or pressed, the label takes the full text colour, the danger ink falling under 4.5:1 there; the bin icon keeps the warning. */
+.profile-row-menu .menu-item.is-danger:is(:hover, :active) { color: var(--text); }
 .profile-editor .dialog-body { gap: 10px; }
 .profile-editor .field + .field {
   margin-top: 0;

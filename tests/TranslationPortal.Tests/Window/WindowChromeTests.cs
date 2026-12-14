@@ -34,7 +34,7 @@ public sealed partial class WindowChromeTests
 
         Assert.Equal(ColorTranslator.FromHtml(darkBg), WindowChrome.DarkBackground);
         Assert.Equal(ColorTranslator.FromHtml(lightBg), WindowChrome.LightBackground);
-        Assert.Equal(Color.FromArgb(0x0C, 0x0F, 0x13), WindowChrome.BackgroundColor(dark: true));
+        Assert.Equal(Color.FromArgb(0x0F, 0x13, 0x18), WindowChrome.BackgroundColor(dark: true));
         Assert.Equal(Color.FromArgb(0xF3, 0xF5, 0xF8), WindowChrome.BackgroundColor(dark: false));
     }
 

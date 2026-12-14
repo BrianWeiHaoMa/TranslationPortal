@@ -35,10 +35,10 @@ public sealed partial class VisualSystemTokensPageTests
             ReadStyle("body", "background-color"), ReadStyle(".general-card", "background-color"),
             ReadStyle(".general-card", "border-top-color"), ReadStyle(".rail", "background-color")]);
 
-        Assert.Equal("rgb(12, 15, 19)", page.Styles["body background-color"]);
-        Assert.Equal("rgb(25, 32, 42)", page.Styles[".general-card background-color"]);
+        Assert.Equal("rgb(15, 19, 24)", page.Styles["body background-color"]);
+        Assert.Equal("rgb(27, 35, 48)", page.Styles[".general-card background-color"]);
         Assert.Equal("rgb(46, 56, 70)", page.Styles[".general-card border-top-color"]);
-        Assert.Equal("rgb(8, 10, 13)", page.Styles[".rail background-color"]);
+        Assert.Equal("rgb(11, 14, 18)", page.Styles[".rail background-color"]);
     }
 
     [Theory]
@@ -121,7 +121,7 @@ public sealed partial class VisualSystemTokensPageTests
         }
         function inspectPage(expected) {
           if (expected.op === 'contrast') {
-            const surfaces = ['--bg', '--rail', '--surface', '--surface-2', '--surface-3'];
+            const surfaces = ['--bg', '--rail', '--header-bg', '--surface', '--surface-2', '--surface-3'];
             const needs = { '--text': 4.5, '--text-2': 4.5, '--text-3': 4.5, '--edge': 3 };
             const short = [];
             for (const surface of surfaces) {
