@@ -28,7 +28,8 @@ internal static class GeminiProvider
             KeySource: "Google AI Studio",
             RejectedKeyHelp: "In Google AI Studio, open Get API key, copy the whole key, and paste it here.",
             KeyHowTo: "Signed in with a Google account, create a key at aistudio.google.com under Get API key.",
-            KeyAddress: new Uri("https://aistudio.google.com/apikey")));
+            KeyAddress: new Uri("https://aistudio.google.com/apikey")),
+        VoiceDetails: GeminiCatalogue.VoiceDetails);
 
     // The file name and its bytes are what earlier builds stored; renaming either would lose a saved key (G23).
     internal static readonly CloudProvider Keys = new(

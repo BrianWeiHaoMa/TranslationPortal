@@ -78,6 +78,39 @@
   margin: 0 0 10px;
   overflow-wrap: break-word;
 }
+/* A long card's filters: the chip groups and the search share rows, wrapping whole groups before the search shrinks. */
+.voice-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 10px;
+}
+.voice-filter-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.voice-filter-label {
+  color: var(--text-2);
+  font-size: var(--type-sm);
+  font-weight: 600;
+}
+.voice-filter-search {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 100%;
+  height: 30px;
+}
+.voice-filter-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 4px 0 0;
+  color: var(--text-2);
+}
 /* No list scrolls by itself: thirty voices per language flow into columns inside the pane's one scroller. Dense
    placement keeps a row's neighbour beside it when a message slot opens under that row. */
 .voice-list {

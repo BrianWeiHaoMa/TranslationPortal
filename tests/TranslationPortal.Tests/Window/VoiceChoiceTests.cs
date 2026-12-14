@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
+using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.VoicesPage;
 
 namespace TranslationPortal.Tests.Window;
@@ -225,5 +227,39 @@ public sealed class VoiceChoiceTests
                 """)!.ToJsonString(),
             japanese.ToJsonString());
         Assert.Equal("Local engine", (string?)Voices(app)["engineLabel"]);
+    }
+
+    [Fact]
+    public void A_described_Gemini_voice_is_listed_chosen_saved_and_compared_by_its_bare_name()
+    {
+        var gemini = new ScriptedEngine(EngineName.Gemini)
+        {
+            NamedVoices = new Dictionary<Language, IReadOnlyList<string>> { [Language.English] = GeminiCatalogue.Voices },
+        };
+        gemini.SetReady(true);
+        using var app = new AppRig(gemini: gemini);
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        WaitForVoices(app, voices => (string?)voices["engine"] == "gemini");
+
+        var english = Voices(app)["languages"]!.AsArray().Single(entry => (string?)entry!["language"] == "en")!;
+        Assert.Equal(GeminiCatalogue.Voices, english["voices"]!.AsArray().Select(voice => (string)voice!));
+        Assert.Equal(("Kore", "Firm · female"), ((string?)english["names"]!["Kore"]!["name"], (string?)english["names"]!["Kore"]!["detail"]));
+
+        Assert.True(Accepted(Choose(app, "gemini", "en", "Kore", id: 900)));
+        Assert.Equal("Kore", InUse(app, Language.English));
+        Assert.Equal("Kore", app.Settings.Current.VoiceFor(EngineName.Gemini, Language.English));
+        Assert.False(Accepted(Choose(app, "gemini", "en", "Kore (Firm · female)", id: 901)));
+        Assert.Equal("Kore", app.Settings.Current.VoiceFor(EngineName.Gemini, Language.English));
+
+        // What an import would replace names distinct voices bare, and still tells apart names that look alike (G31).
+        var saved = app.Settings.Current;
+        var puck = saved with { Voices = saved.Voices.SetItem(new VoiceSlot(EngineName.Gemini, Language.English), "Puck") };
+        var spaced = saved with { Voices = saved.Voices.SetItem(new VoiceSlot(EngineName.Gemini, Language.English), "Kore ") };
+        var bare = Assert.Single(SettingsComparison.Differences(saved, puck, hotkey => hotkey.ToString()));
+        Assert.Equal(("Gemini voice for English", "Kore", "Puck"), (bare.Label, bare.Before, bare.After));
+        var alike = Assert.Single(SettingsComparison.Differences(saved, spaced, hotkey => hotkey.ToString()));
+        Assert.Equal(("Kore (Firm · female)", "“Kore ”"), (alike.Before, alike.After));
     }
 }

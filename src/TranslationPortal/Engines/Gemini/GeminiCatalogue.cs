@@ -40,13 +40,31 @@ internal static class GeminiCatalogue
     internal static string LanguageCodesInWords { get; } = string.Join(", ",
         Enum.GetValues<Language>().Where(Languages.Contains).Select(language => $"{language.Name()} is {language.Words()}"));
 
-    internal static IReadOnlyList<string> Voices { get; } = Array.AsReadOnly<string>(
+    // Google's one word for each prebuilt voice's character, as the speech-generation documentation lists it, and the
+    // voice's gender, as Google's Cloud Text-to-Speech lists the same voices; in the order the documentation lists them.
+    private static readonly (string Name, string Style, string Gender)[] DescribedVoices =
     [
-        "Zephyr", "Puck", "Charon", "Kore", "Fenrir", "Leda", "Orus", "Aoede", "Callirrhoe", "Autonoe",
-        "Enceladus", "Iapetus", "Umbriel", "Algieba", "Despina", "Erinome", "Algenib", "Rasalgethi",
-        "Laomedeia", "Achernar", "Alnilam", "Schedar", "Gacrux", "Pulcherrima", "Achird", "Zubenelgenubi",
-        "Vindemiatrix", "Sadachbia", "Sadaltager", "Sulafat",
-    ]);
+        ("Zephyr", "Bright", "female"), ("Puck", "Upbeat", "male"), ("Charon", "Informative", "male"),
+        ("Kore", "Firm", "female"), ("Fenrir", "Excitable", "male"), ("Leda", "Youthful", "female"),
+        ("Orus", "Firm", "male"), ("Aoede", "Breezy", "female"), ("Callirrhoe", "Easy-going", "female"),
+        ("Autonoe", "Bright", "female"), ("Enceladus", "Breathy", "male"), ("Iapetus", "Clear", "male"),
+        ("Umbriel", "Easy-going", "male"), ("Algieba", "Smooth", "male"), ("Despina", "Smooth", "female"),
+        ("Erinome", "Clear", "female"), ("Algenib", "Gravelly", "male"), ("Rasalgethi", "Informative", "male"),
+        ("Laomedeia", "Upbeat", "female"), ("Achernar", "Soft", "female"), ("Alnilam", "Firm", "male"),
+        ("Schedar", "Even", "male"), ("Gacrux", "Mature", "female"), ("Pulcherrima", "Forward", "female"),
+        ("Achird", "Friendly", "male"), ("Zubenelgenubi", "Casual", "male"), ("Vindemiatrix", "Gentle", "female"),
+        ("Sadachbia", "Lively", "male"), ("Sadaltager", "Knowledgeable", "male"), ("Sulafat", "Warm", "female"),
+    ];
+
+    /// <summary>The prebuilt voices by the names Gemini gives them, which every request and saved choice uses.</summary>
+    internal static IReadOnlyList<string> Voices { get; } = Array.AsReadOnly(DescribedVoices.Select(voice => voice.Name).ToArray());
+
+    /// <summary>
+    /// What the window says under each prebuilt voice's name: its style, then its gender (<c>Kore</c> is
+    /// <c>Firm · female</c>).
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> VoiceDetails { get; } =
+        DescribedVoices.ToFrozenDictionary(voice => voice.Name, voice => $"{voice.Style} · {voice.Gender}", StringComparer.Ordinal);
 
     internal static string TranscriptionCode(Language language) =>
         TranscriptionCodes.TryGetValue(language, out var code) ? code : throw new ArgumentOutOfRangeException(nameof(language));

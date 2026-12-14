@@ -45,11 +45,14 @@ internal static class VoiceMessages
     }
 
     /// <summary>
-    /// How the page shows <paramref name="voice"/>: a readable name, and for a local voice a second line; the wire and
-    /// every saved choice keep the engine's own name (Composition Engines).
+    /// How the page shows <paramref name="voice"/>: a readable name, and for a voice its engine describes a second line;
+    /// the wire and every saved choice keep the engine's own name (Composition Engines). A cloud engine's descriptions come
+    /// from its registered description, since only a provider's own directory names it.
     /// </summary>
     internal static (string Name, string? Detail) Shown(EngineName engine, string voice) =>
-        engine.IsLocal() && LocalVoices.Describe(voice) is var (name, detail) ? (name, detail) : (voice, null);
+        engine.IsLocal()
+            ? LocalVoices.Describe(voice) is var (name, detail) ? (name, detail) : (voice, null)
+            : (voice, EngineRegistry.Describe(engine).VoiceDetails?.GetValueOrDefault(voice));
 
     private static JsonObject Name(EngineName engine, string voice)
     {

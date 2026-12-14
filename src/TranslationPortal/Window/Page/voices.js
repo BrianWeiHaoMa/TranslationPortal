@@ -3,8 +3,8 @@
 // The Voices view: one language's card at a time under a switcher that puts the governing profiles' languages first with
 // their roles, each voice by its readable name (the wire keeps the engine's own), in-place state updates preserving
 // keyboard focus across choose-voice/sample-voice updates, the sample in progress on its own row, a sample that could not
-// play by its row or, while its language is not shown, above the card, what samples say, and the Used now summary
-// (G7, G13, G16, G17, G29, P3, P4, N2).
+// play by its row or, while its language is not shown or its row is filtered out, above the card or above its list, what
+// samples say, the filters of a long card (voice-filters.js), and the Used now summary (G7, G13, G16, G17, G29, P3, P4, N2).
 const VOICE_SAMPLE_FACES = [['', 'i-play', 'Sample'], ['preparing', 'i-clock', 'Preparing…'], ['playing', 'i-headphones', 'Playing']];
 
 function makeVoicesView(postIntent, makeEl) {
@@ -71,6 +71,12 @@ function makeVoicesView(postIntent, makeEl) {
     return target && target.engine === shownEngine ? rowsByLanguage.get(target.language)?.get(target.voice) ?? null : null;
   }
 
+  // The target's row while the card's filter shows it; a hidden row holds no message and takes no focus.
+  function shownRow(target) {
+    const entry = rowOf(target);
+    return entry && !entry.row.hidden ? entry : null;
+  }
+
   function cardOf(target) {
     return target ? cardsByLanguage.get(target.language) ?? cardsByLanguage.values().next().value ?? null : null;
   }
@@ -102,7 +108,7 @@ function makeVoicesView(postIntent, makeEl) {
   }
 
   function returnControl(target) {
-    const row = rowOf(target);
+    const row = shownRow(target);
     const card = cardOf(target);
     if (!isShown(card)) {
       return switcher.control(target?.language) ?? switcher.control(switcher.shown());
@@ -110,17 +116,17 @@ function makeVoicesView(postIntent, makeEl) {
     if (row) {
       return row.sample;
     }
-    return [...card.section.querySelectorAll('button')].find((control) => !control.disabled && !control.hidden && !control.closest('.voice-sample-message')) ?? null;
+    return [...card.section.querySelectorAll('button')].find((control) => !control.disabled && !control.closest('[hidden], .voice-sample-message')) ?? null;
   }
 
-  // By the voice's row when it is listed, otherwise at the head of its language's card; above the card while that
-  // language's card is not the one shown, so it is never out of sight.
+  // By the voice's row when it is listed and shown, above the list while the filter hides that row, otherwise at the head
+  // of its language's card; above the card while that language's card is not the one shown, so it is never out of sight.
   function placeMessage(kind) {
     const panel = panels[kind];
     const target = panel.hidden ? null : targets[kind];
     const owner = cardOf(target);
     const elsewhere = Boolean(owner) && !isShown(owner);
-    const row = elsewhere ? null : rowOf(target);
+    const row = elsewhere ? null : shownRow(target);
     const card = row || elsewhere ? null : owner;
     const slot = slots[kind];
     if (elsewhere) {
@@ -139,8 +145,13 @@ function makeVoicesView(postIntent, makeEl) {
       }
       return;
     }
-    if (card) {
-      if (panel.parentElement !== card.section) {
+    if (card && rowOf(target)) {
+      // A voice the filter hides has its message just above the list, under the filters, so they stay where they were.
+      if (panel.nextElementSibling !== card.list) {
+        card.list.before(panel);
+      }
+    } else if (card) {
+      if (panel.previousElementSibling !== card.head) {
         card.head.after(panel);
       }
     } else if (panel.parentElement !== holder) {
@@ -250,7 +261,7 @@ function makeVoicesView(postIntent, makeEl) {
       ask('sample-voice', args);
     });
 
-    const entry = { row, use, inUse, sample, voice, name, label: language.label, target: args };
+    const entry = { row, use, inUse, sample, voice, name, detail, label: language.label, target: args };
     setSampleState(entry, '');
     voiceMap.set(voice, entry);
     applyRowState(entry, voice === language.inUse);
@@ -271,17 +282,19 @@ function makeVoicesView(postIntent, makeEl) {
     heading.id = section.id + '-title';
     section.setAttribute('aria-labelledby', heading.id);
     const end = makeEl('span', 'end');
-    end.append(makeEl('span', 'muted voice-count', language.voices.length + (language.voices.length === 1 ? ' voice' : ' voices')));
+    const count = makeEl('span', 'muted voice-count', language.voices.length + (language.voices.length === 1 ? ' voice' : ' voices'));
+    end.append(count);
     head.append(icon, heading, end);
     const hint = makeEl('p', 'hint voice-sample-hint');
     hint.id = section.id + '-sample-hint';
-    cardsByLanguage.set(language.language, { section, head, hint });
-
     const voiceMap = new Map();
     rowsByLanguage.set(language.language, voiceMap);
     const list = makeEl('ul', 'voice-list');
     list.append(...language.voices.map((voice) => buildVoiceRow(engine, language, voice, voiceMap)));
-    section.append(head, hint, list);
+    const filters = makeVoiceFilters(makeEl, { key: engine + '/' + language.language, idPrefix: section.id, label: language.label,
+      entries: [...voiceMap.values()], count, onChange: () => ['setback', 'refusal'].forEach(placeMessage) });
+    cardsByLanguage.set(language.language, { section, head, hint, list, filters });
+    section.append(head, hint, ...filters.above, list, ...filters.below);
     return section;
   }
 
@@ -429,7 +442,18 @@ function makeVoicesView(postIntent, makeEl) {
     showSetback(problem, {
       restoredTitle: 'The voice sample is ready to try again',
       retryAction: sampleControl && !sample
-        ? { label: 'Try the sample again', run: () => sampleControl.click() }
+        ? {
+          label: 'Try the sample again',
+          // In a card in sight, a row the filter hides is shown first, moving this message beside it: focus goes ahead
+          // to the voice's Sample, scrolled into view. Another language's filter is left as the user set it.
+          run: () => {
+            const card = cardOf(targets.setback);
+            if (isShown(card) && card.filters.reveal(rowOf(targets.setback))) {
+              sampleControl.focus();
+            }
+            sampleControl.click();
+          },
+        }
         : null,
     });
     placeMessage('setback');

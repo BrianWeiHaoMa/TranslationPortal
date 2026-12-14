@@ -12,8 +12,12 @@ namespace TranslationPortal.Engines;
 /// <param name="SelectRefused">The refusal to select it while it is not ready (G21).</param>
 /// <param name="Rows">What the Engines view says of it at a glance.</param>
 /// <param name="Provider">For a cloud engine, its provider; null for the engine that runs on this PC (G1).</param>
+/// <param name="VoiceDetails">
+/// What Voices says under a voice's name, by the engine's own name for the voice; null where the engine describes none.
+/// </param>
 public sealed record EngineDescription(
-    string Label, string SentenceSubject, string About, string NotReady, string ReadiedBy, string SelectRefused, EngineRows Rows, ProviderDescription? Provider)
+    string Label, string SentenceSubject, string About, string NotReady, string ReadiedBy, string SelectRefused, EngineRows Rows, ProviderDescription? Provider,
+    IReadOnlyDictionary<string, string>? VoiceDetails = null)
 {
     /// <summary>Whether the engine runs on this PC rather than at a provider (G1).</summary>
     public bool RunsOnThisPc => Provider is null;
