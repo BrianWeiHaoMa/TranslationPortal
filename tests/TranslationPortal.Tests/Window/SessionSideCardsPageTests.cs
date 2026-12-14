@@ -483,9 +483,13 @@ public sealed class SessionSideCardsPageTests
             liveForm ??= form;
             if (form !== liveForm) throw new Error(`${state}: the side cards changed from the ${liveForm} form to the ${form} form`);
           }
-          baselines[form] ??= positions;
-          if (JSON.stringify(positions) !== JSON.stringify(baselines[form])) {
-            throw new Error(`${state}: card-relative position or size shifted from ${JSON.stringify(baselines[form])} to ${JSON.stringify(positions)}`);
+          // A banner above the view drops the compact form's unset key reminders and unheard rows, so states compare
+          // with those that share their banner, or its absence, and their unheard row.
+          const banner = !document.getElementById('setbacks').hidden;
+          const kind = form + (banner ? ' under a banner' + (side.querySelector('.ctl.is-unheard') ? ', a row unheard' : '') : '');
+          baselines[kind] ??= positions;
+          if (JSON.stringify(positions) !== JSON.stringify(baselines[kind])) {
+            throw new Error(`${state}: card-relative position or size shifted from ${JSON.stringify(baselines[kind])} to ${JSON.stringify(positions)}`);
           }
 
           checkMeter(state, meter, document.getElementById('session-speak-meter'), capturing);

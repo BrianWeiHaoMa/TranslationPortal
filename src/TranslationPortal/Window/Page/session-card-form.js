@@ -29,17 +29,33 @@
     return rowsWhole ? needs : Infinity;
   }
 
+  // A control the compact form drops while a banner shows (in-call-reach.css) hands focus to the last control its card
+  // still shows, never to the page's body.
+  function keepFocusShown() {
+    const focused = document.activeElement;
+    if (!side.contains(focused) || focused.getClientRects().length > 0) {
+      return;
+    }
+    const shown = [...(focused.closest('.side-card')?.querySelectorAll('button, input, select') ?? [])]
+      .filter(control => !control.disabled && control.getClientRects().length > 0);
+    if (shown.length > 0) {
+      shown.at(-1).focus({ preventScroll: true });
+    } else {
+      focusMessageReturn();
+    }
+  }
+
   function fit() {
     if (side.hidden || side.clientHeight === 0) {
       return;
     }
     // Words, or a part shown or hidden, can change what the full form needs; a further meter reading changes neither.
     const key = [room(), side.clientWidth, side.querySelectorAll('[hidden]').length, side.textContent].join('|');
-    if (key === measuredFor) {
-      return;
+    if (key !== measuredFor) {
+      measuredFor = key;
+      side.classList.toggle('is-compact', fullFormNeeds() > room());
     }
-    measuredFor = key;
-    side.classList.toggle('is-compact', fullFormNeeds() > room());
+    keepFocusShown();
   }
 
   new ResizeObserver(fit).observe(side);

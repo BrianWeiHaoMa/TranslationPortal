@@ -101,7 +101,8 @@ public static class HeadlessPageInspection
           for (const part of parts) {
             const iconEl = part.querySelector('.icon');
             const icon = iconEl.getBoundingClientRect();
-            const name = part.querySelector('.direction-name');
+            // Below 1080 px a direction shows its language pair in its name's place; the start of what shows is checked.
+            const name = [...part.querySelectorAll('.direction-name, .direction-pair')].find(shown => shown.getClientRects().length);
             const box = name.getBoundingClientRect();
             const start = document.createRange();
             start.setStart(name.firstChild, 0);

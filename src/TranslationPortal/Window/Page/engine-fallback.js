@@ -74,7 +74,11 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   const action = messageButton('');
   action.id = 'engine-fallback-switch';
   action.classList.add('message-retry');
-  body.append(title, note, fix, action);
+  // The remedies sit on the note's line, not below it, so a banner stacked under another keeps them in sight (G21).
+  const line = document.createElement('div');
+  line.className = 'banner-line';
+  line.append(note, fix, action);
+  body.append(title, line);
   panel.append(icon, body);
   document.getElementById('setbacks').append(panel);
   const message = makeMessage(panel, 'engine failure message', { onDismiss: () => { dismissedAt = offered; syncSetbacks(); } });

@@ -342,7 +342,7 @@ a { color: var(--teal); }
 .view-chrome { display: contents; }
 
 /* Shared notices and setbacks */
-.setbacks { display: flex; flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 8px; max-height: 30vh; overflow-y: auto; }
+.setbacks { display: flex; flex: 0 1 auto; min-height: 0; flex-direction: column; gap: 8px; overflow-y: auto; }
 .setbacks .refusal { flex: 0 0 auto; overflow-wrap: anywhere; }
 .refusal, .note {
   padding: 10px 14px;
@@ -457,7 +457,6 @@ a { color: var(--teal); }
   .window { --view-pad-top: 8px; }
   .view { padding: var(--view-pad-top) 12px 8px; gap: 6px; }
   .refusal, .note { padding: 5px 10px; font-size: var(--type-md); }
-  .setbacks { max-height: 26vh; }
   .view-content { grid-template-columns: minmax(0, 1fr) 232px; gap: 10px; }
 }
 

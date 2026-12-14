@@ -1,0 +1,35 @@
+/* Mid-call reach at the smallest admitted window: the engine-failure banner's remedies beside its note
+   (engine-fallback.js). The banners take the height they need above the panes' share (page.css). */
+.engine-fallback .banner-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; }
+.engine-fallback .banner-line > .banner-text { flex: 0 1 auto; min-width: 0; margin: 0; }
+.engine-fallback .banner-line > .message-retry { margin: 0; }
+
+/* On a monitor-clamped client the shell messages scroll as one (page.css); while a banner shows they may take half the
+   view, so one banner's remedies are in sight beside a live pane; under a dialog they keep their smaller share. */
+@media (max-height: 400px) {
+  .view:has(> .view-chrome > .setbacks:not([hidden])):not(:has(.scrim:not([hidden]))) { --chrome-height: 50%; }
+}
+
+/* While a banner shows above Session, its compact side column drops what holds no live control (unset key reminders and
+   a row nobody can hear; session-card-form.js hands their focus on first), and Conversation memory's one-row card holds
+   to the column's foot, so its Clear stays in sight however tall the banner; what it passes over scrolls clear of it.
+   Below 540 px of height the column is too short to give up a card's height and still centre what it scrolls to. */
+.view:has(#setbacks:not([hidden])) .side.is-compact {
+  :is(.ctl.is-unheard, .keys-line > .key-unset) { display: none; }
+  .keys-line:not(:has(> .key-assigned:not(.key-pass-through))) { display: none; }
+  @media (min-height: 540px) {
+    scroll-padding-bottom: 54px;
+    > .side-card:has(> .recent-row) { position: sticky; bottom: 0; z-index: 1; }
+  }
+}
+
+/* Two profiles on the header's chip: below 1080 px each direction's language pair takes its name's place, one above the
+   other so both stay whole in the chip's fixed height (profile-chip.js); the names stay in its tooltip and accessible name. */
+.chip .direction-pair { display: none; white-space: nowrap; }
+@media (width < 1080px) {
+  .chip .name.is-split { flex-direction: column; align-items: flex-start; gap: 0; font-size: var(--type-xs); line-height: 13px; }
+  .chip .name.is-split .profile-direction { flex: none; max-width: 100%; }
+  .chip .name.is-split .profile-direction .icon { --icon-size: var(--icon-sm); }
+  .chip .name.is-split .direction-name { display: none; }
+  .chip .name.is-split .direction-pair { display: inline; overflow: hidden; text-overflow: ellipsis; }
+}

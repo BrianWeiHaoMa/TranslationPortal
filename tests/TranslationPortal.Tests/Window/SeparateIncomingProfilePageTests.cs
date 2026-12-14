@@ -54,6 +54,18 @@ public sealed class SeparateIncomingProfilePageTests
             Deliver(app.View.ToJsonString()), Inspect(new { Separate = false }),
         ], ProfileNameStartsScript + $$"""
             let geometry;
+            function languagePairsProblem(expected) {
+              const chip = document.getElementById('profile-chip').getBoundingClientRect();
+              const pairs = [...document.querySelectorAll('#active-profile .direction-pair')];
+              if (pairs.map(pair => pair.textContent).join('|') !== expected) return 'Wrong pairs on the chip: ' + pairs.map(pair => pair.textContent);
+              for (const pair of pairs) {
+                const box = pair.getBoundingClientRect();
+                if (!pair.getClientRects().length || pair.scrollWidth > pair.clientWidth || box.left < chip.left - 0.5 || box.right > chip.right + 0.5)
+                  return '"' + pair.textContent + '" is not whole on the chip';
+                if (pair.parentElement.querySelector('.direction-name').getClientRects().length) return 'A name shows beside its pair';
+              }
+              return '';
+            }
             function inspectPage({ Separate }) {
               const header = document.querySelector('.status');
               const chip = document.getElementById('profile-chip');
@@ -77,7 +89,9 @@ public sealed class SeparateIncomingProfilePageTests
                   throw Error('One profile for both no longer reads as before: ' + chip.textContent);
                 return;
               }
-              const problem = profileNameStartsProblem();
+              // Below 1080 px each direction's language pair stands in its name's place, whole: two names there were
+              // each cut to a letter.
+              const problem = innerWidth < 1080 ? languagePairsProblem({{Js("JA → EN|EN → " + incomingUserLanguage.Name().ToUpperInvariant())}}) : profileNameStartsProblem();
               if (problem) throw Error(problem);
               const names = [...active.querySelectorAll('.direction-name')].map(name => name.textContent);
               if (names.join('|') !== {{Js(outgoingName + "|" + incomingName)}}) throw Error('Wrong names on the chip: ' + names);

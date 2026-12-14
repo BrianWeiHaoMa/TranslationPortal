@@ -163,14 +163,19 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
 
   const menuControl = window.tpOverlays.bindChipMenu(profileChip, profileMenu, renderProfileMenu);
 
-  function directionName(className, iconClass, text) {
+  // Below 1080 px the chip shows each direction's language pair in its name's place (in-call-reach.css): two names
+  // would each be cut to a letter there.
+  function directionName(className, iconClass, text, pair) {
     const part = document.createElement('span');
     part.className = 'profile-direction ' + className;
     const words = document.createElement('span');
     words.className = 'direction-name';
     words.dir = 'auto';
     words.textContent = text;
-    part.append(iconEl(iconClass), words);
+    const languages = document.createElement('span');
+    languages.className = 'direction-pair';
+    languages.textContent = pair;
+    part.append(iconEl(iconClass), words, languages);
     return part;
   }
 
@@ -188,8 +193,9 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
     active.classList.toggle('is-split', Boolean(incoming));
     if (incoming) {
       active.replaceChildren(
-        directionName('is-out', 'i-out', selected ? selected.name : 'No profile'),
-        directionName('is-in', 'i-in', incoming.name));
+        directionName('is-out', 'i-out', selected ? selected.name : 'No profile',
+          selected ? profileDirectionPair(selected, 'outgoing', ' → ', langCode) : 'No profile'),
+        directionName('is-in', 'i-in', incoming.name, profileDirectionPair(incoming, 'incoming', ' → ', langCode)));
       active.removeAttribute('title');
       activePair.hidden = true;
       activePair.textContent = '';

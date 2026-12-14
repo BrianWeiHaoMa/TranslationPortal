@@ -2,7 +2,8 @@
 
 // The one floating message surface: a short-lived confirmation of something done, in the host's words, on a card with a
 // check and a close button. It takes no focus and lies in the band between the status header and the view's content,
-// so it moves nothing and covers neither the transcript nor a control. Its lifetime pauses while the pointer or keyboard
+// so it moves nothing and covers neither the transcript nor a control; while a menu, a banner or a notice takes that
+// band, it lies at the bottom instead, above Type to speak's bar. Its lifetime pauses while the pointer or keyboard
 // focus is on it. A refusal, a failure or a missing thing is never only a toast.
 //
 // One toast shows at a time, the newest: a toast beside another would leave each too narrow to say what happened. The
@@ -48,6 +49,19 @@ window.tpToasts = (() => {
     }
   }
 
+  // Low (toasts.css), the card sits above Type to speak's bar wherever that bar shows, clear of its field and Send.
+  let barWatched = null;
+  function lift() {
+    const bar = document.getElementById('transcript-type');
+    if (bar && barWatched !== bar) {
+      barWatched = bar;
+      new ResizeObserver(lift).observe(bar);
+    }
+    const box = bar?.getClientRects().length ? bar.getBoundingClientRect() : null;
+    const above = box ? Math.max(0, host.parentElement.getBoundingClientRect().bottom - box.top) : 0;
+    host.style.setProperty('--toasts-lift', above + 'px');
+  }
+
   function make() {
     const element = document.createElement('div');
     element.className = 'toast';
@@ -83,6 +97,7 @@ window.tpToasts = (() => {
       if (!words) {
         return;
       }
+      lift();
       showing ??= make();
       showing.key = key;
       showing.element.dataset.key = key;

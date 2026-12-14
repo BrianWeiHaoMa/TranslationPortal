@@ -20,9 +20,10 @@ public sealed class LanguageLackFitPageTests
     private static readonly CallAppChoice CallApp = new(@"C:\Apps\ExampleCall\ExampleCall.exe", "Example Call", "Example");
 
     // Each visible control in Session's side cards, by its place in its card: a banner above the cards (Listening's) comes
-    // and goes with the lack and moves the cards whole, which is not the words' doing.
+    // and goes with the lack and moves the cards whole, which is not the words' doing. Unset key reminders are left out:
+    // they give way to Clear while any banner shows above Session, a lack's banner among them.
     private const string SideControls = """
-        [...document.querySelectorAll('.side button, .side input, .side select')].filter((each) => each.checkVisibility())
+        [...document.querySelectorAll('.side button, .side input, .side select')].filter((each) => each.checkVisibility() && !each.matches('.key-unset'))
           .map((each) => { const box = each.getBoundingClientRect(); const card = each.closest('.side-card').getBoundingClientRect();
             return (each.id || each.className) + '@' + Math.round(box.left - card.left) + ',' + Math.round(box.top - card.top); })
         """;

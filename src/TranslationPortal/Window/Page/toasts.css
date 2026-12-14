@@ -20,6 +20,15 @@
   pointer-events: none;
 }
 
+/* A confirmation toast moves to the bottom while its band under the header is taken: an open menu would cover it and a
+   banner or notice would sit under it. It stays above Type to speak's bar (toasts.js measures it) and under an open menu,
+   so a long menu's own items stay operable; under a dialog it keeps its band, so it never lies over the dialog's buttons. */
+:root:has(.chip-menu:not([hidden]), #setbacks:not([hidden]), #note:not([hidden]), #save-feedback:not([hidden])):not(:has(.scrim:not([hidden]))) .toasts {
+  top: auto;
+  bottom: calc(var(--toasts-lift, 0px) + 8px);
+  z-index: 24;
+}
+
 .toast {
   flex: 0 1 auto;
   min-width: 0;
