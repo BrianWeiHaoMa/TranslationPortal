@@ -78,7 +78,14 @@ public sealed partial class DirectionsPart
     private bool OutgoingRestsInOff => mode == OutgoingMode.Off && !HeadphoneTestActive
         && preparingRoute is not { TranslatingRequested: true } and not { TestRequested: true };
 
-    private OpenMicPreviewView OpenMicPreviewForView() => new(OpenMicPreviewStateNow(), previewVisit, previewFailure);
+    private OpenMicPreviewView OpenMicPreviewForView()
+    {
+        var state = OpenMicPreviewStateNow();
+        return new(
+            state,
+            state == OpenMicPreviewState.Testing ? previewVisit : null,
+            state == OpenMicPreviewState.Available && OpenMicMeterShown ? previewFailure : null);
+    }
 
     private OpenMicPreviewState OpenMicPreviewStateNow()
     {
@@ -103,7 +110,8 @@ public sealed partial class DirectionsPart
             return OpenMicPreviewState.NoMicrophone;
         }
 
-        return previewVisit is null ? OpenMicPreviewState.Available : OpenMicPreviewState.Testing;
+        return previewVisit is not null && OpenMicMeterShown && openMicMeterVisit == previewVisit
+            ? OpenMicPreviewState.Testing : OpenMicPreviewState.Available;
     }
 
     private IntentAnswer? OpenMicMeterIntent(Intent intent) =>
@@ -214,11 +222,21 @@ public sealed partial class DirectionsPart
     {
         if (previewVisit is null)
         {
+            if (previewFailure is not null && (!OpenMicMeterShown || !OutgoingRestsInOff || microphone is null))
+            {
+                previewFailure = null;
+                Publish();
+            }
+
             return;
         }
 
         string? failure = null;
-        if (microphone is null || runningMicrophoneId is null)
+        if (!OpenMicMeterShown || openMicMeterVisit != previewVisit || !OutgoingRestsInOff || microphone is null)
+        {
+            failure = null;
+        }
+        else if (runningMicrophoneId is null)
         {
             failure = "The microphone went missing.";
         }
@@ -226,7 +244,7 @@ public sealed partial class DirectionsPart
         {
             failure = "The microphone changed during the test.";
         }
-        else if (OpenMicMeterShown && openMicMeterVisit == previewVisit && OutgoingRestsInOff)
+        else
         {
             return;
         }
@@ -249,7 +267,7 @@ public sealed partial class DirectionsPart
     private void ResetOpenMicMeterPage()
     {
         openMicMeterVisit = null;
-        ResetOpenMicMeterReading();
+        StopOpenMicPreview(null);
     }
 
     private void ResetOpenMicMeterReading()

@@ -247,6 +247,52 @@ public sealed class OpenMicTuningPageTests
     }
 
     [Fact]
+    public void Switching_to_pass_through_or_live_open_mic_after_a_test_failure_replaces_the_error_note()
+    {
+        using var app = new AppRig();
+        var microphone = app.MakeEverythingPresent(DirectionsRig.Mono16k);
+        Assert.True(app.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        app.PageLoaded();
+        app.Settle();
+        OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver)], "", page =>
+        {
+            page.ClickId("nav-outgoing");
+            var relayed = RelayAll(page, app, 0);
+            microphone.RefusesToOpen = true;
+            page.ClickId("open-mic-test");
+            relayed = RelayAll(page, app, relayed);
+            Assert.Equal("The microphone could not be opened.", page.TextOf("open-mic-meter-note"));
+
+            // Direct Off -> Pass-through by pointer: no emitted view shows the stale error.
+            microphone.RefusesToOpen = false;
+            var sentBefore = app.Sent.Count;
+            page.ClickId("outgoing-pass-through");
+            relayed = RelayAll(page, app, relayed);
+            Assert.DoesNotContain(app.Sent.Skip(sentBefore), message => message.Contains("The microphone could not be opened.", StringComparison.Ordinal));
+            Assert.StartsWith("Not in Pass-through", page.TextOf("open-mic-meter-note"), StringComparison.Ordinal);
+
+            // Return to Off, trigger a fresh failure, then switch directly Off -> Translating by keyboard Enter.
+            app.Advance(TimeSpan.FromMilliseconds(250));
+            page.ClickId("outgoing-off");
+            relayed = RelayAll(page, app, relayed);
+            app.Advance(TimeSpan.FromSeconds(10));
+            microphone.RefusesToOpen = true;
+            page.ClickId("open-mic-test");
+            relayed = RelayAll(page, app, relayed);
+            Assert.Equal("The microphone could not be opened.", page.TextOf("open-mic-meter-note"));
+
+            microphone.RefusesToOpen = false;
+            sentBefore = app.Sent.Count;
+            page.Evaluate<bool>("document.getElementById('outgoing-translating').focus() === undefined");
+            page.KeyWithText("Enter", 0x0D, "\r");
+            RelayAll(page, app, relayed);
+            Assert.DoesNotContain(app.Sent.Skip(sentBefore), message => message.Contains("The microphone could not be opened.", StringComparison.Ordinal));
+            Assert.Equal("Showing open mic as it runs now.", page.TextOf("open-mic-meter-note"));
+            return 0;
+        });
+    }
+
+    [Fact]
     public void Test_timing_is_disabled_with_its_reason_in_pass_through_and_offered_again_in_off()
     {
         using var app = new AppRig();

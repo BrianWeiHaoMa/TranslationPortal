@@ -135,6 +135,62 @@ public sealed class OpenMicPreviewTests
         Assert.Null(rig.View.OpenMicPreview.Failure);
     }
 
+    [Fact]
+    public void Leaving_resting_off_hiding_or_reloading_clears_a_prior_test_failure()
+    {
+        using var rig = new DirectionsRig(withCable: true);
+        var microphone = rig.MakeEverythingPresent(DirectionsRig.Mono16k);
+        Assert.True(rig.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        rig.Settle();
+        ShowMeter(rig, 1);
+
+        microphone.RefusesToOpen = true;
+        Assert.False(TestTiming(rig, 1, on: true).Accepted);
+        Assert.NotNull(rig.View.OpenMicPreview.Failure);
+        var beforeHide = rig.Views.Count;
+        rig.ShowWindow(false);
+        Assert.All(rig.Views.Skip(beforeHide), view => Assert.Null(view.OpenMicPreview.Failure));
+
+        rig.ShowWindow(true);
+        Assert.False(TestTiming(rig, 1, on: true).Accepted);
+        Assert.NotNull(rig.View.OpenMicPreview.Failure);
+        var beforeReload = rig.Views.Count;
+        rig.Directions.HandPageLoaded(2);
+        rig.Settle();
+        Assert.All(rig.Views.Skip(beforeReload), view => Assert.Null(view.OpenMicPreview.Failure));
+
+        // Direct Off -> Pass-through emits no intermediate view carrying the stale failure.
+        ShowMeter(rig, 1);
+        Assert.False(TestTiming(rig, 1, on: true).Accepted);
+        Assert.NotNull(rig.View.OpenMicPreview.Failure);
+        microphone.RefusesToOpen = false;
+        var beforePassThrough = rig.Views.Count;
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        rig.Settle();
+        Assert.Equal(OpenMicPreviewState.PassThrough, rig.View.OpenMicPreview.State);
+        Assert.All(rig.Views.Skip(beforePassThrough), view => Assert.Null(view.OpenMicPreview.Failure));
+
+        // Direct Off -> Translating from a fresh failure emits no stale failure either, including while preparing.
+        // Start the rest off the call-app poll's 500 ms beat (see Audio_s_chooser_keeps_the_capture_after_the_test_ends_and_closes_it_after_its_rest).
+        rig.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        rig.Advance(TimeSpan.FromSeconds(10));
+        microphone.RefusesToOpen = true;
+        Assert.False(TestTiming(rig, 1, on: true).Accepted);
+        Assert.NotNull(rig.View.OpenMicPreview.Failure);
+        microphone.RefusesToOpen = false;
+        var beforeTranslating = rig.Views.Count;
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Settle();
+        Assert.Equal(OpenMicPreviewState.Live, rig.View.OpenMicPreview.State);
+        Assert.All(rig.Views.Skip(beforeTranslating), view => Assert.Null(view.OpenMicPreview.Failure));
+
+        Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        rig.Settle();
+        Assert.Equal(OpenMicPreviewState.Available, rig.View.OpenMicPreview.State);
+        Assert.Null(rig.View.OpenMicPreview.Failure);
+    }
+
     public static TheoryData<string> Endings() =>
     [
         "stop", "leaving the view", "another visit", "hiding the window", "the page going away", "the page loading again",
@@ -170,8 +226,10 @@ public sealed class OpenMicPreviewTests
                 rig.Settle();
                 break;
             case "the page loading again":
+                var viewsBefore = rig.Views.Count;
                 rig.Directions.HandPageLoaded(2);
                 rig.Settle();
+                Assert.All(rig.Views.Skip(viewsBefore), view => Assert.NotEqual(OpenMicPreviewState.Testing, view.OpenMicPreview.State));
                 break;
             case "losing the microphone":
                 microphone.Remove();
