@@ -451,7 +451,7 @@
           <div class="dialog-body">
             <p class="dim" id="profile-editor-lede">Saved changes apply from the next utterance.</p>
             <div class="profile-languages"><div class="field"><label class="field-label" for="profile-name">Profile name</label><input class="input" type="text" id="profile-name" required></div><div class="field"><label class="field-label" for="profile-user-language">Your language</label><select class="select" id="profile-user-language" required></select></div><div class="field"><label class="field-label" for="profile-call-language">Call's language</label><select class="select" id="profile-call-language" required></select></div></div>
-            <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" placeholder="For example: We are playing Apex Legends. I speak casual Japanese like a laid-back anime character." aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="profile-context-notes"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="hint profile-language-note" id="profile-language-note" aria-live="polite"></span></span><span class="counter" id="profile-context-limit"></span></div></div>
+            <div class="field"><label class="field-label" for="profile-context">Context</label><textarea class="textarea" id="profile-context" rows="5" placeholder="The situation, the tone you want, and names or terms to keep. For example: We are playing Apex Legends. I speak casual Japanese like a laid-back anime character." aria-describedby="profile-context-hint profile-context-limit"></textarea><div class="row spread"><span class="profile-context-notes"><span class="hint" id="profile-context-hint">The engine uses this context for translations.</span><span class="hint profile-language-note" id="profile-language-note" aria-live="polite"></span></span><span class="counter" id="profile-context-limit"></span></div></div>
           </div>
           <div class="dialog-actions"><button type="button" class="btn" id="cancel-profile-edit">Cancel</button><button type="submit" class="btn btn-primary" id="save-profile">Save profile</button></div>
         </form>
@@ -502,6 +502,7 @@
 <script src="language-names.js"></script>
 <script src="profile-chip.js"></script>
 <script src="active-profiles-card.js"></script>
+<script src="profile-editor-helpers.js"></script>
 <script src="profile-editor.js"></script>
 <script src="profiles.js"></script>
 <script src="settings-controls.js"></script>

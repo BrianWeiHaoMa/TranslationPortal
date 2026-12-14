@@ -56,6 +56,8 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     voiceStyleNotes.scrollIntoView({ block: 'nearest', container: 'nearest' });
     voiceStyle.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
+  // Swap languages, the suggested name and the context's helpers; a duplicate's or a saved profile's name is never suggested.
+  const helpers = makeProfileEditorHelpers({ getState, name, userLanguage, callLanguage, context, isNew: () => editing === null && duplicating === null });
   const save = document.getElementById('save-profile');
   const cancelEdit = document.getElementById('cancel-profile-edit');
   const deletionScrim = document.getElementById('profile-delete-scrim');
@@ -178,6 +180,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     }
     const saving = isPending() || isImportLocked();
     name.disabled = context.disabled = voiceStyle.disabled = saving;
+    helpers.update(saving);
     // A name longer than its row is cut; its title holds it whole.
     name.title = name.value;
     userLanguage.disabled = callLanguage.disabled = saving || state.languages.length === 0;
@@ -276,6 +279,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     fillLanguages(callLanguage, fields.callLanguage);
     editorTitle.textContent = title;
     editorLede.textContent = lede;
+    helpers.reset();
     opened = draftFields();
     lastField = profile && isTranslating() ? context : name;
     focusField(profile, trigger);

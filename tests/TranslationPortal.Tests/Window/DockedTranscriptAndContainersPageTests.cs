@@ -554,10 +554,10 @@ public sealed class DockedTranscriptAndContainersPageTests
 
         // Outgoing's two-choice grid collapses below 600 px of pane, which the 800 px and 1280 px docked panes exceed.
         Assert.Equal(cssWidth is 800 or 1280 ? 2 : 1, TrackCount(run.Styles[".outgoing-card .choices.two grid-template-columns"]));
-        // The name has a row of its own above the two languages, which share one row while the dialog's content box (its
-        // width less 16 px padding and a 1 px border each side) is at least 360 px wide, and stack in a narrower one.
+        // The name has a row of its own above the two languages, which share one row, Swap between them, while the dialog's
+        // content box (its width less 16 px padding and 1 px border each side) is at least 360 px wide, and else stack.
         var editorWidth = double.Parse(run.Styles["#profile-editor width"].Replace("px", "", StringComparison.Ordinal), CultureInfo.InvariantCulture);
-        Assert.Equal(editorWidth - 34 >= 360 ? 2 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
+        Assert.Equal(editorWidth - 34 >= 360 ? 3 : 1, TrackCount(run.Styles[".profile-editor .profile-languages grid-template-columns"]));
     }
 
     private static int TrackCount(string gridTemplate) =>

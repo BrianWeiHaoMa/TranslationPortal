@@ -84,17 +84,31 @@
 .profile-discard .row { flex-wrap: wrap; }
 .profile-editor { container: profile-editor / inline-size; }
 /* The name has a row of its own above the two languages, so a long name or language shows whole; the rows stay short
-   enough that the context is in view at the smallest window mid-call. A dialog too narrow for two lists stacks them. */
+   enough that the context is in view at the smallest window mid-call. Swap languages stands between the two lists. A
+   dialog too narrow for two lists stacks them, Swap between them turned to point up and down. */
 .profile-editor .profile-languages {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 10px;
   align-items: end;
 }
 .profile-editor .profile-languages > .field:first-child { grid-column: 1 / -1; }
+.profile-editor .profile-swap { height: 34px; font-size: var(--type-lg); }
 @container profile-editor (width < 360px) {
   .profile-editor .profile-languages { grid-template-columns: minmax(0, 1fr); }
+  .profile-editor .profile-swap { justify-self: start; rotate: 90deg; }
 }
+/* Starter examples on the context label's row while the context is empty, and the Names & terms line builder on one
+   row under it; narrower dialogs wrap both. Each keeps its place while it does not apply, so it coming and going moves
+   neither the voice style nor Save. */
+.profile-editor .profile-context-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.profile-editor .profile-context-starters,
+.profile-editor .profile-terms { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.profile-editor .profile-terms .field-label { font-size: var(--type-sm); }
+.profile-editor .profile-terms .input { flex: 1 1 8em; width: auto; height: 30px; padding-inline: 10px; }
+.profile-editor .profile-terms .btn { height: 30px; }
+.profile-editor .profile-term-arrow { color: var(--text-2); }
+.profile-editor .is-unsaid { visibility: hidden; }
 /* While both languages match, the note that the profile only re-voices (G17) takes the place of the context's hint,
    which is then untrue: neither takes a row of its own, and its coming and going moves no field. */
 .profile-editor .profile-context-notes { display: grid; flex: 1; min-width: 0; }
