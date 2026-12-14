@@ -240,7 +240,7 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 .speak.is-live { border-color: var(--teal-line); background: var(--teal-soft); }
 .speak.is-live .icon { color: var(--teal); }
 .speak.is-capturing { background: var(--teal-fill); border-color: var(--teal-fill); color: var(--teal-ink); box-shadow: inset 0 0 0 1px var(--fill-edge); }
-.speak.is-capturing .icon, .speak.is-capturing .sub { color: var(--teal-ink); }
+.speak.is-capturing .icon, .speak.is-capturing .sub, .speak.is-capturing :is(#session-outgoing-push-to-talk, #capture-style-status) { color: var(--teal-ink); }
 .speak.is-pass { border-color: var(--amber-line); background: var(--amber-soft); }
 .speak.is-pass .icon { color: var(--amber); }
 .speak.is-in { border-color: var(--violet-line); background: var(--violet-soft); }
@@ -365,7 +365,8 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
 }
 
 /* On the active row's tint the quieter text-3 ink falls under 4.5:1. */
-.live-transcript-dock .entry.is-active :is(.line.recognized, .line.translated:not(.voiced-text), .entry-placeholder) { color: var(--text-2); }
+.entry.is-active .entry-placeholder,
+.live-transcript-dock .entry.is-active :is(.line.recognized, .line.translated):not(.voiced-text) { color: var(--text-2); }
 
 @container workspace (height < 250px) {
   .transcript-pane .pane-head { gap: 2px 4px; padding: 2px; }

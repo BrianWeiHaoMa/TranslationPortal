@@ -282,6 +282,7 @@ public sealed class ContrastAndDepthPageTests
         using var app = new AppRig(withCable: false);
         app.MakeEverythingPresent();
         app.MakeHeadphonesPresent();
+        app.Gemini.SetReady(false);
         Assert.True(app.Settings.ChooseTheme(Choice(theme)).IsSaved);
         app.PageLoaded();
         app.Settle();
@@ -295,10 +296,92 @@ public sealed class ContrastAndDepthPageTests
         {
             var where = $"{theme} {width}x{height}";
             var found = Operated(page, where, "#nav-session", "#nav-session-left");
+            Assert.True(Open(page, "#engine-chip", "#engine-menu") > 0, "The engine menu did not open");
+            found.AddRange(Operated(page, where, "#engine-menu-gemini", "#engine-menu-gemini .menu-cause"));
+            page.Key("Escape", 27);
 
             // Session's setup rows carry the lacks there; on another view the refusal lists them itself.
             page.Evaluate<bool>(ControlCensus.Open(["nav-profiles"]));
             found.AddRange(Operated(page, where, ".refusal a[href]", ".refusal a[href]"));
+            return found;
+        });
+
+        Assert.True(faults.Count == 0, string.Join("\n", faults));
+    }
+
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public void Active_transcript_placeholders_capturing_warning_and_engine_menu_details_stay_readable_and_voiced_text_keeps_its_ink(
+        string theme, int width, int height)
+    {
+        using var modelsStorage = new ScratchFolder();
+        var source = LocalModelsPage.TwoSetSource();
+        LocalModelsPage.Place(source, modelsStorage.Path, LocalModelsPage.FilesOf(source, LocalModelsPage.StandardModel));
+        string localModels;
+        using (var modelsApp = new AppRig(storage: modelsStorage, openLocalModels: path => LocalModelsPage.OpenTwoSets(path, source)))
+        {
+            modelsApp.PageLoaded();
+            localModels = LocalModelsPage.Latest(modelsApp).ToJsonString();
+        }
+
+        // Translating and capturing with nobody recording from CABLE Output, active outgoing/incoming placeholders on
+        // Session, a finished voiced line, and an active same-language outgoing entry in the dock.
+        using var app = new AppRig();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.Gemini.SetReady(true);
+        app.Edge.CableRecording!.Sessions = [];
+        Assert.True(app.Settings.ChooseTheme(Choice(theme)).IsSaved);
+        Assert.True(app.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        app.PageLoaded();
+        app.Advance(TimeSpan.FromMilliseconds(2600));
+        Assert.True((bool)app.PageAsks("translating", 900)["accepted"]!);
+        app.Keyboard.Down(KeyboardKey.F8);
+        app.Settle();
+        TranscriptEntry[] extra =
+        [
+            new(2, 1, Direction.Incoming, null, null, null, null),
+            new(3, 4, Direction.Outgoing, "右に敵が二人いる", "Two enemies on the right", UtteranceOutcome.Voiced, null,
+                TimeSpan.FromMilliseconds(1234), RecognizedLanguage: Language.Japanese, TranslatedLanguage: Language.English),
+            new(4, 2, Direction.Outgoing, "Same language waiting to be voiced", null, null, null,
+                RecognizedLanguage: Language.English, TranslatedLanguage: Language.English),
+        ];
+        PageStep[] steps = [.. app.Sent.Select(Deliver), Deliver(localModels), .. extra.Select(entry => Deliver(WindowMessages.Entry(entry)))];
+
+        var faults = OperateAtCssViewport(width, height, steps, Script, page =>
+        {
+            var found = new List<string>();
+            var where = $"{theme} {width}x{height}";
+
+            var warning = page.Evaluate<List<Reading>>("tpContrast.words('#session-outgoing-speak.is-capturing #session-outgoing-push-to-talk')");
+            var warningInView = page.Evaluate<bool>("""
+                (() => {
+                  const el = document.querySelector('#session-outgoing-speak.is-capturing #session-outgoing-push-to-talk');
+                  const box = el?.getBoundingClientRect();
+                  const scroller = el?.closest('.side')?.getBoundingClientRect();
+                  return !!box && !!scroller && box.height > 0 && box.top >= Math.max(0, scroller.top) - 0.5 && box.bottom <= Math.min(innerHeight, scroller.bottom) + 0.5;
+                })()
+                """);
+            if (warning.Count == 0 || !warningInView) found.Add($"{where}: capturing cable-unused warning not visible in view");
+            found.AddRange(warning.Where(reading => !(reading.Ratio >= 4.5)).Select(reading => $"{where} {reading.Key} \"{reading.Text}\": {reading.Ratio:0.00}:1"));
+
+            var placeholders = page.Evaluate<List<Reading>>("tpContrast.words('#transcript .entry.is-active .entry-placeholder')");
+            if (placeholders.Count < 2) found.Add($"{where}: expected outgoing and incoming active placeholders on Session, found {placeholders.Count}");
+            found.AddRange(placeholders.Where(reading => !(reading.Ratio >= 4.5)).Select(reading => $"{where} {reading.Key} \"{reading.Text}\": {reading.Ratio:0.00}:1"));
+
+            Assert.True(Open(page, "#engine-chip", "#engine-menu") > 0, "The engine menu did not open");
+            found.AddRange(Operated(page, where, "#engine-menu-local", "#engine-menu-local .menu-detail"));
+            page.Key("Escape", 27);
+
+            page.ClickId("nav-profiles");
+            var dockedVoiced = page.Evaluate<List<Reading>>("tpContrast.words('.live-transcript-dock #entry-4-recognized.voiced-text')");
+            if (dockedVoiced.Count == 0) found.Add($"{where}: active same-language docked voiced line not visible");
+            found.AddRange(dockedVoiced.Where(reading => !(reading.Ratio >= 4.5)).Select(reading => $"{where} {reading.Key} \"{reading.Text}\": {reading.Ratio:0.00}:1"));
+            if (height >= 580 && !page.Evaluate<bool>("getComputedStyle(document.getElementById('entry-4-recognized')).color === getComputedStyle(document.getElementById('entry-3-translated')).color"))
+            {
+                found.Add($"{where}: active same-language docked voiced line lost voiced text ink");
+            }
+
             return found;
         });
 
