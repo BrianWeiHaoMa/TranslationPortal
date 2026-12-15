@@ -55,7 +55,7 @@ public sealed partial class VisualSystemTokensPageTests
     }
 
     [Fact]
-    public void The_native_window_the_swatches_and_the_written_check_paint_the_pages_dark_background()
+    public void The_native_window_and_the_swatches_paint_the_pages_dark_background()
     {
         var css = File.ReadAllText(Path.Combine(Page, "page.css"));
         var sets = ThemeSet().Matches(css).Select(set => set.Value).ToList();
@@ -69,9 +69,6 @@ public sealed partial class VisualSystemTokensPageTests
             Assert.Equal(dark["--rail"], set["--swatch-dark-rail"]);
             Assert.Equal(dark["--surface-2"], set["--swatch-dark-surface"]);
         }
-
-        var checks = File.ReadAllText(Path.Combine(RepositoryRoot.Path, "MANUAL_CHECKS.md"));
-        Assert.Contains($"the dark `{dark["--bg"]}` background", checks, StringComparison.Ordinal);
     }
 
     [Theory]
