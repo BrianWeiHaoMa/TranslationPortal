@@ -97,13 +97,15 @@
 /* The delay button keeps the delay text's box (transcript.css); a layer over it takes the pointer across 24 px. */
 button.delay::after { content: ""; position: absolute; inset: min(0px, (100% - 24px) / 2) 0; }
 .transcript-pinned .transcript-jump { height: 24px; margin-block: -1px; }
-/* Its extra reach goes down, never up past the card's top edge into the header controls it rests under. */
+/* Its extra reach goes down, never up past the card's top edge into the header controls; in the band under the header
+   it spans the band instead (toasts.css). */
 .toast-close { width: 24px; height: 24px; margin: -2px -2px -6px; }
 .hardware-disclosure { min-height: 24px; margin-block: calc((1lh - 24px) / 2); padding-inline: 2px; margin-inline: -2px; border-radius: var(--radius-sm); }
-/* Its extra reach goes up, over the header's top padding, so it stays clear of the chips' full-height row below; its
-   focus ring is drawn inside that box, which leaves no room around it. */
+/* Its extra reach goes up, over the header's top padding, so it stays clear of the chips' full-height row below, and
+   its words sit at its foot, below the mode band (shell-reach.css); its focus ring is drawn inside that box, which leaves
+   no room around it. */
 @media (800px <= width < 1080px) {
-  .status #listening-blocked-summary { min-height: 24px; height: 24px; margin-block: -4px -2px; }
+  .status #listening-blocked-summary { min-height: 24px; height: 24px; margin-block: -8px 0; align-items: flex-end; padding-bottom: 0; }
   .status #listening-blocked-summary:focus-visible { outline-offset: -2px; }
 }
 .voices-used-link {

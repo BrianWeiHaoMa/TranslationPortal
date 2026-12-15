@@ -1,14 +1,32 @@
-/* Confirmation toasts (toasts.js). The host takes the view's grid area, so it moves nothing; its cards sit in the band
-   between the status header's controls and the view's content, which --view-pad-top keeps at least 21px tall. Only a
-   card takes the pointer, so the band's empty width never blocks what lies under it. */
+/* Confirmation toasts (toasts.js). The host takes the view's grid area, so it moves nothing; its cards rest just below
+   the status header's lower edge, in the band above the view's content that --view-pad-top keeps 24 px tall, room for
+   the close button's 24 px reach. Only a card takes the pointer, so the band's empty width never blocks what lies under
+   it. */
 .window { position: relative; }
+
+/* The band holds from 520 px high; the view's bottom padding and the page's own top padding give that room back, so the
+   panes keep their height, and the close button reaches across the whole band. A shorter client keeps its top padding
+   (page.css) for its panes. */
+@media (min-height: 520px) {
+  .window { --view-pad-top: 24px; }
+  .view { padding-bottom: 8px; }
+  .view-content > [data-panel] > .page { padding-top: 2px; }
+  .toasts .toast-close { margin-block: -3px -5px; }
+}
+@media (max-width: 960px) and (min-height: 520px) {
+  .view { padding-bottom: 2px; }
+  /* Session's side cards keep their shadow room below them, ending a pixel inside the window's edge. */
+  .view-content > .side { margin-bottom: -1px; }
+}
 
 .toasts {
   grid-column: 2;
   grid-row: 2;
   position: absolute;
-  /* A client shorter than the smallest admitted window keeps 8px: the card then stays clear of the header's controls. */
-  top: max(-7px, calc(var(--view-pad-top) - 21px));
+  /* A client too short for the band keeps its top padding: the card then lies over the header's lower edge, where it
+     stays operable under a dialog too, since lower it would cover the transcript's buttons, and at the bottom the
+     controls a user reaches for next. */
+  top: max(-7px, min(1px, calc(var(--view-pad-top) - 21px)));
   left: 0;
   right: 0;
   /* Over the view's content (a dialog's scrim stays below the band), under the header's menus and rail labels. */
@@ -28,6 +46,8 @@
   bottom: calc(var(--toasts-lift, 0px) + 8px);
   z-index: 24;
 }
+/* A dialog's scrim can reach up under the card on a short client; the card stays above it so its close button works. */
+:root:has(.scrim:not([hidden])) .toasts { z-index: 11; }
 
 .toast {
   flex: 0 1 auto;

@@ -216,12 +216,15 @@ public sealed class SettingsLayoutPageTests
               || active.getAttribute('aria-current') !== 'page' || !isRenderedVisible(panel)) {
             throw new Error('The five Settings items do not show #' + panel.id + ' as current');
           }
-          if (active.getAttribute('aria-controls') !== panel.id || panel.getAttribute('aria-labelledby') !== active.id) {
-            throw new Error('The Settings panel does not take its name from #' + active.id);
-          }
+          // The panel takes its name from its own page title, in the item's words, and no other heading repeats them.
           const itemWords = active.textContent.trim();
+          const title = document.getElementById(panel.getAttribute('aria-labelledby'));
+          if (active.getAttribute('aria-controls') !== panel.id || title?.tagName !== 'H1' || !title.closest('.page-head')
+              || !panel.contains(title) || !isRenderedVisible(title) || title.textContent.trim() !== itemWords) {
+            throw new Error('#' + panel.id + ' is not named by its page title in the words of #' + active.id);
+          }
           const repeated = [...panel.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')].find(heading =>
-            isRenderedVisible(heading) && (heading.textContent.trim() === itemWords
+            heading !== title && isRenderedVisible(heading) && (heading.textContent.trim() === itemWords
               || heading.textContent.trim().startsWith(itemWords + ' ·')));
           if (repeated) throw new Error('Repeated Settings title in #' + panel.id + ': ' + repeated.textContent);
           // Where the rail shows words, each item's are whole; as icons, its label shows on hover and focus.

@@ -217,7 +217,7 @@ public sealed class TranscriptCopyMenuPageTests
             // The reader's own scroll, then the event the browser sends after it.
             const list = document.getElementById('transcript');
             const copy = document.getElementById(holdWithCopyLow).getBoundingClientRect();
-            list.scrollTop += copy.bottom - (list.getBoundingClientRect().top + list.clientHeight * 0.75);
+            list.scrollTop += copy.bottom - (list.getBoundingClientRect().top + list.clientHeight * 0.7);
             list.dispatchEvent(new Event('scroll'));
             return;
           }

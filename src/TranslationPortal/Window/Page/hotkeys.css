@@ -2,14 +2,15 @@
   min-width: 0;
 }
 /* One table: every row has the same two tracks, so the key boxes share one left edge and width whatever their words. */
+/* Its spacing is tight enough that every row fits under the page title in the ordinary window, unscrolled. */
 .hotkey-list {
   --hotkey-key-column: min(30rem, 56%);
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   padding: 0;
   list-style: none;
 }
 .hotkey-group-label {
-  padding: 12px 0 4px;
+  padding: 8px 0 4px;
   border-top: 1px solid var(--border);
 }
 .hotkey-group-label .menu-label {

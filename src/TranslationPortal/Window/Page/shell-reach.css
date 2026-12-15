@@ -3,17 +3,23 @@
    its looks for a headphone test and the user's own voice. */
 
 /* From the smallest admitted window up, every direction segment is at least 44 x 32 px and the header keeps its
-   height: the segmented frame keeps 1 px inside its border, the Engine and Profile chips are as tall as the switches so
-   the four controls share one toolbar row, and the switches stay clear of the confirmation toasts' band over the
-   header's lower edge (toasts.css) and of the mode band over its top edge. */
+   height: the segmented frame keeps 1 px inside its border, and the Engine and Profile chips are as tall as the
+   switches so the four controls share one toolbar row. The header's words start below the mode band at its thickest
+   (13 px: translating with the user's own voice reaching the call, while capturing), which is drawn over its top edge;
+   the labels' tighter row and the small bottom padding pay for that, since toasts rest below the header. */
 @media (width >= 800px) {
-  .status { padding-block: 5px; }
+  .status { padding-block: 13px 2px; }
+  .status-group { gap: 1px; }
+  .status-label, .status .listening { height: 16px; line-height: 16px; }
   .status .segmented { padding: 1px; }
   .status .seg { height: 32px; min-width: 44px; justify-content: center; }
   .status .chip { height: 36px; }
 }
 @media (800px <= width <= 960px) {
-  .status { padding-block: 5px 6px; row-gap: 2px; }
+  /* One pixel between the rows, over the narrow header's 6 px (page.css), keeps the words whole; the chips' focus ring
+     then lies flush, ending at the header's lower edge where the toasts' band begins. */
+  .status { padding-bottom: 1px; row-gap: 1px; }
+  .status .chip:focus-visible { outline-offset: 0; }
 }
 /* From 1080 px up the Incoming column holds the larger switch with Listening paused whole beside it, and the Profile
    column grows up to 320 px so two separate profile names fit whole while keeping Engine and Profile grouped right. Up

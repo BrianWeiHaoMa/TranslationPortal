@@ -21,13 +21,16 @@
   flex-direction: column;
   gap: var(--gap-cards);
   min-height: 0;
-  padding: 8px 4px 16px;
+  padding: 8px 4px 10px;
 }
 /* Keep the scroll owner full width, including on pages behind panel dialogs; the capped content sits centred in the
    room its pane has, with or without the transcript dock beside it. */
 .page > * { flex-shrink: 0; width: min(100%, 1120px); align-self: center; }
 .page-head { display: flex; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
 .page-head h1 { font-size: var(--type-xl); font-weight: 600; letter-spacing: -.01em; margin: 0; }
+/* A title alone, without a lede or actions, sits closer to the first card, so the views it heads keep their fit. */
+.page-head:has(> h1:only-child) { margin-bottom: -6px; }
+.page-head > h1:only-child { line-height: 1.25; }
 .page-title { flex: 1 1 16rem; min-width: 0; }
 .page-lede { margin: 2px 0 0; color: var(--text-2); font-size: var(--type-sm); overflow-wrap: anywhere; }
 .page-head .actions { margin-left: auto; display: flex; gap: 10px; }
