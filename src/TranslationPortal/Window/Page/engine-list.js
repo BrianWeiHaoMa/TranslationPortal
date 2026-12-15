@@ -36,9 +36,11 @@ function makeEngineList(list, onChoose) {
     row.id = engine.name + '-engine-row';
     row.dataset.engine = engine.name;
     row.setAttribute('aria-controls', engine.name + '-engine-card');
+    // The kind beside the name and the Selected mark beside the readiness, so neither line cuts the name or the word.
     row.innerHTML = '<span class="engine-row-line"><i class="icon" aria-hidden="true"></i><span class="engine-row-name"></span>'
+      + '<span class="tag"></span></span>'
+      + '<span class="engine-row-line"><span class="state engine-row-readiness"></span>'
       + '<span class="engine-row-mark is-selected-badge" hidden>Selected</span></span>'
-      + '<span class="engine-row-line"><span class="tag"></span><span class="state engine-row-readiness"></span></span>'
       + '<span class="engine-row-summary"></span>';
     row.addEventListener('click', () => onChoose(engine.name));
     const group = engine.isLocal ? groups.local : groups.cloud;

@@ -147,6 +147,13 @@ public sealed class VisualSystemPageTests
         foreach (var path in Directory.EnumerateFiles(PageFolder, "*.css"))
         {
             var css = Regex.Replace(File.ReadAllText(path), @"/\*.*?\*/", "", RegexOptions.Singleline);
+            // The theme choices' small window is drawn at about a third of the window's scale, its corners with it.
+            css = Regex.Replace(css, @"\.theme-swatch(?:::after)?\s*\{[^{}]*?border-radius\s*:\s*([^;{}]+)", swatch =>
+            {
+                Assert.True(swatch.Groups[1].Value.Trim() is "2px" or "4px", $"{Path.GetFileName(path)}: {swatch.Value}");
+                return swatch.Value[..(swatch.Groups[1].Index - swatch.Index)] + "0";
+            });
+
             foreach (var (name, size) in metrics)
             {
                 css = css.Replace($"var({name})", size, StringComparison.Ordinal);

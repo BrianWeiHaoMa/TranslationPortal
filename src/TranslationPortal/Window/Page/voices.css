@@ -224,6 +224,13 @@
   position: sticky;
   top: 0;
 }
+/* A long profile name wraps the heading beside its icon, which stays on the first line, never alone above it. */
+.voices-summary-card .card-head {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+/* Centred on the heading's first line: its 16 px words at the page's 1.45 line height. */
+.voices-summary-card .card-head .icon { flex: none; margin-top: calc((var(--type-lg) * 1.45 - var(--icon-size)) / 2); }
 .voices-used-dl {
   margin: 0;
 }

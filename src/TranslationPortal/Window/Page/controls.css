@@ -214,26 +214,27 @@
 }
 .is-selected > .radio, .radio.is-on { border-color: var(--teal); box-shadow: inset 0 0 0 3px var(--surface), inset 0 0 0 9px var(--teal); }
 
-/* Theme choice (G32): a small picture of the window in that theme above its name. */
+/* Theme choice (G32): a small picture of the window in that theme, its insets and radii drawn for its 44 x 28 px box. */
 .theme-swatch {
   position: relative;
-  height: 74px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border-strong);
+  width: 44px;
+  height: 28px;
+  border-radius: 4px;
+  border: 1px solid var(--edge-rest);
   overflow: hidden;
   background: var(--sw-bg);
 }
-.theme-swatch::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: var(--sw-rail); }
+.theme-swatch::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--sw-rail); }
 .theme-swatch::after {
   content: "";
   position: absolute;
-  left: 30%;
-  right: 8%;
-  top: 24%;
-  bottom: 18%;
-  border-radius: var(--radius-sm);
+  left: 14px;
+  right: 4px;
+  top: 6px;
+  bottom: 5px;
+  border-radius: 2px;
   background: var(--sw-surface);
-  box-shadow: inset 3px 0 0 var(--sw-accent);
+  box-shadow: inset 2px 0 0 var(--sw-accent);
 }
 .theme-swatch.dark {
   --sw-bg: var(--swatch-dark-bg);
@@ -247,10 +248,12 @@
   --sw-surface: var(--swatch-light-surface);
   --sw-accent: var(--swatch-light-accent);
 }
+/* Matching Windows: dark left half, light right half, split upright at the box's middle (21 px into its 42 px inside),
+   which falls 7 px into the surface that starts at 14 px. */
 .theme-swatch.system {
-  background: linear-gradient(105deg, var(--swatch-dark-bg) 0 50%, var(--swatch-light-bg) 50% 100%);
+  background: linear-gradient(90deg, var(--swatch-dark-bg) 0 50%, var(--swatch-light-bg) 50% 100%);
   --sw-rail: var(--swatch-dark-rail);
-  --sw-surface: linear-gradient(105deg, var(--swatch-dark-surface) 0 42%, var(--swatch-light-surface) 42% 100%);
+  --sw-surface: linear-gradient(90deg, var(--swatch-dark-surface) 0 7px, var(--swatch-light-surface) 7px 100%);
   --sw-accent: var(--swatch-dark-accent);
 }
 .theme-swatch.system::after { background: var(--sw-surface); }
@@ -466,6 +469,21 @@ button.switch-track { cursor: pointer; }
 .dialog-body { display: grid; align-content: start; gap: 8px; overflow-y: auto; padding: 3px; }
 .dialog p { color: var(--text-2); margin-top: 8px; }
 .dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+/* Desktop margins and a ruled-off footer where there is room: a whole-window question from 520 px high; a dialog over
+   a pane from a 520 px pane, so a profile editor opened mid-call above the docked transcript keeps its context box in
+   view. Over a pane they grow with its height to 600 px rather than step: a transcript entry growing the dock under an
+   open dialog moves its buttons a fraction of a pixel, never 8 px at once. */
+@media (min-height: 520px) {
+  .quit-scrim > .dialog { padding: 20px 24px; gap: 14px; }
+  .quit-scrim .dialog-actions { padding-top: 12px; border-top: 1px solid var(--border); }
+}
+@container view-content (min-height: 520px) {
+  .dialog {
+    padding: clamp(12px, 12px + (100cqh - 520px) / 10, 20px) clamp(16px, 16px + (100cqh - 520px) / 10, 24px);
+    gap: clamp(8px, 8px + (100cqh - 520px) * .075, 14px);
+  }
+  .dialog-actions { padding-top: clamp(0px, (100cqh - 520px) * .15, 12px); border-top: 1px solid var(--border); }
+}
 @media (max-height: 480px) {
   .scrim { padding: 3px; }
   .dialog { padding: 4px 8px; gap: 3px; }

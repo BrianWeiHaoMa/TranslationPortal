@@ -31,11 +31,17 @@
   min-width: 0;
   text-align: start;
 }
-.engine-row[aria-current="true"] { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+/* The row whose detail is shown: an accent edge and a raised fill, unlike the Selected mark of the engine in effect (G1).
+   A fill colour, never the shorthand, so the state layer still answers the pointer. */
+.engine-row[aria-current="true"] { background-color: var(--surface-2); box-shadow: inset 3px 0 0 var(--teal); }
+/* Pressed, the light theme's state layer over the raised fill leaves Ready and Selected under 4.5:1: it presses the plain fill. */
+:root[data-theme="light"] .engine-row[aria-current="true"]:active { background-color: var(--surface); }
+/* A line too narrow for both its parts puts the second below the first, so the name and the readiness stay whole. */
 .engine-row-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 2px 8px;
   min-width: 0;
 }
 /* A word the row's width cuts ends in an ellipsis; its whole text is the row's hover title. */
@@ -51,7 +57,8 @@
 .engine-row-readiness { display: block; font-size: var(--type-sm); }
 .engine-row-readiness::before { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
 .engine-row-summary { display: block; color: var(--text-2); font-size: var(--type-sm); }
-.engine-row .engine-row-mark { flex: none; height: auto; }
+.engine-row .tag { flex: none; }
+.engine-row .engine-row-mark { flex: none; height: auto; margin-inline-start: auto; }
 .engine-detail { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
 .engine-detail > .card { width: 100%; }
 .engine-card > .card-head {
@@ -90,6 +97,9 @@
 /* Hide the footer whenever no action button stands in it, one rule for local and cloud details alike. */
 .engine-card .engine-actions:not(:has(> button:not([hidden]))) { display: none; }
 .engine-card .is-selected-badge { height: 32px; }
+/* The detail keeps the plain card edge: the list's row already marks which engine is shown, and a second accent ring
+   beside it reads as two selections. */
+.engine-card.is-selected { border-color: var(--border); box-shadow: var(--shadow-card); }
 /* The rows that tell the engines apart, label beside words; the words wrap, never the label. A row the engine has no
    words for, such as Models for an engine that names none, is left out. */
 .engine-compare {
