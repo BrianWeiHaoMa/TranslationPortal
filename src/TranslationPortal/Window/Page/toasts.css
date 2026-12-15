@@ -5,12 +5,14 @@
 .window { position: relative; }
 
 /* The band holds from 520 px high; the view's bottom padding and the page's own top padding give that room back, so the
-   panes keep their height, and the close button reaches across the whole band. A shorter client keeps its top padding
-   (page.css) for its panes. */
+   panes keep their height. A shorter client keeps its top padding (page.css) for its panes. */
 @media (min-height: 520px) {
   .window { --view-pad-top: 24px; }
   .view { padding-bottom: 8px; }
   .view-content > [data-panel] > .page { padding-top: 2px; }
+}
+/* The close button reaches across the band, and from 800 px wide never above the card into the header's controls. */
+@media (min-height: 520px), (width >= 800px) {
   .toasts .toast-close { margin-block: -3px -5px; }
 }
 @media (max-width: 960px) and (min-height: 520px) {
@@ -18,15 +20,27 @@
   /* Session's side cards keep their shadow room below them, ending a pixel inside the window's edge. */
   .view-content > .side { margin-bottom: -1px; }
 }
+/* From 800 px wide the header leaves its controls no room below (shell-reach.css), so on a short client the card rests on
+   the header's lower edge instead of over it (--toasts-highest). Over 960 px wide it then reaches 4 px into the view's
+   16 px top padding. At 960 and under, the view's top padding takes the 6 px it reaches further from the bottom padding,
+   so the panes keep their height and the card reaches no further into the view's content than before; over 960 the
+   bottom padding stays, since less of it would lower the dock's Restore button under a toast resting low. */
+@media (800px <= width <= 960px) and (height < 520px) {
+  .window { --view-pad-top: 14px; }
+  .view { padding-bottom: 2px; }
+  /* Session's side cards end at the window's edge, their shadow room below them paying for the 6 px, so they fit as
+     before. */
+  .view-content > .side { margin-bottom: -2px; padding-bottom: 2px; }
+}
 
 .toasts {
   grid-column: 2;
   grid-row: 2;
   position: absolute;
-  /* A client too short for the band keeps its top padding: the card then lies over the header's lower edge, where it
-     stays operable under a dialog too, since lower it would cover the transcript's buttons, and at the bottom the
-     controls a user reaches for next. */
-  top: max(-7px, min(1px, calc(var(--view-pad-top) - 21px)));
+  /* Under 800 px wide a client too short for the band keeps its top padding: the card then lies over the header's lower
+     edge, where it stays operable under a dialog too, since lower it would cover the transcript's buttons, and at the
+     bottom the controls a user reaches for next. */
+  top: max(var(--toasts-highest, -7px), min(1px, calc(var(--view-pad-top) - 21px)));
   left: 0;
   right: 0;
   /* Over the view's content (a dialog's scrim stays below the band), under the header's menus and rail labels. */
@@ -86,6 +100,9 @@
 .toast-close:hover { background: var(--surface-3); color: var(--text); }
 .toast-close:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
 
+@media (width >= 800px) {
+  .toasts { --toasts-highest: 0px; }
+}
 @media (max-width: 960px) {
   .toasts { padding-inline: 12px; }
 }

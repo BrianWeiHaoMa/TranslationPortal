@@ -133,6 +133,55 @@ public sealed class ShellHeaderAndSettingsTitlesPageTests
         Assert.True(faults.Count == 0, $"{theme} {width}x{height} {view}:\n" + string.Join("\n", faults));
     }
 
+    public static TheoryData<string, int, int, string> WideShortCases() => new()
+    {
+        { "dark", 800, 519, "nav-session" }, { "light", 853, 512, "nav-hotkeys" }, { "dark", 960, 480, "nav-general" },
+        { "light", 1024, 519, "nav-profiles" }, { "dark", 1280, 500, "nav-session" }, { "light", 961, 470, "nav-voices" },
+    };
+
+    [Theory]
+    [MemberData(nameof(WideShortCases))]
+    public void From_800_wide_below_520_high_a_toast_leaves_the_header_controls_their_clicks_and_the_panes_their_height(string theme, int width, int height, string view)
+    {
+        using var app = Translating(theme, ownVoice: false, callApp: true);
+        var faults = OperateAtCssViewport(width, height, [.. app.Sent.Select(Deliver)], Script, page =>
+        {
+            page.ClickId(view);
+            RaiseToast(page, app);
+            var away = page.Evaluate<double[]>("tpShellLooks.away()");
+            page.Move(away[0], away[1]);
+            var found = page.Evaluate<List<string>>("tpShellLooks.wideShort()");
+
+            // Each chip's lowest row still opens its menu under a real click while the toast rests below it.
+            foreach (var (chip, menu) in new[] { ("engine-chip", "engine-menu"), ("profile-chip", "profile-menu") })
+            {
+                var point = page.Evaluate<double[]>($"tpShellLooks.lowestRow('#{chip}')");
+                page.Move(point[0], point[1]);
+                page.Press(point[0], point[1]);
+                page.Release(point[0], point[1]);
+                if (page.Evaluate<bool>($"document.getElementById('{menu}').hidden"))
+                {
+                    found.Add($"a click at {point[0]},{point[1]}, #{chip}'s lowest row, left #{menu} closed at {width}x{height}");
+                }
+
+                page.Key("Escape", 27);
+            }
+
+            var reach = page.Evaluate<double[]>("tpShellLooks.closeReachTop()");
+            page.Move(reach[0], reach[1]);
+            page.Press(reach[0], reach[1]);
+            page.Release(reach[0], reach[1]);
+            if (page.Evaluate<int>("document.querySelectorAll('#toasts .toast').length") != 0)
+            {
+                found.Add($"a click at {reach[0]},{reach[1]}, the top of the close button's reach, left the toast open at {width}x{height}");
+            }
+
+            return found;
+        });
+
+        Assert.True(faults.Count == 0, $"{theme} {width}x{height} {view}:\n" + string.Join("\n", faults));
+    }
+
     [Theory]
     [InlineData("light", 533, 387)]
     [InlineData("dark", 776, 468)]
@@ -383,6 +432,46 @@ public sealed class ShellHeaderAndSettingsTitlesPageTests
             }
             return faults;
           }
+          // From 800 px wide the header has no room below its controls, so on a short client the card starts at or below
+          // their lowest edge, its close button's reach too, and covers no title or control in the view; the view's top
+          // and bottom padding together stay what they were before the band (32 px over 960 px wide, 16 at 960 and under).
+          function wideShort() {
+            const faults = [];
+            const fail = message => faults.push(message + ' at ' + where());
+            const card = toastCard();
+            if (!card) return ['expected one toast at ' + where()];
+            const rect = box(card);
+            const reach = box(card.querySelector('.toast-close'));
+            for (const control of [...header().querySelectorAll('.segmented, .chip')].filter(shown)) {
+              const edge = box(control);
+              if (overlaps(rect, edge)) fail('the toast covers ' + name(control) + ' ending at ' + edge.bottom + ' from ' + rect.top);
+              if (overlaps(reach, edge)) fail('the close button\'s reach covers ' + name(control) + ' ending at ' + edge.bottom + ' from ' + reach.top);
+            }
+            const covered = [...document.querySelectorAll('h1, button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')]
+              .filter(element => shown(element) && !element.closest('#toasts, header.status'));
+            for (const element of covered) {
+              const part = seen(element);
+              if (part && overlaps(rect, part)) fail('the toast covers ' + name(element));
+              if (part && overlaps(reach, part)) fail('the close button\'s reach covers ' + name(element));
+            }
+            const style = getComputedStyle(view());
+            const padding = parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+            const kept = innerWidth > 960 ? 32 : 16;
+            if (Math.abs(padding - kept) > 0.01) fail('the view\'s top and bottom padding take ' + padding + ' px, not ' + kept);
+            // Over 960 px wide what rests at the view's foot, such as the dock's Restore button, stays clear of a low toast.
+            if (innerWidth > 960 && Math.abs(parseFloat(style.paddingBottom) - 16) > 0.01) fail('the view\'s bottom padding is ' + style.paddingBottom + ', not 16 px');
+            // The panes take everything the padding leaves: the workspace reaches down to the view's bottom padding.
+            const floor = box(view()).bottom - parseFloat(style.paddingBottom);
+            const workspace = box(view().querySelector(':scope > .view-workspace'));
+            if (Math.abs(workspace.bottom - floor) > 0.5) fail('the workspace ends at ' + workspace.bottom + ', not at the view\'s padding from ' + floor);
+            const side = document.querySelector('.view-content > .side');
+            if (shown(side) && box(side).bottom > innerHeight + 0.5) fail('the window cuts Session\'s side column at ' + box(side).bottom);
+            return faults;
+          }
+          function lowestRow(selector) {
+            const rect = box(document.querySelector(selector));
+            return [rect.left + rect.width / 2, rect.bottom - 1];
+          }
           function underDialog() {
             const faults = [];
             const fail = message => faults.push(message + ' at ' + where());
@@ -457,7 +546,7 @@ public sealed class ShellHeaderAndSettingsTitlesPageTests
             const area = box(view());
             return [area.right - 4, area.bottom - 1];
           }
-          return { shown, header: headerFaults, band, short, underDialog, closeReachTop, viewTopPadding, title, atTop, atEnd, settled, lastControl, centre, away };
+          return { shown, header: headerFaults, band, short, wideShort, lowestRow, underDialog, closeReachTop, viewTopPadding, title, atTop, atEnd, settled, lastControl, centre, away };
         })();
         """;
 }

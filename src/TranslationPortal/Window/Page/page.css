@@ -481,6 +481,10 @@ a { color: var(--teal); }
   .view:has(.has-dock, .scrim:not([hidden]), .view-content > .transcript-pane > :is(.transcript, .headphone-test-status):not([hidden])) {
     padding-block: 2px;
     gap: 3px;
+    /* With no room left above the view, a toast resting below the header's controls (toasts.css) would cover the
+       view's own; it keeps its earlier place over the header's lower edge. */
+    & ~ .toasts { top: -7px; }
+    @media (width > 960px) { & ~ .toasts { top: -5px; } }
     .view-chrome:has(> :not([hidden])) {
       display: flex;
       flex-direction: column;
