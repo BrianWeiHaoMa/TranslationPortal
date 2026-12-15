@@ -443,7 +443,8 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
   .transcript-empty .actions .btn { height: 26px; padding: 0 11px; font-size: var(--type-sm); }
 }
 
-/* Only a monitor-clamped client below the smallest admitted window shrinks the side cards; from 800 x 580 up
+/* A window under 580 px high (a 1280 x 800 window at 150% text size) or a monitor-clamped client tightens the side
+   cards; from 800 px wide their controls keep 24 px pointer boxes (control-pointer.css). From 800 x 580 up
    session-card-form.js chooses the full or compact form, both at full size. */
 @media (width < 800px), (height < 580px) {
   .side { gap: 4px; }
@@ -470,4 +471,13 @@ button.delay:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px
   .speak, .side-card.in .speak { block-size: 44px; font-size: var(--type-xs); line-height: 12px; }
   .speak .sub { font-size: var(--type-xs); }
   #session-speak-meter .microphone-level { min-height: 12px; }
+}
+/* From 800 px wide Incoming's status line holds the call-app button's whole 24 px box (control-pointer.css) under a
+   two-line title, so its pointer box stays off the title and inside the box's border. */
+@media (width >= 800px) and (height < 580px) {
+  .side-card.in .speak { block-size: 62px; }
+  .side-card.in #incoming-summary-call-app { margin-block: 0; }
+}
+@media (width >= 800px) and (max-height: 500px) {
+  .side-card.in .speak { block-size: 54px; }
 }

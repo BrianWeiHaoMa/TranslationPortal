@@ -114,10 +114,12 @@ button.delay::after { content: ""; position: absolute; inset: min(0px, (100% - 2
   min-height: 24px;
   margin-block: -4px;
 }
-/* Session's side cards, from the smallest admitted window up; a monitor-clamped client below it shrinks them
-   (transcript.css). */
-@media (width >= 800px) and (height >= 580px) {
+/* Session's side cards, from the smallest admitted window's width up at any height, so a desktop window at 150% text
+   size (1280 x 800 shows 853 x 533 CSS px) keeps them while its cards tighten; a monitor-clamped client narrower than
+   that shrinks them (transcript.css, conversation-memory.css). */
+@media (width >= 800px) {
   .segmented.small { padding: 1px; }
+  .side-card h2 .btn-small { min-height: 24px; }
   .segmented.small .seg { height: 24px; }
   .keys-line .key-unset { min-height: 24px; padding-block: 3px; margin-block: -3px; }
   /* A key's own box is 19px tall; a wrapped key grows its chip past 24px. */
@@ -125,6 +127,7 @@ button.delay::after { content: ""; position: absolute; inset: min(0px, (100% - 2
   .link-button, #incoming-summary-call-app {
     display: inline-flex;
     align-items: center;
+    min-width: 24px;
     min-height: 24px;
     margin-block: -4px;
   }
