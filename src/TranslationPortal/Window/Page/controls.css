@@ -482,8 +482,11 @@ button.switch-track { cursor: pointer; }
     padding: clamp(12px, 12px + (100cqh - 520px) / 10, 20px) clamp(16px, 16px + (100cqh - 520px) / 10, 24px);
     gap: clamp(8px, 8px + (100cqh - 520px) * .075, 14px);
   }
-  .dialog-actions { padding-top: clamp(0px, (100cqh - 520px) * .15, 12px); border-top: 1px solid var(--border); }
+  .dialog-actions { padding-top: clamp(0px, (100cqh - 520px) * .15, 12px); margin-top: 1px; }
 }
+/* The rule waits until 6 px separates it from the buttons, its pixel held as margin meanwhile so showing it moves nothing;
+   a transparent border instead would be painted by a Windows contrast theme. */
+@container view-content (min-height: 560px) { .dialog-actions { margin-top: 0; border-top: 1px solid var(--border); } }
 @media (max-height: 480px) {
   .scrim { padding: 3px; }
   .dialog { padding: 4px 8px; gap: 3px; }

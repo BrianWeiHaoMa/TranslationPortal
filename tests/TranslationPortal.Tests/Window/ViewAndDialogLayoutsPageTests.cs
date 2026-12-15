@@ -338,6 +338,53 @@ public sealed class ViewAndDialogLayoutsPageTests
         Assert.True(steps.Count == 0, string.Join("\n", steps));
     }
 
+    [Fact]
+    public void The_dialog_footers_rule_shows_only_with_room_above_the_buttons_as_the_pane_grows()
+    {
+        using var app = new AppRig { AcknowledgeEachEntry = true };
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        app.PageLoaded();
+        Assert.True((bool)app.PageAsks("translating", id: 900)["accepted"]!);
+        app.Settle();
+
+        var seen = OperateAtCssViewport(1280, 600, [.. app.Sent.Select(Deliver)], Script, page =>
+        {
+            page.ClickId("profile-chip");
+            page.ClickId("profile-menu-edit");
+            var crowded = new List<string>();
+            var ruledAt = new List<double>();
+            for (var height = 600; height <= 720; height++)
+            {
+                page.ResizeViewport(1280, height);
+                // Any drawn border counts as shown, transparent included: a Windows contrast theme paints its colour over.
+                var place = page.Evaluate<double[]>("(() => { const pane = document.querySelector('.view-content').getBoundingClientRect().height;"
+                    + " const style = getComputedStyle(document.querySelector('#profile-editor .dialog-actions'));"
+                    + " const shown = !['none', 'hidden'].includes(style.borderTopStyle) && parseFloat(style.borderTopWidth) > 0 ? 1 : 0;"
+                    + " return [pane, shown, parseFloat(style.paddingTop)]; })()");
+                if (place[0] < 520 || place[0] > 600)
+                {
+                    continue;
+                }
+
+                if (place[1] == 1)
+                {
+                    ruledAt.Add(place[0]);
+                    if (place[2] < 6)
+                    {
+                        crowded.Add($"pane {place[0]:0.##} px: the rule sits {place[2]:0.##} px above the buttons");
+                    }
+                }
+            }
+
+            return (Crowded: crowded, RuledAt: ruledAt);
+        });
+
+        Assert.True(seen.Crowded.Count == 0, string.Join("\n", seen.Crowded));
+        // The rule still separates the footer once the pane has room.
+        Assert.Contains(seen.RuledAt, pane => pane >= 590);
+    }
+
     private static ThemeChoice Theme(string theme) => theme == "dark" ? ThemeChoice.Dark : ThemeChoice.Light;
 
     private static string Asked(AppRig app, Func<bool> hold)
