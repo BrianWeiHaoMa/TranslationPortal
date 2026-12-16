@@ -8,12 +8,13 @@ window.tpOverlays = (() => {
 
   function closeChipMenus() {
     activePopover?.close(activePopover.panel.contains(document.activeElement));
+    window.tpToasts?.place();
   }
 
   // canOpen, when given, can leave a closed popover closed so the trigger's own click acts instead (an entry's Copy
   // with one text copies it at once). keepClear, when given, is a control under the trigger that the popover must not
   // cover: opening below, it starts under that control instead of under the trigger.
-  function bindPopover(chip, menu, onOpen, canOpen, keepClear) {
+  function bindPopover(chip, menu, onOpen, canOpen, keepClear, onClose) {
     function position() {
       const rect = chip.getBoundingClientRect();
       const rail = document.querySelector('.rail').getBoundingClientRect();
@@ -28,6 +29,7 @@ window.tpOverlays = (() => {
       menu.style.maxHeight = Math.max(0, openAbove ? above : below) + 'px';
       menu.style.left = left + 'px';
       menu.style.top = (openAbove ? rect.top - 4 - menu.offsetHeight : bottom + 4) + 'px';
+      window.tpToasts?.place();
     }
     function close(restoreFocus) {
       if (menu.hidden) {
@@ -37,10 +39,12 @@ window.tpOverlays = (() => {
       menu.hidden = true;
       chip.classList.remove('is-open');
       chip.setAttribute('aria-expanded', 'false');
+      onClose?.();
       // Without scrolling: a trigger the list scrolled away must not pull the list back from the text just revealed.
       if (restoreFocus) {
         chip.focus({ preventScroll: true });
       }
+      window.tpToasts?.place();
     }
     const entry = { trigger: chip, panel: menu, close, position };
     chip.addEventListener('click', () => {
@@ -66,25 +70,133 @@ window.tpOverlays = (() => {
   // closes the menu first. An item whose save is running is aria-disabled, never natively disabled, so keyboard focus
   // stays on it, and a click or key that reaches it does nothing.
   function bindChipMenu(chip, menu, render, { canOpen } = {}) {
+    const allItems = () => Array.from(menu.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]'));
     const items = () => Array.from(menu.querySelectorAll(':is([role="menuitem"], [role="menuitemcheckbox"]):not(:disabled)'));
     const key = (item) => item.dataset.focusKey ?? item.id;
-    function refresh() {
+    let pointer = null;
+    let pressedKey = null;
+    const trackPointer = (event) => {
+      pointer = { x: event.clientX, y: event.clientY };
+    };
+    menu.addEventListener('pointerenter', trackPointer);
+    menu.addEventListener('pointermove', trackPointer);
+    menu.addEventListener('wheel', trackPointer, { passive: true });
+    menu.addEventListener('pointerleave', () => { pointer = null; });
+    menu.addEventListener('pointerdown', (event) => {
+      trackPointer(event);
+      const item = event.target.closest?.('[role="menuitem"], [role="menuitemcheckbox"]');
+      pressedKey = item ? key(item) : null;
+    }, true);
+    menu.addEventListener('pointercancel', () => { pressedKey = null; }, true);
+    menu.addEventListener('pointerup', () => {
+      setTimeout(() => { pressedKey = null; }, 0);
+    }, true);
+
+    function scrollerOf() {
+      return (menu.scrollHeight > menu.clientHeight + 1 ? menu : menu.querySelector('.profile-menu-choices')) ?? menu;
+    }
+
+    function captureAnchor(scroller) {
+      const scrollTop = scroller.scrollTop;
+      const box = scroller.getBoundingClientRect();
+      if (box.height <= 0) return null;
+      const rows = allItems();
+      if (rows.length === 0) return null;
+      let chosen = null;
+      if (pointer && pointer.x >= box.left && pointer.x <= box.right && pointer.y >= box.top && pointer.y <= box.bottom) {
+        chosen = rows.find((row) => {
+          const rect = row.getBoundingClientRect();
+          return rect.height > 0 && pointer.y >= rect.top && pointer.y <= rect.bottom;
+        }) ?? null;
+      }
+      if (!chosen && scrollTop > 0) {
+        chosen = rows.find((row) => {
+          const rect = row.getBoundingClientRect();
+          return rect.bottom > box.top + 1 && rect.top < box.bottom;
+        }) ?? null;
+      }
+      if (!chosen) return { scrollTop, key: null, offset: 0, viewportTop: 0 };
+      const rect = chosen.getBoundingClientRect();
+      return { scrollTop, key: key(chosen), offset: rect.top - box.top, viewportTop: rect.top };
+    }
+
+    function restoreAnchor(anchor) {
+      const scroller = scrollerOf();
+      scroller.scrollTop = anchor.scrollTop;
+      if (anchor.key === null) return;
+      const match = allItems().find((item) => key(item) === anchor.key);
+      if (!match) return;
+      const desiredTop = pointer ? anchor.viewportTop : scroller.getBoundingClientRect().top + anchor.offset;
+      const delta = match.getBoundingClientRect().top - desiredTop;
+      if (Math.abs(delta) >= 0.5) {
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + delta);
+      }
+    }
+
+    function fallbackFocus(enabled, anchor) {
+      const scroller = scrollerOf();
+      if (scroller.scrollTop > 0) {
+        const box = scroller.getBoundingClientRect();
+        const desiredY = anchor ? (pointer ? anchor.viewportTop : box.top + anchor.offset) : box.top;
+        let best = null;
+        let bestDist = Infinity;
+        for (const item of enabled) {
+          const rect = item.getBoundingClientRect();
+          if (rect.top >= box.top - 0.5 && rect.bottom <= box.bottom + 0.5) {
+            const dist = Math.abs(rect.top - desiredY);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = item;
+            }
+          }
+        }
+        if (best) return best;
+      }
+      return enabled[0] ?? null;
+    }
+
+    function refresh(opening = false) {
       if (menu.hidden) return;
       const focused = menu.contains(document.activeElement) ? key(document.activeElement) : null;
-      render();
+      const anchor = opening ? null : captureAnchor(scrollerOf());
+      const changed = render();
+      if (changed === false && !opening) return;
       const enabled = items();
       for (const item of enabled) item.tabIndex = -1;
       popover.position();
-      if (focused !== null) (enabled.find(item => key(item) === focused) ?? enabled[0])?.focus();
+      if (!opening && anchor) {
+        restoreAnchor(anchor);
+      }
+      if (focused !== null) {
+        const target = enabled.find(item => key(item) === focused) ?? fallbackFocus(enabled, anchor);
+        if (target && document.activeElement !== target) {
+          target.focus({ preventScroll: true });
+        }
+      }
     }
     const popover = bindPopover(chip, menu, () => {
-      refresh();
+      pressedKey = null;
+      menu.scrollTop = 0;
+      refresh(true);
       items()[0]?.focus();
-    }, canOpen);
+    }, canOpen, undefined, () => {
+      pressedKey = null;
+      pointer = null;
+    });
     menu.addEventListener('click', (event) => {
+      const pressed = pressedKey;
+      pressedKey = null;
       if (event.target.closest?.('[aria-disabled="true"]')) {
         event.stopPropagation();
         event.preventDefault();
+        return;
+      }
+      if (pressed !== null) {
+        const clicked = event.target.closest?.('[role="menuitem"], [role="menuitemcheckbox"]');
+        if (clicked && key(clicked) !== pressed) {
+          event.stopPropagation();
+          event.preventDefault();
+        }
       }
     }, true);
     menu.addEventListener('keydown', (event) => {
@@ -106,7 +218,7 @@ window.tpOverlays = (() => {
       event.preventDefault();
       enabled[next]?.focus();
     });
-    return { close: popover.close, refresh };
+    return { close: popover.close, refresh: () => refresh(false) };
   }
 
   // pageBody is the element the dialog covers, or a function naming the elements it covers as it opens.
@@ -174,10 +286,12 @@ window.tpOverlays = (() => {
   // An arriving transcript entry closes the open popover only when it lies over where the entry shows (G18): the text
   // to be voiced must be on screen when the page acknowledges it. Any other popover stays open under the traffic.
   function closeOver(elements) {
-    if (!activePopover) return;
-    const panel = activePopover.panel.getBoundingClientRect();
-    const covers = elements.map(shownBox).some(box => box && box.left < panel.right && box.right > panel.left && box.top < panel.bottom && box.bottom > panel.top);
-    if (covers) closeChipMenus();
+    if (activePopover) {
+      const panel = activePopover.panel.getBoundingClientRect();
+      const covers = elements.map(shownBox).some(box => box && box.left < panel.right && box.right > panel.left && box.top < panel.bottom && box.bottom > panel.top);
+      if (covers) closeChipMenus();
+    }
+    window.tpToasts?.place(elements);
   }
 
   function closeOutside(target) {
@@ -200,7 +314,7 @@ window.tpOverlays = (() => {
     if (pressedInside && activePopover.panel.contains(event.target)) {
       pressedInside = false;
       const left = event.target;
-      queueMicrotask(() => left.isConnected && !left.disabled && left.focus());
+      queueMicrotask(() => left.isConnected && !left.disabled && left.focus({ preventScroll: true }));
       return;
     }
     // Replacing a focused menu item also blurs it. Let its render restore focus first.
@@ -230,9 +344,11 @@ window.tpOverlays = (() => {
   }
 
   function followTrigger(whole = true) {
-    if (!activePopover) return;
-    if (inSight(activePopover.trigger, whole)) activePopover.position();
-    else activePopover.close(false);
+    if (activePopover) {
+      if (inSight(activePopover.trigger, whole)) activePopover.position();
+      else activePopover.close(false);
+    }
+    window.tpToasts?.place();
   }
   document.addEventListener('scroll', event => {
     if (activePopover && event.target instanceof Element && event.target.contains(activePopover.trigger)) followTrigger(false);
@@ -244,5 +360,5 @@ window.tpOverlays = (() => {
     if (activePopover.panel.contains(focused)) focused.scrollIntoView({ block: 'nearest', container: 'nearest' });
   });
 
-  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, closeOver, followTrigger, inSight };
+  return { bindPopover, bindChipMenu, bindPanelDialog, closeChipMenus, closeOver, followTrigger, inSight, shownBox };
 })();

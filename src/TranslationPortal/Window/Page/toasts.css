@@ -52,13 +52,15 @@
   pointer-events: none;
 }
 
-/* A confirmation toast moves to the bottom while its band under the header is taken: an open menu would cover it and a
-   banner or notice would sit under it. It stays above Type to speak's bar (toasts.js measures it) and under an open menu,
-   so a long menu's own items stay operable; under a dialog it keeps its band, so it never lies over the dialog's buttons. */
-:root:has(.chip-menu:not([hidden]), #setbacks:not([hidden]), #note:not([hidden]), #save-feedback:not([hidden])):not(:has(.scrim:not([hidden]))) .toasts {
+/* When the top band is obstructed and an unobstructed bottom slot exists (toasts.js), the host drops below the view
+   above Type to speak's bar and under any open menu; when no unobstructed spot exists, the toast yields cleanly. */
+#toasts[data-place="bottom"] {
   top: auto;
   bottom: calc(var(--toasts-lift, 0px) + 8px);
   z-index: 24;
+}
+#toasts[data-place="yielded"] {
+  display: none;
 }
 /* A dialog's scrim can reach up under the card on a short client; the card stays above it so its close button works. */
 :root:has(.scrim:not([hidden])) .toasts { z-index: 11; }

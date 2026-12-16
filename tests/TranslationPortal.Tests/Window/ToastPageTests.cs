@@ -159,7 +159,7 @@ public sealed class ToastPageTests
         RunAtCssViewport(800, 580,
             [
                 .. confirmed,
-                Inspect(new { toasts = new[] { EngineSaved }, refusal = !dismissed }),
+                Inspect(new { toasts = new[] { EngineSaved }, refusal = !dismissed, clear = true }),
                 AdvancePageTimers(Lifetime),
                 Inspect(new { toasts = Array.Empty<string>(), refusal = !dismissed }),
             ], ToastInspection);
@@ -167,7 +167,7 @@ public sealed class ToastPageTests
         before = app.Sent.Count;
         Assert.True((bool)ThemePage.Choose(app, "light", 3)["accepted"]!);
         RunAtCssViewport(800, 580,
-            [.. confirmed, .. app.Sent.Skip(before).Select(Deliver), Inspect(new { toasts = new[] { SaveFeedback.ChangeSaved }, refusal = false })],
+            [.. confirmed, .. app.Sent.Skip(before).Select(Deliver), Inspect(new { toasts = new[] { SaveFeedback.ChangeSaved }, refusal = false, clear = true })],
             ToastInspection);
     }
 

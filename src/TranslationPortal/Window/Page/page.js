@@ -454,7 +454,7 @@
     if (message.type !== 'entry') {
       window.tpSessionCards.fit();
     }
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, quitQuestion, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, window.tpToasts, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, quitQuestion, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
   });
 
   for (const button of modeButtons) {

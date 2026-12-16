@@ -87,6 +87,12 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
   const sound = document.getElementById('incoming-summary-sound');
   let view = null;
   let choosing = null;
+  let renderedMenuSignature = null;
+  const optionRows = new Map();
+  let menuBox = null;
+  let menuHeading = null;
+  let menuRule = null;
+  let menuSettings = null;
 
   // A chip names its hotkey as its Hotkeys & sounds row does, and shows the key in the host's words, whole.
   function keyChip(hotkey, words, label) {
@@ -181,72 +187,127 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
   }
 
   // The running programs as Audio lists them (P2): the chosen one checked, or named with why it cannot serve when it
-  // is not among them. The host checks the path again when it answers.
+  // is not among them. The host checks the path again when it answers. Unchanged renders are skipped and live list
+  // changes reconcile rows in place so wheel scroll position and pointer presses stay steady across unrelated updates.
   function renderMenu() {
     const callApp = view?.incoming?.callApp;
     if (!callApp) {
-      return;
+      return false;
     }
-    const box = document.createElement('div');
-    box.className = 'menu';
-    const heading = document.createElement('div');
-    heading.className = 'menu-label';
-    heading.textContent = 'Running programs';
-    box.append(heading);
+    const signature = JSON.stringify([
+      callApp.path,
+      callApp.name,
+      callApp.state,
+      choosing !== null,
+      callApp.options.map(option => [option.path, option.name]),
+    ]);
+    if (signature === renderedMenuSignature && menuBox && menu.contains(menuBox)) {
+      return false;
+    }
+    renderedMenuSignature = signature;
+    if (!menuBox) {
+      menuBox = document.createElement('div');
+      menuBox.className = 'menu';
+      menuHeading = document.createElement('div');
+      menuHeading.className = 'menu-label';
+      menuHeading.textContent = 'Running programs';
+      menuRule = document.createElement('div');
+      menuRule.className = 'menu-rule';
+      menuSettings = menuItem('call-app-menu-settings', 'i-settings', 'Call app settings…', false, false, () => {
+        menuControl.close(false);
+        openMessageView('audio-devices-view', 'call-app-title');
+      });
+      menu.replaceChildren(menuBox);
+    }
     const chosen = path => callApp.path !== null && path.toLowerCase() === callApp.path.toLowerCase();
     // A chosen program that cannot serve is named once, below, with why.
     const options = callApp.options.filter(option => callApp.state === 'present' || !chosen(option.path));
     const labels = callAppLabels(options);
+    const desired = [menuHeading];
+    const activeKeys = new Set();
     options.forEach((option, index) => {
       const selected = chosen(option.path) && callApp.state === 'present';
-      box.append(menuItem('call-app-menu-' + index, selected ? 'i-check' : 'i-app', labels[index], selected,
-        selected, () => choose(option.path), option.path, choosing !== null));
+      const pathKey = option.path;
+      activeKeys.add(pathKey);
+      let row = optionRows.get(pathKey);
+      if (!row) {
+        row = menuItem('call-app-menu-' + index, selected ? 'i-check' : 'i-app', labels[index], selected,
+          selected, () => choose(row.dataset.focusKey), option.path, choosing !== null);
+        optionRows.set(pathKey, row);
+      } else {
+        updateMenuItem(row, 'call-app-menu-' + index, selected ? 'i-check' : 'i-app', labels[index], selected,
+          selected, option.path, choosing !== null);
+      }
+      desired.push(row);
     });
+    for (const pathKey of Array.from(optionRows.keys())) {
+      if (!activeKeys.has(pathKey)) {
+        optionRows.delete(pathKey);
+      }
+    }
     if (callApp.name !== null && callApp.state !== 'present') {
       const item = menuItem('call-app-menu-chosen', 'i-alert', callApp.name, true, true, null, callApp.path);
       const cause = document.createElement('span');
       cause.className = 'menu-cause';
       cause.textContent = callApp.state === 'not-running' ? 'Not running' : 'Started TranslationPortal';
       item.append(cause);
-      box.append(item);
+      desired.push(item);
     }
     if (options.length === 0) {
       const note = document.createElement('p');
       note.className = 'menu-note';
       note.textContent = 'No running program to choose.';
-      box.append(note);
+      desired.push(note);
     }
-    const rule = document.createElement('div');
-    rule.className = 'menu-rule';
-    box.append(rule, menuItem('call-app-menu-settings', 'i-settings', 'Call app settings…', false, false, () => {
-      menuControl.close(false);
-      openMessageView('audio-devices-view', 'call-app-title');
-    }));
-    menu.replaceChildren(box);
+    desired.push(menuRule, menuSettings);
+    const keep = new Set(desired);
+    for (const child of Array.from(menuBox.children)) {
+      if (!keep.has(child)) {
+        child.remove();
+      }
+    }
+    let cursor = menuBox.firstElementChild;
+    for (const node of desired) {
+      if (node === cursor) {
+        cursor = cursor.nextElementSibling;
+      } else {
+        menuBox.insertBefore(node, cursor);
+      }
+    }
+    return true;
+  }
+
+  function updateMenuItem(item, id, icon, text, selected, disabled, focusKey, waiting) {
+    item.id = id;
+    item.className = 'menu-item' + (selected ? ' is-selected' : '');
+    item.disabled = disabled && !waiting;
+    if (waiting) {
+      item.setAttribute('aria-disabled', 'true');
+    } else {
+      item.removeAttribute('aria-disabled');
+    }
+    if (focusKey) {
+      item.dataset.focusKey = focusKey;
+    } else {
+      delete item.dataset.focusKey;
+    }
+    item.querySelector('.icon').className = 'icon ' + icon;
+    item.querySelector('.menu-item-name').textContent = text;
+    item.title = text;
   }
 
   // `waiting`: a choice's save is running; the item stays focusable but does nothing (tpOverlays.bindChipMenu's rule).
   function menuItem(id, icon, text, selected, disabled, onClick, focusKey, waiting = false) {
     const item = document.createElement('button');
     item.type = 'button';
-    item.id = id;
-    item.className = 'menu-item' + (selected ? ' is-selected' : '');
     item.setAttribute('role', 'menuitem');
-    item.disabled = disabled && !waiting;
-    if (waiting) {
-      item.setAttribute('aria-disabled', 'true');
-    }
-    if (focusKey) {
-      item.dataset.focusKey = focusKey;
-    }
     const glyph = document.createElement('i');
-    glyph.className = 'icon ' + icon;
+    glyph.className = 'icon';
     glyph.setAttribute('aria-hidden', 'true');
     const name = document.createElement('span');
     name.className = 'menu-item-name';
-    name.textContent = text;
     item.append(glyph, name);
-    item.title = text;
+    updateMenuItem(item, id, icon, text, selected, disabled, focusKey, waiting);
     if (onClick) {
       item.addEventListener('click', onClick);
     }
