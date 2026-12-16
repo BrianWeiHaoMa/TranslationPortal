@@ -9,8 +9,10 @@ namespace TranslationPortal.Engines;
 
 /// <summary>Turns one engine step into one Gemini Interactions request and reads its complete result.</summary>
 internal sealed partial class GeminiSpeech(
-    Func<HttpMethod, string, Func<HttpContent>, CancellationToken, Task<HttpResponseMessage?>> send)
+    Func<HttpMethod, string, Func<HttpContent>, CancellationToken, Task<HttpResponseMessage?>> send,
+    TimeProvider? time = null)
 {
+    private readonly TimeProvider time = time ?? TimeProvider.System;
     internal static readonly StepFailure MissingKey = new(FailureCause.EngineError, "No Gemini API key is stored.");
     private static readonly StepFailure Unreachable = new(FailureCause.ProviderUnreachable, "Gemini could not be reached.");
     private static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
@@ -184,7 +186,11 @@ internal sealed partial class GeminiSpeech(
         }
 
         abandon.ThrowIfCancellationRequested();
-        using var response = await send(HttpMethod.Post, "interactions", () => JsonContent(body), abandon).ConfigureAwait(false);
+        // Bound sending, headers, and reading the response body together by CloudTransport.StepTimeout while keeping
+        // caller abandonment immediate (G19).
+        using var deadline = new CancellationTokenSource(CloudTransport.StepTimeout, time);
+        using var stepCancel = CancellationTokenSource.CreateLinkedTokenSource(abandon, deadline.Token);
+        using var response = await send(HttpMethod.Post, "interactions", () => JsonContent(body), stepCancel.Token).ConfigureAwait(false);
         abandon.ThrowIfCancellationRequested();
         if (response is null)
         {
@@ -193,11 +199,11 @@ internal sealed partial class GeminiSpeech(
 
         if (!response.IsSuccessStatusCode)
         {
-            return StepResult<T>.Failed(await GeminiHttpFailures.ReadAsync(response, stepError, abandon).ConfigureAwait(false));
+            return StepResult<T>.Failed(await GeminiHttpFailures.ReadAsync(response, stepError, stepCancel.Token, abandon).ConfigureAwait(false));
         }
 
-        using var stream = await response.Content.ReadAsStreamAsync(abandon).ConfigureAwait(false);
-        using var reply = await JsonDocument.ParseAsync(stream, StrictJson, abandon).ConfigureAwait(false);
+        using var stream = await response.Content.ReadAsStreamAsync(stepCancel.Token).ConfigureAwait(false);
+        using var reply = await JsonDocument.ParseAsync(stream, StrictJson, stepCancel.Token).ConfigureAwait(false);
         return OutputParts(reply.RootElement) is { } parts ? readResult(parts) : StepResult<T>.Failed(stepError);
     }
 

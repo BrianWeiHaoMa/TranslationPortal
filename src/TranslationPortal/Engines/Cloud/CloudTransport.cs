@@ -14,6 +14,8 @@ internal static class CloudTransport
 
     internal static TimeSpan PooledConnectionIdleTimeout => Transport.Handler.PooledConnectionIdleTimeout;
 
+    internal static TimeSpan StepTimeout => Transport.Client.Timeout;
+
     // Return once response headers arrive so HTTP error codes classify even if the server drops an error body (G19).
     internal const HttpCompletionOption ResponseCompletion = HttpCompletionOption.ResponseHeadersRead;
 
@@ -29,7 +31,8 @@ internal static class CloudTransport
             // Recycle idle pooled connections before silent network drops after a call pause; steps never retry (G19).
             PooledConnectionIdleTimeout = TimeSpan.FromSeconds(20),
         };
-        return (new HttpClient(handler), handler);
+        // Explicit 100 s request timeout, enforced across headers and response body together by cloud steps (G19).
+        return (new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(100) }, handler);
     }
 
     internal static HttpRequestMessage CreateRequest(CloudProvider provider, HttpMethod method, string resource, string key)

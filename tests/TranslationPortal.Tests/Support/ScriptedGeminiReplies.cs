@@ -37,13 +37,14 @@ internal static class ScriptedGeminiReplies
             return Reply(body);
         });
 
-    internal static GeminiSpeech ThroughTransport(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply) =>
+    internal static GeminiSpeech ThroughTransport(
+        Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> reply, TimeProvider? time = null) =>
         new(async (method, resource, content, cancel) =>
         {
             using var request = CloudTransport.CreateRequest(GeminiProvider.Keys, method, resource, "synthetic-key");
             request.Content = content();
             return await CloudTransport.SendAsync(GeminiProvider.Keys, request, cancel, reply);
-        });
+        }, time);
 
     internal static GeminiSpeech AProviderThatMustNotBeCalled() =>
         new((_, _, _, _) => throw new Xunit.Sdk.XunitException("Unexpected provider request."));

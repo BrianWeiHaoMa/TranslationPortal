@@ -114,6 +114,7 @@ public sealed class GeminiKeyCheckTests
     {
         Assert.Equal((false, false, false, false), CloudTransport.ConnectionOptions);
         Assert.Equal(TimeSpan.FromSeconds(20), CloudTransport.PooledConnectionIdleTimeout);
+        Assert.Equal(TimeSpan.FromSeconds(100), CloudTransport.StepTimeout);
         Assert.Equal(HttpCompletionOption.ResponseHeadersRead, CloudTransport.ResponseCompletion);
     }
 

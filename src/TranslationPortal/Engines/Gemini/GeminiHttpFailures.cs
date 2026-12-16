@@ -31,7 +31,8 @@ internal static partial class GeminiHttpFailures
 
     private static readonly string[] ViolationFields = ["quotaId", "quotaMetric", "description"];
 
-    internal static async Task<StepFailure> ReadAsync(HttpResponseMessage response, StepFailure stepError, CancellationToken abandon)
+    internal static async Task<StepFailure> ReadAsync(
+        HttpResponseMessage response, StepFailure stepError, CancellationToken readCancel, CancellationToken abandon)
     {
         if (response.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway or
             HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout)
@@ -51,13 +52,13 @@ internal static partial class GeminiHttpFailures
 
         if (response.StatusCode is HttpStatusCode.TooManyRequests)
         {
-            using var json = await TryParseJsonAsync(response, abandon).ConfigureAwait(false);
+            using var json = await TryParseJsonAsync(response, readCancel, abandon).ConfigureAwait(false);
             return ClassifyRateLimit(response, json?.RootElement);
         }
 
         if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
-            using var json = await TryParseJsonAsync(response, abandon).ConfigureAwait(false);
+            using var json = await TryParseJsonAsync(response, readCancel, abandon).ConfigureAwait(false);
             if (json is not null && IsKeyRejected(json.RootElement, response.StatusCode))
             {
                 return RejectedKey;
@@ -73,7 +74,8 @@ internal static partial class GeminiHttpFailures
         return stepError;
     }
 
-    private static async Task<JsonDocument?> TryParseJsonAsync(HttpResponseMessage response, CancellationToken abandon)
+    private static async Task<JsonDocument?> TryParseJsonAsync(
+        HttpResponseMessage response, CancellationToken readCancel, CancellationToken abandon)
     {
         if (response.Content is null)
         {
@@ -82,8 +84,8 @@ internal static partial class GeminiHttpFailures
 
         try
         {
-            using var stream = await response.Content.ReadAsStreamAsync(abandon).ConfigureAwait(false);
-            return await JsonDocument.ParseAsync(stream, cancellationToken: abandon).ConfigureAwait(false);
+            using var stream = await response.Content.ReadAsStreamAsync(readCancel).ConfigureAwait(false);
+            return await JsonDocument.ParseAsync(stream, cancellationToken: readCancel).ConfigureAwait(false);
         }
         catch (Exception error) when (error is JsonException or IOException or HttpRequestException or OperationCanceledException)
         {
