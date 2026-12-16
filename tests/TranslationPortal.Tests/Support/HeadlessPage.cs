@@ -15,9 +15,6 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 public static class HeadlessPage
 {
-    // Measured again after a failure, so one failed measurement is one check's failure.
-    private static readonly Lazy<(int Width, int Height)> HeadlessChromeDelta = new(MeasureHeadlessChromeDelta, LazyThreadSafetyMode.PublicationOnly);
-
     /// <summary>The page files the build copied into the app folder.</summary>
     public static string PageFolder { get; } = Path.Combine(AppContext.BaseDirectory, "Page");
 
@@ -77,16 +74,15 @@ public static class HeadlessPage
     public static PageRun RunAtSize(int width, int height, params PageStep[] steps) => Run((width, height), null, steps);
 
     /// <summary>
-    /// Runs at an exact CSS-pixel viewport by compensating for headless Edge's outer window chrome at scale 1 and
-    /// asserting that the measured <c>window.innerWidth</c> and <c>window.innerHeight</c> match.
+    /// Runs at an exact CSS-pixel viewport at scale 1 and asserts that the measured <c>window.innerWidth</c> and
+    /// <c>window.innerHeight</c> match.
     /// </summary>
     public static PageRun RunAtCssViewport(int width, int height, params PageStep[] steps) =>
         RunAtCssViewport(width, height, steps, "");
 
     internal static PageRun RunAtCssViewport(int width, int height, PageStep[] steps, string inspectionScript)
     {
-        var (deltaWidth, deltaHeight) = HeadlessChromeDelta.Value;
-        var run = Run((width + deltaWidth, height + deltaHeight), null, steps, forceScaleOne: true, inspectionScript: inspectionScript);
+        var run = Run((width, height), null, steps, forceScaleOne: true, sizeIsCssViewport: true, inspectionScript: inspectionScript);
         Assert.Equal(width, run.ViewportWidth);
         Assert.Equal(height, run.ViewportHeight);
         return run;
@@ -98,9 +94,8 @@ public static class HeadlessPage
     /// </summary>
     internal static T OperateAtCssViewport<T>(int width, int height, PageStep[] steps, string inspectionScript, Func<PointerSession, T> operate)
     {
-        var (deltaWidth, deltaHeight) = HeadlessChromeDelta.Value;
         using var files = HeadlessPageFiles.ForRun(steps, inspectionScript: inspectionScript);
-        return HeadlessEdge.Operate(files.Address, ["--force-device-scale-factor=1"], (width + deltaWidth, height + deltaHeight),
+        return HeadlessEdge.OperateAtCssViewport(files.Address, ["--force-device-scale-factor=1"], (width, height),
             $"Headless Edge did not finish within {HeadlessEdge.OperateLimit.TotalSeconds:0} seconds.", page =>
         {
             var session = new PointerSession(page);
@@ -127,10 +122,10 @@ public static class HeadlessPage
         return run;
     }
 
-    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false, string inspectionScript = "", (int Width, int Height)? frame = null)
+    private static PageRun Run((int Width, int Height)? size, bool? systemDark, PageStep[] steps, bool forceScaleOne = false, bool sizeIsCssViewport = false, string inspectionScript = "", (int Width, int Height)? frame = null)
     {
         using var files = HeadlessPageFiles.ForRun(steps, inspectionScript: inspectionScript, frame: frame);
-        var dom = DumpDom(files.Address, size, systemDark, forceScaleOne);
+        var dom = DumpDom(files.Address, size, systemDark, forceScaleOne, sizeIsCssViewport);
         var stepError = Regex.Match(dom, "<pre id=\"stand-in-error\">(.*?)</pre>", RegexOptions.Singleline);
         Assert.False(stepError.Success, $"Page step failed: {WebUtility.HtmlDecode(stepError.Groups[1].Value)}");
         var posted = Regex.Match(dom, "<pre id=\"stand-in-posted\">(.*?)</pre>", RegexOptions.Singleline);
@@ -155,24 +150,6 @@ public static class HeadlessPage
         };
     }
 
-    private static (int Width, int Height) MeasureHeadlessChromeDelta()
-    {
-        const int probeWidth = 800;
-        const int probeHeight = 600;
-        using var scratch = new ScratchFolder();
-        var probePath = Path.Combine(scratch.Path, "probe.html");
-        File.WriteAllText(
-            probePath,
-            "<!doctype html><html><body><pre id=\"vp\"></pre><script>document.getElementById('vp').textContent=JSON.stringify({Width:innerWidth,Height:innerHeight});</script></body></html>");
-        var dom = DumpDom(new Uri(probePath).AbsoluteUri, (probeWidth, probeHeight), null, forceScaleOne: true);
-        var match = Regex.Match(dom, "<pre id=\"vp\">(.*?)</pre>", RegexOptions.Singleline);
-        Assert.True(match.Success, $"Could not measure headless Edge viewport chrome:\n{dom}");
-        var measured = JsonSerializer.Deserialize<ViewportDimensions>(WebUtility.HtmlDecode(match.Groups[1].Value))!;
-        return (probeWidth - measured.Width, probeHeight - measured.Height);
-    }
-
-    private sealed record ViewportDimensions(int Width, int Height);
-
     private sealed record PostDisplay(string Text, bool TranslationVisible, bool TranslationStartVisible, bool RecognitionVisible, bool RecognitionStartVisible);
 
     private sealed record ControlState(
@@ -186,7 +163,7 @@ public static class HeadlessPage
         int ViewportWidth,
         int ViewportHeight);
 
-    private static string DumpDom(string address, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false)
+    private static string DumpDom(string address, (int Width, int Height)? size, bool? systemDark, bool forceScaleOne = false, bool sizeIsCssViewport = false)
     {
         // Browser-wide flags: the runs that share them share a browser.
         var browserFlags = new List<string>();
@@ -201,7 +178,10 @@ public static class HeadlessPage
             browserFlags.Add($"--blink-settings=preferredColorScheme={(dark ? 0 : 1)}");
         }
 
-        return HeadlessEdge.DumpDom(address, browserFlags, size, "Headless Edge did not finish within 30 seconds.");
+        const string notFinished = "Headless Edge did not finish within 30 seconds.";
+        return sizeIsCssViewport
+            ? HeadlessEdge.DumpDomAtCssViewport(address, browserFlags, size!.Value, notFinished)
+            : HeadlessEdge.DumpDom(address, browserFlags, size, notFinished);
     }
 
     // Stands in for WebView2's window.chrome.webview: messages the page posts are kept as JSON text, each with the

@@ -92,30 +92,47 @@ internal static class HeadlessEdge
     }
 
     /// <summary>
-    /// The document at <paramref name="address"/> as text once it has loaded, in a window of
+    /// The document at <paramref name="address"/> as text once it has loaded, in a window of outer
     /// <paramref name="windowSize"/> (Edge's own without one) of a browser started with <paramref name="browserFlags"/>.
     /// </summary>
     public static string DumpDom(string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished) =>
-        InPage(address, browserFlags, windowSize, notFinished, page =>
+        DumpDom(address, browserFlags, windowSize is { } size ? new PageSize(size.Width, size.Height, IsCssViewport: false) : null, notFinished);
+
+    /// <summary>
+    /// The document at <paramref name="address"/> as text once it has loaded, with the page's CSS viewport pinned to
+    /// <paramref name="cssViewport"/> before navigation in a browser started with <paramref name="browserFlags"/>.
+    /// </summary>
+    public static string DumpDomAtCssViewport(string address, IReadOnlyList<string> browserFlags, (int Width, int Height) cssViewport, string notFinished) =>
+        DumpDom(address, browserFlags, new PageSize(cssViewport.Width, cssViewport.Height, IsCssViewport: true), notFinished);
+
+    private static string DumpDom(string address, IReadOnlyList<string> browserFlags, PageSize? pageSize, string notFinished) =>
+        InPage(address, browserFlags, pageSize, notFinished, page =>
             (string)page("Runtime.evaluate", new JsonObject { ["expression"] = DocumentText, ["returnByValue"] = true })["result"]!["value"]!);
 
     /// <summary>A PNG of the page at <paramref name="address"/> once it has loaded, as <see cref="DumpDom"/> loads it.</summary>
     public static byte[] Screenshot(string address, IReadOnlyList<string> browserFlags, (int Width, int Height) windowSize, string notFinished) =>
-        InPage(address, browserFlags, windowSize, notFinished, page =>
+        InPage(address, browserFlags, new PageSize(windowSize.Width, windowSize.Height, IsCssViewport: false), notFinished, page =>
             Convert.FromBase64String((string)page("Page.captureScreenshot", new JsonObject { ["format"] = "png" })["data"]!));
 
     /// <summary>
-    /// Runs <paramref name="operate"/> on the page at <paramref name="address"/> once it has loaded, as <see cref="DumpDom"/>
-    /// loads it, with the page's own DevTools calls: input sent through them is dispatched by the browser itself.
+    /// Runs <paramref name="operate"/> on the page at <paramref name="address"/> once it has loaded at the exact CSS
+    /// viewport <paramref name="cssViewport"/>, with the page's own DevTools calls: input sent through them is
+    /// dispatched by the browser itself.
     /// </summary>
-    public static T Operate<T>(
-        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> operate) =>
-        InPage(address, browserFlags, windowSize, notFinished, operate, OperateLimit);
+    public static T OperateAtCssViewport<T>(
+        string address, IReadOnlyList<string> browserFlags, (int Width, int Height) cssViewport, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> operate) =>
+        InPage(address, browserFlags, new PageSize(cssViewport.Width, cssViewport.Height, IsCssViewport: true), notFinished, operate, OperateLimit);
 
     private static T InPage<T>(
-        string address, IReadOnlyList<string> browserFlags, (int Width, int Height)? windowSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> read,
+        string address, IReadOnlyList<string> browserFlags, PageSize? pageSize, string notFinished, Func<Func<string, JsonObject?, JsonNode>, T> read,
         TimeSpan? limit = null)
     {
+        if (pageSize is { } requested)
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requested.Width);
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(requested.Height);
+        }
+
         Assert.True(File.Exists(EdgePath), $"Microsoft Edge is not at {EdgePath}.");
         var browser = BrowserWith(browserFlags);
         var started = Stopwatch.GetTimestamp();
@@ -125,9 +142,8 @@ internal static class HeadlessEdge
         try
         {
             context = (string)browser.Pipe.Call("Target.createBrowserContext", null, null, Remaining())["browserContextId"]!;
-            // A window given no size would take the size of the browser's last one, another check's.
-            var (width, height) = windowSize ?? browser.OwnWindowSize;
-            var window = new JsonObject { ["url"] = "about:blank", ["browserContextId"] = context, ["newWindow"] = true, ["width"] = width, ["height"] = height };
+            var (outerWidth, outerHeight, viewportWidth, viewportHeight) = ResolveGeometry(browser, pageSize);
+            var window = new JsonObject { ["url"] = "about:blank", ["browserContextId"] = context, ["newWindow"] = true, ["width"] = outerWidth, ["height"] = outerHeight };
             var target = (string)browser.Pipe.Call("Target.createTarget", window, null, Remaining())["targetId"]!;
             session = (string)browser.Pipe.Call("Target.attachToTarget", new JsonObject { ["targetId"] = target, ["flatten"] = true }, null, Remaining())["sessionId"]!;
             var events = browser.Pipe.Listen(session);
@@ -138,6 +154,10 @@ internal static class HeadlessEdge
             // and which the only window of a browser started for one page was or was not by chance: each page is told
             // it has the focus, as the app's page has while its window is used.
             Page("Emulation.setFocusEmulationEnabled", new JsonObject { ["enabled"] = true });
+            // Pin each page's CSS viewport before navigation: headless Edge can give later windows of a shared
+            // browser a different chrome height than the first window, and applies target bounds asynchronously.
+            // deviceScaleFactor=0 preserves the browser's own scale factor from browserFlags.
+            Page("Emulation.setDeviceMetricsOverride", new JsonObject { ["width"] = viewportWidth, ["height"] = viewportHeight, ["deviceScaleFactor"] = 0, ["mobile"] = false });
             var navigation = Page("Page.navigate", new JsonObject { ["url"] = address });
             Assert.True(navigation["errorText"] is null, $"Headless Edge could not open {address}: {navigation["errorText"]}");
             var (frame, loader) = ((string)navigation["frameId"]!, (string)navigation["loaderId"]!);
@@ -172,6 +192,21 @@ internal static class HeadlessEdge
             browser.Close(context);
         }
     }
+
+    private static (int OuterWidth, int OuterHeight, int ViewportWidth, int ViewportHeight) ResolveGeometry(Browser browser, PageSize? pageSize)
+    {
+        var (deltaWidth, deltaHeight) = browser.OwnChromeDelta;
+        if (pageSize is { IsCssViewport: true } css)
+        {
+            return ((int)Math.Min((long)css.Width + deltaWidth, int.MaxValue), (int)Math.Min((long)css.Height + deltaHeight, int.MaxValue), css.Width, css.Height);
+        }
+
+        // A window given no size would take the size of the browser's last one, another check's.
+        var (outerWidth, outerHeight) = pageSize is { } outer ? (outer.Width, outer.Height) : browser.OwnWindowSize;
+        return (outerWidth, outerHeight, Math.Max(1, outerWidth - deltaWidth), Math.Max(1, outerHeight - deltaHeight));
+    }
+
+    private readonly record struct PageSize(int Width, int Height, bool IsCssViewport);
 
     private static Browser BrowserWith(IReadOnlyList<string> flags)
     {
@@ -267,10 +302,12 @@ internal static class HeadlessEdge
                 edge.BeginErrorReadLine();
                 try
                 {
-                    // The window Edge opened for itself has the size a start without --window-size gives a page.
+                    // The window Edge opened for itself has the size and chrome a start without --window-size gives a page.
                     var own = Pipe.Call("Target.getTargets", null, null, Limit)["targetInfos"]!.AsArray().First(target => (string?)target!["type"] == "page")!;
-                    var bounds = Pipe.Call("Browser.getWindowForTarget", new JsonObject { ["targetId"] = (string)own["targetId"]! }, null, Limit)["bounds"]!;
+                    var ownTarget = (string)own["targetId"]!;
+                    var bounds = Pipe.Call("Browser.getWindowForTarget", new JsonObject { ["targetId"] = ownTarget }, null, Limit)["bounds"]!;
                     OwnWindowSize = ((int)bounds["width"]!, (int)bounds["height"]!);
+                    OwnChromeDelta = MeasureChromeDelta(ownTarget, OwnWindowSize);
                 }
                 catch (Exception e) when (e is TimeoutException or IOException)
                 {
@@ -288,6 +325,49 @@ internal static class HeadlessEdge
 
         /// <summary>The outer size Edge gives a window by itself.</summary>
         public (int Width, int Height) OwnWindowSize { get; }
+
+        /// <summary>The outer-minus-inner chrome delta of Edge's own initial window, used to keep outer-sized windows consistent.</summary>
+        public (int Width, int Height) OwnChromeDelta { get; }
+
+        private (int Width, int Height) MeasureChromeDelta(string targetId, (int Width, int Height) outerBounds)
+        {
+            var session = (string)Pipe.Call("Target.attachToTarget", new JsonObject { ["targetId"] = targetId, ["flatten"] = true }, null, Limit)["sessionId"]!;
+            Exception? failure = null;
+            try
+            {
+                var metrics = (string)Pipe.Call("Runtime.evaluate", new JsonObject { ["expression"] = "JSON.stringify([outerWidth, outerHeight, innerWidth, innerHeight])", ["returnByValue"] = true }, session, Limit)["result"]!["value"]!;
+                var values = JsonNode.Parse(metrics)!.AsArray();
+                var outerWidth = (int)values[0]! > 0 ? (int)values[0]! : outerBounds.Width;
+                var outerHeight = (int)values[1]! > 0 ? (int)values[1]! : outerBounds.Height;
+                var (innerWidth, innerHeight) = ((int)values[2]!, (int)values[3]!);
+                if (innerWidth <= 0 || innerHeight <= 0 || innerWidth > outerWidth || innerHeight > outerHeight)
+                {
+                    throw Xunit.Sdk.FailException.ForFailure($"Headless Edge reported unusable initial window metrics: outer={outerWidth}x{outerHeight}, inner={innerWidth}x{innerHeight}.");
+                }
+
+                return (outerWidth - innerWidth, outerHeight - innerHeight);
+            }
+            catch (Exception e)
+            {
+                failure = e;
+                throw;
+            }
+            finally
+            {
+                try
+                {
+                    Pipe.Call("Target.detachFromTarget", new JsonObject { ["sessionId"] = session }, null, Limit);
+                }
+                catch (Exception cleanup) when (cleanup is TimeoutException or IOException or InvalidOperationException)
+                {
+                    unusable = true;
+                    if (failure is null)
+                    {
+                        throw;
+                    }
+                }
+            }
+        }
 
         /// <summary>Whether a page can no longer be loaded in it: it ended, or would not open or close a page.</summary>
         public bool Ended => unusable || Pipe.Ended || edge.HasExited;

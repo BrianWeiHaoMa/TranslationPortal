@@ -67,8 +67,10 @@ public sealed class ScratchFolderTests
         var original = outside.File("original.txt");
         File.WriteAllText(original, "original");
         File.SetAttributes(original, FileAttributes.ReadOnly);
-        // A deletion that cleared the read-only attribute first would change the original through its link.
-        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.WriteAttributes, AccessControlType.Deny);
+        // Windows requires WriteAttributes on a non-elevated user to create a hard link or unlink a read-only file
+        // with FILE_DISPOSITION_IGNORE_READONLY_ATTRIBUTE; denying data/permission writes still guards the target
+        // while the attribute and ACL checks below catch any deletion that clears ReadOnly or alters access.
+        var rule = new FileSystemAccessRule(WindowsIdentity.GetCurrent().User!, FileSystemRights.WriteData | FileSystemRights.ChangePermissions, AccessControlType.Deny);
         var security = new FileInfo(original).GetAccessControl();
         security.AddAccessRule(rule);
         new FileInfo(original).SetAccessControl(security);
