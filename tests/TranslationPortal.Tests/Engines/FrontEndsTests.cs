@@ -38,7 +38,19 @@ public sealed class FrontEndsTests
     [InlineData("Dijo «hola» (dos veces) y se fue…", "es", "em_alex")]
     [InlineData("谢谢～", "zh", "zf_xiaobei")]
     [InlineData("谢谢♥☆", "zh", "zf_xiaobei")]
+    [InlineData("谢谢❤️", "zh", "zf_xiaobei")]
+    [InlineData("谢谢❤", "zh", "zf_xiaobei")]
+    [InlineData("我们还有50 %血", "zh", "zf_xiaobei")]
+    [InlineData("我们还有>10个", "zh", "zf_xiaobei")]
+    [InlineData("价格5€", "zh", "zf_xiaobei")]
     [InlineData("ありがとう♪", "ja", "jf_alpha")]
+    [InlineData("HPは50 %です", "ja", "jf_alpha")]
+    [InlineData("残り<10", "ja", "jf_alpha")]
+    [InlineData("価格は5€です", "ja", "jf_alpha")]
+    [InlineData("We have >10 left.", "en", "af_heart")]
+    [InlineData("Price 5€ or 50 % off.", "en", "af_heart")]
+    [InlineData("Me quedan 2❤️3⭐", "es", "ef_dora")]
+    [InlineData("Tenemos >10 y 5€ y 50 %.", "es", "ef_dora")]
     public void Text_with_punctuation_and_whitespace_is_said_and_preflight_agrees_with_synthesis(string text, string language, string voice)
     {
         Assert.True(FrontEnds.CanSay(text, language));
@@ -65,6 +77,8 @@ public sealed class FrontEndsTests
     [InlineData("", "es")]
     [InlineData("¿¡", "es")]
     [InlineData("「」", "ja")]
+    [InlineData("🏆", "en")]
+    [InlineData("❤️", "zh")]
     public void Text_with_nothing_to_speak_is_refused_by_preflight_as_by_synthesis(string text, string language) =>
         Assert.False(FrontEnds.CanSay(text, language));
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using MisakiSharp;
@@ -36,19 +37,19 @@ public sealed partial class EnglishFrontEnd
     /// <paramref name="text"/> as the phonemes <paramref name="voice"/> speaks, numbers in words and every word the
     /// lexicon lacks spelled; null when the voice is not an English one, or a word cannot be said, as one in another
     /// script, since the translation shown must be what is voiced (G18); null too when the text holds an inline form misaki
-    /// reads as a control, as a typed line under a same-language profile can (Composition Engines). Symbols that are not
-    /// words, as emoji, are not said.
+    /// reads as a control, as a typed line under a same-language profile can (Composition Engines). Silent emoji clusters
+    /// separate surrounding words and numbers without being said.
     /// </summary>
     public string? Phonemes(string text, string voice)
     {
         var dialect = voice.StartsWith('a') ? american : voice.StartsWith('b') ? british : null;
-        if (dialect is null)
+        if (dialect is null || HasUnreadableSupplementary(text.Normalize(NormalizationForm.FormKC)) || ReplyText.HoldsInlineForm(text))
         {
             return null;
         }
 
         var said = SpokenNumbers.English(Normalized(text));
-        if (ReplyText.HoldsInlineForm(said))
+        if (ReplyText.HoldsInlineForm(said) || said.IndexOfAny(['<', '>']) >= 0)
         {
             return null;
         }
@@ -58,14 +59,82 @@ public sealed partial class EnglishFrontEnd
     }
 
     /// <summary>
+    /// Whether <paramref name="composed"/> (already NFKC-normalized) holds a supplementary letter, digit, or number that
+    /// the BMP voice front ends cannot read and must refuse rather than drop silently (G18).
+    /// </summary>
+    internal static bool HasUnreadableSupplementary(string composed)
+    {
+        foreach (var rune in composed.EnumerateRunes())
+        {
+            if (rune.Value > 0xFFFF && (Rune.IsLetterOrDigit(rune) || Rune.IsNumber(rune)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="rune"/> (already NFKC-normalized) belongs to a silent emoji/pictograph cluster:
+    /// supplementary non-letter/non-number symbols (excluding Ideographic Variation Selectors <c>U+E0100..U+E01EF</c>),
+    /// BMP <see cref="UnicodeCategory.OtherSymbol"/> pictographs other than the spoken degree sign (<c>°</c>),
+    /// variation selectors (<c>U+FE0E</c>, <c>U+FE0F</c>), zero-width joiner (<c>U+200D</c>), and combining enclosing
+    /// keycap (<c>U+20E3</c>).
+    /// </summary>
+    internal static bool IsSilentEmoji(Rune rune) =>
+        rune.Value > 0xFFFF
+            ? rune.Value is < 0xE0100 or > 0xE01EF && !Rune.IsLetterOrDigit(rune) && !Rune.IsNumber(rune)
+            : rune.Value is 0xFE0E or 0xFE0F or 0x200D or 0x20E3
+              || (rune.Value != '°' && Rune.GetUnicodeCategory(rune) == UnicodeCategory.OtherSymbol);
+
+    /// <summary>
     /// <paramref name="text"/> as the front end reads it: compatibility forms as the characters they stand for ("𝟚" is "2",
-    /// "½" is "1⁄2", and "1½" is "1 1⁄2", not "11⁄2"); then what lies outside the Basic Multilingual Plane, emoji above all,
-    /// set aside, as the front end cannot take a character in two halves.
+    /// "½" is "1⁄2", and "1½" is "1 1⁄2", not "11⁄2"); Ideographic Variation Selectors (<c>U+E0100..U+E01EF</c>) drop
+    /// without splitting words; silent emoji clusters (supplementary and BMP pictographs with their variation selectors and
+    /// joiners) act as a space boundary between surrounding non-whitespace characters so adjacent digits or words never
+    /// merge, while a standalone silent emoji normalizes to empty.
     /// </summary>
     internal static string Normalized(string text)
     {
-        var whole = FractionAfterDigit().Replace(text, " ");
-        return new string([.. whole.Normalize(NormalizationForm.FormKC).Where(symbol => !char.IsSurrogate(symbol))]);
+        var whole = FractionAfterDigit().Replace(text, " ").Normalize(NormalizationForm.FormKC);
+        var normalized = new StringBuilder(whole.Length);
+        var pendingSeparator = false;
+        foreach (var rune in whole.EnumerateRunes())
+        {
+            if (rune.Value is >= 0xE0100 and <= 0xE01EF)
+            {
+                // Kanji glyph selectors must not split place names or compounds ("葛󠄀飾", "重󠄀庆").
+                continue;
+            }
+
+            if (IsSilentEmoji(rune))
+            {
+                pendingSeparator = normalized.Length > 0 && !char.IsWhiteSpace(normalized[^1]);
+                continue;
+            }
+
+            if (rune.Value > 0xFFFF)
+            {
+                pendingSeparator = false;
+                continue;
+            }
+
+            var symbol = (char)rune.Value;
+            if (pendingSeparator)
+            {
+                if (!char.IsWhiteSpace(symbol))
+                {
+                    normalized.Append(' ');
+                }
+
+                pendingSeparator = false;
+            }
+
+            normalized.Append(symbol);
+        }
+
+        return normalized.ToString();
     }
 
     // Between a digit and one of Unicode's fraction characters.

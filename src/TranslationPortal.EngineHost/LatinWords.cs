@@ -13,18 +13,14 @@ public static partial class LatinWords
     /// <summary>
     /// <paramref name="text"/> prepared for a Japanese, Mandarin or Spanish front end: compatibility forms as the characters they
     /// stand for, by the English front end's normalization, but the full-width comma, which would otherwise join the numbers
-    /// on either side ("500，1000"); emoji and other symbols outside the Basic Multilingual Plane set aside; null when such a
-    /// character is a letter or digit, which the front ends cannot read and would leave unsaid.
+    /// on either side ("500，1000"); silent emoji clusters act as word and number boundaries; null when a supplementary
+    /// character is a letter, digit, or number, which the front ends cannot read and would leave unsaid.
     /// </summary>
     public static string? Prepared(string text)
     {
-        var composed = text.Normalize(NormalizationForm.FormKC);
-        for (var at = 0; at < composed.Length; at++)
+        if (EnglishFrontEnd.HasUnreadableSupplementary(text.Normalize(NormalizationForm.FormKC)))
         {
-            if (char.IsSurrogatePair(composed, at) && char.IsLetterOrDigit(composed, at))
-            {
-                return null;
-            }
+            return null;
         }
 
         return string.Join('，', text.Split('，').Select(EnglishFrontEnd.Normalized));

@@ -65,6 +65,29 @@ public sealed class SpanishFrontEndTests
     [InlineData("Tarda 5 μs.", "Tarda cinco microsegundos.")]
     [InlineData("Un archivo MP3 en 3D con 5G.", "Un archivo MP tres en tres D con cinco G.")]
     [InlineData("El 01/02/2026 a las 3:05.", "El primero de febrero de dos mil veintiséis a las tres y cinco.")]
+    [InlineData("2🏆1", "2 1")]
+    [InlineData("Go🔥now", "Go now")]
+    [InlineData("Me quedan 2❤️3⭐", "Me quedan 2 3")]
+    [InlineData("5 < 6", "5 menor que 6")]
+    [InlineData("Tenemos >10.", "Tenemos mayor que 10.")]
+    [InlineData("Tenemos <10.", "Tenemos menor que 10.")]
+    [InlineData("Precio 5€.", "Precio 5 euros.")]
+    [InlineData("Precio 5 €.", "Precio 5 euros.")]
+    [InlineData("Precio 5$.", "Precio 5 dólares.")]
+    [InlineData("Precio 5 $.", "Precio 5 dólares.")]
+    [InlineData("Tenemos >$5.", "Tenemos mayor que 5 dólares.")]
+    [InlineData("Tenemos >5€.", "Tenemos mayor que 5 euros.")]
+    [InlineData("Tenemos >£5.", "Tenemos mayor que 5 libras.")]
+    [InlineData("Saldo <-€5.", "Saldo menor que menos 5 euros.")]
+    [InlineData("Saldo <-€ 5.", "Saldo menor que menos 5 euros.")]
+    [InlineData("La tasa es <.5.", "La tasa es menor que 0,5.")]
+    [InlineData("Saldo <½.", "Saldo menor que 1 barra 2.")]
+    [InlineData("Saldo <1½.", "Saldo menor que 1 y 1 barra 2.")]
+    [InlineData("Hay 5 CN¥20 billetes.", "Hay 5 20 yuanes billetes.")]
+    [InlineData("Hay 5 ¥ 20 billetes.", "Hay 5 20 yenes billetes.")]
+    [InlineData("Hay 5 ¥.5 billetes.", "Hay 5 0,5 yenes billetes.")]
+    [InlineData("Queda 50 %.", "Queda 50%.")]
+    [InlineData("Queda 50  %.", "Queda 50%.")]
     public void A_date_a_time_and_other_numbers_are_read_as_words(string written, string words) =>
         Assert.Equal(Spanish(words), Spanish(written));
 
@@ -104,11 +127,16 @@ public sealed class SpanishFrontEndTests
 
     [Theory]
     [InlineData("Hola 漢字")]
+    [InlineData("Hola 𠮷")]
+    [InlineData("Tengo 𐒠")]
     [InlineData("Привет, amigo")]
     [InlineData("안녕 amigo")]
     [InlineData("Cuesta 5 ₹")]
     [InlineData("Tengo $.")]
-    [InlineData("5 < 6")]
+    [InlineData("Hola <tag>")]
+    [InlineData("a < b")]
+    [InlineData("10 >")]
+    [InlineData("<10>")]
     [InlineData("99999999999999999999 personas")]
     [InlineData("El 11.º")]
     [InlineData("Straße")]
@@ -136,6 +164,17 @@ public sealed class SpanishFrontEndTests
         Assert.Equal(Spanish("Francois"), Spanish("François"));
         Assert.NotEmpty(KokoroPhonemes.Passes(Spanish("Ñandú, cigüeña, chico, llave, perro, guerra, Ximena y zapato.")));
         Assert.Contains("ʧ", Spanish("chico"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Emoji_and_comparison_signs_keep_adjacent_numbers_and_directions_distinct()
+    {
+        Assert.NotEqual(Spanish("21"), Spanish("2🏆1"));
+        Assert.NotEqual(Spanish("Tenemos <10."), Spanish("Tenemos >10."));
+        Assert.NotEqual(Spanish("Precio 5."), Spanish("Precio 5€."));
+        Assert.NotEqual(Spanish("Queda 50."), Spanish("Queda 50 %."));
+        Assert.Contains(Spanish("dos"), Spanish("Me quedan 2❤️3⭐"), StringComparison.Ordinal);
+        Assert.Contains(Spanish("tres"), Spanish("Me quedan 2❤️3⭐"), StringComparison.Ordinal);
     }
 
     private static string Spanish(string text) =>

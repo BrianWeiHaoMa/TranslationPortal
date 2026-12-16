@@ -16,7 +16,19 @@ public static partial class ReplyText
     public static string Plain(string reply, string? from)
     {
         var written = from != "zh" ? reply : YenSign().Replace(reply, sign =>
-            SpokenNumbers.StartsWithYenAmount(EnglishFrontEnd.Normalized(reply[sign.Index..])) ? "CN¥" : sign.Value);
+        {
+            var prefix = EnglishFrontEnd.Normalized(reply[..(sign.Index + sign.Length)]);
+            if (prefix.EndsWith("JP¥", StringComparison.OrdinalIgnoreCase)
+                || prefix.EndsWith("CN¥", StringComparison.OrdinalIgnoreCase))
+            {
+                return sign.Value;
+            }
+
+            return SpokenNumbers.StartsWithYenAmount(EnglishFrontEnd.Normalized(reply[sign.Index..]))
+                || SpokenNumbers.EndsWithYenAmount(prefix)
+                    ? "CN¥"
+                    : sign.Value;
+        });
         return WithoutInlineForms(written);
     }
 
@@ -35,7 +47,7 @@ public static partial class ReplyText
             var words = Slice(units, form.Groups["words"].Index, form.Groups["words"].Length);
             var feature = Slice(units, form.Groups["feature"].Index, form.Groups["feature"].Length);
             List<(string Shown, string Seen)> plain = [.. words];
-            if (!Feature().IsMatch(EnglishFrontEnd.Normalized(Seen(feature))))
+            if (!IsControlFeature(feature))
             {
                 plain = [.. words, (" (", " ("), .. feature, (")", ")")];
             }
@@ -47,10 +59,28 @@ public static partial class ReplyText
     }
 
     /// <summary>
-    /// Whether <paramref name="read"/>, text as the voice front end reads it (after <see cref="EnglishFrontEnd.Normalized"/>),
-    /// holds one of misaki's inline forms.
+    /// Whether <paramref name="read"/> holds one of misaki's inline forms, either as written or after collapsing silent
+    /// emoji and compatibility brackets as <see cref="WithoutInlineForms"/> does.
     /// </summary>
-    public static bool HoldsInlineForm(string read) => InlineForm().IsMatch(read);
+    public static bool HoldsInlineForm(string read)
+    {
+        if (InlineForm().IsMatch(read))
+        {
+            return true;
+        }
+
+        var units = Units(read);
+        foreach (Match form in InlineForm().Matches(Seen(units)))
+        {
+            var feature = Slice(units, form.Groups["feature"].Index, form.Groups["feature"].Length);
+            if (IsControlFeature(feature))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     // Each character of the text as shown and as the front end sees it where that matters to a form: as its
     // normalization when that holds a bracket or nothing, as an emoji the front end sets aside. Any other character is
@@ -66,6 +96,13 @@ public static partial class ReplyText
         }
 
         return units;
+    }
+
+    // Keep emoji boundaries next to the opening and closing parentheses so "（🔥42）" stays a spaced aside, not "42".
+    private static bool IsControlFeature(List<(string Shown, string Seen)> feature)
+    {
+        var shown = string.Concat(feature.Select(unit => unit.Shown));
+        return Feature().IsMatch(EnglishFrontEnd.Normalized($"({shown})")[1..^1]);
     }
 
     private static string Seen(List<(string Shown, string Seen)> units) => string.Concat(units.Select(unit => unit.Seen));

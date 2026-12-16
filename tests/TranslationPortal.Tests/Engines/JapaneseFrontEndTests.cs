@@ -14,6 +14,7 @@ public sealed class JapaneseFrontEndTests
 {
     private static readonly EnglishFrontEnd English = EnglishFrontEnd.Load();
     private static readonly JapaneseFrontEnd FrontEnd = JapaneseFrontEnd.Load(English);
+    private static readonly FrontEnds FrontEnds = FrontEnds.Load();
 
     [Fact]
     public void A_latin_name_and_digits_inside_a_sentence_are_said()
@@ -46,6 +47,22 @@ public sealed class JapaneseFrontEndTests
     [InlineData("3⁄4", "四分の三")]
     [InlineData("24/7", "二十四スラッシュ七")]
     [InlineData("12345678901234567", "いち に さん よん ご ろく なな はち きゅう ゼロ いち に さん よん ご ろく なな")]
+    [InlineData("HPは50 %です", "HPは50%です")]
+    [InlineData("HPは50  %です", "HPは50%です")]
+    [InlineData("価格は5€です", "価格は五ユーロです")]
+    [InlineData("価格は5 €です", "価格は五ユーロです")]
+    [InlineData("500¥", "五百円")]
+    [InlineData("500 CN¥", "五百元")]
+    [InlineData("2🏆1", "2 1")]
+    [InlineData("Go🔥now", "Go now")]
+    [InlineData("2❤️3⭐", "2 3")]
+    [InlineData("葛󠄀飾に行く", "葛飾に行く")]
+    [InlineData("残り>10", "残り大なり十")]
+    [InlineData("残り<10", "残り小なり十")]
+    [InlineData("参加者は<10人です", "参加者は小なり十人です")]
+    [InlineData("5<1⁄2", "五小なり二分の一")]
+    [InlineData("5<6", "五小なり六")]
+    [InlineData("5 < 6", "五小なり六")]
     public void Numbers_are_said_as_the_words_they_stand_for(string digits, string words) =>
         Assert.Equal(FrontEnd.Phonemes(words, "jf_alpha"), FrontEnd.Phonemes(digits, "jf_alpha"));
 
@@ -82,6 +99,23 @@ public sealed class JapaneseFrontEndTests
     [InlineData("Москваに行く")]
     public void A_text_with_a_word_that_cannot_be_said_has_no_phonemes(string text) =>
         Assert.Null(FrontEnd.Phonemes(text, "jf_alpha"));
+
+    [Theory]
+    [InlineData("<tag>を使う")]
+    [InlineData("a < b")]
+    [InlineData("10 >")]
+    [InlineData("<10>")]
+    public void Non_numeric_angle_brackets_and_bare_signs_cannot_be_said(string text) =>
+        Assert.False(FrontEnds.CanSay(text, "ja"));
+
+    [Fact]
+    public void Emoji_and_comparison_signs_keep_adjacent_numbers_and_directions_distinct()
+    {
+        Assert.NotEqual(FrontEnd.Phonemes("21", "jf_alpha"), FrontEnd.Phonemes("2🏆1", "jf_alpha"));
+        Assert.NotEqual(FrontEnd.Phonemes("残り<10", "jf_alpha"), FrontEnd.Phonemes("残り>10", "jf_alpha"));
+        Assert.NotEqual(FrontEnd.Phonemes("価格は5です", "jf_alpha"), FrontEnd.Phonemes("価格は5€です", "jf_alpha"));
+        Assert.NotEqual(FrontEnd.Phonemes("HPは50です", "jf_alpha"), FrontEnd.Phonemes("HPは50 %です", "jf_alpha"));
+    }
 
     [Theory]
     [InlineData("af_heart")]

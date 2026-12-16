@@ -7,9 +7,10 @@ namespace TranslationPortal.EngineHost;
 
 /// <summary>
 /// Numbers in Japanese and Mandarin text read as the language's words before its front end sees them, so that every digit
-/// shown is voiced (G18): whole numbers with or without thousands separators, decimals, a sign, a percentage, and an
-/// amount after a currency sign, in any script's decimal digits; a fraction, and the range sign and slash between two
-/// numbers. A number past the copied routines' bounds, or one written with leading zeros, is read digit by digit.
+/// shown is voiced (G18): whole numbers with or without thousands separators, decimals, a sign, numeric <c>&lt;</c>/<c>&gt;</c>
+/// comparisons, a percentage (adjacent or spaced), and an amount with a leading or trailing currency sign, in any script's
+/// decimal digits; a fraction, and the range sign and slash between two numbers. A number past the copied routines' bounds,
+/// or one written with leading zeros, is read digit by digit.
 /// </summary>
 public static partial class SpokenNumbers
 {
@@ -38,21 +39,26 @@ public static partial class SpokenNumbers
     /// them, which the dictionary then reads as one (三人 is さんにん, 二人 ふたり, 三つ みっつ), as kana do not; decimals and
     /// digits read one by one in kana.
     /// </summary>
-    public static string Japanese(string text) => AsianNumber().Replace(Between(text, "{0}と{2}分の{1}", "から", "スラッシュ"), number =>
+    public static string Japanese(string text)
     {
-        var spoken = new StringBuilder();
-        spoken.Append(number.Groups["sign"].Success ? "マイナス" : "");
-        var whole = number.Groups["whole"].Success ? PlainDigits(number.Groups["whole"].Value) : "0";
-        spoken.Append(whole.Length > 16 || (whole.Length > 1 && whole[0] == '0') ? KanaDigits(whole) : JapaneseNumerals(whole));
-        if (number.Groups["fraction"].Success)
+        var said = Between(ReplaceComparisons(text, "小なり", "大なり"), "{0}と{2}分の{1}", "から", "スラッシュ");
+        return AsianNumber().Replace(said, number =>
         {
-            spoken.Append(" 点 ").Append(KanaDigits(PlainDigits(number.Groups["fraction"].Value)));
-        }
+            var spoken = new StringBuilder();
+            spoken.Append(number.Groups["sign"].Success ? "マイナス" : "");
+            var whole = number.Groups["whole"].Success ? PlainDigits(number.Groups["whole"].Value) : "0";
+            spoken.Append(whole.Length > 16 || (whole.Length > 1 && whole[0] == '0') ? KanaDigits(whole) : JapaneseNumerals(whole));
+            if (number.Groups["fraction"].Success)
+            {
+                spoken.Append(" 点 ").Append(KanaDigits(PlainDigits(number.Groups["fraction"].Value)));
+            }
 
-        spoken.Append(number.Groups["percent"].Success ? " パーセント" : "");
-        spoken.Append(number.Groups["currency"].Success ? JapaneseCurrencies[number.Groups["currency"].Value.ToUpperInvariant()] : "");
-        return spoken.ToString();
-    });
+            spoken.Append(number.Groups["percent"].Success ? " パーセント" : "");
+            var currency = number.Groups["currency"].Success ? number.Groups["currency"].Value : number.Groups["trailCurrency"].Value;
+            spoken.Append(currency.Length > 0 ? JapaneseCurrencies[currency.ToUpperInvariant()] : "");
+            return spoken.ToString();
+        });
+    }
 
     /// <summary>
     /// <paramref name="text"/> with every number in hanzi: four digits with no separator before 年 are a year, read digit
@@ -61,7 +67,7 @@ public static partial class SpokenNumbers
     public static string Mandarin(string text)
     {
         // The 年 is looked for in the text the match came from: a slash or a fraction said in words moves every later number.
-        var said = Between(text, "{0}又{2}分之{1}", "到", "斜杠");
+        var said = Between(ReplaceComparisons(text, "小于", "大于"), "{0}又{2}分之{1}", "到", "斜杠");
         return AsianNumber().Replace(said, number => MandarinNumber(number, said));
     }
 
@@ -86,7 +92,8 @@ public static partial class SpokenNumbers
             spoken.Append('点').Append(ChineseG2P.DigitsToHanzi(PlainDigits(number.Groups["fraction"].Value)));
         }
 
-        return spoken.Append(number.Groups["currency"].Success ? MandarinCurrencies[number.Groups["currency"].Value.ToUpperInvariant()] : "").ToString();
+        var currency = number.Groups["currency"].Success ? number.Groups["currency"].Value : number.Groups["trailCurrency"].Value;
+        return spoken.Append(currency.Length > 0 ? MandarinCurrencies[currency.ToUpperInvariant()] : "").ToString();
     }
 
     // What lies between numbers in words, the numbers left in digits, by the English routine's patterns where it has one:
@@ -141,11 +148,15 @@ public static partial class SpokenNumbers
     // Any script's decimal digits as ASCII ones, thousands separators left out.
     private static string PlainDigits(string digits) => Ascii(digits.Replace(",", "", StringComparison.Ordinal));
 
-    // A number, with a sign only where no Latin letter or digit comes before it, and a hyphen joining it to a Latin letter
-    // taken with it, unsaid ("B-12" is B and twelve); a currency sign before it and a percent sign after it.
     [GeneratedRegex(@"(?<=\d)\s*[〜～~]\s*(?=\d)")]
     private static partial Regex Range();
 
-    [GeneratedRegex(@"(?:(?<=[A-Za-z])-|(?<![A-Za-z0-9])(?<sign>[-−]))?(?<currency>CN¥|JP¥|[$£€¥])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|\.(?<fraction>\d+))(?<percent>%)?", RegexOptions.IgnoreCase)]
+    // A number, with a sign only where no Latin letter or digit comes before it, a hyphen joining it to a Latin letter
+    // taken with it unsaid ("B-12" is B and twelve), a leading or trailing currency sign, and an adjacent or spaced
+    // percent sign.
+    [GeneratedRegex(
+        @"(?:(?<=[A-Za-z])-|(?<![A-Za-z0-9])(?<sign>[-−]))?(?:(?<currency>CN¥|JP¥|[$£€¥])[ \t]?)?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|\.(?<fraction>\d+))" +
+        @"(?:[ \t]*(?<percent>%)|(?(currency)|(?:(?<trailCurrency>CN¥|JP¥|[$£€¥])|[ \t](?<trailCurrency>CN¥|JP¥|[$£€¥])(?![ \t]?(?:\d|\.\d)))))?",
+        RegexOptions.IgnoreCase)]
     private static partial Regex AsianNumber();
 }

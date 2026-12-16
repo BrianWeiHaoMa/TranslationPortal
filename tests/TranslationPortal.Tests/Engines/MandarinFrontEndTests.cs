@@ -50,6 +50,20 @@ public sealed class MandarinFrontEndTests
     // A number written with a thousands separator is a quantity, never a year.
     [InlineData("已有1,000年历史", "已有一千年历史")]
     [InlineData("24/7开放，已有1,000年历史", "二十四斜杠七开放，已有一千年历史")]
+    [InlineData("我们还有50 %血", "我们还有50%血")]
+    [InlineData("我们还有50  %血", "我们还有50%血")]
+    [InlineData("价格5€", "价格五欧元")]
+    [InlineData("价格5 €", "价格五欧元")]
+    [InlineData("500¥", "五百元")]
+    [InlineData("500 JP¥", "五百日元")]
+    [InlineData("2🏆1", "2 1")]
+    [InlineData("Go🔥now", "Go now")]
+    [InlineData("谢谢❤️", "谢谢")]
+    [InlineData("谢谢❤", "谢谢")]
+    [InlineData("重󠄀庆", "重庆")]
+    [InlineData("我们还有>10个", "我们还有大于十个")]
+    [InlineData("我们还有<10个", "我们还有小于十个")]
+    [InlineData("5<1⁄2", "五小于二分之一")]
     public void Numbers_are_said_as_the_words_they_stand_for(string digits, string words) =>
         Assert.Equal(FrontEnd.Phonemes(words, "zf_xiaobei"), FrontEnd.Phonemes(digits, "zf_xiaobei"));
 
@@ -70,10 +84,13 @@ public sealed class MandarinFrontEndTests
     [InlineData("我们在《Apex Legends》里玩吧！Wi-Fi呢？")]
     [InlineData("Captain M说：去B-12，现在！")]
     [InlineData("好球🔥，不错。")]
+    [InlineData("谢谢❤️")]
+    [InlineData("谢谢❤")]
     public void Every_symbol_given_to_the_voice_model_is_one_it_speaks(string text)
     {
         var phonemes = FrontEnd.Phonemes(text, "zf_xiaobei")!;
 
+        Assert.True(FrontEnds.CanSay(text, "zh"));
         Assert.Equal(phonemes.Trim().Length, KokoroPhonemes.Passes(phonemes).Single().Length);
     }
 
@@ -96,8 +113,28 @@ public sealed class MandarinFrontEndTests
     [InlineData("㐀")]
     [InlineData("𠮷")]
     [InlineData("去Москва")]
-    public void A_text_with_a_character_that_cannot_be_said_has_no_phonemes(string text) =>
+    public void A_text_with_a_character_that_cannot_be_said_has_no_phonemes(string text)
+    {
         Assert.Null(FrontEnd.Phonemes(text, "zf_xiaobei"));
+        Assert.False(FrontEnds.CanSay(text, "zh"));
+    }
+
+    [Theory]
+    [InlineData("使用<tag>")]
+    [InlineData("a < b")]
+    [InlineData("10 >")]
+    [InlineData("<10>")]
+    public void Non_numeric_angle_brackets_and_bare_signs_cannot_be_said(string text) =>
+        Assert.False(FrontEnds.CanSay(text, "zh"));
+
+    [Fact]
+    public void Emoji_and_comparison_signs_keep_adjacent_numbers_and_directions_distinct()
+    {
+        Assert.NotEqual(FrontEnd.Phonemes("21", "zf_xiaobei"), FrontEnd.Phonemes("2🏆1", "zf_xiaobei"));
+        Assert.NotEqual(FrontEnd.Phonemes("我们还有<10个", "zf_xiaobei"), FrontEnd.Phonemes("我们还有>10个", "zf_xiaobei"));
+        Assert.NotEqual(FrontEnd.Phonemes("价格5", "zf_xiaobei"), FrontEnd.Phonemes("价格5€", "zf_xiaobei"));
+        Assert.NotEqual(FrontEnd.Phonemes("我们还有50血", "zf_xiaobei"), FrontEnd.Phonemes("我们还有50 %血", "zf_xiaobei"));
+    }
 
     [Theory]
     [InlineData("af_heart")]

@@ -39,6 +39,16 @@ public sealed class SpokenNumbersTests
     [InlineData("1/2 HP, 24 / 7", "one slash two HP, twenty-four slash seven")]
     [InlineData("a 2× scope, 3 × 4", "a two times scope, three times four")]
     [InlineData("#1 and #22", "number one and number twenty-two")]
+    [InlineData("We have >10 left.", "We have greater than ten left.")]
+    [InlineData("We have <10 left.", "We have less than ten left.")]
+    [InlineData("We have > 10 left.", "We have greater than ten left.")]
+    [InlineData("5 < 6 and 10>5", "five less than six and ten greater than five")]
+    [InlineData("Over >-5 and <.5", "Over greater than minus five and less than point five")]
+    [InlineData("Price 5€ or 5 €.", "Price five euros or five euros.")]
+    [InlineData("Pay 1€ or 1.50€ or 500¥ or 500 CN¥.", "Pay one euro or one euro and fifty cents or five hundred yen or five hundred yuan.")]
+    [InlineData("Bring 5 $20 bills.", "Bring five twenty dollars bills.")]
+    [InlineData("Pay 5 ¥ .5.", "Pay five point five yen.")]
+    [InlineData("We have 50 % left.", "We have fifty percent left.")]
     public void Each_number_is_read_as_english_words(string text, string spoken) =>
         Assert.Equal(spoken, SpokenNumbers.English(text));
 

@@ -161,11 +161,11 @@ public sealed partial class SpanishFrontEnd
         return text;
     }
 
-    // The chunk as the library reads it faithfully: a price in a currency it does not say, a minus, microseconds, other
-    // Latin letters without their accents, a number with leading zeros digit by digit, "0.5" as a decimal, a fraction's
-    // slash, a degree, the letter h, and "no" kept from the library's reading of it as "número"; null for another script's
-    // letter, a digit other than 0 to 9, a number of more than 15 digits, a dollar or euro sign with no amount, or a
-    // mathematical or currency sign the library leaves unsaid.
+    // The chunk as the library reads it faithfully: a price in a currency it does not say, numeric < and > comparisons, a
+    // minus, microseconds, other Latin letters without their accents, a number with leading zeros digit by digit, "0.5" as
+    // a decimal, a fraction's slash, a degree, the letter h, and "no" kept from the library's reading of it as "número";
+    // null for another script's letter, a digit other than 0 to 9, a number of more than 15 digits, a dollar or euro sign
+    // with no amount, or a mathematical or currency sign the library leaves unsaid.
     private static string? Guarded(string chunk)
     {
         chunk = Priced().Replace(chunk, price =>
@@ -174,6 +174,10 @@ public sealed partial class SpanishFrontEnd
             var (one, many) = Currencies[price.Groups["sign"].Value.ToUpperInvariant()];
             return $"{amount} {(amount == "1" ? one : many)}";
         });
+        chunk = SpokenNumbers.ReplaceComparisons(chunk, "menor que", "mayor que");
+        chunk = CompatibilityFraction().Replace(chunk, fraction =>
+            (fraction.Groups[1].Success ? fraction.Groups[1].Value + "y " : "") +
+            $"{fraction.Groups[2].Value} barra {fraction.Groups[3].Value}");
         chunk = Minus().Replace(chunk, "menos ");
         chunk = Microseconds().Replace(chunk, "us");
         if (SignWithoutAmount().IsMatch(chunk))
@@ -210,8 +214,10 @@ public sealed partial class SpanishFrontEnd
         }
 
         text = LeadingZeros().Replace(text, number => string.Join(' ', number.Value.ToCharArray()));
-        // The library takes a period before three digits as grouping thousands, even after a lone zero.
+        // The library takes a period before three digits as grouping thousands, even after a lone zero, and drops a
+        // leading decimal point with no whole part (".5").
         text = ZeroPoint().Replace(text, "0,");
+        text = LeadingDot().Replace(text, "0,$1");
         text = Fraction().Replace(text, "$1 barra $2");
         text = Degrees().Replace(text, " grados");
         text = LetterH().Replace(text, "hache");
@@ -291,14 +297,19 @@ public sealed partial class SpanishFrontEnd
         return phonemes.ToString();
     }
 
-    [GeneratedRegex(@"(?<sign>(?i:CN|JP)?¥|[£₩])\s?(?<amount>\d(?:[\d.,]*\d)?)|(?<amount>\d(?:[\d.,]*\d)?)\s?(?<sign>(?i:CN|JP)?¥|[£₩])")]
+    private const string PriceSign = @"(?<sign>(?i:CN|JP)?¥|[£₩])";
+    private const string PriceAmount = @"(?<amount>\d(?:[\d.,]*\d)?|\.\d+)";
+
+    [GeneratedRegex(PriceSign + @"[ \t]?" + PriceAmount + "|" + PriceAmount +
+        "(?:" + PriceSign + @"|[ \t]" + PriceSign + @"(?![ \t]?(?:\d|\.\d)))")]
     private static partial Regex Priced();
 
     [GeneratedRegex(@"\d{16,}|\d{1,3}(?:[.,]\d{3}){5,}")]
     private static partial Regex LongNumber();
 
-    // A minus sign or hyphen before a number that follows no letter or digit: "-5", "−5", not "5-10" or "COVID-19".
-    [GeneratedRegex(@"(?<![\p{L}\d])[-−](?=\d)")]
+    // A minus sign or hyphen before a number (or currency + optional space + number, e.g. "-€5", "-€ 5") that follows
+    // no letter or digit: "-5", "−5", not "5-10" or "COVID-19".
+    [GeneratedRegex(@"(?<![\p{L}\d])[-−](?=(?:[$€][ \t]?)?(?:\d|\.\d))")]
     private static partial Regex Minus();
 
     // The micro sign, as compatibility forms write it, of microseconds after a number, which the library reads as "us".
@@ -315,9 +326,17 @@ public sealed partial class SpanishFrontEnd
     [GeneratedRegex(@"\b0\.(?=\d)")]
     private static partial Regex ZeroPoint();
 
+    // A leading decimal point with no whole part (".5", "<.5") written as "0,5" so the library voices zero point five.
+    [GeneratedRegex(@"(?<=^|[\s(\[\-−$€])\.(\d+)")]
+    private static partial Regex LeadingDot();
+
     // A slash between two numbers that are not a date's three: "1/2", "24/7".
     [GeneratedRegex(@"(?<![\d/])(\d+)/(\d+)(?![\d/])")]
     private static partial Regex Fraction();
+
+    // A fraction normalized from Unicode's fraction characters ("½" -> "1⁄2", "1½" -> "1 1⁄2").
+    [GeneratedRegex(@"(\d+ )?(\d+)⁄(\d+)")]
+    private static partial Regex CompatibilityFraction();
 
     // A degree sign the library reads only before a scale: "20°" alone, not "20 °C".
     [GeneratedRegex(@"°(?!\s*[CcFf]\b)")]

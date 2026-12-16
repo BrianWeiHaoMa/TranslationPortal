@@ -96,6 +96,8 @@ public sealed class EngineHostTranslationTests
     [InlineData("  [Hello](-1)  ", "Hello")]
     [InlineData("Brackets [alone] and (alone) stay.", "Brackets [alone] and (alone) stay.")]
     [InlineData("Move [left](then right).", "Move left (then right).")]
+    [InlineData("Compare [scores](1❤️2).", "Compare scores (1❤️2).")]
+    [InlineData("Use ［gate］（🔥42）.", "Use gate (🔥42).")]
     [InlineData("[It](0.5) is [here]().", "It is here.")]
     [InlineData("Meet at [spawn](2.5) minutes.", "Meet at spawn (2.5) minutes.")]
     // Forms the voice front end's normalization makes: full-width and small brackets, a parenthesized digit, and an emoji
@@ -115,6 +117,7 @@ public sealed class EngineHostTranslationTests
     [InlineData("Say ［hello］⑴ now.", "Say hello now.")]
     [InlineData("Say [hello]😀(/kˈæt/) now.", "Say hello now.")]
     [InlineData("Go ［left］（then right）.", "Go left (then right).")]
+    [InlineData("Use ［gate］（🔥42）.", "Use gate ( 42).")]
     public void The_voice_front_end_says_the_words_of_what_the_reply_code_returns_and_no_control(string reply, string words)
     {
         var frontEnd = FrontEnd.Value;
@@ -150,8 +153,41 @@ public sealed class EngineHostTranslationTests
     [InlineData("The ¥ sign.", "zh", "The ¥ sign.")]
     [InlineData("Pay ¥𝟚 or ¥½.", "zh", "Pay CN¥𝟚 or CN¥½.")]
     [InlineData("Pay JP¥500 or CN¥20.", "zh", "Pay JP¥500 or CN¥20.")]
+    [InlineData("It costs 500¥ or 20￥.", "zh", "It costs 500CN¥ or 20CN¥.")]
+    [InlineData("It costs 500 ¥ or 20 ￥.", "zh", "It costs 500 CN¥ or 20 CN¥.")]
+    [InlineData("It costs 500¥ or 20￥.", "ja", "It costs 500¥ or 20￥.")]
+    [InlineData("Pay 500 JP¥ or 20 CN¥.", "zh", "Pay 500 JP¥ or 20 CN¥.")]
+    [InlineData("Pay 𝟚¥.", "zh", "Pay 𝟚CN¥.")]
+    [InlineData("Pay ￥💰500.", "zh", "Pay CN¥💰500.")]
+    [InlineData("5 ＪＰ¥20", "zh", "5 ＪＰ¥20")]
     public void A_yen_sign_from_mandarin_is_written_as_yuan(string reply, string from, string returned) =>
         Assert.Equal(returned, ReplyText.Plain(reply, from));
+
+    [Theory]
+    [InlineData("It costs 500¥.", "zh", "en", "It costs 500 yuan.")]
+    [InlineData("It costs 500 ￥.", "zh", "en", "It costs 500 yuan.")]
+    [InlineData("Pay ￥💰500.", "zh", "en", "Pay 500 yuan.")]
+    [InlineData("Hay 5 ¥20 billetes.", "zh", "es", "Hay 5 20 yuanes billetes.")]
+    [InlineData("500¥", "zh", "ja", "五百元")]
+    [InlineData("Son 500¥.", "zh", "es", "Son 500 yuanes.")]
+    [InlineData("We have >10 left.", "ja", "en", "We have greater than 10 left.")]
+    [InlineData("We have <10 left.", "ja", "en", "We have less than 10 left.")]
+    [InlineData("Price 5€.", "ja", "en", "Price 5 euros.")]
+    [InlineData("HPは50 %です", "en", "ja", "HPは50%です")]
+    [InlineData("我们还有50 %血", "en", "zh", "我们还有50%血")]
+    [InlineData("Queda 50 %.", "en", "es", "Queda 50%.")]
+    [InlineData("2🏆1", "en", "en", "2 1")]
+    [InlineData("谢谢❤️", "en", "zh", "谢谢")]
+    [InlineData("Me quedan 2❤️3⭐", "en", "es", "Me quedan 2 3")]
+    public void Reply_normalization_and_front_ends_agree_on_symbols_and_units(string reply, string from, string to, string expectedWords)
+    {
+        var frontEnds = FrontEnds.Load();
+        var plain = ReplyText.Plain(reply, from);
+        var voice = to switch { "en" => "af_heart", "ja" => "jf_alpha", "es" => "ef_dora", _ => "zf_xiaobei" };
+
+        Assert.True(frontEnds.CanSay(plain, to));
+        Assert.Equal(frontEnds.Phonemes(expectedWords, to, voice), frontEnds.Phonemes(plain, to, voice));
+    }
 
     [Fact]
     public async Task A_translation_model_that_is_not_a_model_fails_the_load_and_the_translation_after_it()

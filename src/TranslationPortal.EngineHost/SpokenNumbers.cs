@@ -49,15 +49,17 @@ public static partial class SpokenNumbers
 
     /// <summary>
     /// <paramref name="text"/> with every number in words: whole numbers with or without thousands separators, a sign,
-    /// decimals with or without a whole part, ordinals ("3rd") and percentages, in any script's decimal digits, full-width
-    /// ones included; an amount after a currency sign, with its unit; degrees, with a temperature scale after them; a
-    /// fraction ("1⁄2", as "½" normalizes, is "one half"; "1 1⁄2" is "one and one half"); and the signs between or before
-    /// numbers that would otherwise go unsaid ("1/2" is "one slash two", "2×" is "two times", "#1" is "number one"). A
-    /// number touching letters, or a number after it, is set apart by spaces.
+    /// decimals with or without a whole part, ordinals ("3rd"), percentages (adjacent or spaced), and numeric <c>&lt;</c>/<c>&gt;</c>
+    /// comparisons, in any script's decimal digits, full-width ones included; an amount with a leading or trailing currency
+    /// sign, with its unit; degrees, with a temperature scale after them; a fraction ("1⁄2", as "½" normalizes, is "one half";
+    /// "1 1⁄2" is "one and one half"); and the signs between or before numbers that would otherwise go unsaid ("1/2" is "one
+    /// slash two", "2×" is "two times", "#1" is "number one"). A number touching letters, or a number after it, is set apart
+    /// by spaces.
     /// </summary>
     public static string English(string text)
     {
-        var said = Fraction().Replace(text, fraction => (fraction.Groups["units"].Success ? Spoken(Number().Match(fraction.Groups["units"].Value)) + " and " : "") +
+        var said = ReplaceComparisons(text, "less than", "greater than");
+        said = Fraction().Replace(said, fraction => (fraction.Groups["units"].Success ? Spoken(Number().Match(fraction.Groups["units"].Value)) + " and " : "") +
             Fraction(fraction.Groups["over"].Value, fraction.Groups["under"].Value));
         said = Slash().Replace(said, " slash ");
         said = Times().Replace(said, " times ");
@@ -72,12 +74,39 @@ public static partial class SpokenNumbers
         });
     }
 
+    /// <summary>
+    /// Replaces unambiguous numeric <c>&lt;</c> and <c>&gt;</c> comparisons with <paramref name="lessThan"/> and
+    /// <paramref name="greaterThan"/>, leaving non-numeric markup and bare signs untouched so callers can refuse them.
+    /// </summary>
+    internal static string ReplaceComparisons(string text, string lessThan, string greaterThan) =>
+        Comparison().Replace(text, match =>
+        {
+            var before = match.Index > 0 && !char.IsWhiteSpace(text[match.Index - 1]) && !"([\"“«".Contains(text[match.Index - 1]) ? " " : "";
+            var word = match.Groups["op"].Value == "<" ? lessThan : greaterThan;
+            return before + word + " ";
+        });
+
     /// <summary>Whether <paramref name="text"/> starts with an amount after a bare yen sign, which this routine reads as yen.</summary>
     internal static bool StartsWithYenAmount(string text) =>
         Number().Match(text) is { Success: true, Index: 0 } number && number.Groups["currency"].Value == "¥";
 
-    private static string Words(Match number) =>
-        number.Groups["currency"].Success ? Amount(number, Spoken(number)) : Spoken(number);
+    /// <summary>Whether <paramref name="text"/> ends with an amount before a bare trailing yen sign.</summary>
+    internal static bool EndsWithYenAmount(string text)
+    {
+        Match? last = null;
+        foreach (Match match in Number().Matches(text))
+        {
+            last = match;
+        }
+
+        return last is { Success: true } && last.Index + last.Length == text.Length && last.Groups["trailCurrency"].Value == "¥";
+    }
+
+    private static string Words(Match number)
+    {
+        var currency = number.Groups["currency"].Success ? number.Groups["currency"].Value : number.Groups["trailCurrency"].Value;
+        return currency.Length > 0 ? Amount(number, currency, Spoken(number)) : Spoken(number);
+    }
 
     private static string Spoken(Match number)
     {
@@ -120,9 +149,9 @@ public static partial class SpokenNumbers
 
     // An amount in a currency: whole units, and hundredths when there are exactly two decimals; otherwise the number as
     // it is read, then the unit.
-    private static string Amount(Match number, string spoken)
+    private static string Amount(Match number, string currency, string spoken)
     {
-        var (one, many, hundredth, hundredths) = Currencies[number.Groups["currency"].Value.ToUpperInvariant()];
+        var (one, many, hundredth, hundredths) = Currencies[currency.ToUpperInvariant()];
         var sign = number.Groups["sign"].Success ? "minus " : "";
         var whole = Ascii(number.Groups["whole"].Value.Replace(",", "", StringComparison.Ordinal));
         var fraction = Ascii(number.Groups["fraction"].Value);
@@ -208,10 +237,14 @@ public static partial class SpokenNumbers
     // A sign, hyphen-minus or minus, only where it cannot be a hyphen or a range: at the start or after a space or an
     // opening bracket. A decimal without a whole part only where a word cannot end before its point.
     [GeneratedRegex(
-        @"(?<sign>(?<=^|[\s(\[])[-−])?(?<currency>(?:CN|JP)?¥|[$£€])?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−$£€¥])\.(?<fraction>\d+))" +
-        @"(?:(?<ordinal>st|nd|rd|th)(?!\p{L}))?(?:(?<percent>%)|\s?(?<degrees>°)(?:(?<scale>[CF])(?!\p{L}))?)?",
+        @"(?<sign>(?<=^|[\s(\[])[-−])?(?:(?<currency>(?:CN|JP)?¥|[$£€])[ \t]?)?(?:(?<whole>\d{1,3}(?:,\d{3})+(?!\d)|\d+)(?:\.(?<fraction>\d+))?|(?<=^|[\s(\[\-−$£€¥])\.(?<fraction>\d+))" +
+        @"(?:(?<ordinal>st|nd|rd|th)(?!\p{L}))?(?:[ \t]*(?<percent>%)|\s?(?<degrees>°)(?:(?<scale>[CF])(?!\p{L}))?|(?(currency)|(?(ordinal)|(?:(?<trailCurrency>(?:CN|JP)?¥|[$£€])|[ \t](?<trailCurrency>(?:CN|JP)?¥|[$£€])(?![ \t]?(?:\d|\.\d))))))?",
         RegexOptions.IgnoreCase)]
     private static partial Regex Number();
+
+    // Unambiguous numeric < or > comparison, excluding <<, >>, <>, ><, <=, >=, ->, and =>.
+    [GeneratedRegex(@"(?<![<>=-])(?<op>[<>])[ \t]*(?=[-−]?(?:(?:CN|JP)?¥|[$£€])?[ \t]?(?:\d|\.\d))", RegexOptions.IgnoreCase)]
+    private static partial Regex Comparison();
 
     // A fraction written with the fraction slash, as Unicode's fraction characters normalize, after any whole units.
     [GeneratedRegex(@"(?:(?<units>\d+) )?(?<over>\d+)⁄(?<under>\d+)")]
