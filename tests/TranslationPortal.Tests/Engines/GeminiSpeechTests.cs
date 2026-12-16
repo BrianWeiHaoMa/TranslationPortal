@@ -6,7 +6,7 @@ using static TranslationPortal.Tests.Support.ScriptedGeminiReplies;
 
 namespace TranslationPortal.Tests.Engines;
 
-public sealed class GeminiSpeechTests
+public sealed partial class GeminiSpeechTests
 {
     [Theory]
     [InlineData(Language.English, "en-US", "Between the two doors.")]
@@ -348,8 +348,8 @@ public sealed class GeminiSpeechTests
     [InlineData(HttpStatusCode.RequestEntityTooLarge, """{"error":{"message":"Example oversized request."}}""", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.TooManyRequests, "not JSON", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.NotFound, """{"error":{"message":"Example model missing."}}""", FailureCause.EngineError)]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "not JSON", FailureCause.ProviderUnreachable)]
-    [InlineData(HttpStatusCode.GatewayTimeout, "not JSON", FailureCause.ProviderUnreachable)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "not JSON", FailureCause.EngineError)]
+    [InlineData(HttpStatusCode.GatewayTimeout, "not JSON", FailureCause.EngineError)]
     [InlineData(HttpStatusCode.TemporaryRedirect, "not JSON", FailureCause.EngineError)]
     public async Task AnHttpFailureIsClassifiedWithoutRetryOrProviderText(HttpStatusCode status, string body, FailureCause cause)
     {
@@ -372,7 +372,7 @@ public sealed class GeminiSpeechTests
 
     // Gemini answers an exhausted rate limit or quota with 429 RESOURCE_EXHAUSTED, and a model it does not serve with 404.
     [Theory]
-    [InlineData(HttpStatusCode.TooManyRequests, "Gemini's rate limit or quota was reached. Wait a minute, or raise the quota in Google AI Studio.")]
+    [InlineData(HttpStatusCode.TooManyRequests, "Gemini's rate limit or daily quota was reached. Wait a minute, wait for the next day's allowance, or check limits in Google AI Studio.")]
     [InlineData(HttpStatusCode.NotFound, "Gemini no longer serves a model this version of TranslationPortal uses. Update TranslationPortal.")]
     public async Task ARateLimitAndARetiredModelAreEngineErrorsWithTheirOwnSentenceAtEveryStep(HttpStatusCode status, string sentence)
     {

@@ -176,10 +176,13 @@ public sealed class EnginesReadinessPageTests
             Assert.DoesNotContain("Languages offered", text, StringComparison.Ordinal);
         }
 
-        foreach (var part in new[] { "Free tier", "about 300 utterances a day", "roughly $0.40 an hour", "charged by Google", "outside the EEA, the UK and Switzerland", "improve its products", "send nothing personal", "aistudio.google.com" })
+        foreach (var part in new[] { "Free tier", "limited per model", "voice can run out first", "Google AI Studio", "roughly $0.40 an hour", "charged by Google", "outside the EEA, the UK and Switzerland", "improve its products", "send nothing personal", "aistudio.google.com" })
         {
             Assert.Contains(part, gemini, StringComparison.Ordinal);
         }
+
+        Assert.DoesNotContain("about 300 utterances a day", gemini, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotMatch(@"\b\d+\s+utterances?\s+a\s+day\b", gemini);
 
         Assert.Contains("GeForce RTX 4080 (16 GB)", page.TextOf("local-model-hardware"), StringComparison.Ordinal);
     }

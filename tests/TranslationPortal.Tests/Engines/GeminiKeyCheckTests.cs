@@ -59,6 +59,7 @@ public sealed class GeminiKeyCheckTests
 
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, InvalidKey)]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"API key expired. Please renew the API key.","details":[{"@type":"type.googleapis.com/google.rpc.ErrorInfo","reason":"API_KEY_EXPIRED","domain":"googleapis.com"}]}}""")]
     [InlineData(HttpStatusCode.BadRequest, InvalidKeyMessage)]
     [InlineData(HttpStatusCode.Forbidden, InvalidKeyMessage)]
     [InlineData(HttpStatusCode.Forbidden, "{\"error\":{\"message\":\"Your API key was reported as leaked. Please use another API key.\"}}")]
@@ -109,9 +110,11 @@ public sealed class GeminiKeyCheckTests
     }
 
     [Fact]
-    public void TheProviderTransportDoesNotFollowRedirectsOrUseProxiesOrCookies()
+    public void TheProviderTransportDoesNotFollowRedirectsOrUseProxiesOrCookiesAndRecyclesIdleConnectionsAfterTwentySeconds()
     {
         Assert.Equal((false, false, false, false), CloudTransport.ConnectionOptions);
+        Assert.Equal(TimeSpan.FromSeconds(20), CloudTransport.PooledConnectionIdleTimeout);
+        Assert.Equal(HttpCompletionOption.ResponseHeadersRead, CloudTransport.ResponseCompletion);
     }
 
     [Theory]

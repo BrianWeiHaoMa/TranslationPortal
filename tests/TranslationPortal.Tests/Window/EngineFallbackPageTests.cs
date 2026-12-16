@@ -200,11 +200,25 @@ public sealed class EngineFallbackPageTests
         var page = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded), Deliver(View(rig, "gemini")),
             Deliver(Failed(1, EngineName.Gemini, GeminiSpeech.RateLimited)), Deliver(Failed(2, EngineName.Gemini, GeminiSpeech.RateLimited))]);
 
-        Assert.Contains("Wait a minute, or raise the quota", GeminiSpeech.RateLimited.Sentence, StringComparison.Ordinal);
+        Assert.Contains("Wait a minute, wait for the next day's allowance", GeminiSpeech.RateLimited.Sentence, StringComparison.Ordinal);
         Assert.Equal(GeminiSpeech.RateLimited.Sentence, page.TextOf("entry-2-cause"));
         Assert.Equal("Gemini failed · the last 2 utterances were not voiced", page.TextOf("engine-fallback-title"));
         Assert.Equal(GeminiSpeech.RateLimited.Sentence, page.TextOf("engine-fallback-note"));
         Assert.Empty(Intents(page));
+
+        // Daily quota, short rate limit, payment, access, and service-answer failures each ride on engine error.
+        foreach (var failure in new[]
+        {
+            GeminiSpeech.DailyQuotaReached, GeminiSpeech.ShortRateLimited,
+            GeminiSpeech.PaymentRequired, GeminiSpeech.AccessDenied, GeminiSpeech.ServiceError,
+        })
+        {
+            var shown = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalNotDownloaded), Deliver(View(rig, "gemini")),
+                Deliver(Failed(1, EngineName.Gemini, failure))]);
+            Assert.Equal(failure.Sentence, shown.TextOf("entry-1-cause"));
+            Assert.Equal("Gemini failed · the last utterance was not voiced", shown.TextOf("engine-fallback-title"));
+            Assert.Equal(failure.Sentence, shown.TextOf("engine-fallback-note"));
+        }
 
         // A model the provider no longer serves says what cures it the same way.
         var retired = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalReady), Deliver(View(rig, "gemini")),
@@ -263,32 +277,39 @@ public sealed class EngineFallbackPageTests
         Assert.True(rig.Settings.ChooseTextSize(size).IsSaved);
         rig.PageLoaded();
         PageStep[] unreachable = [.. GeminiInEffect(rig), .. Enumerable.Range(1, 12).Select(number => Deliver(Failed(number, EngineName.Gemini)))];
+        PageStep[] rateLimited = [.. GeminiInEffect(rig), .. Enumerable.Range(1, 12).Select(number => Deliver(Failed(number, EngineName.Gemini, GeminiSpeech.RateLimited)))];
         PageStep[] retired = [.. GeminiInEffect(rig), .. Enumerable.Range(1, 12).Select(number => Deliver(Failed(number, EngineName.Gemini, GeminiSpeech.ModelRetired)))];
 
-        foreach (var steps in new[] { unreachable, retired })
+        foreach (var steps in new[] { unreachable, rateLimited, retired })
         {
             RunAtCssViewport(width, height, [.. steps, NoHorizontalOverflow(), FitsWithoutClipping("#engine-fallback"),
                 WithinViewport("engine-fallback-fix"), WithinViewport("engine-fallback-switch"), WithinViewport("engine-fallback-dismiss")]);
         }
 
-        var opened = OperateAtCssViewport(width, height, unreachable, "", page =>
+        foreach (var steps in new[] { unreachable, rateLimited })
         {
-            page.ClickId("engine-fallback-fix");
-            return (Engines: page.Evaluate<bool>("!document.getElementById('engines-view').hidden"),
-                Banner: page.Evaluate<bool>("document.getElementById('engine-fallback').hidden"), Intents: page.Intents());
-        });
-        Assert.True(opened.Engines);
-        Assert.True(opened.Banner);
-        Assert.Empty(opened.Intents);
+            var opened = OperateAtCssViewport(width, height, steps, "", page =>
+            {
+                page.ClickId("engine-fallback-fix");
+                return (Engines: page.Evaluate<bool>("!document.getElementById('engines-view').hidden"),
+                    Banner: page.Evaluate<bool>("document.getElementById('engine-fallback').hidden"), Intents: page.Intents());
+            });
+            Assert.True(opened.Engines);
+            Assert.True(opened.Banner);
+            Assert.Empty(opened.Intents);
+        }
 
-        var switched = OperateAtCssViewport(width, height, retired, "", page =>
+        foreach (var steps in new[] { rateLimited, retired })
         {
-            page.ClickId("engine-fallback-switch");
-            return page.Intents();
-        });
-        var intent = JsonNode.Parse(Assert.Single(switched))!;
-        Assert.Equal("choose-engine", (string?)intent["name"]);
-        Assert.Equal("local", (string?)intent["arguments"]!["engine"]);
+            var switched = OperateAtCssViewport(width, height, steps, "", page =>
+            {
+                page.ClickId("engine-fallback-switch");
+                return page.Intents();
+            });
+            var intent = JsonNode.Parse(Assert.Single(switched))!;
+            Assert.Equal("choose-engine", (string?)intent["name"]);
+            Assert.Equal("local", (string?)intent["arguments"]!["engine"]);
+        }
     }
 
     [Fact]

@@ -29,7 +29,8 @@ internal static class GeminiKeyCheck
         foreach (var detail in details.EnumerateArray())
         {
             if (IsString(detail, "@type", "type.googleapis.com/google.rpc.ErrorInfo") &&
-                IsString(detail, "domain", "googleapis.com") && IsString(detail, "reason", "API_KEY_INVALID"))
+                IsString(detail, "domain", "googleapis.com") &&
+                (IsString(detail, "reason", "API_KEY_INVALID") || IsString(detail, "reason", "API_KEY_EXPIRED")))
             {
                 return true;
             }

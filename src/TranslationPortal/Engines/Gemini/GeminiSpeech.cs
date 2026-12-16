@@ -1,4 +1,3 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -13,19 +12,19 @@ internal sealed partial class GeminiSpeech(
     Func<HttpMethod, string, Func<HttpContent>, CancellationToken, Task<HttpResponseMessage?>> send)
 {
     internal static readonly StepFailure MissingKey = new(FailureCause.EngineError, "No Gemini API key is stored.");
-    private static readonly StepFailure RejectedKey = new(FailureCause.KeyRejected, "Gemini rejected the stored API key.");
     private static readonly StepFailure Unreachable = new(FailureCause.ProviderUnreachable, "Gemini could not be reached.");
     private static readonly StepFailure NoSpeech = new(FailureCause.NoSpeech, "No words were recognized.");
     private static readonly StepFailure RecognitionError = new(FailureCause.EngineError, "Gemini could not recognize the utterance.");
     private static readonly StepFailure TranslationError = new(FailureCause.EngineError, "Gemini could not return a complete, speakable translation.");
     private static readonly StepFailure SynthesisError = new(FailureCause.EngineError, "Gemini could not return a complete speech clip.");
     private static readonly StepFailure TooMuchAudio = new(FailureCause.EngineError, "The utterance exceeds Gemini's transcription request limit.");
-    // Both are engine errors (G19): neither is retried, and neither sentence repeats the provider's answer, which can
-    // echo what was sent.
-    internal static readonly StepFailure RateLimited = new(FailureCause.EngineError,
-        "Gemini's rate limit or quota was reached. Wait a minute, or raise the quota in Google AI Studio.");
-    internal static readonly StepFailure ModelRetired = new(FailureCause.EngineError,
-        "Gemini no longer serves a model this version of TranslationPortal uses. Update TranslationPortal.");
+    internal static StepFailure ServiceError => GeminiHttpFailures.ServiceError;
+    internal static StepFailure PaymentRequired => GeminiHttpFailures.PaymentRequired;
+    internal static StepFailure AccessDenied => GeminiHttpFailures.AccessDenied;
+    internal static StepFailure DailyQuotaReached => GeminiHttpFailures.DailyQuotaReached;
+    internal static StepFailure ShortRateLimited => GeminiHttpFailures.ShortRateLimited;
+    internal static StepFailure RateLimited => GeminiHttpFailures.RateLimited;
+    internal static StepFailure ModelRetired => GeminiHttpFailures.ModelRetired;
 
     private const int InlineRequestLimit = 100_000_000;
     private const int TranscriptionSampleLimit = 60 * 60 * GeminiWave.CaptureRate;
@@ -194,7 +193,7 @@ internal sealed partial class GeminiSpeech(
 
         if (!response.IsSuccessStatusCode)
         {
-            return StepResult<T>.Failed(await ReadHttpFailure(response, stepError, abandon).ConfigureAwait(false));
+            return StepResult<T>.Failed(await GeminiHttpFailures.ReadAsync(response, stepError, abandon).ConfigureAwait(false));
         }
 
         using var stream = await response.Content.ReadAsStreamAsync(abandon).ConfigureAwait(false);
@@ -207,37 +206,6 @@ internal sealed partial class GeminiSpeech(
         var content = new ByteArrayContent(body);
         content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
         return content;
-    }
-
-    private static async Task<StepFailure> ReadHttpFailure(HttpResponseMessage response, StepFailure stepError, CancellationToken abandon)
-    {
-        if (response.StatusCode is HttpStatusCode.ServiceUnavailable or HttpStatusCode.BadGateway or
-            HttpStatusCode.GatewayTimeout or HttpStatusCode.RequestTimeout)
-        {
-            return Unreachable;
-        }
-
-        if (response.StatusCode is HttpStatusCode.TooManyRequests)
-        {
-            return RateLimited;
-        }
-
-        if (response.StatusCode is HttpStatusCode.NotFound)
-        {
-            return ModelRetired;
-        }
-
-        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            using var stream = await response.Content.ReadAsStreamAsync(abandon).ConfigureAwait(false);
-            using var json = await JsonDocument.ParseAsync(stream, StrictJson, abandon).ConfigureAwait(false);
-            if (GeminiKeyCheck.IsRejected(json.RootElement, response.StatusCode))
-            {
-                return RejectedKey;
-            }
-        }
-
-        return stepError;
     }
 
     private static List<JsonElement>? OutputParts(JsonElement reply)

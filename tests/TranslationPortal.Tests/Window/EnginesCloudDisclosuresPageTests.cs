@@ -8,9 +8,10 @@ namespace TranslationPortal.Tests.Window;
 
 /// <summary>
 /// What the cloud engine's detail and Compare all say before a call costs anything or sends anything (G2, G3, G16): the
-/// models that serve each step, the free tier's daily cap and a paid hourly ballpark, and every kind of thing that leaves
-/// this PC under the heading that asks it, whole at every admitted size, text size and theme; and the stored key's
-/// Replace, Remove and Cancel operated by real pointer and keys, never leaving two answers to one key open together.
+/// models that serve each step, the per-model free-tier limits (noting voice can run out first and where Google shows
+/// limits) and a paid hourly ballpark, and every kind of thing that leaves this PC under the heading that asks it, whole
+/// at every admitted size, text size and theme; and the stored key's Replace, Remove and Cancel operated by real pointer
+/// and keys, never leaving two answers to one key open together.
 /// Through the page's files in headless Edge, the composed app supplying the view with a key stored.
 /// </summary>
 public sealed class EnginesCloudDisclosuresPageTests
@@ -53,7 +54,13 @@ public sealed class EnginesCloudDisclosuresPageTests
             var heads = page.Evaluate<string[]>("[...document.querySelectorAll('#engine-comparison thead th')].map((cell) => cell.textContent)");
             var compared = page.Evaluate<string[]>("[...document.querySelectorAll('#gemini-engine-compared > *')].map((cell) => visible(cell) ? cell.textContent : '(hidden)')");
             faults.AddRange(page.Evaluate<List<string>>("tableFaults()"));
-            return (faults, gemini, local, heads, compared, intents: page.Intents(), painted);
+            // Toggle Compare all closed and open again with real keyboard input on the focused button.
+            page.KeyWithText("Enter", 13, "\r");
+            var hiddenAfterKey = page.Evaluate<bool>("document.getElementById('engine-comparison').hidden");
+            page.KeyWithText("Enter", 13, "\r");
+            var reopenedAfterKey = page.Evaluate<bool>("!document.getElementById('engine-comparison').hidden && visible(document.querySelector('#gemini-engine-compared > :nth-child(2)'))");
+            var comparedAfterKey = page.Evaluate<string>("document.querySelector('#gemini-engine-compared > :nth-child(2)').textContent");
+            return (faults, gemini, local, heads, compared, hiddenAfterKey, reopenedAfterKey, comparedAfterKey, intents: page.Intents(), painted);
         });
 
         Assert.True(seen.faults.Count == 0, string.Join("\n", seen.faults));
@@ -69,7 +76,11 @@ public sealed class EnginesCloudDisclosuresPageTests
 
         Assert.Equal(["gemini-transcribe-1", "gemini-3.5-flash-lite", "gemini-3.8-flash-lite-tts"],
             [GeminiCatalogue.RecognitionModel, GeminiCatalogue.TranslationModel, GeminiCatalogue.SynthesisModel]);
-        Assert.Contains("about 300 utterances a day", seen.gemini["Cost"], StringComparison.Ordinal);
+        Assert.DoesNotContain("about 300 utterances a day", seen.gemini["Cost"], StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotMatch(@"\b\d+\s+utterances?\s+a\s+day\b", seen.gemini["Cost"]);
+        Assert.Contains("limited per model", seen.gemini["Cost"], StringComparison.Ordinal);
+        Assert.Contains("voice can run out first", seen.gemini["Cost"], StringComparison.Ordinal);
+        Assert.Contains("Google AI Studio", seen.gemini["Cost"], StringComparison.Ordinal);
         Assert.Contains("roughly $0.40 an hour of two-way talk", seen.gemini["Cost"], StringComparison.Ordinal);
         Assert.All(Leaving, part => Assert.Contains(part, seen.gemini["What leaves this PC"], StringComparison.Ordinal));
         Assert.Equal(18, seen.gemini["Languages"].Split(", ").Length);
@@ -80,6 +91,9 @@ public sealed class EnginesCloudDisclosuresPageTests
 
         Assert.Equal(["Engine", "Cost", "What leaves this PC", "Speed", "Languages", "Readiness"], seen.heads);
         Assert.Equal(seen.gemini["Cost"], seen.compared[1]);
+        Assert.True(seen.hiddenAfterKey);
+        Assert.True(seen.reopenedAfterKey);
+        Assert.Equal(seen.gemini["Cost"], seen.comparedAfterKey);
         Assert.Equal(seen.gemini["What leaves this PC"], seen.compared[2]);
         Assert.Equal(seen.gemini["Languages"], seen.compared[4]);
     }

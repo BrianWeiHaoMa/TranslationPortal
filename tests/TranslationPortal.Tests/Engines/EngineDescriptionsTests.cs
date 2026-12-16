@@ -83,6 +83,19 @@ public sealed partial class EngineDescriptionsTests
         Assert.Null(EngineRegistry.Describe(EngineName.Local).Rows.Models);
     }
 
+    [Fact]
+    public void The_cloud_engines_cost_omits_a_fixed_daily_count_and_names_per_model_and_voice_limits()
+    {
+        var cost = EngineRegistry.Describe(EngineName.Gemini).Rows.Cost;
+
+        Assert.DoesNotContain("about 300 utterances a day", cost, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotMatch(@"\b\d+\s+utterances?\s+a\s+day\b", cost);
+        Assert.Contains("limited per model", cost, StringComparison.Ordinal);
+        Assert.Contains("voice can run out first", cost, StringComparison.Ordinal);
+        Assert.Contains("Google AI Studio", cost, StringComparison.Ordinal);
+        Assert.Contains("roughly $0.40 an hour of two-way talk", cost, StringComparison.Ordinal);
+    }
+
     [GeneratedRegex("gemini|google", RegexOptions.IgnoreCase)]
     private static partial Regex ProviderName();
 

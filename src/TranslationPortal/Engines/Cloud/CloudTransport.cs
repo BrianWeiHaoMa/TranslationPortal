@@ -12,6 +12,11 @@ internal static class CloudTransport
         Transport.Handler.AllowAutoRedirect, Transport.Handler.UseProxy, Transport.Handler.UseCookies,
         Transport.Handler.ActivityHeadersPropagator is not null);
 
+    internal static TimeSpan PooledConnectionIdleTimeout => Transport.Handler.PooledConnectionIdleTimeout;
+
+    // Return once response headers arrive so HTTP error codes classify even if the server drops an error body (G19).
+    internal const HttpCompletionOption ResponseCompletion = HttpCompletionOption.ResponseHeadersRead;
+
     private static (HttpClient, SocketsHttpHandler) CreateTransport()
     {
         var handler = new SocketsHttpHandler
@@ -21,6 +26,8 @@ internal static class CloudTransport
             UseProxy = false,
             UseCookies = false,
             ActivityHeadersPropagator = null,
+            // Recycle idle pooled connections before silent network drops after a call pause; steps never retry (G19).
+            PooledConnectionIdleTimeout = TimeSpan.FromSeconds(20),
         };
         return (new HttpClient(handler), handler);
     }
@@ -45,7 +52,9 @@ internal static class CloudTransport
             throw new ArgumentException($"The destination must be the {provider.Label} API.", nameof(request));
         }
 
-        return send is null ? Transport.Client.SendAsync(request, cancel) : send(request, cancel);
+        return send is null
+            ? Transport.Client.SendAsync(request, ResponseCompletion, cancel)
+            : send(request, cancel);
     }
 
     private static bool IsDestination(CloudProvider provider, Uri uri) => uri.IsAbsoluteUri && uri.Scheme == Uri.UriSchemeHttps &&
