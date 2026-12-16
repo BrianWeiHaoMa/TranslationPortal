@@ -6,7 +6,7 @@ namespace TranslationPortal.Audio;
 /// <summary>
 /// What one virtual-microphone stream plays: its exactly two inputs, the microphone through its gain and one clip at a
 /// time, summed (R2, the G6 entry). Microphone frames wait, converted to the stream's format and stamped with their
-/// capture instants, until the gain is confirmed through them; a clip is converted whole and handed from the next fill.
+/// capture instants, until the gain is confirmed through them; a clip is converted as each fill hands its frames.
 /// Not thread-safe: <see cref="AudioRouter"/> guards it, and hands on the notices it returns.
 /// </summary>
 internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain gain)
@@ -87,9 +87,9 @@ internal sealed class VirtualMicrophoneMix(AudioFormat format, MicrophoneGain ga
         waitingFrames = 0;
     }
 
-    /// <summary>Takes the clip, converted, to hand from the next fill (<see cref="ClipPlayback.Take"/>).</summary>
-    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart) =>
-        clip = ClipPlayback.Take(clipId, samples, notices, latestStart);
+    /// <summary>Takes the clip to hand from the next fill (<see cref="ClipPlayback.Take"/>).</summary>
+    public void Play(Clip clip, List<Action<IAudioListener>> notices) =>
+        this.clip = ClipPlayback.Take(clip, Format.SampleRate, notices);
 
     /// <summary>Hands nothing more of the clip; it ends once what was handed has played, at once if none was.</summary>
     public void Stop(long clipId, List<Action<IAudioListener>> notices)

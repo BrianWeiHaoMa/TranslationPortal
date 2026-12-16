@@ -176,10 +176,14 @@ public sealed partial class DirectionsPart : IDisposable
         }
 
         WatchEngineReloads();
-        subscription = settings.Subscribe(handed => thread.Post(() => OnDocument(handed)));
+        subscription = settings.Subscribe(handed =>
+        {
+            var headphonesChoice = settings.HeadphonesChoiceVersion;
+            thread.Post(() => OnDocument(handed, headphonesChoice));
+        });
     }
 
-    private void OnDocument(SettingsDocument handed)
+    private void OnDocument(SettingsDocument handed, long headphonesChoiceVersion)
     {
         var before = document;
         var monitorBefore = document?.MonitorVolume;
@@ -200,7 +204,7 @@ public sealed partial class DirectionsPart : IDisposable
             ChooseMicrophone(handed.Microphone);
         }
 
-        headphones.Choose(handed, router!);
+        headphones.Choose(handed, headphonesChoiceVersion, router!);
         var hadCallAppCapture = TakeCallAppChoice(before, handed);
 
         TakeEngineChoice(engineBefore, handed.Engine);

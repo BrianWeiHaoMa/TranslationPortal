@@ -34,7 +34,7 @@ public sealed partial class AudioRouter
                 }
             }
 
-            Reconcile(answerMicrophone: false, answerHeadphones: true);
+            ReconcileHeadphonesOnly(answer: true, fromRetryWake: false, resetBackoff: true);
         }
 
         outbox.Drain();
@@ -47,26 +47,18 @@ public sealed partial class AudioRouter
     public void PlayOnHeadphones(Clip clip)
     {
         CheckClip(clip);
-        HeadphonesLink? link;
+        var snapshot = SnapshotClip(clip);
         lock (stateGate)
         {
-            RefuseClipIdInUse(clip.Id);
-            link = RunningHeadphones();
-        }
-
-        // Converted outside the lock, so a long clip never holds up the edge's render thread.
-        var converted = link is null ? null : Convert(clip, link.Mix!.Format);
-        lock (stateGate)
-        {
-            RefuseClipIdInUse(clip.Id);
-            if (link is null || link != RunningHeadphones())
+            RefuseClipIdInUse(snapshot.Id);
+            if (RunningHeadphones() is not { Mix: { } mix })
             {
-                outbox.Post(listener => listener.ClipEnded(clip.Id, ClipEnd.LostWithEndpoint));
+                outbox.Post(listener => listener.ClipEnded(snapshot.Id, ClipEnd.LostWithEndpoint));
             }
             else
             {
                 var notices = new List<Action<IAudioListener>>();
-                link.Mix!.Play(clip.Id, converted!, notices, clip.LatestStart);
+                mix.Play(snapshot, notices);
                 outbox.PostAll(notices);
             }
         }
@@ -110,26 +102,15 @@ public sealed partial class AudioRouter
             throw new ArgumentOutOfRangeException(nameof(gain), gain, "A sound's gain is above 0 and at most 2.");
         }
 
-        HeadphonesLink? link;
+        var samples = ProductSounds.Samples(sound);
         lock (stateGate)
         {
-            link = RunningHeadphones();
-        }
-
-        if (link is null)
-        {
-            return false;
-        }
-
-        var converted = Convert(new Clip(0, ProductSounds.Samples(sound), ProductSounds.SampleRate, gain), link.Mix!.Format);
-        lock (stateGate)
-        {
-            if (link != RunningHeadphones())
+            if (RunningHeadphones() is not { Mix: { } mix })
             {
                 return false;
             }
 
-            link.Mix!.PlaySound(converted);
+            mix.PlaySound(samples, ProductSounds.SampleRate, gain);
             return true;
         }
     }
@@ -190,7 +171,7 @@ public sealed partial class AudioRouter
     /// Under deviceGate: brings the headphones' stream in line with what Windows lists, as <see cref="Reconcile"/> does
     /// for the other devices, and reports their presence.
     /// </summary>
-    private void ReconcileHeadphones(AudioDeviceOptions devices, bool answer)
+    private void ReconcileHeadphones(AudioDeviceOptions devices, bool answer, bool fromRetryWake = false, bool resetBackoff = false)
     {
         DeviceChoice? choice;
         lock (stateGate)
@@ -227,6 +208,8 @@ public sealed partial class AudioRouter
                 ReportHeadphones(RunningHeadphones() is not null, answer);
             }
         }
+
+        UpdateRetry(headphonesRetry, meant?.Id, fromRetryWake, resetBackoff);
     }
 
     private HeadphonesLink? CurrentHeadphones()

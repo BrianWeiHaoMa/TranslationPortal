@@ -22,17 +22,23 @@ internal sealed class HeadphonesMix(AudioFormat format)
     /// <summary>A sound handed to it has not yet played to its last sample.</summary>
     public bool HasSounds => sounds.Count > 0;
 
-    /// <summary>Takes the clip, converted, beside whatever plays (<see cref="ClipPlayback.Take"/>).</summary>
-    public void Play(long clipId, float[] samples, List<Action<IAudioListener>> notices, Instant? latestStart = null)
+    /// <summary>Takes the clip beside whatever plays (<see cref="ClipPlayback.Take"/>).</summary>
+    public void Play(Clip clip, List<Action<IAudioListener>> notices)
     {
-        if (ClipPlayback.Take(clipId, samples, notices, latestStart) is { } clip)
+        if (ClipPlayback.Take(clip, Format.SampleRate, notices) is { } playback)
         {
-            clips.Add(clip);
+            clips.Add(playback);
         }
     }
 
-    /// <summary>Takes a sound, converted, beside whatever plays.</summary>
-    public void PlaySound(float[] samples) => sounds.Add(new ClipPlayback(0, samples));
+    /// <summary>Takes a sound beside whatever plays.</summary>
+    public void PlaySound(float[] samples, int sampleRate, double gain)
+    {
+        if (ClipPlayback.TakeSound(samples, sampleRate, Format.SampleRate, gain) is { } playback)
+        {
+            sounds.Add(playback);
+        }
+    }
 
     /// <summary>Hands nothing more of that one clip; it ends once what was handed has played, at once if none was.</summary>
     public void Stop(long clipId, List<Action<IAudioListener>> notices)

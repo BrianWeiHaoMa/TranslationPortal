@@ -298,8 +298,8 @@ public sealed partial class SettingsStore
     public SettingsResult Import(SettingsImport import)
     {
         ArgumentNullException.ThrowIfNull(import);
-        var result = Change(document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason),
-            explicitEngineChoice: true);
+        var result = ChangeHeadphonesChoice(() => Change(
+            document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason), explicitEngineChoice: true));
         return result.Outcome == SettingsOutcome.NotSaved ? result with { Reason = NotImportedReason } : result;
     }
 

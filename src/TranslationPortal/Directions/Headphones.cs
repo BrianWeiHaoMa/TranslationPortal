@@ -14,6 +14,7 @@ internal sealed class Headphones(Func<long> nextPlace)
 {
     private bool handed;
     private DeviceChoice? choice;
+    private long choiceVersion;
     private long chosenAt;
     private long revision;
     private long lastMissingRevision;
@@ -34,16 +35,23 @@ internal sealed class Headphones(Func<long> nextPlace)
         IsPresent && lostOutput is { EndpointId: not null } output
         && output.Revision < revision && output.Revision >= lastMissingRevision;
 
-    /// <summary>Hands Audio the headphones <paramref name="document"/> names, when they differ from those handed before.</summary>
-    public void Choose(SettingsDocument document, AudioRouter router)
+    /// <summary>
+    /// Hands Audio the headphones <paramref name="document"/> names when they differ from those handed before, or when
+    /// an explicit headphones choice re-selects the current missing headphones; unrelated settings saves leave Audio's
+    /// retry backoff undisturbed.
+    /// </summary>
+    public void Choose(SettingsDocument document, long headphonesChoiceVersion, AudioRouter router)
     {
-        if (handed && document.Headphones == choice)
+        var rechosen = handed && headphonesChoiceVersion != choiceVersion;
+        if (handed && document.Headphones == choice && (!rechosen || IsPresent))
         {
+            choiceVersion = headphonesChoiceVersion;
             return;
         }
 
         handed = true;
         choice = document.Headphones;
+        choiceVersion = headphonesChoiceVersion;
         var previous = RunningEndpointId;
         RunningEndpointId = null;
         chosenAt = nextPlace();

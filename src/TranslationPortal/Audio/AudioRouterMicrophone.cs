@@ -45,21 +45,22 @@ public sealed partial class AudioRouter
     }
 
     // Under deviceGate: reconciles the microphone alone against what Windows lists now.
-    private void ReconcileMicrophoneNow()
+    private void ReconcileMicrophoneNow(bool answer = false)
     {
         if (IsShutDown())
         {
             return;
         }
 
-        var devices = AudioDeviceOptions.From(edge.ActiveEndpoints(), edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
+        var devices = SnapshotDevices();
         DeviceChoice? choice;
         lock (stateGate)
         {
             choice = chosen;
         }
 
-        ReconcileMicrophone(devices, choice, answer: false);
+        ReconcileMicrophone(devices, choice, answer);
+        ReportDeviceOptions(devices);
     }
 
     /// <summary>

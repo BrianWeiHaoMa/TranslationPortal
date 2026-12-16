@@ -64,17 +64,20 @@ function makeAudioDevicesView(postIntent) {
         const followed = device.windowsDefault ?? { chosen: false, now: null, usable: false };
         hasOptions = device.options.length > 0;
         const missing = device.name !== null && !device.present;
+        const defaultNotWorking = followed.chosen && missing && followed.usable;
         // A missing choice is shown as itself, never as a device that is connected (G21, G31). One Windows still lists
-        // but whose stream failed is not working rather than not connected. Windows' default stays the selected option
-        // while missing, so a choice imported or made with no usable default is still visible.
-        selected = followed.chosen ? windowsDefaultValue : missing ? '' : device.endpointId || '';
-        const placeholder = missing && !followed.chosen ? device.name + (device.endpointId ? ' · not working' : ' · not connected')
+        // but whose stream failed is not working rather than not connected, so re-choosing it in the list fires change
+        // and retries immediately — including Windows' default when Windows names a usable device. Windows' default
+        // stays the selected option when Windows names no usable default, so that choice stays visible.
+        selected = followed.chosen && !defaultNotWorking ? windowsDefaultValue : missing ? '' : device.endpointId || '';
+        const placeholder = defaultNotWorking ? windowsDefaultLabel(followed, true)
+          : missing && !followed.chosen ? device.name + (device.endpointId ? ' · not working' : ' · not connected')
           : device.name !== null && !selected ? device.name : hasOptions ? emptyLabel : noOptionsLabel;
         const listing = JSON.stringify([placeholder, followed, device.present, device.options]);
         if (listing !== renderedOptions) {
           const empty = new Option(placeholder, '');
           empty.disabled = true;
-          const fromWindows = new Option(windowsDefaultLabel(followed, followed.chosen && !device.present), windowsDefaultValue);
+          const fromWindows = new Option(windowsDefaultLabel(followed, false), windowsDefaultValue);
           fromWindows.id = kind + '-windows-default';
           select.replaceChildren(empty, fromWindows, ...deviceOptions(device.options));
           renderedOptions = listing;

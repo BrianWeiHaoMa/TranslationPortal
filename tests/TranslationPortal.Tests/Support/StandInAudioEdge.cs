@@ -248,10 +248,9 @@ public sealed class StandInAudioEdge(StandInClock clock) : IAudioEdge
         {
             var step = span < Period ? span : Period;
             span -= step;
+            Clock.Advance(step);
             lock (Gate)
             {
-                Clock.Advance(step);
-
                 // Capture before render, as a real capture packet precedes the render period that could carry it.
                 foreach (var stream in running.Where(stream => stream.Target is not null).ToList())
                 {

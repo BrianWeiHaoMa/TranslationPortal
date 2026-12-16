@@ -41,7 +41,7 @@ public sealed partial class AudioRouter
         edge.EndpointsChanged += router.EndpointsChanged;
         lock (router.deviceGate)
         {
-            router.Reconcile(answerMicrophone: false);
+            router.Reconcile();
         }
 
         router.StartCallAppTracking();
@@ -66,7 +66,7 @@ public sealed partial class AudioRouter
                 }
             }
 
-            Reconcile(answerMicrophone: true);
+            ReconcileMicrophoneNow(answer: true);
         }
 
         outbox.Drain();
@@ -137,21 +137,13 @@ public sealed partial class AudioRouter
             throw new ArgumentException("The monitor copy needs its own clip identifier.", nameof(monitorId));
         }
 
-        RenderLink? link;
+        var snapshot = SnapshotClip(clip);
         lock (stateGate)
         {
-            CheckOutgoingClipSlot(clip.Id, monitorId);
-            link = cable is { Failed: false, Mix: not null } ? cable : null;
-        }
-
-        // Converted outside the lock, so a long clip never holds up the edge's render thread.
-        var converted = link is null ? null : Convert(clip, link.Mix!.Format);
-        lock (stateGate)
-        {
-            CheckOutgoingClipSlot(clip.Id, monitorId);
-            if (link is null || link != cable || link.Failed)
+            CheckOutgoingClipSlot(snapshot.Id, monitorId);
+            if (cable is not { Failed: false, Mix: { } mix })
             {
-                outbox.Post(listener => listener.ClipEnded(clip.Id, ClipEnd.LostWithEndpoint));
+                outbox.Post(listener => listener.ClipEnded(snapshot.Id, ClipEnd.LostWithEndpoint));
                 if (monitorId is { } lost)
                 {
                     outbox.Post(listener => listener.ClipEnded(lost, ClipEnd.LostWithEndpoint));
@@ -160,13 +152,12 @@ public sealed partial class AudioRouter
             else
             {
                 var notices = new List<Action<IAudioListener>>();
-                var mix = link.Mix!;
-                mix.Play(clip.Id, converted!, notices, clip.LatestStart);
+                mix.Play(snapshot, notices);
                 if (monitorId is { } id)
                 {
                     if (mix.PlayingClip is { } source)
                     {
-                        TakeMonitorCopy(id, clip, source, mix.Format.SampleRate);
+                        TakeMonitorCopy(id, snapshot, source, mix.Format.SampleRate);
                     }
                     else
                     {
@@ -211,17 +202,8 @@ public sealed partial class AudioRouter
         }
     }
 
-    private static float[] Convert(Clip clip, AudioFormat format)
-    {
-        var samples = Resampler.ConvertWhole(clip.Samples, clip.SampleRate, format.SampleRate);
-        var level = (float)clip.Gain;
-        for (var index = 0; index < samples.Length; index++)
-        {
-            samples[index] *= level;
-        }
-
-        return samples;
-    }
+    private static Clip SnapshotClip(Clip clip) =>
+        clip.Samples.Length == 0 ? clip : clip with { Samples = (float[])clip.Samples.Clone() };
 
     private void CheckOutgoingClipSlot(long clipId, long? monitorId)
     {
@@ -241,7 +223,7 @@ public sealed partial class AudioRouter
     {
         lock (deviceGate)
         {
-            Reconcile(answerMicrophone: false);
+            Reconcile();
         }
 
         outbox.Drain();
@@ -251,7 +233,7 @@ public sealed partial class AudioRouter
     /// Brings every device's streams in line with what Windows lists and reports presence: a stream that failed, or whose
     /// endpoint went or is no longer the one meant, is closed, and the endpoint meant now is opened. Under deviceGate.
     /// </summary>
-    private void Reconcile(bool answerMicrophone, bool answerHeadphones = false)
+    private void Reconcile()
     {
         if (IsShutDown())
         {
@@ -259,40 +241,17 @@ public sealed partial class AudioRouter
         }
 
         var active = edge.ActiveEndpoints();
-        var devices = AudioDeviceOptions.From(active, edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
-        var playback = active.FirstOrDefault(endpoint => endpoint.Flow == EndpointFlow.Render && endpoint.CableSide == VirtualCableSide.Playback);
-        var listing = VirtualCableListing.Of(active);
-
-        RenderLink? oldCable = null;
-        lock (stateGate)
-        {
-            if (cable is not null && (cable.Failed || cable.EndpointId != playback?.Id))
-            {
-                oldCable = cable;
-                cable = null;
-                var notices = new List<Action<IAudioListener>>();
-                oldCable.Mix?.Lose(notices);
-                EndMonitorCopies(notices);
-                outbox.PostAll(notices);
-            }
-        }
-
-        oldCable?.Stream?.Dispose();
-        if (playback is not null && CurrentCable() is null)
-        {
-            OpenCable(playback.Id);
-        }
+        var devices = SnapshotDevices(active);
+        ReconcileCable(active, fromRetryWake: false);
 
         DeviceChoice? choice;
         lock (stateGate)
         {
-            ReportListing(listing);
-            ReportCable(cable is { Failed: false } && listing.MicrophoneName is not null);
             choice = chosen;
         }
 
-        ReconcileMicrophone(devices, choice, answerMicrophone);
-        ReconcileHeadphones(devices, answerHeadphones);
+        ReconcileMicrophone(devices, choice, answer: false);
+        ReconcileHeadphones(devices, answer: false);
         ReportDeviceOptions(devices);
     }
 
@@ -328,6 +287,10 @@ public sealed partial class AudioRouter
         }
 
         StartOrClose(link);
+        lock (stateGate)
+        {
+            link.Running = !link.Failed;
+        }
     }
 
     private static IEdgeStream? Open(Func<IEdgeStream> open)
@@ -454,6 +417,7 @@ public sealed partial class AudioRouter
     /// <summary>A stream failed (S7): its device is missing until Windows lists it again and a new stream runs.</summary>
     private void StreamFailed(Link link)
     {
+        RetrySlot? retrySlot = null;
         lock (stateGate)
         {
             if (link.Failed)
@@ -469,6 +433,10 @@ public sealed partial class AudioRouter
                 EndMonitorCopies(notices);
                 outbox.PostAll(notices);
                 ReportCable(false);
+                if (cable.Running && !shutDown)
+                {
+                    retrySlot = cableRetry;
+                }
             }
             else if (link == microphone)
             {
@@ -477,8 +445,18 @@ public sealed partial class AudioRouter
             }
             else if (link == headphones)
             {
+                if (headphones.Running && !shutDown)
+                {
+                    retrySlot = headphonesRetry;
+                }
+
                 HeadphonesFailed();
             }
+        }
+
+        if (retrySlot is not null)
+        {
+            ScheduleRetryAfterFailure(retrySlot, link);
         }
 
         outbox.Drain();
@@ -500,6 +478,9 @@ public sealed partial class AudioRouter
     private sealed class RenderLink(AudioRouter router, string endpointId) : Link(router, endpointId), IRenderSource
     {
         public VirtualMicrophoneMix? Mix { get; set; }
+
+        /// <summary>Its stream started; set once, under stateGate.</summary>
+        public bool Running { get; set; }
 
         public void Fill(Span<float> frames, RenderTiming timing) => Router.Fill(this, frames, timing);
 

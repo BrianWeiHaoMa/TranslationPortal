@@ -28,10 +28,14 @@ public sealed partial class AudioRouter
                 return false;
             }
 
-            var listed = AudioDeviceOptions.From(edge.ActiveEndpoints(), edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
+            var listed = SnapshotDevices();
             return listed.WindowsDefault(AudioDevice.Microphone).Endpoint is not null && listed.WindowsDefault(AudioDevice.Headphones).Endpoint is not null;
         }
     }
+
+    // One home for enumerating active devices with Windows' console-role defaults (under deviceGate).
+    private AudioDeviceOptions SnapshotDevices(IReadOnlyList<AudioEndpoint>? active = null) =>
+        AudioDeviceOptions.From(active ?? edge.ActiveEndpoints(), edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
 
     /// <summary>Resolves a new call-app choice by path against what Windows lists as selectable now, while Audio still owns its edge.</summary>
     internal CallAppChoice? FindListedCallApp(string path)

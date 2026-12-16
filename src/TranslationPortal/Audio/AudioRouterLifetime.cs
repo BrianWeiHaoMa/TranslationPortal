@@ -42,6 +42,8 @@ public sealed partial class AudioRouter
         CaptureLink? oldMicrophone;
         HeadphonesLink? oldHeadphones;
         List<CallAppRootLink>? oldCallAppRoots;
+        IDisposable? cableRetryWake;
+        IDisposable? headphonesRetryWake;
         edge.EndpointsChanged -= EndpointsChanged;
         lock (deviceGate)
         {
@@ -54,6 +56,7 @@ public sealed partial class AudioRouter
                 }
 
                 shutDown = true;
+                CancelAllRetriesLocked(out cableRetryWake, out headphonesRetryWake);
                 EndRecordingProgramsLocked();
                 (oldCable, cable) = (cable, null);
                 (oldMicrophone, microphone) = (microphone, null);
@@ -69,6 +72,8 @@ public sealed partial class AudioRouter
             }
 
             // Outside the state lock, which the edge's callbacks take: disposing waits for one in progress.
+            cableRetryWake?.Dispose();
+            headphonesRetryWake?.Dispose();
             oldCable?.Stream?.Dispose();
             oldMicrophone?.Stream?.Dispose();
             oldHeadphones?.Stream?.Dispose();

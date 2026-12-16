@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using TranslationPortal.Audio;
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Clock;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
@@ -171,6 +172,118 @@ public sealed class ConcurrencyTests
         var lastChoosing = (Rounds - 1 - 25) / 50 * 50 + 25;
         var lastChosen = choices[lastChoosing / 50 % 2];
         Assert.Equal(new PresenceReport(AudioDevice.Microphone, lastChosen, true, lastChosen.Id), presence.Last(report => report.Device == AudioDevice.Microphone));
+    }
+
+    [Fact]
+    public void Retry_wakes_racing_endpoint_changes_headphone_choices_and_shutdown_leave_zero_open_streams()
+    {
+        for (var iteration = 0; iteration < 25; iteration++)
+        {
+            var rig = new AudioRig(StandInAudioEdge.Mono48k);
+            var first = rig.Edge.AddHeadphones("hp-1", "First Headphones", StandInAudioEdge.Mono48k);
+            var second = rig.Edge.AddHeadphones("hp-2", "Second Headphones", StandInAudioEdge.Mono48k);
+            rig.Edge.SetDefault(EndpointFlow.Render, first, notify: false);
+            first.RefusesToStart = true;
+            rig.Cable!.RefusesToStart = true;
+            rig.Cable.FailStream();
+
+            var choices = new DeviceChoice?[]
+            {
+                new("hp-1", "First Headphones"),
+                new("hp-2", "Second Headphones"),
+                DeviceChoice.WindowsDefault,
+                null,
+            };
+            rig.Router.ChooseHeadphones(choices[0]);
+
+            var failures = new ConcurrentQueue<Exception>();
+            using var barrier = new Barrier(2);
+            const int raceRounds = 60;
+
+            void Run(Action<int> step)
+            {
+                try
+                {
+                    for (var round = 0; round < raceRounds; round++)
+                    {
+                        barrier.SignalAndWait();
+                        step(round);
+                    }
+                }
+                catch (Exception exception)
+                {
+                    failures.Enqueue(exception);
+                    barrier.RemoveParticipant();
+                }
+            }
+
+            var timerThread = new Thread(() => Run(round =>
+            {
+                rig.Clock.Advance(TimeSpan.FromSeconds(2));
+                if (round % 5 == 0)
+                {
+                    first.RefusesToStart = !first.RefusesToStart;
+                    rig.Cable.RefusesToStart = !rig.Cable.RefusesToStart;
+                }
+
+                if (round % 7 == 3)
+                {
+                    first.FailStream();
+                }
+
+                if (round % 11 == 4)
+                {
+                    rig.Cable.FailStream();
+                }
+            }))
+            { IsBackground = true };
+
+            var callerThread = new Thread(() => Run(round =>
+            {
+                rig.Router.ChooseHeadphones(choices[round % choices.Length]);
+                if (round % 6 == 2)
+                {
+                    rig.Edge.SetDefault(EndpointFlow.Render, round % 12 == 2 ? second : first);
+                }
+
+                if (round % 9 == 1)
+                {
+                    first.Remove();
+                    first.Return();
+                }
+
+                if (round == raceRounds - 1)
+                {
+                    rig.Router.Shutdown();
+                }
+            }))
+            { IsBackground = true };
+
+            try
+            {
+                timerThread.Start();
+                callerThread.Start();
+                var timerJoined = timerThread.Join(TimeSpan.FromSeconds(20));
+                var callerJoined = callerThread.Join(TimeSpan.FromSeconds(20));
+                Assert.True(timerJoined && callerJoined, "Retry race deadlocked.");
+                Assert.Empty(failures);
+                Assert.False(rig.HeardTwoAtOnce, "The listener was called from two threads at once.");
+            }
+            finally
+            {
+                rig.Router.Shutdown();
+            }
+
+            // After Shutdown, every opened stream is disposed and advancing Clock opens nothing new.
+            var openedAtShutdown = rig.Edge.Opened.Count;
+            first.RefusesToStart = false;
+            rig.Cable.RefusesToStart = false;
+            rig.Clock.Advance(TimeSpan.FromMinutes(2));
+            Assert.Equal(openedAtShutdown, rig.Edge.Opened.Count);
+            Assert.All(first.Streams, stream => Assert.True(stream.IsDisposed));
+            Assert.All(second.Streams, stream => Assert.True(stream.IsDisposed));
+            Assert.All(rig.Cable.Streams, stream => Assert.True(stream.IsDisposed));
+        }
     }
 
     /// <summary>Three periods of six take the microphone at gain 1, the other three at 0; before the first, 0.</summary>
