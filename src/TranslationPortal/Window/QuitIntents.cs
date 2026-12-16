@@ -49,6 +49,9 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
     /// <summary>A quit is under way or done: no close is held or turned into hiding any more.</summary>
     public bool Ending => quitting || closeAllowed;
 
+    /// <summary>A quit question is currently open on the page or shutdown is already under way.</summary>
+    public bool HasOpenQuestion => asked is not null || Ending;
+
     public static bool Handles(string name) => name == AnswerName;
 
     /// <summary>The native title for the modes in effect, the product's name last, as Alt+Tab and the taskbar show it.</summary>
@@ -81,7 +84,7 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
         close = closeWindow;
     }
 
-    public void ViewShown(DirectionsView shown)
+    public void ViewShown(DirectionsView shown, Action<string> toPage)
     {
         view = shown;
         var next = TitleFor(shown.Mode, shown.Incoming.On);
@@ -90,13 +93,19 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
             title = next;
             TitleChanged?.Invoke(next);
         }
+
+        // If every direction turns off while the question stands open, there is nothing left to warn about (G6, G13).
+        if (asked is not null && shown.Mode == OutgoingMode.Off && !shown.Incoming.On)
+        {
+            Dismiss(toPage);
+        }
     }
 
     /// <summary>
     /// The window is closing for <paramref name="reason"/>; true holds it open. <paramref name="listening"/> is the page
     /// generation that has loaded and listens, or null when no page can answer.
     /// </summary>
-    public bool HoldClose(CloseReason reason, long? listening, Action<string> toPage)
+    public bool HoldClose(CloseReason reason, long? listening, Action<string> toPage, Action? beforeAsk = null)
     {
         if (closeAllowed || reason != CloseReason.UserClosing)
         {
@@ -106,6 +115,7 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
         if (quitting)
         {
             // A second press while the Off sounds play waits with them; the wait is bounded.
+            beforeAsk?.Invoke();
             return true;
         }
 
@@ -116,9 +126,11 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
 
         if (asked is { } open && open.Generation == generation)
         {
+            beforeAsk?.Invoke();
             return true;
         }
 
+        beforeAsk?.Invoke();
         asked = (++requests, generation);
         toPage(new JsonObject
         {
@@ -130,7 +142,10 @@ internal sealed class QuitIntents(Action<Action> toWindowThread)
         return true;
     }
 
-    /// <summary>The page asked can answer no more (it failed, went, or was loaded again): the close it held goes on.</summary>
+    /// <summary>The page loaded again without a renderer failure: withdraw any open question without closing the window so a later close asks again.</summary>
+    public void PageReloaded() => asked = null;
+
+    /// <summary>The page asked failed or disconnected and can answer no more: the close it held goes on.</summary>
     public void PageGone()
     {
         if (asked is null)

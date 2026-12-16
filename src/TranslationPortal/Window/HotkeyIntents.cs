@@ -105,8 +105,8 @@ internal sealed class HotkeyIntents : IDisposable
         }
     }
 
-    /// <summary>Stops the assignment waiting, if any, leaving every hotkey as it was and acting again.</summary>
-    public void StopWaiting()
+    /// <summary>Stops the assignment waiting, if any, leaving every hotkey as it was and acting again. Returns true when a wait was active.</summary>
+    public bool StopWaiting(bool notify = true)
     {
         CancellationTokenSource? stopped;
         // Waits for a combination being saved, so a stop never answers before that save lands.
@@ -120,12 +120,19 @@ internal sealed class HotkeyIntents : IDisposable
             }
         }
 
-        if (stopped is not null)
+        if (stopped is null)
         {
-            // Outside the lock: the cancellation runs Hotkeys' withdrawal, which ends the ask before this returns.
-            stopped.Cancel();
+            return false;
+        }
+
+        // Outside the lock: the cancellation runs Hotkeys' withdrawal, which ends the ask before this returns.
+        stopped.Cancel();
+        if (notify)
+        {
             Changed?.Invoke();
         }
+
+        return true;
     }
 
     /// <summary>Stops a waiting assignment, waits for a save in progress, and stops following Settings. A second call does nothing.</summary>

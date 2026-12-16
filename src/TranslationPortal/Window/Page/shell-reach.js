@@ -90,6 +90,19 @@
     band.classList.toggle('is-capturing', mode === 'translating' && Boolean(view.microphoneMeter?.capturing));
   }
 
+  // Browser refresh, print, and developer-tools shortcuts do nothing in the app window, leaving Ctrl+F and editing keys
+  // untouched (F3, S9). Kept in sync with MainWindow.IsSuppressedBrowserKey (MainWindowBrowserKeys.cs).
+  window.addEventListener('keydown', (event) => {
+    if (event.altKey || event.metaKey) return;
+    const key = event.key;
+    const lower = key.length === 1 ? key.toLowerCase() : '';
+    const suppress = key === 'F5' || key === 'BrowserRefresh' || key === 'F12'
+      || (event.ctrlKey && (lower === 'r' || lower === 'p' || (event.shiftKey && lower === 'i')));
+    if (suppress) {
+      event.preventDefault();
+    }
+  });
+
   window.tpShellReach = {
     received(message) {
       if (message.type === 'view') {

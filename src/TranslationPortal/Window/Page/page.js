@@ -229,6 +229,7 @@
     openView,
     // A press that leaves the view runs whole through this: at once, or after a changed profile draft is let go.
     leaveView: (act) => profiles.whenDraftLetGo(act),
+    stopAssigningHotkey: () => hotkeys.leave(),
     startHeadphoneTest,
     isImportInFlight: () => importInFlight,
     setImportInFlight: (flag) => {
@@ -477,13 +478,11 @@
       showEntry(message);
     } else if (message.type === 'microphone-level') {
       microphoneMeters.read(message);
-    } else if (message.type === 'quit-question') {
-      quitQuestion.ask(message);
     } else if (message.type === 'ready-engine') {
       openEngineToReady(message.engine);
     }
     window.tpSessionCards.fit();
-    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
+    for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, quitQuestion, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
   });
 
   for (const button of modeButtons) {

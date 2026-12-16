@@ -53,12 +53,17 @@ public sealed partial class WindowHost
     /// </summary>
     internal bool HoldCloseToTray()
     {
+        StopHotkeyWaitingNow();
         Quit.Dismiss(SendIfLoaded);
         return CloseToTrayQuestion.HoldClose(Startup, ListeningPageGeneration(), SendIfLoaded);
     }
 
     /// <summary>On the window's thread: the window hid to the notification area, leaving any unanswered close-to-tray question dismissed.</summary>
-    internal void WindowHiddenToTray() => CloseToTrayQuestion.Dismiss(SendIfLoaded);
+    internal void WindowHiddenToTray()
+    {
+        StopHotkeyWaitingNow();
+        CloseToTrayQuestion.Dismiss(SendIfLoaded);
+    }
 
     private void AddCloseToTray(JsonObject message)
     {

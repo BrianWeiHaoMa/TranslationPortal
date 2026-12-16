@@ -101,7 +101,34 @@ public sealed partial class WindowHost
             attached = directions;
         }
 
+        if (!visible)
+        {
+            StopHotkeyWaitingNow();
+        }
+
         attached?.HandWindowVisible(visible);
+    }
+
+    // Hotkey assignment may arm only while the window is visible (not minimized or hidden) and no close prompt is open (G11).
+    private bool CanAssignHotkey()
+    {
+        bool visible;
+        lock (gate)
+        {
+            visible = windowVisible;
+        }
+
+        return visible && !Quit.HasOpenQuestion && !CloseToTrayQuestion.HasOpenQuestion;
+    }
+
+    // Stops any waiting hotkey assignment synchronously on Hotkeys and pushes the cleared state to the page right away,
+    // before a close question opens or the window hides, so existing hotkeys act again and no game key is captured (G11).
+    private void StopHotkeyWaitingNow()
+    {
+        if (Hotkeys()?.StopWaiting(notify: false) == true)
+        {
+            SendHotkeysState();
+        }
     }
 
     /// <summary>On the window's thread: the tray menu's Quit, taking any open close question off the loaded page.</summary>

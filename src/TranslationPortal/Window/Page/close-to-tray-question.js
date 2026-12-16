@@ -108,8 +108,14 @@ function makeCloseToTrayQuestion(postIntent) {
     if (!quitScrim || quitScrim.hidden) {
       page.inert = false;
     }
-    returnFocus?.focus?.();
+    const target = returnFocus;
     returnFocus = null;
+    if (target?.id?.startsWith('stop-assigning-') && target.id.endsWith('-hotkey') && getComputedStyle(target).visibility === 'hidden') {
+      const hotkey = target.id.slice('stop-assigning-'.length, -'-hotkey'.length);
+      document.getElementById('assign-' + hotkey + '-hotkey')?.focus();
+    } else {
+      target?.focus?.();
+    }
   }
 
   function answer(kind) {

@@ -135,7 +135,7 @@ public sealed class QuitQuestionTests
     }
 
     [Fact]
-    public void The_page_loading_again_while_it_asks_lets_the_close_go_on()
+    public void The_page_loading_again_without_a_failure_withdraws_the_question_without_closing()
     {
         using var app = new AppRig();
         StartCall(app, "pass-through", incomingOn: false);
@@ -145,8 +145,66 @@ public sealed class QuitQuestionTests
         app.PageLoaded();
         app.Settle();
 
-        Assert.Equal(1, window.Closed);
+        // An ordinary reload withdraws the open question without closing or disturbing the call; a later close asks again.
+        Assert.Equal(0, window.Closed);
         Assert.Equal("pass-through", app.Mode);
+        Assert.False((bool)Answer(app, 20, request: 1, "quit")["accepted"]!);
+        Assert.Equal(0, window.Closed);
+        Assert.True(Closes(app, CloseReason.UserClosing));
+        Assert.Equal(2, (long)Questions(app)[^1]["request"]!);
+    }
+
+    [Fact]
+    public void Both_directions_turning_off_while_the_question_stands_dismisses_it_without_closing_and_refuses_stale_answers()
+    {
+        using var app = new AppRig();
+        StartCall(app, "translating", incomingOn: true);
+        var window = QuitWindowActs.ShowIn(app);
+        Assert.True(Closes(app, CloseReason.UserClosing));
+        Assert.Single(Questions(app));
+
+        // Mode changes while at least one direction stays on leave the question open.
+        Assert.True((bool)app.PageAsks("pass-through", 12)["accepted"]!);
+        Assert.True((bool)app.PageAsks("off", 13)["accepted"]!);
+        Assert.Single(Questions(app));
+        Assert.Equal(0, window.Closed);
+
+        // Once the last active direction turns off, the host dismisses the open question without quitting.
+        Assert.True((bool)app.PageAsksIncoming("off", 14)["accepted"]!);
+
+        var quitMessages = Questions(app);
+        Assert.Equal(2, quitMessages.Count);
+        Assert.Equal(1, (long)quitMessages[1]["request"]!);
+        Assert.True((bool)quitMessages[1][QuitIntents.DismissedField]!);
+        Assert.Equal(0, window.Closed);
+        Assert.False((bool)Answer(app, 20, request: 1, "quit")["accepted"]!);
+        Assert.Equal(0, window.Closed);
+        // With both directions off, a later user close is no longer held.
+        Assert.False(Closes(app, CloseReason.UserClosing));
+    }
+
+    [Fact]
+    public void Outgoing_turning_off_alone_dismisses_the_open_question_and_a_later_active_close_asks_again()
+    {
+        using var app = new AppRig();
+        StartCall(app, "pass-through", incomingOn: false);
+        var window = QuitWindowActs.ShowIn(app);
+        Assert.True(Closes(app, CloseReason.UserClosing));
+
+        Assert.True((bool)app.PageAsks("off", 12)["accepted"]!);
+
+        var dismissed = Questions(app)[^1];
+        Assert.Equal(1, (long)dismissed["request"]!);
+        Assert.True((bool)dismissed[QuitIntents.DismissedField]!);
+        Assert.Equal(0, window.Closed);
+        Assert.False((bool)Answer(app, 20, request: 1, "minimize")["accepted"]!);
+        Assert.Equal(0, window.Minimized);
+
+        Assert.True((bool)app.PageAsks("translating", 13)["accepted"]!);
+        Assert.True(Closes(app, CloseReason.UserClosing));
+        var reopened = Questions(app)[^1];
+        Assert.Equal(2, (long)reopened["request"]!);
+        Assert.Null(reopened[QuitIntents.DismissedField]);
     }
 
     [Fact]

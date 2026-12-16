@@ -283,12 +283,14 @@ public sealed partial class MainWindow : Form
             DeleteFailureReports(environment.FailureReportFolderPath);
             await control.EnsureCoreWebView2Async(environment);
             var core = control.CoreWebView2;
+            core.Settings.AreDevToolsEnabled = false;
             core.Settings.IsGeneralAutofillEnabled = false;
             core.Settings.IsPasswordAutosaveEnabled = false;
             core.Settings.IsStatusBarEnabled = false;
             // Only the saved text size zooms the page: Ctrl + wheel or Ctrl + +/- would shrink it below the window's
             // minimum unsaved. Browser accelerator keys stay on, so Ctrl + F still finds on the page.
             core.Settings.IsZoomControlEnabled = false;
+            core.ContextMenuRequested += (_, args) => FilterContextMenu(args.MenuItems);
             // A new control, the first or one made after the browser's process exited, starts at the default target.
             ApplyMemoryTarget();
             core.SetVirtualHostNameToFolderMapping(WindowNavigation.PageHost, pageFolder, CoreWebView2HostResourceAccessKind.Deny);
@@ -397,13 +399,15 @@ public sealed partial class MainWindow : Form
     private static WebView2 CreateWebView(bool dark, double zoom)
     {
         var background = WindowChrome.BackgroundColor(dark);
-        return new WebView2
+        var webView = new WebView2
         {
             Dock = DockStyle.Fill,
             BackColor = background,
             DefaultBackgroundColor = background,
             ZoomFactor = zoom,
         };
+        webView.KeyDown += SuppressBrowserKeys;
+        return webView;
     }
 
     // A size saved while running: the page zooms, and the window's minimum follows it.
@@ -467,6 +471,14 @@ public sealed partial class MainWindow : Form
             OpenInBrowser(address);
         }
     }
+
+    private static void FilterContextMenu(IList<CoreWebView2ContextMenuItem> items) =>
+        FilterContextMenuItems(
+            items,
+            item => item.Name,
+            item => item.Kind == CoreWebView2ContextMenuItemKind.Submenu,
+            item => item.Kind == CoreWebView2ContextMenuItemKind.Separator,
+            item => item.Children);
 
     // A web address the page offers goes to the user's own browser, outside the engine host's job so closing the app
     // leaves it open; anything else goes nowhere.

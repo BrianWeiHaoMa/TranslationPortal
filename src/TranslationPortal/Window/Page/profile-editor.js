@@ -209,6 +209,8 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
 
   // Mid-call the context is what the user came to change: its caret goes after the text already there.
   function focusField(profile, trigger) {
+    // End any waiting hotkey assignment before the dialog takes focus and typing (G11, G16).
+    window.tpShell?.stopAssigningHotkey?.();
     const toContext = Boolean(profile) && isTranslating();
     editorDialog.open(toContext ? context : name, trigger?.id);
     changed();
@@ -311,6 +313,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
   }
 
   function openDeleteNow(profile, trigger) {
+    window.tpShell?.stopAssigningHotkey?.();
     if (!editor.hidden) {
       close(false);
     }

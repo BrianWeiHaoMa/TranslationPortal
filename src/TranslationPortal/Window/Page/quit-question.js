@@ -54,11 +54,25 @@ function makeQuitQuestion(postIntent) {
     minimize.focus();
   }
 
+  function restoreFocus(target) {
+    if (!target) return;
+    if (target.id?.startsWith('stop-assigning-') && target.id.endsWith('-hotkey') && getComputedStyle(target).visibility === 'hidden') {
+      const hotkey = target.id.slice('stop-assigning-'.length, -'-hotkey'.length);
+      document.getElementById('assign-' + hotkey + '-hotkey')?.focus();
+      return;
+    }
+    target.focus?.();
+  }
+
   function dismiss() {
     scrim.hidden = true;
-    page.inert = false;
-    returnFocus?.focus?.();
+    const closeToTrayScrim = document.getElementById('close-to-tray-scrim');
+    if (!closeToTrayScrim || closeToTrayScrim.hidden) {
+      page.inert = false;
+    }
+    const target = returnFocus;
     returnFocus = null;
+    restoreFocus(target);
   }
 
   function answer(kind) {
@@ -76,12 +90,31 @@ function makeQuitQuestion(postIntent) {
 
   minimize.addEventListener('click', () => answer('minimize'));
   confirm.addEventListener('click', () => answer('quit'));
-  // Before the shell's own Escape handling, which would otherwise close a panel dialog beneath the question.
+  // Before the shell's own Escape handling, which would otherwise close a panel dialog beneath the question; Tab cycles inside.
   window.addEventListener('keydown', (event) => {
-    if (scrim.hidden || event.key !== 'Escape') return;
-    event.preventDefault();
-    event.stopPropagation();
-    answer('cancel');
+    if (scrim.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      answer('cancel');
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const stops = [minimize, confirm].filter((button) => !button.disabled);
+    if (stops.length === 0) {
+      event.preventDefault();
+      return;
+    }
+    const index = stops.indexOf(document.activeElement);
+    if (event.shiftKey) {
+      if (index <= 0) {
+        event.preventDefault();
+        stops[stops.length - 1].focus();
+      }
+    } else if (index < 0 || index === stops.length - 1) {
+      event.preventDefault();
+      stops[0].focus();
+    }
   }, true);
 
   // The host's answer to the page's own answer says nothing the user needs to see; a refused Quit gives the page back.
@@ -93,5 +126,19 @@ function makeQuitQuestion(postIntent) {
     return true;
   }
 
-  return { ask, answered };
+  function received(message) {
+    if (message.type === 'view') {
+      if (!scrim.hidden && request !== null) {
+        const outgoing = message.outgoing?.mode ?? 'off';
+        const incomingOn = Boolean(message.incoming?.on);
+        if (outgoing !== 'off' || incomingOn) {
+          detail.textContent = describe(outgoing, incomingOn);
+        }
+      }
+    } else if (message.type === 'quit-question') {
+      ask(message);
+    }
+  }
+
+  return { received, answered };
 }

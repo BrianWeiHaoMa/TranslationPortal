@@ -202,9 +202,9 @@ function makeHotkeysView(postIntent) {
       render();
       return true;
     },
-    // Leaving the view gives up an assignment still waiting, so every hotkey acts again.
+    // Leaving the view or opening a dialog over it gives up an assignment still waiting, so every hotkey acts again.
     leave() {
-      if (waitingFor() !== null) {
+      if (waitingFor() !== null && stops.size === 0) {
         stopAssigning();
       }
     },

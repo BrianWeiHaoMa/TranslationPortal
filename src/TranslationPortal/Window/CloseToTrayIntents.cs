@@ -25,6 +25,9 @@ internal sealed class CloseToTrayIntents(Action quitApp)
 
     public static bool Handles(string name) => name == AnswerName;
 
+    /// <summary>A first-close-to-tray question is currently open on the page.</summary>
+    public bool HasOpenQuestion => asked is not null;
+
     /// <summary>The window's own act for hiding to the notification area once the user confirms.</summary>
     public void ShowIn(Action hideWindow) => hide = hideWindow;
 

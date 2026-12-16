@@ -162,7 +162,7 @@ public sealed partial class WindowHost : IDirectionsListener
         {
             case PageLoaded:
                 awaitingLoad = false;
-                Quit.PageGone();
+                Quit.PageReloaded();
                 CloseToTrayQuestion.PageGone();
                 pageGeneration++;
                 loadedGeneration = pageGeneration;
@@ -201,7 +201,7 @@ public sealed partial class WindowHost : IDirectionsListener
             var previous = viewSent;
             var previousCallApp = previous?.Incoming.CallApp;
             viewSent = view;
-            Quit.ViewShown(view);
+            Quit.ViewShown(view, SendIfLoaded);
             ShowInTray(view);
             if (previousCallApp?.RelocationSaveFailure != view.Incoming.CallApp.RelocationSaveFailure
                 || (previousCallApp?.RelocationFailureOccurrence ?? 0) != view.Incoming.CallApp.RelocationFailureOccurrence)
@@ -282,7 +282,7 @@ public sealed partial class WindowHost : IDirectionsListener
     }
 
     /// <summary>On the window's thread: the window is closing for <paramref name="reason"/>; true holds it open to ask first.</summary>
-    internal bool HoldClose(CloseReason reason) => Quit.HoldClose(reason, ListeningPageGeneration(), SendIfLoaded);
+    internal bool HoldClose(CloseReason reason) => Quit.HoldClose(reason, ListeningPageGeneration(), SendIfLoaded, StopHotkeyWaitingNow);
 
     private long? ListeningPageGeneration() => !awaitingLoad && send is not null && loadedGeneration == pageGeneration ? pageGeneration : null;
 
@@ -371,7 +371,9 @@ public sealed partial class WindowHost : IDirectionsListener
 
         if (HotkeyIntents.Handles(intent.Name) && Hotkeys() is { } hotkeys)
         {
-            var answer = hotkeys.Ask(intent, generation);
+            var answer = intent.Name == HotkeyIntents.AssignName && !CanAssignHotkey()
+                ? IntentAnswer.No("Keep the window visible and close any close prompt before assigning a hotkey.")
+                : hotkeys.Ask(intent, generation);
             // The state goes first, so the page never sees the answer without the hotkey waiting and lets keys through.
             SendHotkeysState();
             SendAnswer(id, answer, generation);
