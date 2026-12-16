@@ -5,9 +5,9 @@ using Whisper.net;
 namespace TranslationPortal.EngineHost;
 
 /// <summary>
-/// Runs the host's requests one at a time, in the order they arrived, on one thread. An abandon removes a waiting request,
-/// or stops the running one, which is then answered <see cref="EngineHostWire.Causes.Abandoned"/> once the model has
-/// stopped computing it.
+/// Runs the host's requests one at a time, in the order they arrived, on one thread. An abandon answers a waiting
+/// request <see cref="EngineHostWire.Causes.Abandoned"/> at once and skips it on dequeue, or stops the running one,
+/// which is then answered <see cref="EngineHostWire.Causes.Abandoned"/> once the model has stopped computing it.
 /// </summary>
 internal sealed class HostSteps
 {
@@ -30,6 +30,7 @@ internal sealed class HostSteps
 
     internal void Take(EngineHostRequest request)
     {
+        EngineHostAnswer? immediate = null;
         lock (gate)
         {
             if (request.Op != EngineHostWire.Abandon)
@@ -41,10 +42,18 @@ internal sealed class HostSteps
             {
                 step.Abandon.Cancel();
             }
-            else if (queued.Contains(request.Id))
+            else if (queued.Remove(request.Id))
             {
+                // Answer a waiting step at once so the caller's abandon grace does not end the host while another
+                // direction's step is running; Run skips the queued entry without answering a second time (G12).
                 abandoned.Add(request.Id);
+                immediate = new(request.Id, Cause: EngineHostWire.Causes.Abandoned);
             }
+        }
+
+        if (immediate is not null)
+        {
+            answer(immediate);
         }
     }
 
@@ -58,7 +67,6 @@ internal sealed class HostSteps
                 queued.Remove(request.Id);
                 if (abandoned.Remove(request.Id))
                 {
-                    answer(new(request.Id, Cause: EngineHostWire.Causes.Abandoned));
                     continue;
                 }
 

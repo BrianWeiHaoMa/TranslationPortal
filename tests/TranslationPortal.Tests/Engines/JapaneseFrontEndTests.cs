@@ -1,4 +1,7 @@
+using MisakiSharp;
 using TranslationPortal.EngineHost;
+using TranslationPortal.Engines;
+using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Engines;
 
@@ -6,6 +9,7 @@ namespace TranslationPortal.Tests.Engines;
 /// The engine host's Japanese front end, which needs no model (R8): every word and number of the text comes out as sound
 /// the voice model speaks, so the translation shown is what is voiced (G18, S11), or the text is refused.
 /// </summary>
+[Collection(RealLocalEngine.Collection)]
 public sealed class JapaneseFrontEndTests
 {
     private static readonly EnglishFrontEnd English = EnglishFrontEnd.Load();
@@ -84,4 +88,78 @@ public sealed class JapaneseFrontEndTests
     [InlineData("zf_xiaobei")]
     public void A_voice_that_is_not_japanese_has_no_japanese_phonemes(string voice) =>
         Assert.Null(FrontEnd.Phonemes("こんにちは。", voice));
+
+    [Theory]
+    [InlineData("待ってー", "maʔteː")]
+    [InlineData("助けてー！", "tasɨke teː!")]
+    [InlineData("ありがとうー", "aɾʲiɡatoː")]
+    [InlineData("了解ー", "ɾʲoːkaiː")]
+    [InlineData("待ってーー", "maʔteː")]
+    [InlineData("待ってー、助けてー！", "maʔteː tasɨke teː!")]
+    [InlineData("待ってー今行く", "maʔteː ima ikɯ")]
+    public void Drawn_out_vowel_marks_extend_the_preceding_syllable_and_stay_within_kokoros_alphabet(string text, string expected)
+    {
+        Assert.Equal(expected, JapaneseG2P.Phonemize(text));
+        var phonemes = FrontEnd.Phonemes(text, "jf_alpha")!;
+        Assert.Equal(expected, phonemes);
+        Assert.Equal(phonemes.Trim().Length, KokoroPhonemes.Passes(phonemes).Single().Length);
+    }
+
+    [Theory]
+    [InlineData("ー")]
+    [InlineData("ーー")]
+    [InlineData("！ー")]
+    [InlineData("、ー")]
+    [InlineData("「ー」")]
+    [InlineData("待って！ー")]
+    [InlineData("待って、ー")]
+    [InlineData("ー待って")]
+    [InlineData("っー")]
+    public void A_drawn_out_vowel_mark_with_no_preceding_voiced_syllable_is_refused(string text)
+    {
+        Assert.Null(JapaneseG2P.Phonemize(text));
+        Assert.Null(FrontEnd.Phonemes(text, "jf_alpha"));
+    }
+
+    [Theory]
+    [InlineData("来てー", "kʲi teː")]
+    [InlineData("やったー", "jaʔtaː")]
+    public void Words_already_holding_a_drawn_out_vowel_mark_keep_their_exact_phonemes(string text, string expected)
+    {
+        Assert.Equal(expected, JapaneseG2P.Phonemize(text));
+        Assert.Equal(expected, FrontEnd.Phonemes(text, "jf_alpha"));
+    }
+
+    [RealModelsFact]
+    public async Task Real_kokoro_synthesizes_words_ending_in_a_drawn_out_vowel_mark_and_refuses_a_bare_mark()
+    {
+        var set = LocalModelPresets.All.First(candidate =>
+        {
+            using var probe = LocalModels.Open(RealModelsFactAttribute.DataFolder!, candidate.Manifest, send: null);
+            return probe.State.IsReady;
+        });
+        using var models = LocalModels.Open(RealModelsFactAttribute.DataFolder!, set.Manifest, send: null);
+        using var host = new RealEngineHost(EngineHostWire.CpuBuildsOnly);
+        var loaded = await host.Answer(host.Send(new EngineHostRequest(
+            0, EngineHostWire.Load, RecognitionModel: RealEngineHost.TestModel, VoiceModel: models.VoiceModelPath,
+            Voices: new Dictionary<string, string> { ["jf_alpha"] = models.VoicePaths["jf_alpha"] })), TimeSpan.FromSeconds(60));
+        Assert.Null(loaded.Cause);
+
+        foreach (var phrase in new[] { "待ってー", "助けてー！", "ありがとうー", "了解ー" })
+        {
+            var voiced = await host.Answer(
+                host.Send(LocalEngineHost.SynthesisRequest(0, phrase, Language.Japanese, "jf_alpha", VoiceSpeed.Normal)),
+                TimeSpan.FromSeconds(60));
+            Assert.Null(voiced.Cause);
+            Assert.Equal(24_000, voiced.SampleRate);
+            Assert.NotNull(voiced.Samples);
+            Assert.Contains(EngineHostWire.Samples(voiced.Samples!), sample => sample != 0f);
+        }
+
+        var bare = await host.Answer(
+            host.Send(LocalEngineHost.SynthesisRequest(0, "ー", Language.Japanese, "jf_alpha", VoiceSpeed.Normal)),
+            TimeSpan.FromSeconds(60));
+        Assert.Equal(EngineHostWire.Causes.StepFailed, bare.Cause);
+        Assert.Null(bare.Samples);
+    }
 }

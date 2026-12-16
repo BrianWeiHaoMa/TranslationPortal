@@ -82,6 +82,46 @@ public sealed class EngineHostTests
     }
 
     [Fact]
+    public async Task Abandoning_a_queued_step_while_an_earlier_step_runs_answers_abandoned_once_immediately_and_never_again_on_drain()
+    {
+        using var host = new RealEngineHost();
+        await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel), Generous);
+        var idle = RealLocalEngine.ComputedBy(host.ProcessId);
+
+        // Two 30 s windows keep the host busy past the caller's 1 s abandon grace while still finishing on its own.
+        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(60));
+        RealLocalEngine.WaitUntilComputing(host.ProcessId, idle);
+
+        var queuedAbandoned = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
+        var queuedAfter = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
+        host.Abandon(queuedAbandoned);
+        // Duplicate and unknown abandons must emit nothing.
+        host.Abandon(queuedAbandoned);
+        host.Abandon(999_999);
+
+        var abandonedAnswer = await host.Answer(queuedAbandoned, Generous);
+        Assert.Equal(EngineHostWire.Causes.Abandoned, abandonedAnswer.Cause);
+        Assert.False(host.HasAnswered(held), "The queued abandon waited for the running step to finish.");
+
+        var heldAnswer = await host.Answer(held, Generous);
+        var afterAnswer = await host.Answer(queuedAfter, Generous);
+        Assert.NotEqual(EngineHostWire.Causes.Abandoned, heldAnswer.Cause);
+        Assert.Equal(EngineHostWire.Causes.NoSpeech, afterAnswer.Cause);
+
+        // Observe every raw stdout answer line so a duplicate answer on queue drain cannot be masked by TrySetResult.
+        var received = host.ReceivedAnswers;
+        var abandonedEntries = received.Select((answer, index) => (answer, index)).Where(entry => entry.answer.Id == queuedAbandoned).ToList();
+        var heldEntries = received.Select((answer, index) => (answer, index)).Where(entry => entry.answer.Id == held).ToList();
+        var afterEntries = received.Select((answer, index) => (answer, index)).Where(entry => entry.answer.Id == queuedAfter).ToList();
+        Assert.Single(abandonedEntries);
+        Assert.Single(heldEntries);
+        Assert.Single(afterEntries);
+        Assert.True(abandonedEntries[0].index < heldEntries[0].index, "Queued abandon must be emitted before the running step finishes.");
+        Assert.True(heldEntries[0].index < afterEntries[0].index, "Queued step after the abandoned one must still run in order.");
+        Assert.DoesNotContain(received, answer => answer.Id == 999_999);
+    }
+
+    [Fact]
     public void Sound_that_never_rises_above_silence_is_no_speech_and_any_louder_sample_is_heard()
     {
         var quiet = RealLocalEngine.Noise(2).Select(sample => sample / 200).ToArray();

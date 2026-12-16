@@ -34,7 +34,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     /// <param name="beforeStart">Changes Windows' devices before Directions starts.</param>
     public DirectionsRig(
         string? folder = null, bool withCable = true, EngineName[]? engines = null, Func<IAudioListener, IAudioListener>? audioListener = null,
-        bool startInPassThrough = false, Action<StandInAudioEdge>? beforeStart = null)
+        bool startInPassThrough = false, Action<StandInAudioEdge>? beforeStart = null, IEngine? localEngine = null)
     {
         try
         {
@@ -46,7 +46,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
             Settings = SettingsStore.Open(folder);
             Local = new ScriptedEngine(EngineName.Local);
             Gemini = new ScriptedEngine(EngineName.Gemini);
-            IEngine[] all = [Local, Gemini];
+            IEngine[] all = [localEngine ?? Local, Gemini];
             Directions = DirectionsPart.Start(
                 Clock,
                 Settings,
@@ -61,7 +61,17 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
                     }
 
                     // As the composition's release of the local engine ends its host.
-                    (name == EngineName.Local ? Local : Gemini).Unload();
+                    if (name == EngineName.Local)
+                    {
+                        if (localEngine is null)
+                        {
+                            Local.Unload();
+                        }
+                    }
+                    else
+                    {
+                        Gemini.Unload();
+                    }
                 },
                 startInPassThrough);
             cleanup.Own(Directions);

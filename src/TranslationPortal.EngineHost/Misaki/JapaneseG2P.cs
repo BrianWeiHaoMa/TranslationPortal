@@ -1,7 +1,8 @@
 // Copied from MisakiSharp (https://github.com/Lyrcaxis/MisakiSharp) at commit beb91a9, Apache-2.0; see
 // MisakiSharp.LICENSE.txt and MisakiSharp.NOTICE.txt beside it. Changed by TranslationPortal: the merge of tagged words
-// over misaki's ja_words list is removed with that list, whose source its publisher does not state; Phonemize gives null
-// when a word holding a letter or digit has no sound; NumberToKana is internal so the app's number reading shares it.
+// over misaki's ja_words list is removed with that list, whose source its publisher does not state; Phonemize joins a
+// standalone ー token onto a preceding voiced syllable as ː (returning null when none precedes it) and gives null when a
+// word holding a letter or digit has no sound; NumberToKana is internal so the app's number reading shares it.
 #nullable disable
 namespace MisakiSharp;
 
@@ -42,6 +43,12 @@ public static partial class JapaneseG2P {
 
         var tokens = new List<(string Roma, bool Space)>();
         foreach (var word in merged) {
+            if (IsProlongedMark(word.Surface)) {
+                if (tokens.Count == 0 || !EndsWithVoicedSyllable(tokens[^1].Roma)) { return null; }
+                // UniDic never emits double ー in pronunciations; keep a single ː so Kokoro stays inside its training distribution.
+                if (!tokens[^1].Roma.EndsWith('ː')) { tokens[^1] = (tokens[^1].Roma + "ː", tokens[^1].Space); }
+                continue;
+            }
             var (roma, space) = (RomajiWord(word), true);
             if (roma.Length == 0 && word.Surface.Any(char.IsLetterOrDigit)) { return null; }
             if ("「『«".Contains(word.Surface) || "([".Contains(roma)) { if (tokens.Count > 0) { tokens[^1] = (tokens[^1].Roma, true); } space = false; }
@@ -104,6 +111,8 @@ public static partial class JapaneseG2P {
         return kanaTable.GetValueOrDefault(kk.ToString(), "");
     }
 
+    static bool IsProlongedMark(string surface) => surface.Length > 0 && surface.All(c => c == 'ー');
+    static bool EndsWithVoicedSyllable(string roma) => roma.Length > 0 && "aiɯeoɨːɴ".Contains(roma[^1]);
     static string KataToHira(string text) => string.Concat(text.Select(c => c is >= 'ァ' and <= 'ヶ' ? (char) (c - 96) : c));
 
     /// <summary> misaki's num2kana Convert (hiragana) for integer strings -- including its literal too-long message, spaces pre-stripped. </summary>

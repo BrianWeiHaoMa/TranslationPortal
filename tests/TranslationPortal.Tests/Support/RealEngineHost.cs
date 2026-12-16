@@ -15,6 +15,7 @@ internal sealed class RealEngineHost : IDisposable
     private readonly ChildProcess host;
     private readonly Process process;
     private readonly ConcurrentDictionary<long, TaskCompletionSource<EngineHostAnswer>> answers = new();
+    private readonly List<EngineHostAnswer> received = [];
     private long nextId;
 
     /// <param name="arguments">The host's arguments: none tries the card first, as the app's first host does.</param>
@@ -70,6 +71,23 @@ internal sealed class RealEngineHost : IDisposable
         return id;
     }
 
+    /// <summary>The host child process's operating-system identifier.</summary>
+    public int ProcessId => process.Id;
+
+    /// <summary>Every parsed answer line the host wrote to standard output, in arrival order.</summary>
+    public IReadOnlyList<EngineHostAnswer> ReceivedAnswers
+    {
+        get
+        {
+            lock (received)
+            {
+                return [.. received];
+            }
+        }
+    }
+
+    public bool HasAnswered(long id) => answers.TryGetValue(id, out var waiting) && waiting.Task.IsCompleted;
+
     public void Abandon(long id) => Write(new EngineHostRequest(id, EngineHostWire.Abandon));
 
     public async Task<EngineHostAnswer> Answer(long id, TimeSpan within)
@@ -100,9 +118,17 @@ internal sealed class RealEngineHost : IDisposable
     {
         while (await process.StandardOutput.ReadLineAsync() is { } line)
         {
-            if (EngineHostWire.ReadAnswer(line) is { } answer && answers.TryGetValue(answer.Id, out var waiting))
+            if (EngineHostWire.ReadAnswer(line) is { } answer)
             {
-                waiting.TrySetResult(answer);
+                lock (received)
+                {
+                    received.Add(answer);
+                }
+
+                if (answers.TryGetValue(answer.Id, out var waiting))
+                {
+                    waiting.TrySetResult(answer);
+                }
             }
         }
     }

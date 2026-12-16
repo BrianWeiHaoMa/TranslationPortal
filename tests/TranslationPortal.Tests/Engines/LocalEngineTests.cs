@@ -9,7 +9,7 @@ namespace TranslationPortal.Tests.Engines;
 /// whisper.cpp's model-format file for tests or a file that is not a model (R8).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
-public sealed class LocalEngineTests
+public sealed partial class LocalEngineTests
 {
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
 
@@ -388,5 +388,27 @@ public sealed class LocalEngineTests
         Assert.True(local.Engine.IsReady);
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         RealLocalEngine.OneHost(not: host);
+    }
+
+    [Fact]
+    public async Task A_running_step_that_refuses_cancellation_past_a_positive_grace_window_terminates_the_host_and_replaces_it()
+    {
+        using var local = new RealLocalEngine(abandonGrace: TimeSpan.FromMilliseconds(200));
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        var first = RealLocalEngine.OneHost();
+        var idle = RealLocalEngine.ComputedBy(first);
+        using var abandon = new CancellationTokenSource();
+
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
+        RealLocalEngine.WaitUntilComputing(first, idle);
+        RealLocalEngine.Freeze(first);
+        await abandon.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held.WaitAsync(EventWait.Limit));
+        Assert.True(RealLocalEngine.Ends(first, EventWait.Limit));
+        var replacement = RealLocalEngine.OneHost(not: first);
+        var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None).WaitAsync(Generous);
+        Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
+        Assert.Equal([replacement], RealLocalEngine.Hosts());
     }
 }
