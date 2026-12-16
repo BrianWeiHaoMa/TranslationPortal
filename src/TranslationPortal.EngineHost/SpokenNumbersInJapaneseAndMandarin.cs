@@ -41,7 +41,8 @@ public static partial class SpokenNumbers
     /// </summary>
     public static string Japanese(string text)
     {
-        var said = Between(ReplaceComparisons(text, "小なり", "大なり"), "{0}と{2}分の{1}", "から", "スラッシュ");
+        // Katakana head + 成り keeps UniDic's reading (しょうなり / だいなり) and keeps a following 十分 read as minutes rather than じゅうぶん (G18).
+        var said = Between(ReplaceComparisons(text, "ショー成り", "ダイ成り"), "{0}と{2}分の{1}", "から", "スラッシュ");
         return AsianNumber().Replace(said, number =>
         {
             var spoken = new StringBuilder();

@@ -57,12 +57,12 @@ public sealed class JapaneseFrontEndTests
     [InlineData("Go🔥now", "Go now")]
     [InlineData("2❤️3⭐", "2 3")]
     [InlineData("葛󠄀飾に行く", "葛飾に行く")]
-    [InlineData("残り>10", "残り大なり十")]
-    [InlineData("残り<10", "残り小なり十")]
-    [InlineData("参加者は<10人です", "参加者は小なり十人です")]
-    [InlineData("5<1⁄2", "五小なり二分の一")]
-    [InlineData("5<6", "五小なり六")]
-    [InlineData("5 < 6", "五小なり六")]
+    [InlineData("残り>10", "残り ダイ成り 十")]
+    [InlineData("残り<10", "残り ショー成り 十")]
+    [InlineData("参加者は<10人です", "参加者は ショー成り 十人です")]
+    [InlineData("5<1⁄2", "五 ショー成り 二分の一")]
+    [InlineData("5<6", "五 ショー成り 六")]
+    [InlineData("5 < 6", "五 ショー成り 六")]
     public void Numbers_are_said_as_the_words_they_stand_for(string digits, string words) =>
         Assert.Equal(FrontEnd.Phonemes(words, "jf_alpha"), FrontEnd.Phonemes(digits, "jf_alpha"));
 
@@ -115,6 +115,43 @@ public sealed class JapaneseFrontEndTests
         Assert.NotEqual(FrontEnd.Phonemes("残り<10", "jf_alpha"), FrontEnd.Phonemes("残り>10", "jf_alpha"));
         Assert.NotEqual(FrontEnd.Phonemes("価格は5です", "jf_alpha"), FrontEnd.Phonemes("価格は5€です", "jf_alpha"));
         Assert.NotEqual(FrontEnd.Phonemes("HPは50です", "jf_alpha"), FrontEnd.Phonemes("HPは50 %です", "jf_alpha"));
+    }
+
+    [Theory]
+    [InlineData("残り>10", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("5>6", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("5 > 6", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData(">10", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("参加者は>10人です", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("5>1⁄2", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("残り>-5", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("残り>¥500", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("HP>50%", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("「>10」", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("5.5>2.5", "dai naɾʲi", "oːnaɾʲi")]
+    [InlineData("残り<10", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("5<6", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("5 < 6", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("<10", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("参加者は<10人です", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("5<1⁄2", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("残り<-5", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("残り<¥500", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("HP<50%", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("「<10」", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("5.5<2.5", "ɕoː naɾʲi", "ko naɾʲi")]
+    [InlineData("残り時間は<10分", "ɕoː naɾʲi ʥɨː pɯɴ", "ʥɨːbɯɴ")]
+    [InlineData("残り時間は>10分", "dai naɾʲi ʥɨː pɯɴ", "ʥɨːbɯɴ")]
+    [InlineData("1人<10分", "ɕoː naɾʲi ʥɨː pɯɴ", "ʥɨːbɯɴ")]
+    [InlineData("1人>10分", "dai naɾʲi ʥɨː pɯɴ", "ʥɨːbɯɴ")]
+    public void Numeric_comparison_signs_are_read_as_dainari_and_shonari(string text, string expectedReading, string wrongReading)
+    {
+        var phonemes = FrontEnds.Phonemes(text, "ja", "jf_alpha");
+
+        Assert.NotNull(phonemes);
+        Assert.Contains(expectedReading, phonemes, StringComparison.Ordinal);
+        Assert.DoesNotContain(wrongReading, phonemes, StringComparison.Ordinal);
+        Assert.Equal(phonemes.Trim().Length, KokoroPhonemes.Passes(phonemes).Single().Length);
     }
 
     [Theory]

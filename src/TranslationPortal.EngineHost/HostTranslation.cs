@@ -77,7 +77,7 @@ public sealed class HostTranslation : IDisposable
     internal EngineHostAnswer Translate(EngineHostRequest request, CancellationToken abandon)
     {
         var conversation = request.Conversation?.Select(turn => ((string?)turn.Direction, (string?)turn.RecognizedText, turn.TranslatedText)).ToList();
-        if (TranslationPrompt.Text(request.Text, request.From, request.To, request.Context, conversation) is not { } prompt)
+        if (TranslationPrompt.Text(request.Text, request.From, request.To, request.Context, conversation, turn) is not { } prompt)
         {
             return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
         }
