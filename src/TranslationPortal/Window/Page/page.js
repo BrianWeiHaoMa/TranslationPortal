@@ -72,6 +72,11 @@
   const transcriptWithdrawal = makeTranscriptWithdrawal({ transcript, shown, transcriptScroll, transcriptCopy, rowControls, session, engineFallback, syncLiveDock, dockHeight, dockCollapse });
   const transcriptClear = makeTranscriptClear({ shown, postIntent, element, focusAfterRemoval: transcriptWithdrawal.focusAfterRemoval });
   const transcriptReadings = makeTranscriptReadings({ transcript, postIntent, transcriptScroll });
+  const entrySync = makeTranscriptEntrySync({
+    transcript, transcriptEmpty, shown, element, rowControls, session, engineFallback,
+    transcriptCopy, transcriptScroll, dockCollapse, dockHeight, syncLiveDock,
+    postAcknowledged: (number, revision) => webview.postMessage({ type: 'acknowledged', number, revision }),
+  });
   const microphoneMeters = makeMicrophoneMeters((visit) => webview.postMessage({ type: 'microphone-chooser', visit }));
   const openMicMeter = makeOpenMicTimingMeter(postIntent, (visit) => webview.postMessage({ type: 'open-mic-meter-visit', visit }));
   const showOutgoingSetback = makeSetback('refusal', 'Outgoing message', {
@@ -150,7 +155,8 @@
     }
     placeSessionMeter();
     const empty = shown.size === 0;
-    const callEntry = Array.from(shown.values()).some((each) => !each.entry.isTest);
+    const callEntry = entrySync.hasCallEntry();
+    entrySync.recordDockSync(empty, callEntry);
     sessionStart.transcriptState(empty, callEntry);
     testSwitch.transcriptEmpty(empty);
     window.tpSetupReturn?.transcriptState(callEntry);
@@ -185,6 +191,7 @@
   // `leadsIn`: the press goes on to a control in the view, which a profile dialog left open would cover.
   // `setupLine`: the setup line this lead targets, or null for a view visit that follows whichever unready lines sit there.
   function openView(view, focusPanel = false, leadsIn = false, setupLine = null) {
+    entrySync.flush();
     const arriving = activeView !== view;
     if (arriving) window.tpNumericDrafts.settle();
     if (arriving && activeView === 'general-view') general.leave();
@@ -390,46 +397,6 @@
       () => showResult('Nothing was copied.', true, 'Windows did not let TranslationPortal use the clipboard.'));
   }
 
-  // Shows the entry unless a later revision of it is already shown, then acknowledges the revision the page shows: the
-  // acknowledgment follows the document showing it, so nothing is voiced that the page does not show (G18).
-  function showEntry(entry) {
-    const current = shown.get(entry.number);
-    if (current && current.revision > entry.revision) {
-      return;
-    }
-    if (!current || current.revision < entry.revision) {
-      const previousScroll = transcript.scrollTop;
-      // A keyboard user on this entry's Copy or delay keeps it through the revision: the new row takes both buttons.
-      const focused = current?.row.contains(document.activeElement) ? document.activeElement : null;
-      const row = buildTranscriptRow(entry, rowControls, current?.row, element);
-      if (current) {
-        current.row.replaceWith(row);
-        if (focused && row.contains(focused)) {
-          // Without scrolling: the list's position is transcript-scroll.js's to decide.
-          focused.focus({ preventScroll: true });
-        }
-      } else {
-        const later = Array.from(transcript.children).find((other) => Number(other.dataset.number) > entry.number);
-        transcript.insertBefore(row, later || null);
-      }
-      shown.set(entry.number, { revision: entry.revision, row, entry });
-      session.showEntry(entry);
-      engineFallback.refresh();
-      const emptyFocus = !transcriptEmpty.hidden && transcriptEmpty.contains(document.activeElement) ? document.activeElement : null;
-      transcriptEmpty.hidden = true;
-      transcript.hidden = false;
-      transcriptCopy.offer();
-      syncLiveDock(emptyFocus);
-      // The text to be voiced can precede newer captures: reveal it, or pin it under a list the reader scrolled up.
-      transcriptScroll.reveal(row, entry, current, previousScroll);
-      dockCollapse.entryShown(entry);
-    }
-    dockHeight.fit();
-    // Last before acknowledging, once the dock has its height: a popover over the row, the strip or the collapsed bar closes (G18).
-    window.tpOverlays?.closeOver([shown.get(entry.number).row, document.getElementById('transcript-pinned'), document.getElementById('dock-minimized')]);
-    webview.postMessage({ type: 'acknowledged', number: entry.number, revision: entry.revision });
-  }
-
   if (!webview) {
     waiting.textContent = 'This page runs inside TranslationPortal.';
     return;
@@ -437,6 +404,9 @@
 
   webview.addEventListener('message', (event) => {
     const message = event.data;
+    if (message.type !== 'entry' && message.type !== 'microphone-level') {
+      entrySync.flush();
+    }
     if (message.type === 'view') {
       engineStates.showView(message);
       showView(message);
@@ -475,13 +445,15 @@
     } else if (message.type === 'conversation-emptied') {
       window.tpSelectionConfirmations.cleared(message.subject, message.text, message.clause);
     } else if (message.type === 'entry') {
-      showEntry(message);
+      entrySync.showEntry(message);
     } else if (message.type === 'microphone-level') {
       microphoneMeters.read(message);
     } else if (message.type === 'ready-engine') {
       openEngineToReady(message.engine);
     }
-    window.tpSessionCards.fit();
+    if (message.type !== 'entry') {
+      window.tpSessionCards.fit();
+    }
     for (const part of [window.tpShellReach, window.tpSetupReturn, transcriptWithdrawal, transcriptClear, transcriptReadings, transcriptReplay, transcriptType, quitQuestion, closeToTrayQuestion, conversationContext, openMicMeter]) part.received(message);
   });
 

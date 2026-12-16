@@ -12,17 +12,51 @@ const engineFailureCauses = new Set(['provider unreachable', 'key rejected', 'en
 // entry by its stamped engine (never the current selection) and once whatever its revisions: a page shown the whole
 // transcript again after recovering counts what it counted before (G18). An entry on another engine, or one at or
 // below `after`, ends any earlier streak. The latest failure gives the cause and its sentence.
-function engineFailureStreak(shown, engine, after) {
+function resetsEngineFailureStreak(entry, engine, after) {
+  return entry.number <= after || entry.engine !== engine || entry.outcome === 'voiced' || entry.outcome === 'heard';
+}
+
+function countsForEngineFailureStreak(entry) {
+  return entry.outcome === 'failed' && engineFailureCauses.has(entry.failure?.cause);
+}
+
+function engineFailureStreak(shown, engine, after, orderedList) {
   let count = 0;
   let latest = 0;
   let failure = null;
-  const entries = [...shown.values()].map((item) => item.entry).sort((a, b) => a.number - b.number);
+  // Walk backward from the DOM tail when aligned with `shown`: stops at the first reset in O(1) for ordinary traffic.
+  if (orderedList && orderedList.childElementCount === shown.size) {
+    for (let node = orderedList.lastElementChild; node; node = node.previousElementSibling) {
+      const entry = shown.get(Number(node.dataset.number))?.entry;
+      if (!entry) continue;
+      if (resetsEngineFailureStreak(entry, engine, after)) {
+        break;
+      }
+      if (countsForEngineFailureStreak(entry)) {
+        count += 1;
+        if (failure === null) {
+          latest = entry.number;
+          failure = entry.failure;
+        }
+      }
+    }
+    return { count, latest, cause: failure?.cause ?? null, sentence: failure?.sentence ?? '' };
+  }
+  let inOrder = true;
+  let previousNumber = -Infinity;
+  for (const item of shown.values()) {
+    if (item.entry.number < previousNumber) {
+      inOrder = false;
+      break;
+    }
+    previousNumber = item.entry.number;
+  }
+  const entries = inOrder ? Array.from(shown.values(), (item) => item.entry)
+    : Array.from(shown.values(), (item) => item.entry).sort((a, b) => a.number - b.number);
   for (const entry of entries) {
-    if (entry.number <= after || entry.engine !== engine) {
+    if (resetsEngineFailureStreak(entry, engine, after)) {
       count = 0;
-    } else if (entry.outcome === 'voiced' || entry.outcome === 'heard') {
-      count = 0;
-    } else if (entry.outcome === 'failed' && engineFailureCauses.has(entry.failure?.cause)) {
+    } else if (countsForEngineFailureStreak(entry)) {
       count += 1;
       latest = entry.number;
       failure = entry.failure;
@@ -122,6 +156,7 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   const message = makeMessage(panel, 'engine failure message', { onDismiss: () => { dismissedAt = offered; syncSetbacks(); } });
   panel.querySelector('.message-close').id = 'engine-fallback-dismiss';
 
+  const transcript = document.getElementById('transcript');
   let latestView = null;
   let effective = null;
   let effectiveLabel = null;
@@ -213,10 +248,25 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     });
   });
 
+  function highestShownNumber() {
+    const last = transcript?.lastElementChild;
+    if (last && transcript.childElementCount === shown.size) {
+      return Number(last.dataset.number) || 0;
+    }
+    let highest = 0;
+    for (const number of shown.keys()) if (number > highest) highest = number;
+    return highest;
+  }
+
   function refresh() {
-    const streak = effective === null ? { count: 0 } : engineFailureStreak(shown, effective, changedAt);
+    const streak = effective === null ? { count: 0, latest: 0, cause: null, sentence: '' }
+      : engineFailureStreak(shown, effective, changedAt, transcript);
     const offer = streak.count > 0 && saved === effective;
     offered = offer ? streak.latest : 0;
+    const wasHidden = panel.hidden;
+    const wasNoteHidden = note.hidden;
+    const wasActionHidden = action.hidden;
+    const wasFixHidden = fix.hidden;
     if (offer) {
       const required = requiredRouteLanguages(latestView);
       other = engineStates.list().find((choice) => choice.name !== effective && engines.isReady(choice.name)
@@ -234,14 +284,16 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     }
     // A dismissal, or an act taken, holds until a later failure on this engine.
     message.show(offer && streak.latest > dismissedAt, true);
-    syncSetbacks();
+    if (!wasHidden || !panel.hidden || wasNoteHidden !== note.hidden || wasActionHidden !== action.hidden || wasFixHidden !== fix.hidden) {
+      syncSetbacks();
+    }
   }
 
   return {
     refresh,
     show(view) {
       if (effective !== null && view.engine.name !== effective) {
-        changedAt = Math.max(0, ...shown.keys());
+        changedAt = highestShownNumber();
       }
       latestView = view;
       effective = view.engine.name;

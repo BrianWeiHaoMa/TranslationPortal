@@ -33,6 +33,7 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
   const known = new Map();
   const asked = new Map();
   const waiting = new Set();
+  const waitingLines = new Map();
   // Texts the host refused since Readings last came on, so none is asked again in a loop.
   const refused = new Set();
   const keptTexts = 400;
@@ -101,10 +102,18 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
     return true;
   }
 
-  // Each readable line shows what is known for its text now, or its text alone while the host is asked.
-  function refresh() {
+  function trackWaitingLine(lineKey, line) {
+    let set = waitingLines.get(lineKey);
+    if (!set) {
+      set = new Set();
+      waitingLines.set(lineKey, set);
+    }
+    set.add(line);
+  }
+
+  function refreshLines(targetLines) {
     let changed = false;
-    for (const line of lines()) {
+    for (const line of targetLines) {
       if (!on) {
         changed = plain(line) || changed;
         continue;
@@ -115,13 +124,33 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
       }
       const text = lineText(line);
       const lineKey = key(line.lang, text);
-      if (line.dataset.readings !== lineKey && text !== '' && !known.has(lineKey) && !waiting.has(lineKey) && !refused.has(lineKey)) {
-        waiting.add(lineKey);
-        asked.set(postIntent('read-transcript', { language: line.lang, text }), lineKey);
+      if (line.dataset.readings !== lineKey && text !== '' && !known.has(lineKey) && !refused.has(lineKey)) {
+        trackWaitingLine(lineKey, line);
+        if (!waiting.has(lineKey)) {
+          waiting.add(lineKey);
+          asked.set(postIntent('read-transcript', { language: line.lang, text }), lineKey);
+        }
       }
     }
     // Rows grew or shrank in place: the list keeps the reader's passage, or its newest line (transcript-scroll.js).
     if (changed) transcriptScroll.rowsResized();
+  }
+
+  // Each readable line shows what is known for its text now, or its text alone while the host is asked.
+  function refresh() {
+    refreshLines(lines());
+  }
+
+  function addedReadableLines(records) {
+    const found = [];
+    for (const record of records) {
+      for (const node of record.addedNodes) {
+        if (node.nodeType !== 1) continue;
+        if (node.matches?.(lineSelector)) found.push(node);
+        else for (const line of node.querySelectorAll(lineSelector)) found.push(line);
+      }
+    }
+    return found;
   }
 
   function offer() {
@@ -152,10 +181,26 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
     if (on) refresh();
   });
 
+  function pruneDetachedWaitingLines() {
+    for (const [lineKey, set] of waitingLines) {
+      for (const line of set) {
+        if (!line.isConnected) set.delete(line);
+      }
+      if (set.size === 0) waitingLines.delete(lineKey);
+    }
+  }
+
   // Rows are added, replaced on a revision and removed directly under the list; the strip's copy is replaced whole.
-  const watch = new MutationObserver(() => {
-    offer();
-    if (on) refresh();
+  const watch = new MutationObserver((records) => {
+    const hasRemoval = records.some((record) => record.removedNodes.length > 0);
+    const added = addedReadableLines(records);
+    if (hasRemoval) {
+      pruneDetachedWaitingLines();
+      offer();
+    } else if (button.hidden && (profilesRead || added.length > 0)) {
+      button.hidden = false;
+    }
+    if (on && added.length > 0) refreshLines(added);
   });
   watch.observe(transcript, { childList: true });
   if (pinnedRow) watch.observe(pinnedRow, { childList: true });
@@ -176,7 +221,15 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
       known.delete(lineKey);
       known.set(lineKey, message.pieces);
       if (known.size > keptTexts) known.delete(known.keys().next().value);
-      if (on) refresh();
+      const pending = waitingLines.get(lineKey);
+      waitingLines.delete(lineKey);
+      if (on && pending) {
+        let changed = false;
+        for (const line of pending) {
+          if (line.isConnected && showKnown(line)) changed = true;
+        }
+        if (changed) transcriptScroll.rowsResized();
+      }
     }
   }
 
@@ -188,6 +241,7 @@ function makeTranscriptReadings({ transcript, postIntent, transcriptScroll }) {
     asked.delete(answer.id);
     if (!answer.accepted) {
       waiting.delete(lineKey);
+      waitingLines.delete(lineKey);
       refused.add(lineKey);
     }
     return true;

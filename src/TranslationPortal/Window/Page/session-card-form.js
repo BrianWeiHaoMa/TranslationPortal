@@ -50,10 +50,11 @@
       return;
     }
     // Words, or a part shown or hidden, can change what the full form needs; a further meter reading changes neither.
-    const key = [room(), side.clientWidth, side.querySelectorAll('[hidden]').length, side.textContent].join('|');
+    const available = room();
+    const key = [available, side.clientWidth, side.querySelectorAll('[hidden]').length, side.textContent].join('|');
     if (key !== measuredFor) {
       measuredFor = key;
-      side.classList.toggle('is-compact', fullFormNeeds() > room());
+      side.classList.toggle('is-compact', fullFormNeeds() > available);
     }
     keepFocusShown();
   }

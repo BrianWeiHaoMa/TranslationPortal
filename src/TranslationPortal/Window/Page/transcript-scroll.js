@@ -45,6 +45,30 @@ function makeTranscriptScroll(transcript, shown) {
   let fitPending = false;
   // Shows over a revision's new row what its previous row showed over the same texts (transcript-readings.js).
   let decorate = () => {};
+  // Entry numbers currently awaiting voicing (!outcome && has voiced text), kept O(1) across revisions and removals.
+  const awaitingNumbers = new Set();
+
+  function noteEntry(entry) {
+    if (entry && !entry.outcome && entry[transcriptVoicedPart(entry)] !== null) awaitingNumbers.add(entry.number);
+    else awaitingNumbers.delete(entry.number);
+  }
+
+  function highestKey(keys) {
+    let max = -Infinity;
+    for (const number of keys) if (number > max) max = number;
+    return max;
+  }
+
+  function latestShownNumber() {
+    const last = transcript.lastElementChild;
+    return last ? Number(last.dataset.number) : highestKey(shown.keys());
+  }
+
+  function firstAwaitingVoicedLine() {
+    let lowest = Infinity;
+    for (const number of awaitingNumbers) if (number < lowest) lowest = number;
+    return lowest < Infinity ? shown.get(lowest)?.row.querySelector('.voiced-text') ?? null : null;
+  }
 
   function size() {
     return {
@@ -103,9 +127,21 @@ function makeTranscriptScroll(transcript, shown) {
   }
 
   function readAnchor() {
+    const children = transcript.children;
+    if (children.length === 0) return null;
     const top = transcript.getBoundingClientRect().top + transcript.clientTop;
-    const row = Array.from(transcript.children).find((each) => each.getBoundingClientRect().bottom > top);
-    return row ? { number: Number(row.dataset.number), share: (top - row.getBoundingClientRect().top) / row.offsetHeight } : null;
+    let low = 0;
+    let high = children.length;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (children[mid].getBoundingClientRect().bottom > top) {
+        high = mid;
+      } else {
+        low = mid + 1;
+      }
+    }
+    const row = children[low];
+    return row ? { number: Number(row.dataset.number), share: (top - row.getBoundingClientRect().top) / (row.offsetHeight || 1) } : null;
   }
 
   function settle() {
@@ -150,9 +186,10 @@ function makeTranscriptScroll(transcript, shown) {
   // top of what shows it; 'nearest' moves least to show it whole when it fits there. Scroll positions snap to whole
   // pixels, which can leave a fraction of the line outside; that is corrected.
   function revealLine(line, scroller, block) {
-    const shows = lineView(line, scroller);
+    // Scroll first so an off-screen contained row lays out before lineView and bounds are measured.
     line.scrollIntoView({ block, container: 'nearest' });
     line.scrollIntoView({ block: 'nearest' });
+    const shows = lineView(line, scroller);
     const view = scroller.getBoundingClientRect();
     const box = line.getBoundingClientRect();
     const above = view.top + scroller.clientTop + shows.inset - box.top;
@@ -165,14 +202,14 @@ function makeTranscriptScroll(transcript, shown) {
   }
 
   function awaitsVoicing(number) {
-    const item = shown.get(number);
-    return Boolean(item && !item.entry.outcome && item.row.querySelector('.voiced-text'));
+    return awaitingNumbers.has(number);
   }
 
   function showPinned(restart) {
     const keptScroll = pinnedRow.scrollTop;
     const jumpFocused = document.activeElement === jump;
     const copy = shown.get(pinnedNumber).row.cloneNode(true);
+    copy.classList.remove('is-contained');
     copy.querySelector('.entry-copy')?.replaceWith(jump);
     // The row's Replay is the list's control: the jump stays the strip's only button.
     copy.querySelector('.entry-replay')?.remove();
@@ -238,6 +275,11 @@ function makeTranscriptScroll(transcript, shown) {
   function reveal(row, entry, previous, previousScroll) {
     // Before anything is measured, so a revision's row stands as tall as the one it replaced.
     if (previous) decorate(row, previous.row);
+    // When the pane is collapsed or hidden, avoid layout/scroll work and never reopen a collapsed dock (G18).
+    if (!held && transcript.clientHeight === 0) {
+      paneMoved = false;
+      return;
+    }
     if (roomAbove > 0 && transcript.scrollHeight > transcript.clientHeight) keepRoomAbove(0);
     // A scroll by the reader whose event the browser has not delivered yet still counts.
     if (!paneMoved && pageTop !== null && previousScroll !== pageTop && transcript.clientHeight > 0) {
@@ -254,7 +296,7 @@ function makeTranscriptScroll(transcript, shown) {
       if (reveals) {
         pinnedNumber = entry.number;
       } else if (pinnedNumber === null || !awaitsVoicing(pinnedNumber)) {
-        pinnedNumber = Math.max(...shown.keys());
+        pinnedNumber = latestShownNumber();
       }
       showPinned(reveals || pinnedNumber !== before);
       if (reveals) revealed = { number: entry.number, line: pinnedRow.querySelector('.voiced-text'), scroller: pinnedRow };
@@ -270,6 +312,26 @@ function makeTranscriptScroll(transcript, shown) {
     settle();
   }
 
+  // Before a coalesced replay burst mutates the list, detect a reader scroll whose event has not fired yet.
+  function captureReaderScroll() {
+    if (!held && !paneMoved && pageTop !== null && transcript.clientHeight > 0
+      && transcript.scrollTop !== pageTop && sameSize(size(), pageSize)) {
+      readerScrolled(pageSize.content - pageSize.height - transcript.scrollTop);
+      if (held) settle();
+    }
+  }
+
+  // Once a burst of finished replayed entries ends: keep any still-awaiting voiced text in view, else scroll to bottom.
+  function finishReplay() {
+    if (transcript.clientHeight === 0) { paneMoved = false; return; }
+    if (roomAbove > 0 && transcript.scrollHeight > transcript.clientHeight) keepRoomAbove(0);
+    paneMoved = false;
+    if (held) { settle(); return; }
+    const pendingTranslation = firstAwaitingVoicedLine();
+    if (pendingTranslation) { revealLine(pendingTranslation, transcript, 'start'); settle(); }
+    else toBottom();
+  }
+
   // After the pane moved between Session and the dock, or the dock appeared, or another view opened.
   function paneShown(revealPending) {
     paneMoved = true;
@@ -283,7 +345,11 @@ function makeTranscriptScroll(transcript, shown) {
   function keepPlace(revealPending) {
     const row = held && anchor && shown.get(anchor.number)?.row;
     if (row) {
-      transcript.scrollTop += row.getBoundingClientRect().top - transcript.getBoundingClientRect().top - transcript.clientTop + anchor.share * row.offsetHeight;
+      // Bring the anchored row into view first so its current width/height is laid out before applying its share offset.
+      transcript.scrollTop += row.getBoundingClientRect().top - transcript.getBoundingClientRect().top - transcript.clientTop;
+      if (anchor.share !== 0) {
+        transcript.scrollTop += anchor.share * row.offsetHeight;
+      }
       settle();
       return;
     }
@@ -291,7 +357,7 @@ function makeTranscriptScroll(transcript, shown) {
       settle();
       return;
     }
-    const pendingTranslation = revealPending && transcript.querySelector('.entry:has(.outcome.pending) .voiced-text');
+    const pendingTranslation = revealPending ? firstAwaitingVoicedLine() : null;
     if (pendingTranslation) {
       revealLine(pendingTranslation, transcript, 'start');
       settle();
@@ -335,12 +401,13 @@ function makeTranscriptScroll(transcript, shown) {
   }).observe(transcript);
 
   function awaitingVoicing() {
-    return Array.from(shown.keys()).some(awaitsVoicing);
+    return awaitingNumbers.size > 0;
   }
 
   // How much of the voiced text last revealed is out of its scroller's view, while it awaits its voicing.
   function shortfall() {
-    if (!revealed || !revealed.line?.isConnected || !awaitsVoicing(revealed.number)) {
+    // Check the active scroller (which may be #transcript-pinned even when it took all of #transcript's height under a dialog).
+    if (!revealed || !revealed.line?.isConnected || revealed.scroller.clientHeight === 0 || !awaitsVoicing(revealed.number)) {
       return 0;
     }
     return Math.max(0, revealed.line.getBoundingClientRect().height - lineView(revealed.line, revealed.scroller).height);
@@ -371,6 +438,7 @@ function makeTranscriptScroll(transcript, shown) {
   // clamp is the page's.
   function withdrawn(numbers) {
     for (const number of numbers) {
+      awaitingNumbers.delete(number);
       unseen.delete(number);
       if (revealed?.number === number) revealed = null;
     }
@@ -384,9 +452,10 @@ function makeTranscriptScroll(transcript, shown) {
       pinnedRow.replaceChildren();
     } else if (pinnedNumber !== null) {
       const restart = numbers.includes(pinnedNumber);
-      if (restart) pinnedNumber = Math.max(...unseen);
+      if (restart) pinnedNumber = highestKey(unseen);
       showPinned(restart);
     }
+    uncontainRecentTranscriptRows(transcript);
     settle();
   }
 
@@ -424,6 +493,7 @@ function makeTranscriptScroll(transcript, shown) {
     decorate = each;
   }
 
-  return { reveal, paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest, rowsResized,
+  return { reveal, captureReaderScroll, finishReplay, noteEntry, isHeld: () => held, decorateRevision: (row, previousRow) => decorate(row, previousRow),
+    paneShown, paneHidden, awaitingVoicing, shortfall, revealAgain, withdrawn, endHoldIfWhole, keepViewport, showLatest, rowsResized,
     decorateRows };
 }
