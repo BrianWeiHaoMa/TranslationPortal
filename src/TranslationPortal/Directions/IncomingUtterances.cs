@@ -99,7 +99,9 @@ internal sealed class IncomingUtterances(
 
     public IncomingUtterance BeginDetected(Instant begun, UtteranceStamp stamp, bool listeningOnly = false)
     {
-        var utterance = new IncomingUtterance(transcript.Open(Direction.Incoming, isTest: false, stamp.Profile.CallLanguage, stamp.Profile.UserLanguage, stamp.Engine.Name).Number, begun, stamp, listeningOnly);
+        var utterance = new IncomingUtterance(
+            transcript.Open(Direction.Incoming, isTest: false, stamp.Profile.CallLanguage, stamp.Profile.UserLanguage, stamp.Engine.Name, capturing: true).Number,
+            begun, stamp, listeningOnly);
         inOrder.Add(utterance);
         return utterance;
     }
@@ -107,6 +109,7 @@ internal sealed class IncomingUtterances(
     public void CompleteDetection(IncomingUtterance utterance, SpeechEnded end)
     {
         utterance.CompleteDetection(end);
+        transcript.Revise(utterance.Number, entry => entry with { Capturing = false });
         StartNextSteps();
         WakeAtNextLatestStart();
     }

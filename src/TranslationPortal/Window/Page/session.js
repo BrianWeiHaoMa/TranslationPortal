@@ -147,18 +147,23 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     const passKey = hotkeyWords.get('pass-through') || 'your Translate on/off key';
     const pttKey = hotkeyWords.get('push-to-talk') || 'your push-to-talk key';
     const translating = view?.outgoing.mode === 'translating';
+    const pending = Boolean(view?.outgoing.translatingPending);
     const settings = view?.outgoingSettings;
     const style = translating ? settings?.effectiveCaptureStyle : settings?.captureStyle;
     const speech = style === 'open-mic' ? 'Speak and pause.' : 'Hold ' + pttKey + ' and speak.';
     emptyHint.textContent = translating
       ? speech
-      : 'Press ' + passKey + ' in any program to start translating. ' + speech;
+      : pending
+        ? outgoingStartingWords(view) + ' Once ready, ' + speech.charAt(0).toLowerCase() + speech.slice(1)
+        : 'Press ' + passKey + ' in any program to start translating. ' + speech;
   }
 
   function renderOutgoingSpeak(view) {
     const outgoing = view.outgoing;
     const settings = view.outgoingSettings;
     const mode = outgoing.mode;
+    const pending = Boolean(outgoing.translatingPending);
+    const startingWords = outgoingStartingWords(view);
     const capturing = Boolean(view.microphoneMeter && view.microphoneMeter.capturing);
     const testActive = Boolean(view.headphoneTest && view.headphoneTest.active);
     const pttKey = hotkeyWords.get('push-to-talk');
@@ -226,8 +231,21 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeak.classList.add('is-pass');
       outSpeakIcon.className = 'icon i-pass';
       outSpeakTitle.textContent = 'Pass-through';
-      outSpeakSub.textContent = listeningLine;
-      subListens = true;
+      if (pending) {
+        // Keep the live own-voice disclosure visible while Translating waits on preparation (G5, G6, G26).
+        outSpeakTitle.parentElement.classList.add('is-line');
+        outSpeakTitle.title = outSpeakTitle.textContent;
+        outSpeakSub.textContent = startingWords;
+        outSpeakSub.title = startingWords;
+        spareLine = listening.unused ? listeningLine : outgoingModeEffectLine(mode, false);
+      } else {
+        outSpeakSub.textContent = listeningLine;
+        subListens = true;
+      }
+    } else if (pending) {
+      outSpeakIcon.className = testActive ? 'icon i-test' : 'icon i-translate';
+      outSpeakTitle.textContent = startingWords;
+      outSpeakSub.textContent = testActive ? 'Headphone test · only you hear' : 'Off · ' + outgoingModeEffect(mode, false);
     } else if (testActive) {
       outSpeak.classList.add('is-live');
       outSpeakIcon.className = 'icon i-test';
@@ -247,16 +265,16 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     }
     // A headphone test in push-to-talk names its key on the spare line; translating's title already names it, and in
     // off or pass-through the key captures nothing (G8, G29).
-    const keyShown = Boolean(pttKey) && !capturing && mode === 'off' && testActive
+    const keyShown = Boolean(pttKey) && !capturing && !pending && mode === 'off' && testActive
       && settings?.effectiveCaptureStyle === 'push-to-talk';
     if (keyShown) {
       spareLine = 'Push-to-talk: ' + pttKey;
-    } else if (mode !== 'translating' && !testActive) spareLine = noSpeech;
+    } else if (mode !== 'translating' && !testActive && !spareLine) spareLine = noSpeech;
     outPushToTalk.hidden = !spareLine;
     outPushToTalk.textContent = spareLine;
-    outPushToTalk.title = spareLine;
+    outPushToTalk.title = mode === 'pass-through' && pending && !listening.unused ? listeningLine : spareLine;
     outPushToTalk.classList.toggle('is-own-voice', spareLine !== '' && !keyShown && spareLine !== noSpeech);
-    const spareWarns = listening.unused && spareLine === listeningLine;
+    const spareWarns = listening.unused && (spareLine === listeningLine || (mode === 'pass-through' && pending));
     outPushToTalk.classList.toggle('is-unused', spareWarns);
     // Who listens, or nobody, keeps one line: a long list of programs is cut short, whole in the line's title. With the
     // warning on the spare line the box's other two keep one line each, so the warning stays inside the box.
@@ -264,7 +282,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       outSpeakTitle.parentElement.classList.add('is-line');
       outSpeakTitle.title = outSpeakTitle.textContent;
     }
-    outSpeakSub.classList.toggle('is-one-line', spareWarns || (subListens && (listening.unused || listening.named !== '')));
+    outSpeakSub.classList.toggle('is-one-line', (mode === 'pass-through' && pending) || spareWarns || (subListens && (listening.unused || listening.named !== '')));
     if (spareWarns || subListens) outSpeakSub.title = outSpeakSub.textContent;
     outSpeakSub.classList.toggle('is-unused', subListens && listening.unused);
     cards.fitOutgoingPair();

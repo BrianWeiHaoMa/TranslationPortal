@@ -304,11 +304,11 @@
     }
     const ownVoiceHeard = mode === 'pass-through' || (mode === 'translating' && outgoing.carriesOwnVoice);
     const listening = cableListening(view.virtualMicrophone, mode);
-    const headerEffect = outgoingHeaderEffect(mode, outgoing.carriesOwnVoice, headphoneTestActive, listening);
+    const headerEffect = outgoingHeaderEffect(mode, outgoing.carriesOwnVoice, headphoneTestActive, listening, outgoing.translatingPending);
     outgoingNow.textContent = '· ' + headerEffect;
-    outgoingNow.title = capitalized(mode === 'off' ? headerEffect : outgoingListeningWords(mode, outgoing.carriesOwnVoice, listening));
+    outgoingNow.title = outgoingHeaderTitle(mode, outgoing.carriesOwnVoice, headphoneTestActive, listening, outgoing.translatingPending);
     outgoingNow.className = 'now' + (mode === 'translating' ? ' is-translating' : '') + (ownVoiceHeard ? ' is-own-voice' : '')
-      + (mode === 'off' && headphoneTestActive ? ' is-test' : '') + (listening.unused ? ' is-unused' : '');
+      + (mode === 'off' && headphoneTestActive && !outgoing.translatingPending ? ' is-test' : '') + (listening.unused ? ' is-unused' : '');
     const requestedMode = outgoing.setback?.mode;
     const passThrough = requestedMode === 'pass-through';
     const bothTurnedOff = bothDirectionsTurnedOff(view);
@@ -317,7 +317,7 @@
       currentLacks: passThrough ? outgoing.passThroughLacks : outgoing.translatingLacks,
       restoredTitle: passThrough ? 'Pass-through is ready' : 'Translating is ready',
       setupLine: setupLineOfLack,
-      retryAction: requestedMode && mode !== requestedMode
+      retryAction: requestedMode && mode !== requestedMode && (passThrough || !outgoing.translatingPending)
         ? { label: passThrough ? 'Switch to Pass-through' : 'Switch to Translating',
             run: () => postIntent('outgoing-mode', { mode: requestedMode }) }
         : null,

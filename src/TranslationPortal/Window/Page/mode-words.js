@@ -34,14 +34,37 @@ function cableShortName(vm) {
   return name.replace(/\s*\([^)]*\)\s*$/, '') || name;
 }
 
+// The pending-switch words for Outgoing while engine preparation runs (G5, G17): under a same-language profile nothing
+// is translated, matching Incoming's own starting wording.
+function outgoingStartingWords(view) {
+  const profiles = view?.profiles;
+  const profile = profiles?.items?.find((item) => item.id === profiles.selectedId);
+  return isSameLanguageProfile(profile) ? 'Starting…' : 'Starting translation…';
+}
+
 // The header's Outgoing words: the mode's effect, or while a headphone test is on, which it is only in off (G29), the
-// test, which only the user hears. No longer than the longest effect, so the header's switches never move for it; with
-// nobody listening, the warning, cut short in the header's width and whole in its title.
-function outgoingHeaderEffect(mode, carriesOwnVoice, testActive, listening) {
+// test, which only the user hears; while a switch to Translating waits on preparation, "starting…" (keeping live
+// own-voice disclosure in pass-through, G5, G6, G26). No longer than the longest effect, so the header's switches never
+// move for it; with nobody listening, the warning, cut short in the header's width and whole in its title.
+function outgoingHeaderEffect(mode, carriesOwnVoice, testActive, listening, pending = false) {
+  if (pending && mode !== 'translating') {
+    return mode === 'pass-through'
+      ? 'own voice live · starting…'
+      : mode === 'off' && testActive ? 'headphone test · starting…' : 'starting…';
+  }
   if (listening?.unused) {
     return outgoingListeningWords(mode, carriesOwnVoice, listening);
   }
   return mode === 'off' && testActive ? 'headphone test · only you hear' : outgoingModeEffect(mode, carriesOwnVoice);
+}
+
+// The header's full tooltip for Outgoing: keeps who listens and any unused-cable warning beside a pending start.
+function outgoingHeaderTitle(mode, carriesOwnVoice, testActive, listening, pending = false) {
+  if (pending && mode === 'pass-through') {
+    return capitalized(outgoingListeningWords(mode, carriesOwnVoice, listening)) + ' · starting…';
+  }
+  const effect = outgoingHeaderEffect(mode, carriesOwnVoice, testActive, listening, pending);
+  return capitalized(mode === 'off' ? effect : outgoingListeningWords(mode, carriesOwnVoice, listening));
 }
 
 // The same phrase opening a line of its own.

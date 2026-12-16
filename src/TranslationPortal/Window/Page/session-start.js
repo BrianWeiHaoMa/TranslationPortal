@@ -57,10 +57,13 @@ function makeSessionStart(postIntent) {
     sawUnfinishedSetup ||= !allSetupReady;
     // Translating needs no headphones (G21), so only what Outgoing lacks for translating holds the button back.
     // Offered on the empty transcript and after headphone tests, before an ordinary call entry arrives.
+    const starting = Boolean(view.outgoing.translatingPending);
     const startable = idle && !hasCallEntry && view.outgoing.translatingLacks.length === 0;
     startCall.hidden = !startable;
-    startCall.disabled = !startable;
-    startCallLabel.textContent = incomingCanStart() ? 'Start call · Translating + Incoming' : 'Start translating';
+    startCall.disabled = !startable || starting;
+    startCallLabel.textContent = starting
+      ? (view.incoming?.pending ? 'Starting call…' : outgoingStartingWords(view))
+      : (incomingCanStart() ? 'Start call · Translating + Incoming' : 'Start translating');
     callAppSteps.hidden = !startable || !sawUnfinishedSetup || everHadCallEntry || !view.virtualMicrophone.present;
 
     // On the empty transcript an unready test stays in view with every lack it has; once on, the head's switch turns it off.
@@ -80,6 +83,9 @@ function makeSessionStart(postIntent) {
   }
 
   startCall.addEventListener('click', () => {
+    if (view?.outgoing?.translatingPending) {
+      return;
+    }
     const startIncoming = incomingCanStart();
     postIntent('outgoing-mode', { mode: 'translating' });
     if (startIncoming) {
