@@ -88,7 +88,7 @@ public static class Program
             parts = RunningParts.StartWithEngines(
                 new SystemClock(), settings, AudioRouter.StartOnWindows, HotkeysPart.StartOnWindows, LocalModels.Open(folder),
                 Path.Combine(AppContext.BaseDirectory, EngineHostWire.HostFileName), EngineRegistry.OpenProviders(provider => CloudKeys.Open(folder, provider)), host,
-                new WindowsGraphicsProbe());
+                new WindowsGraphicsProbe(), startHidden: startHidden);
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

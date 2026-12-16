@@ -342,6 +342,56 @@ public sealed class IdleEngineReleaseTests
         Assert.Equal([EngineName.Local], rig.Released);
     }
 
+    [Fact]
+    public async Task Startup_warmup_keeps_the_local_engine_while_loading_and_releases_ten_minutes_after_warmup_ends()
+    {
+        var local = new ScriptedEngine(EngineName.Local);
+        local.SetReady(true);
+        using var warmup = local.HoldPreparation();
+        using var rig = new DirectionsRig(localEngine: local);
+        await warmup.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Rest(rig, 30 * Minute);
+        Assert.Empty(rig.Released);
+
+        warmup.Finish();
+        rig.WaitForView(view => !view.LocalModelsPreparing);
+        Rest(rig, 10 * Minute - Second);
+        Assert.Empty(rig.Released);
+        Rest(rig, Second);
+        Assert.Equal([EngineName.Local], rig.Released);
+    }
+
+    [Fact]
+    public async Task Deselecting_local_or_changing_its_next_load_releases_startup_warmup_once_idle()
+    {
+        var local = new ScriptedEngine(EngineName.Local);
+        local.SetReady(true);
+        using var warmup = local.HoldPreparation();
+        using var rig = new DirectionsRig(localEngine: local);
+        var cancelled = await warmup.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        rig.Gemini.SetReady(true);
+        rig.ChooseEngine(EngineName.Gemini);
+        rig.Settle();
+
+        Assert.True(cancelled.IsCancellationRequested);
+        Assert.Equal([EngineName.Local], rig.Released);
+
+        var reloaded = new ScriptedEngine(EngineName.Local);
+        reloaded.SetReady(true);
+        using var secondWarmup = reloaded.HoldPreparation();
+        using var secondRig = new DirectionsRig(localEngine: reloaded);
+        var secondCancelled = await secondWarmup.Entered.WaitAsync(TimeSpan.FromSeconds(5));
+
+        reloaded.PendReload(set: false);
+        secondRig.WaitForView(view => !view.LocalModelsPreparing);
+        secondRig.Settle();
+
+        Assert.True(secondCancelled.IsCancellationRequested);
+        Assert.Equal([EngineName.Local], secondRig.Released);
+    }
+
     // Moves the clock without capture or render, firing what Directions asked to be woken for. An intent is answered
     // before Directions' after-event judgement runs, so it settles first, before time moves.
     private static void Rest(DirectionsRig rig, TimeSpan span)

@@ -6,6 +6,8 @@ public sealed partial class DirectionsPart
 {
     private EngineName effectiveEngine;
     private int effectiveEngineShared;
+    private bool preloadSavedLocalEngine;
+    private (IEngine Engine, EnginePreparation Attempt)? preparingStartup;
     private EnginePreparation? preparingSelection;
     private PreparedRoute? preparingRoute;
     private FailedPreparation? failedPreparation;
@@ -20,9 +22,15 @@ public sealed partial class DirectionsPart
     {
         if (savedBefore is null)
         {
-            // The saved name is the initial selection. The run starts off, so a speech route still needs preparation.
+            // Normal startup warms the saved ready local engine in the background without acting as a switch (T2, G25);
+            // hidden sign-in starts, saved cloud starts, and unready local starts spawn no host at launch.
             effectiveEngine = saved;
             Volatile.Write(ref effectiveEngineShared, (int)saved);
+            if (preloadSavedLocalEngine && !shuttingDown && saved.IsLocal() && engines.GetValueOrDefault(saved) is { IsReady: true } local)
+            {
+                BeginStartupPreparation(local);
+            }
+
             return;
         }
 
@@ -31,6 +39,7 @@ public sealed partial class DirectionsPart
             return;
         }
 
+        AbandonStartupPreparation();
         AbandonSelectionPreparation();
         if (saved == effectiveEngine)
         {
@@ -85,11 +94,83 @@ public sealed partial class DirectionsPart
 
     private void AdoptMissingPendingEngine()
     {
+        if (preparingStartup is { } startup && !startup.Engine.IsReady)
+        {
+            AbandonStartupPreparation();
+        }
+
         if (preparingSelection is not null && !engines[document!.Engine].IsReady)
         {
             AbandonSelectionPreparation();
             ApplyEngineChoice(document.Engine, null);
         }
+    }
+
+    private void BeginStartupPreparation(IEngine engine)
+    {
+        AbandonStartupPreparation();
+        var attempt = new EnginePreparation();
+        preparingStartup = (engine, attempt);
+        attempt.Start(engine, thread.Post, failure =>
+        {
+            if (preparingStartup?.Attempt != attempt)
+            {
+                return;
+            }
+
+            if (preparingRoute is { Attempt: null } route && preparingSelection is null && route.Engine == engine)
+            {
+                if (engine is IEngineReloads { ReloadPending: true })
+                {
+                    preparingStartup = null;
+                    Reconsider();
+                    return;
+                }
+
+                if (route.TranslatingRequested || route.TestRequested)
+                {
+                    // Audio's answer, not a report still on its way, decides whether the microphone is there (G21).
+                    DemandMicrophone();
+                }
+
+                // Keep preparingStartup set during Reconsider so route and listening checks see the backing
+                // preparation and do not launch a second Prepare while rechecking prerequisites.
+                Reconsider();
+                if (preparingStartup?.Attempt != attempt)
+                {
+                    return;
+                }
+
+                preparingStartup = null;
+                if (preparingRoute != route)
+                {
+                    Publish();
+                    return;
+                }
+
+                RememberRoutePreparation(route, failure);
+                ActivateRoute(route, failure);
+                return;
+            }
+
+            preparingStartup = null;
+            Publish();
+        });
+    }
+
+    private void OnEngineReloadsChanged()
+    {
+        if (preparingStartup is { } startup && startup.Engine is IEngineReloads { ReloadPending: true })
+        {
+            AbandonStartupPreparation();
+            Reconsider();
+        }
+    }
+
+    private void AbandonStartupPreparation()
+    {
+        preparingStartup?.Attempt.Abandon();
+        preparingStartup = null;
     }
 
     private void AbandonSelectionPreparation()
@@ -147,11 +228,14 @@ public sealed partial class DirectionsPart
         var translatingRequested = !isTest;
         var incomingRequested = preparingRoute is { IncomingRequested: true };
         var listeningRequested = preparingRoute is { ListeningRequested: true };
-        if (preparingRoute is { } existing
-            && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
+        if (preparingRoute is { } existing && HasBackingPreparation(existing, engine))
         {
             existing.TestRequested = testRequested;
             existing.TranslatingRequested = translatingRequested;
+        }
+        else if (IsStartupPreparationCurrent(engine))
+        {
+            preparingRoute = new PreparedRoute(engine, null, testRequested, translatingRequested, incomingRequested, listeningRequested);
         }
         else
         {
@@ -166,10 +250,13 @@ public sealed partial class DirectionsPart
         var testRequested = preparingRoute is { TestRequested: true };
         var translatingRequested = preparingRoute is { TranslatingRequested: true };
         var listeningRequested = preparingRoute is { ListeningRequested: true };
-        if (preparingRoute is { } existing
-            && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
+        if (preparingRoute is { } existing && HasBackingPreparation(existing, engine))
         {
             existing.IncomingRequested = true;
+        }
+        else if (IsStartupPreparationCurrent(engine))
+        {
+            preparingRoute = new PreparedRoute(engine, null, testRequested, translatingRequested, incomingRequested: true, listeningRequested);
         }
         else
         {
@@ -184,16 +271,32 @@ public sealed partial class DirectionsPart
         var testRequested = preparingRoute is { TestRequested: true };
         var translatingRequested = preparingRoute is { TranslatingRequested: true };
         var incomingRequested = preparingRoute is { IncomingRequested: true };
-        if (preparingRoute is { } existing
-            && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
+        if (preparingRoute is { } existing && HasBackingPreparation(existing, engine))
         {
             existing.ListeningRequested = true;
+        }
+        else if (IsStartupPreparationCurrent(engine))
+        {
+            preparingRoute = new PreparedRoute(engine, null, testRequested, translatingRequested, incomingRequested, listeningRequested: true);
         }
         else
         {
             BeginRoutePreparation(engine, testRequested, translatingRequested, incomingRequested, listeningRequested: true);
         }
     }
+
+    // One rule for whether a route may share the in-flight startup warmup: no engine switch pending and the warmup's
+    // model set and processing choice are still current (G2, G5).
+    private bool IsStartupPreparationCurrent(IEngine engine) =>
+        preparingSelection is null
+        && preparingStartup is { } startup
+        && startup.Engine == engine
+        && engine is not IEngineReloads { ReloadPending: true };
+
+    private bool HasBackingPreparation(PreparedRoute route, IEngine engine) =>
+        route.Attempt is null
+            ? preparingSelection is not null || IsStartupPreparationCurrent(engine)
+            : route.Engine == engine;
 
     private void BeginRoutePreparation(
         IEngine engine, bool testRequested, bool translatingRequested, bool incomingRequested, bool listeningRequested)
@@ -216,26 +319,30 @@ public sealed partial class DirectionsPart
                 return;
             }
 
-            if (failure is null)
-            {
-                RememberPreparation(null);
-                RememberIncomingPreparation(null);
-            }
-            else
-            {
-                if (route.TranslatingRequested || route.TestRequested)
-                {
-                    RememberPreparation(failure);
-                }
-
-                if (route.IncomingRequested || route.ListeningRequested)
-                {
-                    RememberIncomingPreparation(failure);
-                }
-            }
-
+            RememberRoutePreparation(route, failure);
             ActivateRoute(route, failure);
         });
+    }
+
+    private void RememberRoutePreparation(PreparedRoute route, StepFailure? failure)
+    {
+        if (failure is null)
+        {
+            RememberPreparation(null);
+            RememberIncomingPreparation(null);
+        }
+        else
+        {
+            if (route.TranslatingRequested || route.TestRequested)
+            {
+                RememberPreparation(failure);
+            }
+
+            if (route.IncomingRequested || route.ListeningRequested)
+            {
+                RememberIncomingPreparation(failure);
+            }
+        }
     }
 
     private void ReconsiderRoutePreparation(OutgoingFacts facts, bool wentOff, IEngine? preparedSelection)
@@ -245,11 +352,13 @@ public sealed partial class DirectionsPart
             return;
         }
 
-        var routeFacts = route.Attempt is null && preparingSelection is not null
+        var waitingOnSelection = route.Attempt is null && preparingSelection is not null;
+        var waitingOnStartup = route.Attempt is null && IsStartupPreparationCurrent(route.Engine);
+        var routeFacts = waitingOnSelection
             ? facts with { Engine = route.Engine }
             : facts;
         var incomingRouteFacts = IncomingFactsNow();
-        if (route.Attempt is null && preparingSelection is not null)
+        if (waitingOnSelection)
         {
             incomingRouteFacts = incomingRouteFacts with { Engine = route.Engine };
         }
@@ -291,7 +400,7 @@ public sealed partial class DirectionsPart
         {
             ActivateRoute(route, null);
         }
-        else if (preparingSelection is null && (route.Attempt is null || route.Engine != facts.Engine))
+        else if (!waitingOnSelection && !waitingOnStartup && (route.Attempt is null || route.Engine != facts.Engine))
         {
             BeginRoutePreparation(facts.Engine!, route.TestRequested, route.TranslatingRequested, route.IncomingRequested, route.ListeningRequested);
         }
@@ -383,9 +492,11 @@ public sealed partial class DirectionsPart
         Publish();
     }
 
-    // Local models load while the local engine's selection or a route on it prepares, the same engine's included after an idle release.
+    // Local models load while the local engine's startup warmup, selection, or a route on it prepares, the same engine's included after an idle release.
     private bool LocalModelsPreparing() =>
-        (preparingSelection is not null && document?.Engine.IsLocal() == true) || preparingRoute?.Engine.Name.IsLocal() == true;
+        (preparingSelection is not null && document?.Engine.IsLocal() == true)
+        || preparingStartup is not null
+        || preparingRoute?.Engine.Name.IsLocal() == true;
 
     private void RememberPreparation(StepFailure? failure) =>
         failedPreparation = failure is null ? null : new FailedPreparation(failure);

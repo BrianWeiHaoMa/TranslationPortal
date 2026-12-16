@@ -56,6 +56,11 @@ public sealed partial class DirectionsPart
             inUse.Add(document.Engine);
         }
 
+        if (preparingStartup is { } startup)
+        {
+            inUse.Add(startup.Engine.Name);
+        }
+
         if (preparingRoute is { } route)
         {
             inUse.Add(route.Engine.Name);
@@ -143,10 +148,10 @@ public sealed partial class DirectionsPart
         }
     }
 
-    // Directions judges the engines in use after every event, so a change of what an engine would reload needs only to wake it.
+    // Directions abandons a stale startup warmup and judges the engines in use after every event.
     private void WatchEngineReloads()
     {
-        reloadsChanged = () => thread.Post(() => { });
+        reloadsChanged = () => thread.Post(OnEngineReloadsChanged);
         foreach (var reloads in engines.Values.OfType<IEngineReloads>())
         {
             reloads.ReloadsChanged += reloadsChanged;

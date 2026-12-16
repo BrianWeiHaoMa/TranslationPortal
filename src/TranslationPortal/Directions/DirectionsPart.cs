@@ -81,14 +81,18 @@ public sealed partial class DirectionsPart : IDisposable
     /// </summary>
     public static DirectionsPart Start(
         IClock clock, SettingsStore settings, Func<IAudioListener, AudioRouter> startAudio, IEnumerable<IEngine> engines, IDirectionsListener listener,
-        Action<EngineName>? release = null, bool startInPassThrough = false)
+        Action<EngineName>? release = null, bool startInPassThrough = false, bool preloadSavedLocalEngine = true)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(startAudio);
         ArgumentNullException.ThrowIfNull(engines);
         ArgumentNullException.ThrowIfNull(listener);
-        var part = new DirectionsPart(clock, settings, startAudio, engines, listener, release) { startInPassThrough = startInPassThrough };
+        var part = new DirectionsPart(clock, settings, startAudio, engines, listener, release)
+        {
+            startInPassThrough = startInPassThrough,
+            preloadSavedLocalEngine = preloadSavedLocalEngine,
+        };
         part.thread.Post(part.Begin);
         part.thread.Drained().GetAwaiter().GetResult();
         return part;
@@ -146,6 +150,7 @@ public sealed partial class DirectionsPart : IDisposable
             samplesShutdown.Cancel();
             AbandonRoutePreparation();
             AbandonSelectionPreparation();
+            AbandonStartupPreparation();
             speechDetector?.Dispose();
             previewDetector?.Dispose();
             EndMicrophoneCapture();

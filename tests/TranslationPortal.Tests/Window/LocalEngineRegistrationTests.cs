@@ -222,6 +222,55 @@ public sealed class LocalEngineRegistrationTests
         Assert.Equal([first], RealLocalEngine.Hosts());
     }
 
+    [Fact]
+    public void Normal_startup_with_saved_ready_local_preloads_the_host_after_startup_preferences_and_releases_after_idle_or_shutdown()
+    {
+        using var storage = new ScratchFolder();
+        File.WriteAllText(Path.Combine(storage.Path, "startup.json"), """{"localProcessorOnly":true}""");
+        using var app = new AppRig(storage: storage, openLocalModels: path => RealLocalEngine.OpenModels(path));
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+
+        // Preload applies startup.json first (ProcessorOnly) and warms one host without leaving Off or setting pending.
+        var settled = LocalModelsPage.WaitFor(app, state => (string?)state["runningOn"] is not null);
+        Assert.Equal("processor-chosen", (string?)settled["runningOn"]);
+        Assert.Equal("off", app.Mode);
+        Assert.False((bool)app.View["outgoing"]!["translatingPending"]!);
+        var preloaded = RealLocalEngine.OneHost();
+
+        // An early or subsequent switch shares that preloaded host rather than spawning a second one.
+        Assert.True((bool)app.PageAsks("translating", 100)["accepted"]!);
+        WaitForTranslating(app);
+        Assert.Equal([preloaded], RealLocalEngine.Hosts());
+
+        // Returning to off and resting 10 minutes releases the preloaded host cleanly.
+        Assert.True((bool)app.PageAsks("off", 101)["accepted"]!);
+        app.Settle();
+        app.Clock.Advance(TimeSpan.FromMinutes(10) + TimeSpan.FromSeconds(1));
+        app.Settle();
+        Assert.True(RealLocalEngine.Ends(preloaded, Generous), "The idle preloaded host did not exit after 10 minutes.");
+        Assert.Empty(RealLocalEngine.Hosts());
+    }
+
+    [Fact]
+    public void Hidden_startup_with_saved_ready_local_starts_no_host_until_the_user_switches()
+    {
+        using var storage = new ScratchFolder();
+        using var app = new AppRig(storage: storage, openLocalModels: path => RealLocalEngine.OpenModels(path), startHidden: true);
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+        app.Advance(TimeSpan.FromSeconds(2));
+
+        Assert.Empty(RealLocalEngine.Hosts());
+        Assert.Null(LocalModelsPage.Latest(app)["runningOn"]);
+
+        Assert.True((bool)app.PageAsks("translating", 102)["accepted"]!);
+        WaitForTranslating(app);
+        var host = RealLocalEngine.OneHost();
+        app.Parts.Shutdown();
+        Assert.True(RealLocalEngine.Ends(host, TimeSpan.Zero));
+    }
+
     private static void WaitForEngine(AppRig app, string engine) =>
         Assert.True(SpinWait.SpinUntil(() =>
         {

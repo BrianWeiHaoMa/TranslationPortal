@@ -25,7 +25,8 @@ internal static class CloudTransport
         {
             // A redirect could forward the key and, for an engine request, the utterance.
             AllowAutoRedirect = false,
-            UseProxy = false,
+            // Follow the Windows system proxy (N4).
+            UseProxy = true,
             UseCookies = false,
             ActivityHeadersPropagator = null,
             // Recycle idle pooled connections before silent network drops after a call pause; steps never retry (G19).

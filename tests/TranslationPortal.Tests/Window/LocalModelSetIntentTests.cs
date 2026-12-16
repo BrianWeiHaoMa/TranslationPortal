@@ -38,7 +38,7 @@ public sealed class LocalModelSetIntentTests
         }
 
         var graphics = StandInGraphics.Nvidia(cardMebibytes);
-        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source), graphics: graphics);
+        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source), graphics: graphics, startHidden: true);
         app.PageLoaded();
 
         var state = Latest(app);
@@ -58,7 +58,7 @@ public sealed class LocalModelSetIntentTests
         var source = TwoSetSource();
         using var storage = new ScratchFolder();
         Place(source, storage.Path, FilesOf(source, HighQualityModel));
-        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source));
+        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source), startHidden: true);
         app.PageLoaded();
 
         var state = Latest(app);
@@ -187,7 +187,7 @@ public sealed class LocalModelSetIntentTests
         var source = TwoSetSource();
         using var storage = new ScratchFolder();
         Place(source, storage.Path, FilesOf(source, StandardModel));
-        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source));
+        using var app = new AppRig(storage: storage, openLocalModels: path => OpenTwoSets(path, source), startHidden: true);
         app.PageLoaded();
         Assert.Equal("standard", (string?)Latest(app)["activeSet"]);
 

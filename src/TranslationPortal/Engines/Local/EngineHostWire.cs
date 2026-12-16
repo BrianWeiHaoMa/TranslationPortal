@@ -138,7 +138,8 @@ internal static class EngineHostWire
 }
 
 /// <summary>
-/// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths and each voice's by its name,
+/// One request to the host: <see cref="EngineHostWire.Load"/> with the models' paths, each voice's by its name, and
+/// <paramref name="RequireCard"/> when a card-allowed load skips loading CPU weights on a PC with no CUDA device,
 /// <see cref="EngineHostWire.Recognize"/> with the language's stored name and the samples,
 /// <see cref="EngineHostWire.Translate"/> with the text, the stored names of its two languages, the context and the
 /// conversation in order, <see cref="EngineHostWire.Synthesize"/> with the text, the language's stored name, the voice's
@@ -149,7 +150,7 @@ internal sealed record EngineHostRequest(
     long Id, string Op, string? RecognitionModel = null, string? Language = null, string? Samples = null,
     string? TranslationModel = null, string? Text = null, string? From = null, string? To = null, string? Context = null,
     IReadOnlyList<EngineHostTurn>? Conversation = null, string? VoiceModel = null, IReadOnlyDictionary<string, string>? Voices = null,
-    string? Voice = null, float? Speed = null);
+    string? Voice = null, float? Speed = null, bool? RequireCard = null);
 
 /// <summary>
 /// One utterance of the recent conversation: its direction (<see cref="Outgoing"/> or <see cref="Incoming"/>), its

@@ -97,6 +97,29 @@ public sealed class EngineHostPolicyTests
     }
 
     [Fact]
+    public async Task Automatic_fallback_from_a_cardless_host_never_reports_a_reload_pending()
+    {
+        using var local = new RealLocalEngine();
+        List<LocalComputePolicy> told = [];
+        local.Engine.ComputePolicyChanged += () =>
+        {
+            lock (told)
+            {
+                told.Add(local.Engine.ComputePolicy);
+            }
+        };
+
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
+        AssertToldLast(local, told);
+        lock (told)
+        {
+            Assert.DoesNotContain(told, policy => policy.ReloadPending);
+        }
+
+        Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, local.Engine.ComputePolicy.LastLoad);
+    }
+
+    [Fact]
     public async Task An_armed_attempt_ended_before_its_load_answered_stays_armed_for_the_next_load()
     {
         using var local = new RealLocalEngine();

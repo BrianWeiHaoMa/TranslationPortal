@@ -110,9 +110,9 @@ public sealed class GeminiKeyCheckTests
     }
 
     [Fact]
-    public void TheProviderTransportDoesNotFollowRedirectsOrUseProxiesOrCookiesAndRecyclesIdleConnectionsAfterTwentySeconds()
+    public void TheProviderTransportFollowsTheSystemProxyWithoutRedirectsOrCookiesAndRecyclesIdleConnectionsAfterTwentySeconds()
     {
-        Assert.Equal((false, false, false, false), CloudTransport.ConnectionOptions);
+        Assert.Equal((false, true, false, false), CloudTransport.ConnectionOptions);
         Assert.Equal(TimeSpan.FromSeconds(20), CloudTransport.PooledConnectionIdleTimeout);
         Assert.Equal(TimeSpan.FromSeconds(100), CloudTransport.StepTimeout);
         Assert.Equal(HttpCompletionOption.ResponseHeadersRead, CloudTransport.ResponseCompletion);

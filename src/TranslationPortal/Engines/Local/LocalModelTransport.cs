@@ -8,16 +8,29 @@ namespace TranslationPortal.Engines;
 /// </summary>
 internal static class LocalModelTransport
 {
-    private static readonly HttpClient Client = new(new SocketsHttpHandler
+    private static readonly (HttpClient Client, SocketsHttpHandler Handler) Transport = CreateTransport();
+
+    internal static (bool Redirects, int MaxRedirects, bool Proxy, bool Cookies, bool ActivityPropagation) ConnectionOptions => (
+        Transport.Handler.AllowAutoRedirect, Transport.Handler.MaxAutomaticRedirections, Transport.Handler.UseProxy,
+        Transport.Handler.UseCookies, Transport.Handler.ActivityHeadersPropagator is not null);
+
+    internal static TimeSpan ConnectTimeout => Transport.Handler.ConnectTimeout;
+
+    private static (HttpClient, SocketsHttpHandler) CreateTransport()
     {
-        // A model address answers with a redirect to its content's storage; the request carries nothing to forward but its range.
-        AllowAutoRedirect = true,
-        MaxAutomaticRedirections = 5,
-        UseProxy = false,
-        UseCookies = false,
-        ActivityHeadersPropagator = null,
-        ConnectTimeout = TimeSpan.FromSeconds(30),
-    });
+        var handler = new SocketsHttpHandler
+        {
+            // A model address answers with a redirect to its content's storage; the request carries nothing to forward but its range.
+            AllowAutoRedirect = true,
+            MaxAutomaticRedirections = 5,
+            // Follow the Windows system proxy for model downloads (N4).
+            UseProxy = true,
+            UseCookies = false,
+            ActivityHeadersPropagator = null,
+            ConnectTimeout = TimeSpan.FromSeconds(30),
+        };
+        return (new HttpClient(handler), handler);
+    }
 
     internal static Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, LocalModelManifest manifest,
         CancellationToken cancel, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
@@ -30,7 +43,7 @@ internal static class LocalModelTransport
 
         // Headers only: the body is read as a stream, never buffered whole.
         return send is null
-            ? Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel)
+            ? Transport.Client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel)
             : send(request, cancel);
     }
 

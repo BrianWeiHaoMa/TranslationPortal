@@ -16,7 +16,8 @@ public sealed class LocalModelsRunningOnTests
     [Fact]
     public void A_settled_load_sends_where_the_models_run_and_nothing_is_said_before_it()
     {
-        using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path));
+        // Hidden start spawns no host at launch (T2), so runningOn stays unset until the first switch loads models.
+        using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path), startHidden: true);
         app.MakeEverythingPresent();
         app.PageLoaded();
         var before = Latest(app);
@@ -32,5 +33,18 @@ public sealed class LocalModelsRunningOnTests
         Assert.Equal("processor-no-card", (string?)settled!["runningOn"]);
         Assert.True(Messages(app).Count > sentBefore);
         Assert.Equal(before["keptBytes"]!.GetValue<long>(), settled["keptBytes"]!.GetValue<long>());
+    }
+
+    [Fact]
+    public void Normal_startup_with_ready_local_models_loads_and_sends_where_the_models_run()
+    {
+        using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path));
+        app.MakeEverythingPresent();
+        app.PageLoaded();
+
+        JsonObject? settled = null;
+        Assert.True(SpinWait.SpinUntil(() => (string?)(settled = Latest(app))["runningOn"] is not null, Generous), settled?.ToJsonString());
+        Assert.Equal("processor-no-card", (string?)settled!["runningOn"]);
+        Assert.Equal("off", app.Mode);
     }
 }

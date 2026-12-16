@@ -41,6 +41,53 @@ public sealed class EngineHostBuildsTests
     }
 
     [Fact]
+    public async Task A_card_required_load_on_a_cardless_pc_skips_loading_model_weights_and_reports_no_card()
+    {
+        using var host = new RealEngineHost();
+
+        var loaded = await host.Answer(
+            host.Send(new EngineHostRequest(
+                0, EngineHostWire.Load, RecognitionModel: RealEngineHost.TestModel, TranslationModel: RealEngineHost.TestTranslationModel,
+                RequireCard: true)),
+            Generous);
+
+        Assert.Equal(EngineHostWire.Causes.LoadFailed, loaded.Cause);
+        Assert.False(loaded.CardFound);
+        Assert.Null(loaded.RecognitionBuild);
+        Assert.Null(loaded.TranslationBuild);
+        var modules = ModulesOf(host.ProcessId);
+        Assert.DoesNotContain(modules, module => IsLibrary(module, "whisper.dll"));
+        Assert.DoesNotContain(modules, module => IsLibrary(module, "llama.dll"));
+        Assert.DoesNotContain(modules, module => IsLibrary(module, "onnxruntime.dll"));
+        Assert.DoesNotContain(modules, module => In(module, LlamaCudaBuild));
+        var recognized = await host.Answer(host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]), Generous);
+        Assert.Equal(EngineHostWire.Causes.StepFailed, recognized.Cause);
+    }
+
+    [Fact]
+    public async Task Automatic_prepare_on_a_cardless_pc_skips_weight_loads_in_the_card_attempt_host_and_loads_once_in_the_cpu_host()
+    {
+        using var local = new RealLocalEngine();
+        Task<StepFailure?> preparing;
+        int serving;
+        using (var held = new HeldModelFile(local.Models.TranslationModelPath!))
+        {
+            preparing = local.Engine.Prepare(CancellationToken.None);
+            // The first open of the translation model happens only once the card-attempt host has settled on CPU and
+            // been replaced by the clean CPU-only serving host.
+            Assert.True(held.Opened(Generous));
+            Assert.False(local.Engine.HostBuilds.CardAllowed);
+            serving = RealLocalEngine.OneHost();
+            AssertUntried(serving);
+        }
+
+        Assert.Null(await preparing.WaitAsync(Generous));
+        Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, local.Engine.ComputePolicy.LastLoad);
+        Assert.Equal([serving], RealLocalEngine.Hosts());
+        await local.AssertServes();
+    }
+
+    [Fact]
     public async Task A_host_kept_on_the_cpu_builds_loads_nothing_of_a_cuda_build_and_says_so_for_each_model()
     {
         using var host = new RealEngineHost(EngineHostWire.CpuBuildsOnly);

@@ -56,7 +56,7 @@ public sealed class CloudKeysTests
         hosted.Headers.Host = "generativelanguage.googleapis.com";
         await Assert.ThrowsAsync<ArgumentException>(() => CloudTransport.SendAsync(Other, hosted, default, Unsent));
 
-        Assert.Equal((false, false, false, false), CloudTransport.ConnectionOptions);
+        Assert.Equal((false, true, false, false), CloudTransport.ConnectionOptions);
     }
 
     [Fact]

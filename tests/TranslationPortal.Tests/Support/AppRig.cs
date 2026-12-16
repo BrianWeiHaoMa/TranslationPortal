@@ -43,11 +43,12 @@ public sealed class AppRig : IDisposable
     /// <param name="scriptedCloud">With <paramref name="openLocalModels"/>, the scripted <see cref="Gemini"/> is the cloud engine beside the real local one.</param>
     /// <param name="local">The local engine's stand-in, for one offering voices by the catalogue's names.</param>
     /// <param name="graphics">With the real local engine, this PC's graphics as read before a download; by default a probe that fails.</param>
+    /// <param name="startHidden">Whether the app started hidden at Windows sign-in (<see cref="WindowsStartup.TrayArgument"/>).</param>
     public AppRig(
         bool withCable = true, bool pageConnected = true, Action<AppRig>? beforeStart = null, HotkeysStart? startHotkeys = null,
         ScriptedEngine? gemini = null, ScratchFolder? storage = null, Func<string, CloudKeys>? openProductionKeys = null,
         bool withLocal = true, Func<string, LocalModels>? openLocalModels = null, bool scriptedCloud = false, ScriptedEngine? local = null,
-        ScratchRunKey? runKey = null, StandInGraphics? graphics = null)
+        ScratchRunKey? runKey = null, StandInGraphics? graphics = null, bool startHidden = false)
     {
         try
         {
@@ -88,16 +89,16 @@ public sealed class AppRig : IDisposable
             AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
             Parts = openProductionKeys is null && openLocalModels is null
-                ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host)
+                ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host, startHidden)
                 : scriptedCloud && openLocalModels is not null
                     ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, openLocalModels(folder.Path), RealLocalEngine.HostPath, [Gemini], Host,
-                        graphics ?? new StandInGraphics(null))
+                        graphics ?? new StandInGraphics(null), startHidden)
                     : RunningParts.StartWithEngines(
                         Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
                         EngineRegistry.OpenProviders(provider => openProductionKeys is not null && provider == GeminiProvider.Keys
                             ? openProductionKeys(folder.Path)
                             : CloudKeys.Open(folder.Path, provider, SendsNothing)),
-                        Host, graphics ?? new StandInGraphics(null));
+                        Host, graphics ?? new StandInGraphics(null), startHidden);
             cleanup.Add(Parts.Shutdown);
             Settle();
         }

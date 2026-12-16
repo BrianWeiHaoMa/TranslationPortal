@@ -318,7 +318,7 @@ public sealed class ContrastAndDepthPageTests
         var source = LocalModelsPage.TwoSetSource();
         LocalModelsPage.Place(source, modelsStorage.Path, LocalModelsPage.FilesOf(source, LocalModelsPage.StandardModel));
         string localModels;
-        using (var modelsApp = new AppRig(storage: modelsStorage, openLocalModels: path => LocalModelsPage.OpenTwoSets(path, source)))
+        using (var modelsApp = new AppRig(storage: modelsStorage, openLocalModels: path => LocalModelsPage.OpenTwoSets(path, source), startHidden: true))
         {
             modelsApp.PageLoaded();
             localModels = LocalModelsPage.Latest(modelsApp).ToJsonString();

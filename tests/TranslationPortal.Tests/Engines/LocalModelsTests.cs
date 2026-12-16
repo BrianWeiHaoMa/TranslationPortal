@@ -62,6 +62,29 @@ public sealed class LocalModelsTests
     }
 
     [Fact]
+    public void TheModelDownloadTransportFollowsTheSystemProxyAndKeepsItsRedirectCookieTimeoutAndRequestGuards()
+    {
+        Assert.Equal((true, 5, true, false, false), LocalModelTransport.ConnectionOptions);
+        Assert.Equal(TimeSpan.FromSeconds(30), LocalModelTransport.ConnectTimeout);
+
+        var source = ScriptedModelSource.ThreeFiles();
+        var allowed = source.Manifest.Files[0].Address;
+        using var post = new HttpRequestMessage(HttpMethod.Post, allowed);
+        Assert.Throws<ArgumentException>(() => { _ = LocalModelTransport.SendAsync(post, source.Manifest, default, NoNetwork); });
+
+        using var withBody = new HttpRequestMessage(HttpMethod.Get, allowed) { Content = new StringContent("x") };
+        Assert.Throws<ArgumentException>(() => { _ = LocalModelTransport.SendAsync(withBody, source.Manifest, default, NoNetwork); });
+
+        using var withExtraHeader = new HttpRequestMessage(HttpMethod.Get, allowed);
+        withExtraHeader.Headers.Add("X-Extra", "1");
+        Assert.Throws<ArgumentException>(() => { _ = LocalModelTransport.SendAsync(withExtraHeader, source.Manifest, default, NoNetwork); });
+
+        using var closedRange = new HttpRequestMessage(HttpMethod.Get, allowed);
+        closedRange.Headers.Range = new System.Net.Http.Headers.RangeHeaderValue(10, 20);
+        Assert.Throws<ArgumentException>(() => { _ = LocalModelTransport.SendAsync(closedRange, source.Manifest, default, NoNetwork); });
+    }
+
+    [Fact]
     public void ReadinessIsPresenceUnderTheFinalNames()
     {
         using var data = new ScratchFolder();

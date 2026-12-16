@@ -59,12 +59,12 @@ public sealed class RunningParts
     /// </summary>
     internal static RunningParts StartWithEngines(
         IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, LocalModels localModels, string hostPath,
-        IReadOnlyList<IEngine> cloud, WindowHost host, IPcGraphicsProbe graphics)
+        IReadOnlyList<IEngine> cloud, WindowHost host, IPcGraphicsProbe graphics, bool startHidden = false)
     {
         var local = new LocalEngine(localModels, hostPath, EngineHostContainment.Contain);
         try
         {
-            var parts = Start(clock, settings, startAudio, startHotkeys, [local, .. cloud], host, new PcGraphicsReadOnce(graphics));
+            var parts = Start(clock, settings, startAudio, startHotkeys, [local, .. cloud], host, new PcGraphicsReadOnce(graphics), startHidden);
             parts.local = local;
             parts.models = localModels;
             return parts;
@@ -83,12 +83,13 @@ public sealed class RunningParts
     /// <see cref="Shutdown"/> does, and its failure is thrown.
     /// </summary>
     public static RunningParts Start(
-        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host) =>
-        Start(clock, settings, startAudio, startHotkeys, engines, host, new PcGraphicsReadOnce(new WindowsGraphicsProbe()));
+        IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host,
+        bool startHidden = false) =>
+        Start(clock, settings, startAudio, startHotkeys, engines, host, new PcGraphicsReadOnce(new WindowsGraphicsProbe()), startHidden);
 
     private static RunningParts Start(
         IClock clock, SettingsStore settings, AudioStart startAudio, HotkeysStart startHotkeys, IEnumerable<IEngine> engines, WindowHost host,
-        IPcGraphicsProbe graphics)
+        IPcGraphicsProbe graphics, bool startHidden)
     {
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(settings);
@@ -122,7 +123,8 @@ public sealed class RunningParts
                         localEngine.Release();
                     }
                 },
-                startInPassThrough: host.Startup?.Current.StartInPassThrough == true);
+                startInPassThrough: host.Startup?.Current.StartInPassThrough == true,
+                preloadSavedLocalEngine: !startHidden);
             hotkeys = startHotkeys(clock, settings, directions.HandKey);
             saving = new SettingsIntents(settings, audio!, directions, registered);
             hotkeyChanges = new HotkeyIntents(hotkeys, settings);

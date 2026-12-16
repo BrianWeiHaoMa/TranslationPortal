@@ -316,7 +316,8 @@ internal sealed partial class LocalEngineHost
         var (_, answer) = await Ask(
             host, new EngineHostRequest(
                 NextId(), EngineHostWire.Load, RecognitionModel: recognitionModel, TranslationModel: translationModel,
-                VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices),
+                VoiceModel: voice?.Model, Voices: voice?.Model is null ? null : voice.Voices,
+                RequireCard: host.Launch.CardAllowed ? true : null),
             CancellationToken.None).ConfigureAwait(false);
         if (host.Launch.CardAllowed && !EngineHostBuilds.ServedOnCard(answer, translationModel is not null))
         {
@@ -345,6 +346,8 @@ internal sealed partial class LocalEngineHost
     private async Task<Loaded> LoadOnCpu(HostProcess tried, EngineHostAnswer? answer)
     {
         bool settled;
+        bool stillCurrent;
+        long started;
         lock (gate)
         {
             // The run's one commit point: only an end this process did not cause is the card failing. A removal or
@@ -354,16 +357,24 @@ internal sealed partial class LocalEngineHost
             {
                 builds.SettleOnCpu(tried.Launch, answer);
             }
+
+            stillCurrent = current == tried;
+            started = generation;
+            if (stillCurrent)
+            {
+                // No longer current while its CPU replacement waits for its exit, so OnExited's Publish does not report
+                // a reload pending for a host already being replaced; generation guards release, removal or shutdown.
+                current = null;
+            }
         }
 
-        // Ended first, so the two never hold the models, or the card's memory, at once. It stays current meanwhile, so a
-        // removal or shutdown in between, which clears current, stops the replacement too.
+        // Ended first, so the two never hold the models, or the card's memory, at once.
         tried.End();
         var exited = await Exited([tried]).ConfigureAwait(false);
         HostProcess? next;
         lock (gate)
         {
-            if (!settled || !exited || current != tried || shutDown || removing)
+            if (!settled || !stillCurrent || !exited || generation != started || shutDown || removing)
             {
                 return new Loaded(null, removing ? BeingRemoved : StepFailure.EngineStopped);
             }

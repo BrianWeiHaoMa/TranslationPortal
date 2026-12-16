@@ -113,7 +113,19 @@ internal sealed class HostSteps
         try
         {
             Unload();
-            var loaded = WhisperFactory.FromPath(request.RecognitionModel ?? throw new ArgumentException("No recognition model."));
+            var recognitionModel = request.RecognitionModel ?? throw new ArgumentException("No recognition model.");
+            if (request.RequireCard == true && !HostBuilds.CardFound)
+            {
+                // Gate on the recognition model file before answering so interruption during a card load is observed,
+                // while skipping CPU weight loads in this card-attempt host that the app replaces with a clean CPU host.
+                using (new FileInfo(recognitionModel).OpenRead())
+                {
+                }
+
+                return new(request.Id, Cause: EngineHostWire.Causes.LoadFailed, CardFound: false);
+            }
+
+            var loaded = WhisperFactory.FromPath(recognitionModel);
             try
             {
                 // Whisper.net 1.9.1 reports a model it could not load only when the first builder is made.

@@ -53,6 +53,7 @@ public sealed partial class DirectionsPart
         shuttingDown = true;
         AbandonRoutePreparation();
         AbandonSelectionPreparation();
+        AbandonStartupPreparation();
         EndHeadphoneTest();
         StopReplay();
         ExitListening(clearFailedPreparation: true);
