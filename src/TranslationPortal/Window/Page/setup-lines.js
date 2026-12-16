@@ -10,7 +10,8 @@ function setupLines(view) {
     .filter(lack => !view[lack].present).map(lack => setupLackWords(view, lack));
   const languageMismatch = view.outgoing.translatingLacks.includes('engine-language');
   const engineReady = engineStates.isReady(view.engine.name);
-  const fixLanguages = engineReady && languageMismatch;
+  // Lead with a language mismatch even before models download, so setup never recommends downloading an incompatible engine (G4, G21).
+  const fixLanguages = languageMismatch;
   const languageLack = fixLanguages ? languageLackOf(view, 'outgoing') : null;
   // A key that could not be checked still readies the engine (G3, G21); the row says so in the engine's own word.
   const caution = engineReady ? engineStates.caution(view.engine.name) : '';

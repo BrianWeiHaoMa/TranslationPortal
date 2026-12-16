@@ -8,10 +8,15 @@ public sealed partial class DirectionsPart
     // On from the end of the test's preparation until the user turns it off, the outgoing direction leaves off, or
     // something it needs goes missing (G29): it outlasts every utterance, cancel, and edit in between.
     private bool headphoneTestOn;
+    private bool pushToTalkDown;
     private HeadphoneTestSetback? headphoneTestSetback;
     private HeadphoneOutput headphoneTestOutput;
 
     private bool HeadphoneTestActive => mode == OutgoingMode.Off && headphoneTestOn;
+
+    // A push-to-talk key held before the test armed (or still held after a cancel) cannot capture until released and pressed again (G8, G29).
+    private bool HeadphoneTestNeedsHoldRelease =>
+        HeadphoneTestActive && !OpenMicEffective && outgoing.Held is null && (pushToTalkDown || waitingForCancelledHoldRelease);
 
     private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts)
     {
@@ -19,10 +24,47 @@ public sealed partial class DirectionsPart
         return new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
             HeadphoneTestActive && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
         {
+            ReleaseHoldFirst = HeadphoneTestNeedsHoldRelease,
             AwaitingSpeech = HeadphoneTestActive && OpenMicEffective,
             SetbackOutputStillReported = headphones.LostOutputStillReported(lost),
             SetbackOutputChanged = headphones.WorkingOutputChanged(lost),
         };
+    }
+
+    private bool NotePushToTalkPressed()
+    {
+        var wasDown = pushToTalkDown;
+        pushToTalkDown = true;
+        return wasDown;
+    }
+
+    private void NoteUncapturedPushToTalkPress(bool wasDown)
+    {
+        if (!wasDown && HeadphoneTestNeedsHoldRelease)
+        {
+            Publish();
+        }
+    }
+
+    private bool ClearPushToTalkDown()
+    {
+        var wasDown = pushToTalkDown;
+        pushToTalkDown = false;
+        return wasDown;
+    }
+
+    private void EndUncapturedHold(Instant at, bool wasDown)
+    {
+        if (waitingForCancelledHoldRelease)
+        {
+            waitingForCancelledHoldRelease = false;
+            ApplyCaptureStyleAfterRelease(Latest(at, capturedThrough));
+            Publish();
+        }
+        else if (wasDown && HeadphoneTestActive)
+        {
+            Publish();
+        }
     }
 
     private OutgoingLacks HeadphoneTestLacks(OutgoingFacts facts) => OutgoingNeeds.HeadphoneTestLacks(facts, headphones.IsPresent);

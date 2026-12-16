@@ -48,6 +48,44 @@ function engineFailureNote(cause, sentence, switching) {
   return words.filter(Boolean).join(' ');
 }
 
+// The languages every active or pending speech route in `view` needs (G4, G16, G21, G25, G29): both languages of
+// Outgoing when translating, pending translating, or testing; both of Incoming when on or pending; and only the call's
+// language for Listening when active or pending with Incoming off.
+function requiredRouteLanguages(view) {
+  const required = new Set();
+  if (!view?.profiles) return required;
+  const profileById = (id) => (id ? view.profiles.items?.find((item) => item.id === id) ?? null : null);
+  const outgoingProfile = profileById(view.profiles.selectedId);
+  const incomingProfile = profileById(view.profiles.incomingId ?? view.profiles.selectedId);
+  const outgoingInUse = view.outgoing?.mode === 'translating'
+    || Boolean(view.outgoing?.translatingPending)
+    || Boolean(view.headphoneTest?.active);
+  if (outgoingInUse && outgoingProfile) {
+    required.add(outgoingProfile.userLanguage);
+    required.add(outgoingProfile.callLanguage);
+  }
+  const incomingInUse = Boolean(view.incoming?.on) || Boolean(view.incoming?.pending);
+  if (incomingInUse && incomingProfile) {
+    required.add(incomingProfile.userLanguage);
+    required.add(incomingProfile.callLanguage);
+  }
+  const listeningInUse = !view.incoming?.on
+    && (Boolean(view.incoming?.listeningActive) || Boolean(view.incoming?.listeningPending));
+  if (listeningInUse && incomingProfile) {
+    required.add(incomingProfile.callLanguage);
+  }
+  return required;
+}
+
+function engineOffersLanguages(engine, required) {
+  if (required.size === 0) return true;
+  const offered = new Set(engine.languages ?? []);
+  for (const language of required) {
+    if (!offered.has(language)) return false;
+  }
+  return true;
+}
+
 // `engines` is the Engines view: `choose(name)` selects an engine as its cards do, `isReady(name)` the engines'
 // readiness (G21), `takesKey(name)` whether an engine has a key, `openKeyEntry(name)` opens that key's entry. `shown` is
 // the page's map of entries shown; `activeView()` the view open.
@@ -84,6 +122,7 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
   const message = makeMessage(panel, 'engine failure message', { onDismiss: () => { dismissedAt = offered; syncSetbacks(); } });
   panel.querySelector('.message-close').id = 'engine-fallback-dismiss';
 
+  let latestView = null;
   let effective = null;
   let effectiveLabel = null;
   let saved = null;
@@ -179,7 +218,9 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
     const offer = streak.count > 0 && saved === effective;
     offered = offer ? streak.latest : 0;
     if (offer) {
-      other = engineStates.list().find((choice) => choice.name !== effective && engines.isReady(choice.name)) ?? null;
+      const required = requiredRouteLanguages(latestView);
+      other = engineStates.list().find((choice) => choice.name !== effective && engines.isReady(choice.name)
+        && engineOffersLanguages(choice, required)) ?? null;
       keyEntry = streak.cause === 'key rejected' && engines.takesKey(effective);
       say(title, engineFailureTitle(effectiveLabel, streak.cause, streak.count));
       say(note, engineFailureNote(streak.cause, streak.sentence, other !== null));
@@ -187,6 +228,9 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
       action.hidden = other === null;
       if (other !== null) say(action, 'Switch to ' + other.label);
       syncFixButton();
+      if (action.hidden && document.activeElement === action && !panel.hidden) {
+        (!fix.hidden ? fix : panel.querySelector('.message-close'))?.focus({ preventScroll: true });
+      }
     }
     // A dismissal, or an act taken, holds until a later failure on this engine.
     message.show(offer && streak.latest > dismissedAt, true);
@@ -199,6 +243,7 @@ function makeEngineFallback(engines, shown, activeView, syncSetbacks) {
       if (effective !== null && view.engine.name !== effective) {
         changedAt = Math.max(0, ...shown.keys());
       }
+      latestView = view;
       effective = view.engine.name;
       effectiveLabel = view.engine.label;
       saved = view.engine.savedName;

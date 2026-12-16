@@ -52,6 +52,7 @@ public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked)
 /// <summary>The spoken test's current activity, prerequisites, and latest setback.</summary>
 public sealed record HeadphoneTestView(bool Active, bool AwaitingHold, OutgoingLacks Lacks, HeadphoneTestSetback? Setback)
 {
+    internal bool ReleaseHoldFirst { get; init; }
     internal bool AwaitingSpeech { get; init; }
     internal bool SetbackOutputStillReported { get; init; }
     internal bool SetbackOutputChanged { get; init; }
@@ -110,6 +111,9 @@ public sealed record DirectionsView(
 
     /// <summary>A switch into a speech route waits for its engine's preparation, which can still refuse it (G5, G21).</summary>
     internal bool RoutePreparing { get; init; }
+
+    /// <summary>A switch into translating is waiting on engine preparation (G5, G21).</summary>
+    internal bool TranslatingPending { get; init; }
 
     /// <summary>What the open mic timing meter on Settings → Outgoing can show, and the visit whose Test timing runs.</summary>
     public OpenMicPreviewView OpenMicPreview { get; init; } = new(OpenMicPreviewState.NoMicrophone, null, null);

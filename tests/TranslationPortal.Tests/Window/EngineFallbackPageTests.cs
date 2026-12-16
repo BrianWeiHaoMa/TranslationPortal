@@ -350,4 +350,41 @@ public sealed class EngineFallbackPageTests
         Assert.Equal("Replace key", replaced.fixText);
         Assert.Equal("gemini-key", replaced.Focused);
     }
+
+    [Fact]
+    public void The_switch_is_hidden_when_the_other_engine_lacks_an_active_routes_language_and_offered_when_listening_needs_only_call_language()
+    {
+        var gemini = new ScriptedGeminiEngine();
+        gemini.SetReady(true);
+        using var rig = new AppRig(gemini: gemini);
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        var koEn = rig.Settings.CreateProfile("Korean", Language.Korean, Language.English, "").ProfileId!;
+        var koJa = rig.Settings.CreateProfile("Korean-Japanese", Language.Korean, Language.Japanese, "").ProfileId!;
+        rig.PageLoaded();
+        rig.PageChoosesEngine(EngineName.Gemini, 900);
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+
+        Assert.True(rig.Settings.SelectProfile(koEn).IsSaved);
+        rig.Settle();
+        var activeKorean = rig.View.DeepClone().AsObject();
+        activeKorean["outgoing"]!["mode"] = "translating";
+
+        var hidden = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalReady),
+            Deliver(activeKorean.ToJsonString()), Deliver(Failed(1, EngineName.Gemini))]);
+        Assert.False(hidden.IsHidden(Banner));
+        Assert.True(hidden.IsHidden("engine-fallback-switch"));
+        Assert.Equal("Open Engines", hidden.TextOf("engine-fallback-fix"));
+
+        Assert.True(rig.Settings.SelectProfile(koJa).IsSaved);
+        rig.Settle();
+        var listeningJapanese = rig.View.DeepClone().AsObject();
+        listeningJapanese["incoming"]!["listeningActive"] = true;
+
+        var offered = Run([.. rig.Sent.Select(Deliver), Deliver(KeyStored), Deliver(LocalReady),
+            Deliver(listeningJapanese.ToJsonString()), Deliver(Failed(1, EngineName.Gemini))]);
+        Assert.False(offered.IsHidden(Banner));
+        Assert.False(offered.IsHidden("engine-fallback-switch"));
+        Assert.Equal("Switch to Local engine", offered.TextOf("engine-fallback-switch"));
+    }
 }

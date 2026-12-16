@@ -142,13 +142,14 @@ public sealed partial class DirectionsPart
     private void PrepareRoute(bool isTest, IEngine engine)
     {
         var testRequested = isTest || preparingRoute is { TestRequested: true };
-        var translatingRequested = !isTest || preparingRoute is { TranslatingRequested: true };
+        // An accepted headphone test replaces a pending Translating switch (G6, G29); a pending test still survives
+        // a later Translating request until Translating commits, in case VB-CABLE disappears during preparation (G21).
+        var translatingRequested = !isTest;
         var incomingRequested = preparingRoute is { IncomingRequested: true };
         var listeningRequested = preparingRoute is { ListeningRequested: true };
         if (preparingRoute is { } existing
             && (existing.Attempt is null ? preparingSelection is not null : existing.Engine == engine))
         {
-            // Both requests need the same preparation. A test stays pending until the mode switch takes effect.
             existing.TestRequested = testRequested;
             existing.TranslatingRequested = translatingRequested;
         }
@@ -298,22 +299,49 @@ public sealed partial class DirectionsPart
 
     private void ActivateRoute(PreparedRoute route, StepFailure? failure)
     {
-        preparingRoute = null;
-        if (route.TranslatingRequested)
+        var translating = route.TranslatingRequested;
+        var test = !translating && route.TestRequested;
+        var incoming = route.IncomingRequested;
+        var listening = route.ListeningRequested;
+
+        // Clear each route's pending flag only as that route activates, so an intermediate Publish during shared
+        // activation never reports Incoming or Listening as neither pending nor active (G21).
+        route.TranslatingRequested = false;
+        route.TestRequested = false;
+        if (!incoming && !listening)
+        {
+            preparingRoute = null;
+        }
+
+        if (translating)
         {
             CommitSwitch(OutgoingMode.Translating, engineJustPrepared: route.Engine, preparationFailure: failure);
         }
-        else if (route.TestRequested)
+        else if (test)
         {
             TurnHeadphoneTestOn();
         }
 
-        if (route.IncomingRequested)
+        if (preparingRoute == route)
+        {
+            route.IncomingRequested = false;
+            if (!listening)
+            {
+                preparingRoute = null;
+            }
+        }
+
+        if (incoming)
         {
             ActivateIncoming();
         }
 
-        if (route.ListeningRequested && !incomingOn)
+        if (preparingRoute == route)
+        {
+            preparingRoute = null;
+        }
+
+        if (listening && !incomingOn)
         {
             ActivateListening();
         }

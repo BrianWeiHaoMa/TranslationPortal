@@ -78,6 +78,7 @@ public static class WindowMessages
             ["outgoing"] = new JsonObject
             {
                 ["mode"] = OutgoingModeNames.Name(view.Mode),
+                ["translatingPending"] = view.TranslatingPending,
                 ["passThroughLacks"] = Lacks(view.PassThroughLacks),
                 ["translatingLacks"] = Lacks(view.TranslatingLacks),
                 ["setback"] = view.Setback is { } setback
@@ -119,6 +120,7 @@ public static class WindowMessages
             {
                 ["active"] = view.HeadphoneTest.Active,
                 ["awaitingHold"] = view.HeadphoneTest.AwaitingHold,
+                ["releaseHoldFirst"] = view.HeadphoneTest.ReleaseHoldFirst,
                 ["awaitingSpeech"] = view.HeadphoneTest.AwaitingSpeech,
                 ["lacks"] = Lacks(view.HeadphoneTest.Lacks),
                 ["setback"] = view.HeadphoneTest.Setback is { } testSetback

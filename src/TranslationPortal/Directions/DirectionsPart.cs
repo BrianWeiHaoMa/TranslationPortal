@@ -323,12 +323,14 @@ public sealed partial class DirectionsPart : IDisposable
     /// </summary>
     private void BeginHold(Instant at)
     {
+        var wasDown = NotePushToTalkPressed();
         PlayPressedModeSound();
         var isTest = mode == OutgoingMode.Off;
         if (outgoing.Held is not null || waitingForCancelledHoldRelease
             || holdAllowedFrom is not { } since || at < since
             || (isTest ? !HeadphoneTestActive : mode != OutgoingMode.Translating))
         {
+            NoteUncapturedPushToTalkPress(wasDown);
             return;
         }
 
@@ -348,18 +350,13 @@ public sealed partial class DirectionsPart : IDisposable
         Publish();
     }
 
-    /// <summary>The release of a hold being captured ends its utterance there and closes the microphone; any other release does nothing.</summary>
+    /// <summary>The release of a hold being captured ends its utterance there and closes the microphone; any other release clears key state.</summary>
     private void EndHold(Instant at)
     {
+        var wasDown = ClearPushToTalkDown();
         if (outgoing.Held is not { } held)
         {
-            if (waitingForCancelledHoldRelease)
-            {
-                waitingForCancelledHoldRelease = false;
-                ApplyCaptureStyleAfterRelease(Latest(at, capturedThrough));
-                Publish();
-            }
-
+            EndUncapturedHold(at, wasDown);
             return;
         }
 
@@ -552,6 +549,7 @@ public sealed partial class DirectionsPart : IDisposable
             Incoming = IncomingState(),
             LocalModelsPreparing = LocalModelsPreparing(),
             RoutePreparing = preparingRoute is not null,
+            TranslatingPending = preparingRoute is { TranslatingRequested: true },
             OpenMicPreview = OpenMicPreviewForView(),
         };
         view = WithSetbackOccurrences(view);
