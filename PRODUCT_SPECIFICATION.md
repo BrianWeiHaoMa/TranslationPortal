@@ -69,7 +69,7 @@ Behavior outside these assumptions is not promised.
 - **F1.** The product's name is TranslationPortal.
 - **F2.** It is a desktop app for 64-bit (x64) Windows 11.
 - **F3.** It is written in C# on .NET, and its interface is built with web technologies (HTML, CSS, JavaScript) shown in the app's own window.
-- **F4.** Every component and model that TranslationPortal ships with or downloads permits redistribution and commercial use, so that every option in L1 stays available.
+- **F4.** Every component and model that TranslationPortal ships with or downloads permits redistribution and commercial use.
 
 ## Guarantees
 
@@ -129,7 +129,7 @@ Behavior outside these assumptions is not promised.
 
 ## Left open
 
-- **L1.** The user decides whether and how TranslationPortal is released: kept private, free under the MIT license, or paid. Each consequence is a proposal awaiting the user: private needs nothing more; MIT publishes the source under that license; paid needs a revision of this document saying how it is charged. No capability here depends on the answer, and naming one of the three settles it.
+- **L1.** Settled by the user: TranslationPortal is free, and its own source code is published under the MIT license, copyright Brian Wei Hao Ma. Every third-party component keeps its own license (F4), and where a component's redistribution terms need terms that recipients agree to, each package that holds the component carries them beside the MIT license.
 - **L2.** The technical writer chooses how the virtual audio device is provided, shipped with TranslationPortal or a named third-party product the user installs, under G20 and F4.
 - **L3.** The technical writer chooses how the user points the incoming direction at a call app, by choosing the running app in TranslationPortal or by selecting a TranslationPortal playback device for the call app, under G13, G14, G25, and N1.
 - **L4.** The technical writer chooses the local engine's models and the cloud providers, under F4, G1 to G5, and G17.
