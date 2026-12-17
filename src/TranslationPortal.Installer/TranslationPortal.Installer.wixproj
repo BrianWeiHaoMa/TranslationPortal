@@ -1,0 +1,80 @@
+<!-- The per-user MSI (T4), built from a published folder by the app's release publish (target BuildInstaller in
+     ../TranslationPortal/TranslationPortal.csproj), never by the solution: a package of the whole folder takes minutes and
+     gigabytes. WiX 5.0.2 is the last WiX under the plain MS-RL with no fee agreement; it compiles the package and puts
+     none of its own code in it: no WiX extension or WixUI is referenced, since their custom actions are MS-RL code that
+     would ship inside the package (R9). The dialogs are this repository's own, in InstallerDialogs.wxs. -->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <!-- Given by BuildInstaller: the published folder, the app's version, and where the package goes. -->
+    <PublishFolder Condition="'$(PublishFolder)' == ''">$(MSBuildProjectDirectory)\..\TranslationPortal\bin\Release\net10.0-windows\win-x64\publish</PublishFolder>
+    <OutputName>TranslationPortal-$(ProductVersion)-win-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <!-- Every file and component is in the signed-in account's own profile (per user, no elevation). ICE38, ICE64 and ICE91
+         guard roaming profiles and per-machine installs; Windows Installer still removes each file, and each folder it
+         made once empty, at uninstall. ICE20 asks for an error dialog: without one, Windows shows the installer's own.
+         ICE61 objects to replacing the same version, which Package.wxs allows on purpose. -->
+    <SuppressIces>ICE20;ICE38;ICE61;ICE64;ICE91</SuppressIces>
+    <LicenceRtf>$(MSBuildProjectDirectory)\obj\$(Configuration)\Licence.rtf</LicenceRtf>
+    <DefineConstants>ProductVersion=$(ProductVersion);PublishFolder=$(PublishFolder);LicenceRtf=$(LicenceRtf)</DefineConstants>
+  </PropertyGroup>
+
+  <UsingTask TaskName="WriteLicenceRtf" TaskFactory="RoslynCodeTaskFactory" AssemblyFile="$(MSBuildToolsPath)\Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <Texts ParameterType="Microsoft.Build.Framework.ITaskItem[]" Required="true" />
+      <Rtf ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        // The licence dialog shows rich text: each shipped text's paragraphs as flowing lines, its underlined headings bold.
+        Func<string, string> escape = text =>
+        {
+            var escaped = new StringBuilder();
+            foreach (var c in text)
+            {
+                if (c == '\\' || c == '{' || c == '}') { escaped.Append('\\').Append(c); }
+                else if (c > 126) { escaped.Append("\\u").Append((int)(short)c).Append('?'); }
+                else { escaped.Append(c); }
+            }
+            return escaped.ToString();
+        };
+        Func<string, bool> underline = line => line.Length > 2 && (line.Trim('=').Length == 0 || line.Trim('-').Length == 0);
+        Func<string, bool> startsItem = line => line.StartsWith("- ") || (line.Length > 2 && char.IsDigit(line[0]) && (line[1] == '.' || (char.IsDigit(line[1]) && line.Length > 3 && line[2] == '.')));
+        var rtf = new StringBuilder("{\\rtf1\\ansi\\ansicpg1252\\deff0{\\fonttbl{\\f0\\fswiss Segoe UI;}}\\f0\\fs17\n");
+        foreach (var item in Texts)
+        {
+            var lines = File.ReadAllText(item.ItemSpec).Replace("\r\n", "\n").Split('\n');
+            var paragraph = new StringBuilder();
+            Action flush = () => { if (paragraph.Length > 0) { rtf.Append(escape(paragraph.ToString())).Append("\\par\\par\n"); paragraph.Clear(); } };
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i].TrimEnd();
+                if (i + 1 < lines.Length && line.Length > 0 && underline(lines[i + 1].TrimEnd()))
+                {
+                    flush();
+                    rtf.Append("{\\b ").Append(escape(line)).Append("}\\par\\par\n");
+                    i++;
+                    continue;
+                }
+                if (line.Length == 0) { flush(); continue; }
+                if (startsItem(line)) { flush(); }
+                if (paragraph.Length > 0) { paragraph.Append(' '); }
+                paragraph.Append(line.Trim());
+            }
+            flush();
+        }
+        rtf.Append('}');
+        Directory.CreateDirectory(Path.GetDirectoryName(Rtf));
+        File.WriteAllText(Rtf, rtf.ToString(), Encoding.ASCII);
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
+  <!-- The licence and terms the dialog shows are the published folder's own two files, so they cannot drift from it. -->
+  <Target Name="WriteLicenceRtf" BeforeTargets="BeforeBuild">
+    <Error Condition="'$(ProductVersion)' == '' Or !Exists('$(PublishFolder)\TranslationPortal.exe')"
+           Text="The installer is built by a release publish of TranslationPortal, which gives it the published folder and the version." />
+    <WriteLicenceRtf Texts="$(PublishFolder)\LICENSE.txt;$(PublishFolder)\MICROSOFT-AND-NVIDIA-TERMS.txt" Rtf="$(LicenceRtf)" />
+  </Target>
+</Project>

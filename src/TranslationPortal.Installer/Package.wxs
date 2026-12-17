@@ -1,0 +1,78 @@
+<!-- TranslationPortal for the signed-in Windows account only (T4): no administrator rights, nothing outside that account's
+     profile and HKEY_CURRENT_USER, no service, and no network (G2, R3): every cabinet is inside the package. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="TranslationPortal" Manufacturer="Brian Wei Hao Ma" Version="$(var.ProductVersion)"
+           UpgradeCode="c00a9ea9-05b2-49ce-8ef8-7c819705afcc" Scope="perUser" Language="1033">
+    <SummaryInformation Description="TranslationPortal $(var.ProductVersion)" Manufacturer="Brian Wei Hao Ma" />
+
+    <!-- The old version is removed inside this installation's transaction, after InstallInitialize: a failure while the new
+         files are placed rolls back to the old version installed. WiX's default (afterInstallValidate) removes it first,
+         outside the transaction, and leaves neither when the new one fails. -->
+    <!-- A rebuilt package of the same version replaces the installed one too, rather than registering beside it. -->
+    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of TranslationPortal is already installed. Uninstall it first to install this one." />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- Per user only: a deployment tool asking for every user is refused rather than half obeyed. -->
+    <Launch Condition="Installed OR NOT ALLUSERS" Message="TranslationPortal installs for one Windows account only. Install it without ALLUSERS." />
+
+    <Icon Id="TranslationPortal.ico" SourceFile="..\TranslationPortal\Window\TranslationPortal.ico" />
+    <Property Id="ARPPRODUCTICON" Value="TranslationPortal.ico" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/BrianWeiHaoMa/TranslationPortal" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <!-- %LOCALAPPDATA%\Programs\TranslationPortal: beside, never inside, %LOCALAPPDATA%\TranslationPortal, the data
+           folder every copy shares, which an upgrade or an uninstall must not take with the program files. -->
+      <Directory Id="LocalProgramsFolder" Name="Programs">
+        <!-- Mixed case, so a private property: no command line moves it, and the search below finds it where it is. -->
+        <Directory Id="ProgramFolder" Name="TranslationPortal">
+          <Files Include="$(var.PublishFolder)\**">
+            <!-- The repository's own debugging symbols name the building PC's folders; the archive leaves them out too. -->
+            <Exclude Files="$(var.PublishFolder)\TranslationPortal.pdb" />
+            <Exclude Files="$(var.PublishFolder)\TranslationPortal.EngineHost.pdb" />
+          </Files>
+          <Component Id="InstallFolder" Guid="83c55273-f9b4-4890-9230-0dd61f995562">
+            <RegistryValue Root="HKCU" Key="Software\TranslationPortal" Name="InstallFolder" Type="string" Value="[ProgramFolder]" KeyPath="yes" />
+            <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+            <RemoveRegistryKey Root="HKCU" Key="Software\TranslationPortal" Action="removeOnUninstall" />
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut" Guid="445b850f-0b7b-48c0-9c18-840fca637360">
+        <!-- Starting it while a copy runs shows that copy (G22): the executable itself sees to that. -->
+        <Shortcut Id="StartMenuShortcut" Name="TranslationPortal" Description="Translate both directions of a voice call"
+                  Target="[ProgramFolder]TranslationPortal.exe" WorkingDirectory="ProgramFolder" />
+        <RegistryValue Root="HKCU" Key="Software\TranslationPortal" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- The installed copy, when there is one: it answers the installer's requests (Start/InstallerRequests.cs). The path is
+         ProgramFolder's, above. -->
+    <Property Id="INSTALLEDEXE" Secure="yes">
+      <DirectorySearch Id="InstalledFolderSearch" Path="[LocalAppDataFolder]Programs\TranslationPortal" Depth="0">
+        <FileSearch Id="InstalledExeSearch" Name="TranslationPortal.exe" />
+      </DirectorySearch>
+    </Property>
+
+    <!-- Before Windows Installer looks for files in use: while any copy runs, the installed copy says to quit it, and the
+         installation stops, changing nothing. -->
+    <CustomAction Id="RefuseWhileTranslationPortalRuns" Property="INSTALLEDEXE" ExeCommand="--installer-check [UILevel]"
+                  Execute="immediate" Return="check" />
+    <!-- On an uninstall that is not an upgrade, while the program files are still there: the installed copy removes its
+         Start with Windows entry and the crash-report exclusions, and asks once whether to delete the data folder. A copy
+         started since the check fails it, and the uninstall rolls back. -->
+    <CustomAction Id="RemoveTranslationPortalTraces" Property="INSTALLEDEXE" ExeCommand="--installer-remove [UILevel]"
+                  Execute="deferred" Impersonate="yes" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="RefuseWhileTranslationPortalRuns" Before="InstallValidate" Condition="INSTALLEDEXE" />
+      <Custom Action="RemoveTranslationPortalTraces" Before="RemoveFiles"
+              Condition="INSTALLEDEXE AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <UIRef Id="TranslationPortalDialogs" />
+  </Package>
+</Wix>

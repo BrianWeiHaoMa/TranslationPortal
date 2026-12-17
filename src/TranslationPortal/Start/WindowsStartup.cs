@@ -107,6 +107,29 @@ internal sealed class WindowsStartup : IWindowsStartup
     }
 
     /// <summary>
+    /// Uninstalling this copy: removes the entry only when it names this copy's executable. Unlike turning off, it leaves
+    /// an entry for a copy whose folder is gone, which may be a portable copy moved or renamed for now, and never looks
+    /// at the path the entry names, which may be on a network share. Never throws.
+    /// </summary>
+    public void RemoveIfThisCopy()
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(keyPath, writable: true);
+            if (key?.GetValue(ValueName, null, RegistryValueOptions.DoNotExpandEnvironmentNames) is string command
+                && ExecutableIn(command) is { } named
+                && string.Equals(Path.GetFullPath(named), executable, StringComparison.OrdinalIgnoreCase))
+            {
+                key.DeleteValue(ValueName, throwOnMissingValue: false);
+            }
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            // The entry stays; Windows' own startup settings can still turn it off.
+        }
+    }
+
+    /// <summary>
     /// At this copy's start, after it took the one-copy mutex (G22): an entry naming a <c>TranslationPortal.exe</c> that is
     /// confirmed gone (the folder was moved or renamed) is pointed at this copy. An entry for a copy still there, one
     /// this version does not recognize, or a file whose presence cannot be told is left as it is. Never throws.

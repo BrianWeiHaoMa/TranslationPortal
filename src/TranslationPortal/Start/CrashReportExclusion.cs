@@ -19,6 +19,17 @@ public static class CrashReportExclusion
         Marshal.ThrowExceptionForHR(WerAddExcludedApplication(fileName, bAllUsers: false));
     }
 
+    /// <summary>Removes the current user's exclusion of <paramref name="fileName"/>, if there is one; uninstalling does this.</summary>
+    public static void Remove(string fileName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fileName);
+        // A name never excluded gives a failure code: there is nothing to remove, which is the outcome wanted.
+        _ = WerRemoveExcludedApplication(fileName, bAllUsers: false);
+    }
+
+    [DllImport("wer.dll", CharSet = CharSet.Unicode)]
+    private static extern int WerRemoveExcludedApplication(string pwzExeName, [MarshalAs(UnmanagedType.Bool)] bool bAllUsers);
+
     [DllImport("wer.dll", CharSet = CharSet.Unicode)]
     private static extern int WerAddExcludedApplication(string pwzExeName, [MarshalAs(UnmanagedType.Bool)] bool bAllUsers);
 }

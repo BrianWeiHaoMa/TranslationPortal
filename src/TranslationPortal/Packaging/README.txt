@@ -11,17 +11,25 @@ you choose its microphone, such as Discord.
 Start
 -----
 
-1. Extract the whole archive into a folder you can write to, such as one in your Documents folder, and keep the
-   files and folders in it together.
-2. Start TranslationPortal.exe from that folder. If Windows says it protected your PC from an unrecognized app,
-   choose More info, then Run anyway.
+TranslationPortal comes in two packages holding the same files: an installer, TranslationPortal-<version>-win-x64.msi,
+and a portable archive, TranslationPortal-<version>-win-x64.zip, which needs nothing installed. Use one of them.
+
+1. With the installer: open the .msi file. Windows may warn that it protected your PC from an unrecognized app (choose
+   More info, then Run anyway) or that the publisher could not be verified (choose Run): TranslationPortal is not
+   code-signed. Read the licence and terms, tick that you accept them, and choose Install. It installs for your Windows
+   account only, into %LOCALAPPDATA%\Programs\TranslationPortal, asks for no administrator rights, and adds
+   TranslationPortal to the Start menu.
+   With the archive: extract the whole archive into a folder you can write to, such as one in your Documents folder,
+   and keep the files and folders in it together.
+2. Start TranslationPortal from the Start menu (installer), or start TranslationPortal.exe from the folder you extracted
+   (archive). If Windows says it protected your PC from an unrecognized app, choose More info, then Run anyway.
 3. The window opens on Session with both the outgoing and incoming directions off. Later, for your call, choose the
    virtual microphone line at the foot of the navigation rail to open Audio, which shows the call input name or where
    to get VB-CABLE if it is missing.
 
-To start it next time without opening the folder, right-click TranslationPortal.exe and choose Pin to Start, or
-Show more options, then Pin to taskbar. Starting TranslationPortal.exe again while it runs brings its window forward
-instead of starting a second copy.
+From the archive's folder, to start it next time without opening the folder, right-click TranslationPortal.exe and
+choose Pin to Start, or Show more options, then Pin to taskbar. Starting TranslationPortal again while it runs brings
+its window forward instead of starting a second copy.
 
 
 Try it in your headphones first
@@ -167,27 +175,51 @@ Update an existing copy
 -----------------------
 
 Your settings, profiles, Gemini key and downloaded models are in %LOCALAPPDATA%\TranslationPortal, not in this folder:
-keep that folder, and a new version picks them up.
+keep that folder, and a new version picks them up, whichever package either version came from.
+
+If you installed TranslationPortal:
 
 1. Quit TranslationPortal: close its window, or, while Keep running when I close the window is on in Settings →
-   General, right-click its icon in the notification area and choose Quit TranslationPortal.
+   General, right-click its icon in the notification area and choose Quit TranslationPortal. Quit any copy you
+   extracted from an archive too.
+2. Open the new version's installer and choose Install. It replaces the installed version in the same place, and Start
+   with Windows keeps starting it. If a copy of TranslationPortal is still running, the installer says to quit it and
+   changes nothing; if the update fails, the version you had stays installed.
+
+If you extracted the archive:
+
+1. Quit TranslationPortal, as above.
 2. Extract the new archive into a new, empty folder beside this one, not inside it.
 3. Delete this folder, then move the new folder to this folder's exact place and name. Do not copy the new files into
    this folder: files left from the old version can stop the new one from working. Start with Windows then keeps
    starting the new version, since it starts TranslationPortal.exe from the same place.
-4. Start TranslationPortal.exe there, and check the version under About in Settings → General.
+4. Start TranslationPortal.exe there.
+
+Either way, check the version under About in Settings → General.
 
 
 Remove TranslationPortal
 ------------------------
+
+If you installed TranslationPortal: to keep your profiles and settings for another PC, use Export in Settings →
+General first. Quit TranslationPortal, and any copy you extracted from an archive, then in Windows Settings → Apps →
+Installed apps choose the ... button beside TranslationPortal, then Uninstall. While a copy runs, uninstalling says to
+quit it and changes nothing. Uninstalling removes the installed files and the Start menu entry, Start with Windows if
+it starts the installed copy, and both Windows Error Reporting entries described in step 5 below (a copy you keep
+adds them again when it starts). It then asks whether to delete %LOCALAPPDATA%\TranslationPortal as well, which holds
+the settings, profiles, Gemini key and downloaded models of every copy on your Windows account: No, the default, keeps
+it.
+
+If you extracted the archive:
 
 1. In Settings → General, turn off Start with Windows, so Windows no longer tries to start it when you sign in.
 2. To keep your profiles and settings, use Export in Settings → General. Quit TranslationPortal: close its window,
    or, while Keep running when I close the window is on in Settings → General, right-click its icon in the
    notification area and choose Quit TranslationPortal.
 3. Delete this folder.
-4. Delete the folder %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds your
-   settings and profiles, your Gemini key, the downloaded models, and the window's own data.
+4. If no other copy of TranslationPortal stays on this PC, an installed one included, delete the folder
+   %LOCALAPPDATA%\TranslationPortal (paste that into File Explorer's address bar). It holds the settings and profiles,
+   the Gemini key, the downloaded models, and the window's own data of every copy.
 5. When TranslationPortal starts, it asks Windows Error Reporting, for your Windows account, not to report crashes of
    TranslationPortal.exe, and, once it first tries to start the local models, of TranslationPortal.EngineHost.exe. To
    remove whichever of those entries it added, run this in PowerShell. It prints nothing when it is done:

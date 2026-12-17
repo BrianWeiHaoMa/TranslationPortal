@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using TranslationPortal.Start;
 using TranslationPortal.Tests.Support;
 
@@ -80,12 +81,25 @@ public sealed class OneCopyTests
     internal static OneCopy TakeOrFail() =>
         OneCopy.TryTake() ?? throw new InvalidOperationException("A copy of TranslationPortal runs in this session: close it to run this check.");
 
-    private static T OnAnotherThread<T>(Func<T> work)
+    /// <summary>Runs <paramref name="work"/> on a thread of its own, as another process would, and rethrows what it threw.</summary>
+    internal static T OnAnotherThread<T>(Func<T> work)
     {
         T result = default!;
-        var thread = new Thread(() => result = work());
+        ExceptionDispatchInfo? thrown = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                result = work();
+            }
+            catch (Exception e)
+            {
+                thrown = ExceptionDispatchInfo.Capture(e);
+            }
+        });
         thread.Start();
         thread.Join();
+        thrown?.Throw();
         return result;
     }
 }

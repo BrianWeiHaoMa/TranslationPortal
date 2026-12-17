@@ -238,14 +238,19 @@
        third-party file stays, so the notices index is as true of the archive as of the folder. Only a self-contained
        publish to the default folder makes one: a folder named with -o is the caller's and may hold anything. -->
   <PropertyGroup>
-    <PublishedArchive>$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal.zip</PublishedArchive>
+    <!-- The two packages of a release (T4): the portable archive and the per-user installer, holding the same files. -->
+    <PublishedArchive>$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal-$(Version)-win-x64.zip</PublishedArchive>
+    <PublishedInstaller>$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal-$(Version)-win-x64.msi</PublishedInstaller>
   </PropertyGroup>
 
-  <!-- Before a publish builds anything, the earlier archive goes, so a publish that fails leaves none, and the default
+  <!-- Before a publish builds anything, the earlier packages go, so a publish that fails leaves none, and the default
        publish folder is emptied, so it holds no file of an earlier tree's publish. dotnet publish sets _IsPublishing, as
        the SDK's own publish targets read it. -->
   <Target Name="RemoveEarlierPublish" BeforeTargets="Build" Condition="'$(_IsPublishing)' == 'true'">
-    <Delete Files="$(PublishedArchive);$(PublishedArchive).partial" />
+    <ItemGroup>
+      <EarlierPackage Include="$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal*.zip;$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal*.msi;$(MSBuildProjectDirectory)\bin\$(Configuration)\TranslationPortal*.partial" />
+    </ItemGroup>
+    <Delete Files="@(EarlierPackage)" />
     <RemoveDir Condition="'$(PublishDir)' == '$(OutputPath)publish\'" Directories="$(PublishDir)" />
   </Target>
 
@@ -294,7 +299,23 @@
     </ItemGroup>
     <ArchivePublishedFolder Condition="'$(ArchivesPublish)' == 'true'" Files="@(ArchivedFile)" Archive="$(PublishedArchive)" />
     <Message Condition="'$(ArchivesPublish)' == 'true'" Importance="high" Text="TranslationPortal -> $(PublishedArchive)" />
-    <Message Condition="'$(ArchivesPublish)' != 'true'" Importance="high" Text="No archive: only a self-contained publish to the default publish folder makes one." />
+    <Message Condition="'$(ArchivesPublish)' != 'true'" Importance="high" Text="No packages: only a self-contained publish to the default publish folder makes them." />
+  </Target>
+
+  <!-- The installer is its own project, outside the solution, so no build or check makes it (R8); built in its own process
+       here, after the archive, from the same published folder. WiX writes it in obj, and it is copied whole beside the
+       archive, so a failed build leaves no installer. -->
+  <Target Name="BuildInstaller" AfterTargets="ArchivePublishedFolder" Condition="'$(ArchivesPublish)' == 'true'">
+    <PropertyGroup>
+      <InstallerProject>$(MSBuildProjectDirectory)\..\TranslationPortal.Installer\TranslationPortal.Installer.wixproj</InstallerProject>
+      <InstallerOutput>$(MSBuildProjectDirectory)\..\TranslationPortal.Installer\obj\$(Configuration)\package</InstallerOutput>
+      <InstallerPublishFolder>$([System.IO.Path]::GetFullPath($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(PublishDir)'))).TrimEnd('\'))</InstallerPublishFolder>
+      <DotnetHost Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</DotnetHost>
+      <DotnetHost Condition="'$(DOTNET_HOST_PATH)' == ''">dotnet</DotnetHost>
+    </PropertyGroup>
+    <Exec Command="&quot;$(DotnetHost)&quot; build &quot;$(InstallerProject)&quot; -nologo -c $(Configuration) -p:ProductVersion=$(Version) &quot;-p:PublishFolder=$(InstallerPublishFolder)&quot; &quot;-p:OutputPath=$(InstallerOutput)&quot;" />
+    <Copy SourceFiles="$(InstallerOutput)\TranslationPortal-$(Version)-win-x64.msi" DestinationFiles="$(PublishedInstaller)" />
+    <Message Importance="high" Text="TranslationPortal -> $(PublishedInstaller)" />
   </Target>
 
   <Target Name="VerifyCudaRuntimeForPublish" BeforeTargets="ComputeFilesToPublish">

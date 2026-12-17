@@ -25,6 +25,16 @@ public static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        // The installer's requests start no copy, so they are answered before the G22 entry, which would hand them to a
+        // running copy instead (T4).
+        if (InstallerRequests.IsRequest(args))
+        {
+            return InstallerRequests.Run(
+                args, AppDataFolder(), WindowsStartup.ForThisExecutable(),
+                [Path.GetFileName(Environment.ProcessPath!), EngineHostWire.HostFileName],
+                InstallerRequests.AskOnDesktop, InstallerRequests.TellOnDesktop);
+        }
+
         // The G22 entry: the first act, before any device, file, or engine is opened.
         using var oneCopy = OneCopy.TryTake();
         if (oneCopy is null)

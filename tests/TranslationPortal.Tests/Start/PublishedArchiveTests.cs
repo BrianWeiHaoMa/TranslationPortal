@@ -1,10 +1,12 @@
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using TranslationPortal.Engines;
+using TranslationPortal.Start;
 using TranslationPortal.Tests.Support;
 
 namespace TranslationPortal.Tests.Start;
@@ -166,6 +168,30 @@ public sealed partial class PublishedArchiveTests
     }
 
     [Fact]
+    public void The_text_tells_a_user_of_either_package_how_to_start_update_and_remove_it()
+    {
+        var start = Regex.Replace(Section("Start"), @"\s+", " ");
+        Assert.Contains("TranslationPortal-<version>-win-x64.msi", start, StringComparison.Ordinal);
+        Assert.Contains("TranslationPortal-<version>-win-x64.zip", start, StringComparison.Ordinal);
+        Assert.Contains("tick that you accept them, and choose Install", start, StringComparison.Ordinal);
+        Assert.Contains(@"%LOCALAPPDATA%\Programs\TranslationPortal, asks for no administrator rights", start, StringComparison.Ordinal);
+
+        var update = Regex.Replace(Section("Update an existing copy"), @"\s+", " ");
+        Assert.Contains("Open the new version's installer and choose Install", update, StringComparison.Ordinal);
+        Assert.Contains("the installer says to quit it and changes nothing", update, StringComparison.Ordinal);
+
+        // The uninstall asks once, keeps the shared data folder by default, and removes what the app added.
+        var remove = Regex.Replace(Section("Remove TranslationPortal"), @"\s+", " ");
+        Assert.Contains("Windows Settings → Apps → Installed apps", remove, StringComparison.Ordinal);
+        Assert.Contains(@"whether to delete %LOCALAPPDATA%\TranslationPortal as well", remove, StringComparison.Ordinal);
+        Assert.Contains("every copy on your Windows account: No, the default, keeps it", remove, StringComparison.Ordinal);
+        Assert.Contains("both Windows Error Reporting entries described in step 5", remove, StringComparison.Ordinal);
+        // Every copy shares the data folder: removing an extracted copy deletes it only when no copy stays, an installed one included.
+        Assert.Contains(@"4. If no other copy of TranslationPortal stays on this PC, an installed one included, delete the folder %LOCALAPPDATA%\TranslationPortal", remove, StringComparison.Ordinal);
+        Assert.True(remove.IndexOf("If you installed", StringComparison.Ordinal) < remove.IndexOf("If you extracted the archive", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void The_text_says_to_quit_from_the_notification_area_when_closing_keeps_TranslationPortal_running()
     {
         var remove = Section("Remove TranslationPortal");
@@ -285,7 +311,8 @@ public sealed partial class PublishedArchiveTests
 
         // The folder came from the archive this publish made beside its build output: the same entries at the same paths
         // and lengths, written after the publish.
-        var archive = Path.GetFullPath(Path.Combine(published, "..", "..", "..", "TranslationPortal.zip"));
+        var version = typeof(Program).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion.Split('+')[0];
+        var archive = Path.GetFullPath(Path.Combine(published, "..", "..", "..", $"TranslationPortal-{version}-win-x64.zip"));
         Assert.True(File.Exists(archive), $"No archive at {archive}.");
         Assert.True(File.GetLastWriteTimeUtc(archive) >= File.GetLastWriteTimeUtc(Path.Combine(published, "TranslationPortal.dll")), $"{archive} is older than the publish.");
         using var zip = ZipFile.OpenRead(archive);

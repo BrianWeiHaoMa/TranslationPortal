@@ -1,0 +1,95 @@
+<!-- The installer's own dialogs. A person installing reads TranslationPortal's MIT licence and the terms for Microsoft's
+     and NVIDIA's files, and accepts them, before any file is placed (the user's licence answer); an installation run
+     without an interface goes on, the terms saying that installing accepts them. Updating shows them again; removing
+     shows only progress. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <UI Id="TranslationPortalDialogs">
+      <TextStyle Id="Body" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="Heading" FaceName="Segoe UI" Size="12" Bold="yes" />
+      <Property Id="DefaultUIFont" Value="Body" />
+
+      <Dialog Id="LicenceDlg" Width="370" Height="270" Title="TranslationPortal Setup">
+        <Control Id="Heading" Type="Text" X="15" Y="10" Width="340" Height="18" NoPrefix="yes" Text="{\Heading}Licence and terms" />
+        <Control Id="Intro" Type="Text" X="15" Y="30" Width="340" Height="26" NoPrefix="yes"
+                 Text="TranslationPortal's own code is under the MIT licence. Some of its files are Microsoft's and NVIDIA's, which you may use only on the terms below. TranslationPortal installs for this Windows account only." />
+        <Control Id="Licence" Type="ScrollableText" X="15" Y="58" Width="340" Height="148" Sunken="yes" TabSkip="no">
+          <Text SourceFile="$(var.LicenceRtf)" />
+        </Control>
+        <Control Id="Accept" Type="CheckBox" X="15" Y="211" Width="340" Height="16" CheckBoxValue="1" Property="LicenceAccepted"
+                 Text="I &amp;accept the MIT licence and the terms for Microsoft's and NVIDIA's files" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Install" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="&amp;Install"
+                 DisableCondition="LicenceAccepted &lt;&gt; &quot;1&quot;" EnableCondition="LicenceAccepted = &quot;1&quot;">
+          <Publish Event="EndDialog" Value="Return" Condition="LicenceAccepted = &quot;1&quot;" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="299" Y="243" Width="56" Height="17" Cancel="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="ProgressDlg" Width="370" Height="110" Title="TranslationPortal Setup" Modeless="yes">
+        <Control Id="Installing" Type="Text" X="15" Y="10" Width="340" Height="18" NoPrefix="yes" Text="{\Heading}Installing TranslationPortal"
+                 HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
+        <Control Id="Removing" Type="Text" X="15" Y="10" Width="340" Height="18" NoPrefix="yes" Text="{\Heading}Removing TranslationPortal"
+                 HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
+        <Control Id="ActionText" Type="Text" X="15" Y="34" Width="340" Height="15" NoPrefix="yes">
+          <Subscribe Event="ActionText" Attribute="Text" />
+        </Control>
+        <Control Id="ProgressBar" Type="ProgressBar" X="15" Y="52" Width="340" Height="12" ProgressBlocks="yes" Text="Progress">
+          <Subscribe Event="SetProgress" Attribute="Progress" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="299" Y="83" Width="56" Height="17" Default="yes" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="CancelDlg" Width="260" Height="85" Title="TranslationPortal Setup" NoMinimize="yes">
+        <Control Id="Question" Type="Text" X="15" Y="15" Width="230" Height="30" NoPrefix="yes"
+                 Text="Stop now? Everything is put back as it was before you started." />
+        <Control Id="Yes" Type="PushButton" X="125" Y="57" Width="56" Height="17" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+        <Control Id="No" Type="PushButton" X="189" Y="57" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="ExitDlg" Width="370" Height="120" Title="TranslationPortal Setup">
+        <Control Id="Installed" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="TranslationPortal is installed for this Windows account. Start it from TranslationPortal in the Start menu."
+                 HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
+        <Control Id="Removed" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="TranslationPortal is removed."
+                 HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
+        <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
+          <Publish Event="EndDialog" Value="Return" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="UserExitDlg" Width="370" Height="120" Title="TranslationPortal Setup">
+        <Control Id="Words" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="Setup was cancelled. Nothing was changed." />
+        <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <Dialog Id="FatalErrorDlg" Width="370" Height="120" Title="TranslationPortal Setup">
+        <Control Id="Words" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="Setup ended before it finished, and everything was put back as it was. If TranslationPortal is running, quit it, then try again." />
+        <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
+          <Publish Event="EndDialog" Value="Exit" />
+        </Control>
+      </Dialog>
+
+      <InstallUISequence>
+        <Show Dialog="LicenceDlg" After="CostFinalize" Condition="NOT Installed" />
+        <Show Dialog="ProgressDlg" Before="ExecuteAction" />
+        <Show Dialog="ExitDlg" OnExit="success" />
+        <Show Dialog="UserExitDlg" OnExit="cancel" />
+        <Show Dialog="FatalErrorDlg" OnExit="error" />
+      </InstallUISequence>
+    </UI>
+  </Fragment>
+</Wix>
