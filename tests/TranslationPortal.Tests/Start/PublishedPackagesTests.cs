@@ -220,6 +220,41 @@ public sealed class PublishedPackagesTests
     }
 
     [PublishedPackagesFact]
+    public void An_installation_with_an_interface_shows_why_it_failed_in_its_own_error_dialog()
+    {
+        using var msi = MsiDatabase.Open(Msi);
+        // Without a valid error dialog Windows Installer only logs an error, and the person sees no reason at all.
+        Assert.Equal("ErrorDlg", Properties(msi).GetValueOrDefault("ErrorDialog"));
+        var dialog = Assert.Single(msi.Rows("SELECT `Attributes`, `Control_First` FROM `Dialog` WHERE `Dialog` = 'ErrorDlg'"));
+        const int ErrorDialogStyle = 0x10000;
+        Assert.Equal(ErrorDialogStyle, int.Parse(dialog[0]!) & ErrorDialogStyle);
+        Assert.Equal("ErrorText", dialog[1]);
+        const int Visible = 1;
+        var errorText = Assert.Single(msi.Rows("SELECT `Type`, `Attributes` FROM `Control` WHERE `Dialog_` = 'ErrorDlg' AND `Control` = 'ErrorText'"));
+        Assert.Equal("Text", errorText[0]);
+        Assert.Equal(Visible, int.Parse(errorText[1]!) & Visible);
+
+        // The seven buttons Windows Installer chooses among for each message, unlinked from the tab order, each named for
+        // the answer it gives.
+        var buttons = msi.Rows("SELECT `Control`, `Control_Next`, `Attributes`, `Text` FROM `Control` WHERE `Dialog_` = 'ErrorDlg' AND `Type` = 'PushButton'")
+            .ToDictionary(row => row[0]!, row => (Next: row[1], Attributes: int.Parse(row[2]!), Caption: row[3]));
+        Assert.All(buttons.Values, button => Assert.Null(button.Next));
+        Assert.All(buttons.Values, button => Assert.Equal(Visible, button.Attributes & Visible));
+        var answers = msi.Rows("SELECT `Control_`, `Event`, `Argument` FROM `ControlEvent` WHERE `Dialog_` = 'ErrorDlg'")
+            .Select(row => row[1] == "EndDialog" && buttons.TryGetValue(row[0]!, out var button)
+                ? $"{row[2]}={button.Caption}"
+                : throw new Xunit.Sdk.XunitException($"{string.Join('|', row)} is not an error button's EndDialog."));
+        Assert.Equal(
+            ["ErrorAbort=Cancel", "ErrorCancel=Cancel", "ErrorIgnore=&Ignore", "ErrorNo=&No", "ErrorOk=OK", "ErrorRetry=&Retry", "ErrorYes=&Yes"],
+            answers.Order(StringComparer.Ordinal));
+
+        // A refusal from the installed copy ends its program nonzero: Windows Installer's own words would blame the package.
+        var programFailed = Assert.Single(msi.TablesNamed("Error").SelectMany(_ => msi.Rows("SELECT `Message` FROM `Error` WHERE `Error` = 1722")))[0]!;
+        Assert.DoesNotContain("problem with this Windows Installer package", programFailed, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("If TranslationPortal is running, quit it, then try again.", programFailed, StringComparison.Ordinal);
+    }
+
+    [PublishedPackagesFact]
     public void The_installer_names_its_product_and_publisher_and_starts_the_installed_copy_from_the_Start_menu()
     {
         using var msi = MsiDatabase.Open(Msi);

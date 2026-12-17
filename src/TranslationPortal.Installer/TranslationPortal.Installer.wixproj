@@ -11,7 +11,9 @@
     <InstallerPlatform>x64</InstallerPlatform>
     <!-- Every file and component is in the signed-in account's own profile (per user, no elevation). ICE38, ICE64 and ICE91
          guard roaming profiles and per-machine installs; Windows Installer still removes each file, and each folder it
-         made once empty, at uninstall. ICE20 asks for an error dialog: without one, Windows shows the installer's own.
+         made once empty, at uninstall. ICE20 passes the error dialog but asks for a FilesInUse dialog and for dialogs in
+         the administrative installation's sequence, which this package does without: the installed copy refuses while any
+         copy of TranslationPortal, the usual holder of its files, runs, before Windows Installer looks for files in use.
          ICE61 objects to replacing the same version, which Package.wxs allows on purpose. -->
     <SuppressIces>ICE20;ICE38;ICE61;ICE64;ICE91</SuppressIces>
     <LicenceRtf>$(MSBuildProjectDirectory)\obj\$(Configuration)\Licence.rtf</LicenceRtf>

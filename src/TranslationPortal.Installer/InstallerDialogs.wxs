@@ -83,6 +83,40 @@
         </Control>
       </Dialog>
 
+      <!-- Windows Installer's own messages (a refusal, a newer version installed, a full disk, a locked file) appear only in
+           a dialog this property names; without one they are only logged, and a failed setup would show no reason. Windows
+           Installer fixes the form: ErrorText first, and seven buttons at one place, of which it shows those each message
+           needs. ErrorText has room for long messages, such as a full disk's. No ErrorIcon, which would need an icon
+           carried in the package. -->
+      <Property Id="ErrorDialog" Value="ErrorDlg" />
+      <Dialog Id="ErrorDlg" Width="320" Height="150" Title="TranslationPortal Setup" ErrorDialog="yes">
+        <Control Id="ErrorText" Type="Text" X="15" Y="12" Width="290" Height="100" TabSkip="no" NoPrefix="yes" />
+        <Control Id="A" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="ErrorAbort" />
+        </Control>
+        <Control Id="C" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="Cancel">
+          <Publish Event="EndDialog" Value="ErrorCancel" />
+        </Control>
+        <Control Id="I" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="&amp;Ignore">
+          <Publish Event="EndDialog" Value="ErrorIgnore" />
+        </Control>
+        <Control Id="N" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="&amp;No">
+          <Publish Event="EndDialog" Value="ErrorNo" />
+        </Control>
+        <Control Id="O" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="OK">
+          <Publish Event="EndDialog" Value="ErrorOk" />
+        </Control>
+        <Control Id="R" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="&amp;Retry">
+          <Publish Event="EndDialog" Value="ErrorRetry" />
+        </Control>
+        <Control Id="Y" Type="PushButton" X="132" Y="123" Width="56" Height="17" TabSkip="yes" Text="&amp;Yes">
+          <Publish Event="EndDialog" Value="ErrorYes" />
+        </Control>
+      </Dialog>
+      <!-- A refusal from the installed copy (a copy running) ends its program nonzero, after the copy has said why. Windows
+           Installer's words for that would blame the package and send the person to its vendor. -->
+      <Error Id="1722" Message="Setup stopped and put everything back as it was. If TranslationPortal is running, quit it, then try again." />
+
       <InstallUISequence>
         <Show Dialog="LicenceDlg" After="CostFinalize" Condition="NOT Installed" />
         <Show Dialog="ProgressDlg" Before="ExecuteAction" />
