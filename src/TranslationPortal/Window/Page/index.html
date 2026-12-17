@@ -154,12 +154,12 @@
               <p class="subheading" id="open-mic-timing-title">Open mic timing<span class="muted" id="open-mic-timing-note"> · used when Open mic is chosen</span></p>
               <div class="field">
                 <label class="field-label" for="open-mic-pause">Open mic pause length</label>
-                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic pause length"><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="-1" aria-label="Decrease pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-pause" aria-describedby="open-mic-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="1" aria-label="Increase pause length" disabled>+</button></div></div>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic pause length"><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="-1" aria-label="Decrease pause length" disabled>−</button><span class="stepper-value"><input type="text" inputmode="decimal" spellcheck="false" class="stepper-num" id="open-mic-pause" aria-describedby="open-mic-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-pause" data-step-dir="1" aria-label="Increase pause length" disabled>+</button></div></div>
                 <p class="hint" id="open-mic-pause-hint">Sentences cut off? Make it longer. Translations slow to start? Make it shorter.</p>
               </div>
               <div class="field">
                 <label class="field-label" for="open-mic-maximum">Open mic maximum utterance length</label>
-                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic maximum utterance length"><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="-1" aria-label="Decrease maximum utterance length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="open-mic-maximum" aria-describedby="open-mic-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="1" aria-label="Increase maximum utterance length" disabled>+</button></div></div>
+                <div class="row"><div class="stepper-input" role="group" aria-label="Open mic maximum utterance length"><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="-1" aria-label="Decrease maximum utterance length" disabled>−</button><span class="stepper-value"><input type="text" inputmode="numeric" spellcheck="false" class="stepper-num" id="open-mic-maximum" aria-describedby="open-mic-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="open-mic-maximum" data-step-dir="1" aria-label="Increase maximum utterance length" disabled>+</button></div></div>
                 <p class="hint" id="open-mic-maximum-hint">At this length the utterance ends and is translated, and capture goes on as a new one. Shorter: long speech is voiced in smaller, sooner pieces.</p>
               </div>
               </div>
@@ -169,12 +169,12 @@
                 <div class="card-head"><i class="icon i-virtual-mic" aria-hidden="true"></i><h2 id="outgoing-sound-title">Your voice while translating</h2></div>
                 <div class="field">
                   <label class="field-label" id="outgoing-voice-volume-label" for="outgoing-voice-volume">Translated voice</label>
-                  <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <div class="slider" id="outgoing-voice-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-voice-volume" min="1" max="100" step="any" aria-labelledby="outgoing-voice-volume-label" disabled><span class="slider-readout"><input type="text" inputmode="decimal" spellcheck="false" class="slider-num" id="outgoing-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                 </div>
                 <div class="field"><span class="field-label" id="outgoing-voice-speed-label">Voice speed</span><div class="segmented voice-speed-choices" id="outgoing-voice-speed" role="radiogroup" aria-labelledby="outgoing-voice-speed-label"></div></div>
                 <div class="field">
                   <div class="field-label"><label id="outgoing-original-volume-label" for="outgoing-original-volume">Your mic in the call</label><span class="muted is-own-voice" id="outgoing-original-state" hidden></span></div>
-                  <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-labelledby="outgoing-original-volume-label" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-readout"><input type="number" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <div class="slider own-voice" id="outgoing-original-slider-wrap"><input type="range" class="slider-range" id="slider-outgoing-original-volume" min="0" max="100" step="any" aria-labelledby="outgoing-original-volume-label" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-readout"><input type="text" inputmode="decimal" spellcheck="false" class="slider-num" id="outgoing-original-volume" min="0" max="100" step="any" aria-describedby="outgoing-original-hint outgoing-original-state" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-original-hint">Above silent (0%), the call also hears your microphone beside the translation: while you hold <span id="outgoing-own-voice-ptt-wrap">your push-to-talk key</span> in push-to-talk, all the time in open mic.</p>
                 </div>
                 <div class="field">
@@ -184,7 +184,7 @@
                 <div class="divider"></div>
                 <div class="field">
                   <label class="field-label" id="monitor-volume-label" for="monitor-volume">Hear the translation</label>
-                  <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-labelledby="monitor-volume-label" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-readout"><input type="number" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                  <div class="slider plain" id="monitor-slider-wrap"><input type="range" class="slider-range" id="slider-monitor-volume" min="0" max="100" step="any" aria-labelledby="monitor-volume-label" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-readout"><input type="text" inputmode="decimal" spellcheck="false" class="slider-num" id="monitor-volume" min="0" max="100" step="any" aria-describedby="outgoing-monitor-hint" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
                   <p class="hint" id="outgoing-monitor-hint">Plays each translation in your headphones as the call hears it, so you know when it has been said.</p>
                 </div>
               </section>
@@ -200,7 +200,7 @@
               <div class="card-head"><i class="icon i-headphones" aria-hidden="true"></i><h2 id="incoming-hear-title">What you hear</h2></div>
               <div class="field">
                 <label class="field-label" id="incoming-voice-volume-label" for="incoming-voice-volume">Translated voice</label>
-                <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-labelledby="incoming-voice-volume-label" disabled><span class="slider-readout"><input type="number" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
+                <div class="slider incoming" id="incoming-voice-slider-wrap"><input type="range" class="slider-range" id="slider-incoming-voice-volume" min="1" max="100" step="any" aria-labelledby="incoming-voice-volume-label" disabled><span class="slider-readout"><input type="text" inputmode="decimal" spellcheck="false" class="slider-num" id="incoming-voice-volume" max="100" step="any" disabled><span class="slider-unit" aria-hidden="true">%</span></span></div>
               </div>
               <div class="field"><span class="field-label" id="incoming-voice-speed-label">Voice speed</span><div class="segmented voice-speed-choices" id="incoming-voice-speed" role="radiogroup" aria-labelledby="incoming-voice-speed-label"></div></div>
               <div class="divider"></div>
@@ -211,12 +211,12 @@
                 <div class="card-head"><i class="icon i-clock" aria-hidden="true"></i><h2 id="incoming-capture-title">Incoming timing</h2></div>
                 <div class="field">
                   <label class="field-label" for="incoming-pause">Pause length</label>
-                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming pause length"><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="-1" aria-label="Decrease incoming pause length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-pause" aria-describedby="incoming-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="1" aria-label="Increase incoming pause length" disabled>+</button></div></div>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming pause length"><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="-1" aria-label="Decrease incoming pause length" disabled>−</button><span class="stepper-value"><input type="text" inputmode="decimal" spellcheck="false" class="stepper-num" id="incoming-pause" aria-describedby="incoming-pause-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-pause" data-step-dir="1" aria-label="Increase incoming pause length" disabled>+</button></div></div>
                   <p class="hint" id="incoming-pause-hint">Sentences cut off? Make it longer. Translations slow to start? Make it shorter.</p>
                 </div>
                 <div class="field">
                   <label class="field-label" for="incoming-maximum">Maximum utterance length</label>
-                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming maximum utterance length"><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="-1" aria-label="Decrease incoming maximum utterance length" disabled>−</button><span class="stepper-value"><input type="number" class="stepper-num" id="incoming-maximum" aria-describedby="incoming-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="1" aria-label="Increase incoming maximum utterance length" disabled>+</button></div></div>
+                  <div class="row"><div class="stepper-input" role="group" aria-label="Incoming maximum utterance length"><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="-1" aria-label="Decrease incoming maximum utterance length" disabled>−</button><span class="stepper-value"><input type="text" inputmode="numeric" spellcheck="false" class="stepper-num" id="incoming-maximum" aria-describedby="incoming-maximum-hint" disabled><span class="stepper-unit" aria-hidden="true">s</span></span><button type="button" class="btn-step" data-step-target="incoming-maximum" data-step-dir="1" aria-label="Increase incoming maximum utterance length" disabled>+</button></div></div>
                   <p class="hint" id="incoming-maximum-hint">At this length, capture continues as a new utterance. Shorter: long speech is voiced in smaller, sooner pieces.</p>
                 </div>
                 <div class="field">
@@ -511,6 +511,7 @@
 <script src="profile-editor-helpers.js"></script>
 <script src="profile-editor.js"></script>
 <script src="profiles.js"></script>
+<script src="numeric-draft.js"></script>
 <script src="settings-controls.js"></script>
 <script src="saved-stop-choice.js"></script>
 <script src="voice-speed.js"></script>

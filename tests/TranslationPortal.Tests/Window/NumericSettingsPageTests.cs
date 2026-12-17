@@ -193,7 +193,8 @@ public sealed class NumericSettingsPageTests
         RunAtCssViewport(800, 580, [Show(app), Click(Outgoing), Inspect(MonitorVolume)], """
             function inspectPage(id) {
               const input = document.getElementById(id);
-              if (!input.value.startsWith('0.000000') || input.valueAsNumber !== 9.87654321e-7) {
+              // Text-backed decimal fields keep raw comma drafts intact (G23, G28); check numeric value via Number().
+              if (!input.value.startsWith('0.000000') || Number(input.value) !== 9.87654321e-7) {
                 throw new Error('Clipping a tiny percentage must retain its leading decimal zeros');
               }
             }

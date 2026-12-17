@@ -30,6 +30,21 @@ internal static class OperatedPageSession
         DeliverNew(app, page, ref sentCursor);
     }
 
+    public static void ClickSelector(PointerSession page, string selector)
+    {
+        var middle = page.Evaluate<double[]>($$"""
+            (() => {
+              const element = document.querySelector("{{selector}}");
+              element.scrollIntoView({ block: 'nearest' });
+              const box = element.getBoundingClientRect();
+              return [box.left + box.width / 2, box.top + box.height / 2];
+            })()
+            """);
+        page.Move(middle[0], middle[1]);
+        page.Press(middle[0], middle[1]);
+        page.Release(middle[0], middle[1]);
+    }
+
     public static void AcknowledgeEntry(AppRig app, PointerSession page, int number, ref int sentCursor)
     {
         DeliverNew(app, page, ref sentCursor);

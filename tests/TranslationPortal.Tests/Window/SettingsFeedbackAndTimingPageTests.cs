@@ -434,23 +434,10 @@ public sealed class SettingsFeedbackAndTimingPageTests
     private static string Value(PointerSession page, string id) => page.Evaluate<string>($"document.getElementById('{id}').value");
 
     private static void ClickStep(PointerSession page, string field, int direction) =>
-        ClickSelector(page, $"[data-step-target='{field}'][data-step-dir='{direction}']");
+        OperatedPageSession.ClickSelector(page, $"[data-step-target='{field}'][data-step-dir='{direction}']");
 
-    /// <summary>A real click at the middle of the element <paramref name="selector"/> names, scrolled into view.</summary>
-    private static void ClickSelector(PointerSession page, string selector)
-    {
-        var middle = page.Evaluate<double[]>($$"""
-            (() => {
-              const element = document.querySelector("{{selector}}");
-              element.scrollIntoView({ block: 'nearest' });
-              const box = element.getBoundingClientRect();
-              return [box.left + box.width / 2, box.top + box.height / 2];
-            })()
-            """);
-        page.Move(middle[0], middle[1]);
-        page.Press(middle[0], middle[1]);
-        page.Release(middle[0], middle[1]);
-    }
+    private static void ClickSelector(PointerSession page, string selector) =>
+        OperatedPageSession.ClickSelector(page, selector);
 
     private static void ReplaceText(PointerSession page, string id, string text)
     {

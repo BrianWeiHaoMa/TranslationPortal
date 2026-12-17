@@ -131,10 +131,11 @@ function bindNumericError(input, unit) {
   const description = input.getAttribute('aria-describedby');
   input.setAttribute('aria-describedby', description ? description + ' ' + error.id : error.id);
 
-  return (invalid) => {
+  return (invalid, stepMismatch = false) => {
     if (invalid) {
       const range = `Enter a number from ${input.min} to ${input.max}${unit}`;
-      const increment = input.validity.stepMismatch ? ` in increments of ${input.step}${unit}` : '';
+      const increment = stepMismatch && input.step && input.step !== 'any'
+        ? ` in increments of ${input.step}${unit}` : '';
       error.textContent = range + increment + '.';
       input.setAttribute('aria-invalid', 'true');
     } else {
@@ -143,17 +144,6 @@ function bindNumericError(input, unit) {
     }
     error.hidden = !invalid;
   };
-}
-
-function validNumericDraft(input) {
-  const value = input.valueAsNumber;
-  const min = Number(input.min);
-  const negativeUnderflow = value === 0 && min === 0 && /^-[^eE]*[1-9]/.test(input.value);
-  // Check displayed units before conversion can round an out-of-range percentage into range.
-  if (!Number.isFinite(value) || value < min || value > Number(input.max) || negativeUnderflow || !input.validity.valid) {
-    return null;
-  }
-  return value;
 }
 
 // Registered number fields: an in-page leave settles drafts once before hiding; a window hide discards drafts unsaved.
@@ -237,18 +227,16 @@ class NumericSettingField {
   }
 
   get stepBase() {
-    const draft = this.input.valueAsNumber;
-    return this.edit === 'draft' && Number.isFinite(draft) ? draft : inUnits(this.latest, this.config.units);
+    const draft = parseNumericDraft(this.input.value);
+    return this.edit === 'draft' && draft !== null
+      ? draft
+      : parseNumericDraft(String(inUnits(this.latest, this.config.units)));
   }
 
   // The next grid value in the direction asked: an off-grid draft, or a value saved by an earlier build such as 1.275 s,
   // moves to its neighbouring multiple of the step (1.3 up, 1.2 down), never to another off-grid value.
   clampedStep(direction) {
-    const delta = this.config.stepDelta;
-    const steps = this.stepBase / delta;
-    const nextSteps = direction > 0 ? Math.floor(steps + 1e-6) + 1 : Math.ceil(steps - 1e-6) - 1;
-    const next = Math.round(nextSteps * delta * 1000) / 1000;
-    return Math.min(Number(this.input.max), Math.max(Number(this.input.min), next));
+    return nextGridStep(this.stepBase?.decimal, this.config.stepDelta, direction, this.input.min, this.input.max);
   }
 
   nudge(direction) {
@@ -265,9 +253,13 @@ class NumericSettingField {
   }
 
   syncSteps() {
+    if (this.saved === undefined) return;
+    const base = this.stepBase?.decimal;
+    const min = parseExactDecimal(this.input.min);
+    const max = parseExactDecimal(this.input.max);
     for (const button of this.stepButtons) {
-      const atLimit = Number(button.dataset.stepDir) < 0
-        ? this.stepBase <= Number(this.input.min) : this.stepBase >= Number(this.input.max);
+      const atLimit = Boolean(base && min && max) && (Number(button.dataset.stepDir) < 0
+        ? compareDecimals(base, min) <= 0 : compareDecimals(base, max) >= 0);
       if (atLimit && button === document.activeElement && !this.input.disabled) {
         this.input.focus({ preventScroll: true });
       }
@@ -290,20 +282,20 @@ class NumericSettingField {
 
   typed() {
     this.edit = 'draft';
-    const valid = validNumericDraft(this.input) !== null;
-    this.showError(!valid);
+    const check = validateNumericDraft(this.input);
+    this.showError(check.value === null, check.stepMismatch);
     this.syncSteps();
   }
 
   commit(focused) {
     if (this.edit === 'draft') {
-      const proposed = validNumericDraft(this.input);
-      if (proposed !== null) {
-        this.submit(proposed, focused, true);
+      const check = validateNumericDraft(this.input);
+      if (check.value !== null) {
+        this.submit(check.value, focused, true);
       } else if (!focused) {
         this.reset();
       }
-    } else if (!focused && (this.edit === 'submitted' || this.config.slider)) {
+    } else if (!focused) {
       this.reset();
     }
   }
@@ -337,7 +329,8 @@ class NumericSettingField {
   answered(answer) {
     if (this.edit === 'submitted') {
       // Keeping the spelling of a focused, accepted value lets typing continue (e.g. 1.20 to 1.205).
-      if (answer.accepted && document.activeElement === this.input && this.input.valueAsNumber === this.savedDisplay) {
+      const parsed = parseNumericDraft(this.input.value);
+      if (answer.accepted && document.activeElement === this.input && parsed !== null && parsed.value === this.savedDisplay) {
         this.edit = 'none';
       } else {
         this.reset();

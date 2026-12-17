@@ -245,7 +245,7 @@ public sealed class SettingsLayoutPageTests
           const readout = input.closest('.slider-readout');
           const unit = readout.querySelector('.slider-unit');
           const group = caption.closest('.field-label');
-          if (input.type !== 'number' || !input.matches('.slider-num') || input.disabled || input.readOnly
+          if (input.type !== 'text' || input.inputMode !== 'decimal' || !input.matches('.slider-num') || input.disabled || input.readOnly
               || slider.type !== 'range' || slider.disabled || caption.textContent.trim() !== label
               || slider.getAttribute('aria-labelledby') !== caption.id
               || input.min !== minimum || slider.min !== minimum || input.max !== '100' || slider.max !== '100'

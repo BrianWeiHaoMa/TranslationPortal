@@ -277,8 +277,12 @@ public static class HeadlessPage
             const input = document.getElementById(value);
             input.focus();
             if (kind === 'step-value-up') {
-              input.stepUp();
-              input.dispatchEvent(new Event('input', { bubbles: true }));
+              if (input.type === 'number') {
+                input.stepUp();
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+              } else {
+                input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true }));
+              }
             }
             input.dispatchEvent(new Event('change', { bubbles: true }));
             if (kind === 'commit-value') {

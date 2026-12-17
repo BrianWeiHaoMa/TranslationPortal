@@ -161,7 +161,7 @@ public sealed class OutgoingTimingPageTests
           if (expected.card) {
             const card = document.getElementById(expected.card).closest('.card');
             require(document.querySelectorAll('#outgoing-view .card').length === 2, 'Outgoing does not have its two cards');
-            const order = [...card.querySelectorAll('.divider, input[type="number"], select')]
+            const order = [...card.querySelectorAll('.divider, input[type="number"], input.slider-num, input.stepper-num, select')]
               .map((node) => node.classList.contains('divider') ? 'divider' : node.id);
             require(JSON.stringify(order) === JSON.stringify(expected.fields), 'The voice card holds ' + JSON.stringify(order));
             return;
