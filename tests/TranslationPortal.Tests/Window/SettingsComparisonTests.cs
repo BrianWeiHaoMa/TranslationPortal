@@ -313,8 +313,9 @@ public sealed class SettingsComparisonTests
         var oneProfile = Rows(saved, saved with { Profiles = [first with { Name = "Play", Context = "new" }, second] });
         var twoProfiles = Rows(saved, saved with { Profiles = [first with { Name = "Play" }, second with { Context = "new" }] });
 
-        Assert.Equal(["Profiles | Work | Named “Work” · This PC's context | Named “Play” · The file's context"], oneProfile);
-        Assert.Equal(["Profiles | Work | Named “Work” | Named “Play”", "Profiles | Work | This PC's context | The file's context"], twoProfiles);
+        // Profiles sharing both name and language pair carry saved-order numbers so the preview tells which one changes (G31).
+        Assert.Equal(["Profiles | Work #1 | Named “Work” · This PC's context | Named “Play” · The file's context"], oneProfile);
+        Assert.Equal(["Profiles | Work #1 | Named “Work” | Named “Play”", "Profiles | Work #2 | This PC's context | The file's context"], twoProfiles);
     }
 
     [Fact]

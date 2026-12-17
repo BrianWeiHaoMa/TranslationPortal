@@ -23,9 +23,12 @@ function makeActiveProfilesCard({ getState, isPending, isLocked, canUseSeparate,
 
   // Each option names a profile with the language pair of the direction it would govern.
   function fillPicker(picker, current, direction) {
-    const options = getState().items.map((profile) => {
-      const option = new Option(profile.name + ' (' + profileDirectionPair(profile, direction, ' → ', langCode) + ')', profile.id);
-      option.title = profile.name;
+    const items = getState().items;
+    const labels = profileDisplayLabels(items);
+    const options = items.map((profile) => {
+      const label = labels.get(profile.id) ?? profile.name;
+      const option = new Option(label + ' (' + profileDirectionPair(profile, direction, ' → ', langCode) + ')', profile.id);
+      option.title = label;
       return option;
     });
     if (!current) {

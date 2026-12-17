@@ -64,19 +64,20 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
   }
 
   // One choice per profile; each moves only the direction it is listed under (profiles.js decides the intent).
-  function profileChoices(items, current, busy, separateActive, incomingGroup) {
+  function profileChoices(items, labels, current, busy, separateActive, incomingGroup) {
     return items.map((profile, index) => {
       const isCurrent = profile === current;
+      const label = labels.get(profile.id) ?? profile.name;
       const pair = profileDirectionPair(profile, incomingGroup ? 'incoming' : 'outgoing', ' → ', langCode);
       const id = (incomingGroup ? 'profile-menu-incoming-' : 'profile-menu-item-') + index;
       // A pick keeps the menu open: the tick moves once the host has saved it.
-      const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', profile.name, document.createTextNode(pair), isCurrent, isCurrent, () => {
+      const choice = menuButton(id, isCurrent ? 'i-check' : 'i-profile', label, document.createTextNode(pair), isCurrent, isCurrent, () => {
         pick(incomingGroup ? 'incoming' : 'outgoing', profile.id);
       }, busy);
       choice.classList.toggle('is-incoming', incomingGroup);
-      choice.title = profile.name;
+      choice.title = label;
       if (separateActive) {
-        choice.setAttribute('aria-label', (incomingGroup ? 'Incoming: ' : 'Outgoing: ') + profile.name + ', ' + pair);
+        choice.setAttribute('aria-label', (incomingGroup ? 'Incoming: ' : 'Outgoing: ') + label + ', ' + pair);
       }
       choice.dataset.focusKey = (incomingGroup ? 'incoming:' : '') + profile.id;
       return choice;
@@ -101,6 +102,8 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
     foot.className = 'profile-menu-foot';
 
     const items = state?.items ?? [];
+    const labels = profileDisplayLabels(items);
+    const labelOf = (profile) => labels.get(profile.id) ?? profile.name;
     const selected = items.find((profile) => profile.id === state.selectedId);
     const incoming = items.find((profile) => profile.id === state.incomingId);
     const busy = isBusy();
@@ -113,7 +116,7 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
       none.textContent = 'No profiles saved.';
       choices.append(none);
     } else {
-      choices.append(...profileChoices(items, selected, busy, separateActive, false));
+      choices.append(...profileChoices(items, labels, selected, busy, separateActive, false));
     }
 
     // Offered as the card offers it. Either way the menu stays open: turned on it shows the Incoming choices; turned
@@ -132,19 +135,19 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
       choices.append(menuRule(), separateBtn);
     }
     if (separateActive) {
-      choices.append(menuLabel('Incoming · you hear with', 'in'), ...profileChoices(items, incoming ?? selected, busy, separateActive, true));
+      choices.append(menuLabel('Incoming · you hear with', 'in'), ...profileChoices(items, labels, incoming ?? selected, busy, separateActive, true));
     }
 
     foot.append(menuRule());
     if (state && state.languages.length > 0) {
       // Edit for each profile that governs a direction, named by its direction while two do.
       if (incoming && selected) {
-        foot.append(editItem('profile-menu-edit', selected, 'Edit Outgoing (' + selected.name + ')…'),
-          editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + incoming.name + ')…'));
+        foot.append(editItem('profile-menu-edit', selected, 'Edit Outgoing (' + labelOf(selected) + ')…'),
+          editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + labelOf(incoming) + ')…'));
       } else if (incoming) {
-        foot.append(editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + incoming.name + ')…'));
+        foot.append(editItem('profile-menu-edit-incoming', incoming, 'Edit Incoming (' + labelOf(incoming) + ')…'));
       } else if (selected) {
-        foot.append(editItem('profile-menu-edit', selected, 'Edit ' + selected.name + '…'));
+        foot.append(editItem('profile-menu-edit', selected, 'Edit ' + labelOf(selected) + '…'));
       }
     }
     foot.append(menuButton('profile-menu-manage', 'i-profile', 'Manage profiles…', null, false, false, () => {
@@ -179,31 +182,35 @@ function makeProfileChip({ getState, isBusy, isSeparateActive, canUseSeparate, p
     return part;
   }
 
-  function governs(direction, profile) {
+  function governs(direction, profile, label) {
     if (!profile) {
       return direction + ': no profile';
     }
-    return direction + ': ' + profile.name + ', ' + profileDirectionPair(profile, direction.toLowerCase(), ' to ', langLabel);
+    return direction + ': ' + label + ', ' + profileDirectionPair(profile, direction.toLowerCase(), ' to ', langLabel);
   }
 
   // With a separate profile the chip shows both names, each marked by its direction's icon, as far as its room allows,
   // and both full names in the tooltip and the accessible name.
   function renderProfileHeader(selected, incoming) {
+    const labels = profileDisplayLabels(getState()?.items);
+    const labelOf = (profile) => (profile ? (labels.get(profile.id) ?? profile.name) : '');
     statusLabel.textContent = incoming ? 'Profiles' : 'Profile';
     active.classList.toggle('is-split', Boolean(incoming));
     if (incoming) {
+      const selectedLabel = selected ? labelOf(selected) : 'No profile';
+      const incomingLabel = labelOf(incoming);
       active.replaceChildren(
-        directionName('is-out', 'i-out', selected ? selected.name : 'No profile',
+        directionName('is-out', 'i-out', selectedLabel,
           selected ? profileDirectionPair(selected, 'outgoing', ' → ', langCode) : 'No profile'),
-        directionName('is-in', 'i-in', incoming.name, profileDirectionPair(incoming, 'incoming', ' → ', langCode)));
+        directionName('is-in', 'i-in', incomingLabel, profileDirectionPair(incoming, 'incoming', ' → ', langCode)));
       active.removeAttribute('title');
       activePair.hidden = true;
       activePair.textContent = '';
-      const words = governs('Outgoing', selected) + '. ' + governs('Incoming', incoming) + '.';
+      const words = governs('Outgoing', selected, selectedLabel) + '. ' + governs('Incoming', incoming, incomingLabel) + '.';
       profileChip.title = words;
       profileChip.setAttribute('aria-label', 'Profiles. ' + words);
     } else {
-      active.textContent = selected?.name ?? 'No profile selected';
+      active.textContent = selected ? labelOf(selected) : 'No profile selected';
       active.title = active.textContent;
       activePair.hidden = !selected;
       activePair.textContent = selected ? profileDirectionPair(selected, 'outgoing', ' → ', langCode) : '';

@@ -29,9 +29,10 @@ internal static class SettingsComparison
         ArgumentNullException.ThrowIfNull(file);
         ArgumentNullException.ThrowIfNull(say);
         var rows = new List<SettingsDifference>();
-        AddProfiles(rows, saved, file);
-        AddProfileSelection(rows, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
-        AddProfileSelection(rows, "Incoming profile", saved.SeparateIncomingProfileId, saved.IncomingProfile, file.SeparateIncomingProfileId, file.IncomingProfile, "Same as outgoing");
+        var profileLabels = new ProfileComparisonLabels(saved, file);
+        AddProfiles(rows, saved, file, profileLabels);
+        AddProfileSelection(rows, profileLabels, "Selected profile", saved.SelectedProfileId, saved.SelectedProfile, file.SelectedProfileId, file.SelectedProfile, None);
+        AddProfileSelection(rows, profileLabels, "Incoming profile", saved.SeparateIncomingProfileId, saved.IncomingProfile, file.SeparateIncomingProfileId, file.IncomingProfile, "Same as outgoing");
         foreach (var action in Enum.GetValues<HotkeyAction>())
         {
             AddHotkey(rows, $"{HotkeyMessages.Capitalized(action)} hotkey", saved.HotkeyFor(action), file.HotkeyFor(action), say);
@@ -87,13 +88,13 @@ internal static class SettingsComparison
         return rows;
     }
 
-    private static void AddProfiles(List<SettingsDifference> rows, SettingsDocument saved, SettingsDocument file)
+    private static void AddProfiles(List<SettingsDifference> rows, SettingsDocument saved, SettingsDocument file, ProfileComparisonLabels profileLabels)
     {
         foreach (var profile in saved.Profiles)
         {
             if (file.FindProfile(profile.Id) is not { } incoming)
             {
-                rows.Add(new(ProfilesGroup, profile.Name, LanguagePair(profile), "Deleted"));
+                rows.Add(new(ProfilesGroup, profileLabels.LabelOf(profile), LanguagePair(profile), "Deleted"));
                 continue;
             }
 
@@ -105,7 +106,8 @@ internal static class SettingsComparison
                 after.Add($"Named “{incoming.Name}”");
             }
 
-            if (incoming.UserLanguage != profile.UserLanguage || incoming.CallLanguage != profile.CallLanguage)
+            var pairChanged = incoming.UserLanguage != profile.UserLanguage || incoming.CallLanguage != profile.CallLanguage;
+            if (pairChanged)
             {
                 before.Add(LanguagePair(profile));
                 after.Add(LanguagePair(incoming));
@@ -125,14 +127,15 @@ internal static class SettingsComparison
 
             if (before.Count > 0)
             {
-                rows.Add(new(ProfilesGroup, profile.Name, string.Join(" · ", before), string.Join(" · ", after)));
+                var rowLabel = profileLabels.EditLabelOf(profile, pairUnchanged: !pairChanged, LanguagePair(profile));
+                rows.Add(new(ProfilesGroup, rowLabel, string.Join(" · ", before), string.Join(" · ", after)));
             }
         }
 
         foreach (var incoming in file.Profiles.Where(profile => saved.FindProfile(profile.Id) is null))
         {
             var style = incoming.VoiceStyle.Length == 0 ? "" : $" · {VoiceStyle(incoming)}";
-            rows.Add(new(ProfilesGroup, incoming.Name, "Not on this PC", $"Added, {LanguagePair(incoming)}{style}"));
+            rows.Add(new(ProfilesGroup, profileLabels.LabelOf(incoming), "Not on this PC", $"Added, {LanguagePair(incoming)}{style}"));
         }
 
         // The Profiles view lists them in their saved order.
@@ -148,16 +151,16 @@ internal static class SettingsComparison
 
     // By id: profiles may share a name, and the selection is what governs the next utterance (G16).
     private static void AddProfileSelection(
-        List<SettingsDifference> rows, string label, string? savedId, Profile? savedProfile, string? fileId, Profile? fileProfile, string noneLabel)
+        List<SettingsDifference> rows, ProfileComparisonLabels profileLabels, string label, string? savedId, Profile? savedProfile, string? fileId, Profile? fileProfile, string noneLabel)
     {
         if (savedId == fileId)
         {
             return;
         }
 
-        var before = savedProfile is not null ? $"{savedProfile.Name} ({LanguagePair(savedProfile)})" : noneLabel;
-        var after = fileProfile is not null ? $"{fileProfile.Name} ({LanguagePair(fileProfile)})" : noneLabel;
-        rows.Add(new(ProfilesGroup, label, before, after == before ? $"Another profile, {after}" : after));
+        var before = savedProfile is not null ? $"{profileLabels.LabelOf(savedProfile)} ({LanguagePair(savedProfile)})" : noneLabel;
+        var after = fileProfile is not null ? $"{profileLabels.LabelOf(fileProfile)} ({LanguagePair(fileProfile)})" : noneLabel;
+        rows.Add(new(ProfilesGroup, label, before, LooksSameInHtml(before, after) ? $"Another profile, {after}" : after));
     }
 
     private static void AddDevice(List<SettingsDifference> rows, string label, DeviceChoice? saved, DeviceChoice? file)
@@ -286,8 +289,7 @@ internal static class SettingsComparison
     private static bool LooksSameInHtml(string one, string other) =>
         string.Equals(NormalizeHtmlWhitespace(one), NormalizeHtmlWhitespace(other), StringComparison.Ordinal);
 
-    private static string NormalizeHtmlWhitespace(string text) =>
-        string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    private static string NormalizeHtmlWhitespace(string text) => ProfileComparisonLabels.NormalizeHtmlWhitespace(text);
 
     // Volumes match Settings' percentage readouts while keeping every distinct stored double distinct (G31).
     private static void AddVolume(List<SettingsDifference> rows, string label, double saved, double file)

@@ -110,9 +110,11 @@ function makeProfileEditorHelpers({ getState, name, userLanguage, callLanguage, 
     if (!isNew() || written) {
       return;
     }
-    const languages = getState()?.languages ?? [];
-    name.value = userLanguage.value && callLanguage.value
+    const state = getState();
+    const languages = state?.languages ?? [];
+    const base = userLanguage.value && callLanguage.value
       ? languageWords(languages, userLanguage.value) + ' → ' + languageWords(languages, callLanguage.value) : '';
+    name.value = suggestDistinctProfileName(state?.items, base);
   }
 
   // The context the term would leave, or null when there is no term to add.

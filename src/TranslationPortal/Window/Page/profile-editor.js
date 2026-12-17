@@ -196,15 +196,34 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     cancelEdit.disabled = isPending();
     confirmDeletion.disabled = saving;
     cancelDeletion.disabled = isPending();
-    // Said again on every update: a selection made from the header while the dialog is open changes the warning.
+    // Said again on every update: a selection made while the dialog is open changes the role and delete warning (G16).
+    if (editing) {
+      const nextLede = describeEditingLede(state);
+      if (editorLede.textContent !== nextLede) {
+        editorLede.textContent = nextLede;
+      }
+    }
     if (deleting) {
       describeDeletion();
     }
   }
 
+  function describeEditingLede(state) {
+    if (!state || !editing) {
+      return 'Saved changes apply from the next utterance.';
+    }
+    const incomingId = state.incomingId && state.incomingId !== state.selectedId
+      && state.items.some((item) => item.id === state.incomingId) ? state.incomingId : null;
+    const isOut = editing.profile.id === state.selectedId;
+    const isIn = editing.profile.id === incomingId;
+    const role = isOut && !incomingId ? 'Selected for both directions · ' : isOut ? 'Selected for Outgoing · ' : isIn ? 'Selected for Incoming · ' : '';
+    return role ? role + 'saved changes apply from the next utterance.' : 'Saved changes apply from the next utterance.';
+  }
+
   function describeDeletion() {
     const parts = deleting.voiceStyle ? 'its languages, context and voice style' : 'its languages and context';
-    deletionName.textContent = 'This removes “' + deleting.name + '”, including ' + parts + '.' + inUseWarning(deleting);
+    const shownName = profileDisplayLabel(getState()?.items, deleting);
+    deletionName.textContent = 'This removes “' + shownName + '”, including ' + parts + '.' + inUseWarning(deleting);
   }
 
   // Mid-call the context is what the user came to change: its caret goes after the text already there.
@@ -280,7 +299,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     fillLanguages(userLanguage, fields.userLanguage);
     fillLanguages(callLanguage, fields.callLanguage);
     editorTitle.textContent = title;
-    editorLede.textContent = lede;
+    editorLede.textContent = editing ? describeEditingLede(getState()) : lede;
     helpers.reset();
     opened = draftFields();
     lastField = profile && isTranslating() ? context : name;
@@ -297,11 +316,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
       focusField(profile, trigger);
       return;
     }
-    const state = getState();
-    const isOut = profile.id === state.selectedId;
-    const isIn = profile.id === state.incomingId;
-    const role = isOut && !state.incomingId ? 'Selected for both directions · ' : isOut ? 'Selected for Outgoing · ' : isIn ? 'Selected for Incoming · ' : '';
-    whenDraftLetGo(() => openForm(profile, profile, 'Edit profile', role + 'saved changes apply from the next utterance.', trigger));
+    whenDraftLetGo(() => openForm(profile, profile, 'Edit profile', '', trigger));
   }
 
   function openDuplicate(source, trigger) {
@@ -340,7 +355,7 @@ function makeProfileEditor({ getState, getEngines, isTranslating, ask, isPending
     if (profile.id === incomingId) {
       const outgoing = state.items.find((item) => item.id === state.selectedId);
       return outgoing
-        ? ' It is selected for Incoming: Incoming goes back to “' + outgoing.name + '”, the Outgoing profile' + memory
+        ? ' It is selected for Incoming: Incoming goes back to “' + profileDisplayLabel(state.items, outgoing) + '”, the Outgoing profile' + memory
         : ' It is selected for Incoming: Incoming cannot translate until you select another profile' + memory;
     }
     return '';
