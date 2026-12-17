@@ -11,9 +11,9 @@
 
       <Dialog Id="LicenceDlg" Width="370" Height="270" Title="TranslationPortal Setup">
         <Control Id="Heading" Type="Text" X="15" Y="10" Width="340" Height="18" NoPrefix="yes" Text="{\Heading}Licence and terms" />
-        <Control Id="Intro" Type="Text" X="15" Y="30" Width="340" Height="26" NoPrefix="yes"
+        <Control Id="Intro" Type="Text" X="15" Y="30" Width="340" Height="36" NoPrefix="yes"
                  Text="TranslationPortal's own code is under the MIT licence. Some of its files are Microsoft's and NVIDIA's, which you may use only on the terms below. TranslationPortal installs for this Windows account only." />
-        <Control Id="Licence" Type="ScrollableText" X="15" Y="58" Width="340" Height="148" Sunken="yes" TabSkip="no">
+        <Control Id="Licence" Type="ScrollableText" X="15" Y="68" Width="340" Height="138" Sunken="yes" TabSkip="no">
           <Text SourceFile="$(var.LicenceRtf)" />
         </Control>
         <Control Id="Accept" Type="CheckBox" X="15" Y="211" Width="340" Height="16" CheckBoxValue="1" Property="LicenceAccepted"

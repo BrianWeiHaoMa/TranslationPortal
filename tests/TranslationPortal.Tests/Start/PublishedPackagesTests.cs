@@ -1,9 +1,11 @@
 using System.Diagnostics;
+using System.Drawing;
 using System.IO.Compression;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
 using TranslationPortal.Start;
 using TranslationPortal.Tests.Support;
 
@@ -252,6 +254,73 @@ public sealed class PublishedPackagesTests
         var programFailed = Assert.Single(msi.TablesNamed("Error").SelectMany(_ => msi.Rows("SELECT `Message` FROM `Error` WHERE `Error` = 1722")))[0]!;
         Assert.DoesNotContain("problem with this Windows Installer package", programFailed, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("If TranslationPortal is running, quit it, then try again.", programFailed, StringComparison.Ordinal);
+    }
+
+    [PublishedPackagesFact]
+    public void Every_installer_control_lies_inside_its_dialog()
+    {
+        using var msi = MsiDatabase.Open(Msi);
+        var dialogs = msi.Rows("SELECT `Dialog`, `Width`, `Height` FROM `Dialog`").ToDictionary(row => row[0]!, row => (Width: int.Parse(row[1]!), Height: int.Parse(row[2]!)));
+        var outside = msi.Rows("SELECT `Dialog_`, `Control`, `X`, `Y`, `Width`, `Height` FROM `Control`")
+            .Where(row => int.Parse(row[2]!) + int.Parse(row[4]!) > dialogs[row[0]!].Width || int.Parse(row[3]!) + int.Parse(row[5]!) > dialogs[row[0]!].Height)
+            .Select(row => $"{row[0]}.{row[1]}");
+        Assert.Empty(outside);
+    }
+
+    [PublishedPackagesFact]
+    public void The_words_of_every_installer_dialog_fit_their_control_uncut()
+    {
+        using var msi = MsiDatabase.Open(Msi);
+        var styles = msi.Rows("SELECT `TextStyle`, `FaceName`, `Size`, `StyleBits` FROM `TextStyle`")
+            .ToDictionary(row => row[0]!, row => (Face: row[1]!, Points: int.Parse(row[2]!), Bold: (int.Parse(row[3] ?? "0") & 1) != 0));
+        var defaultStyle = Properties(msi)["DefaultUIFont"]!;
+        // An installer unit is 1/12 of the height of 10-point MS Sans Serif ("Installer Units"): 16 pixels at 96 DPI.
+        const double PixelsPerUnit = 16.0 / 12;
+        const int CheckBoxGlyph = 17;
+        const int ButtonEdge = 6;
+        const int NoPrefix = 0x20000;
+        var cut = new List<string>();
+
+        var controls = msi.Rows("SELECT `Dialog_`, `Control`, `Type`, `Width`, `Height`, `Text`, `Attributes` FROM `Control` WHERE `Type` = 'Text' OR `Type` = 'CheckBox' OR `Type` = 'PushButton'");
+        // The error dialog's text is each message the package carries: its own errors and its launch conditions' refusals.
+        var errorText = Assert.Single(controls, row => row[0] == "ErrorDlg" && row[1] == "ErrorText");
+        var messages = msi.Rows("SELECT `Message` FROM `Error`").Concat(msi.Rows("SELECT `Description` FROM `LaunchCondition`"))
+            .Select(message => errorText[..5].Append(message[0]).Append(errorText[6]).ToArray());
+        foreach (var row in controls.Concat(messages))
+        {
+            if (row[5] is not { Length: > 0 } text)
+            {
+                continue;
+            }
+
+            var style = defaultStyle;
+            if (Regex.Match(text, @"^\{[\\&]([^}]+)\}") is { Success: true } styled)
+            {
+                style = styled.Groups[1].Value;
+                text = text[styled.Length..];
+            }
+
+            // Where the control takes accelerators, "&&" shows one ampersand and a lone "&" underlines the next letter.
+            if ((int.Parse(row[6]!) & NoPrefix) == 0)
+            {
+                text = text.Replace("&&", "\u0001").Replace("&", "").Replace('\u0001', '&');
+            }
+
+            var (face, points, bold) = styles[style];
+            using var font = new Font(face, points * 96f / 72, bold ? FontStyle.Bold : FontStyle.Regular, GraphicsUnit.Pixel);
+            var edge = row[2] == "PushButton" ? ButtonEdge : 0;
+            var width = (int)(int.Parse(row[3]!) * PixelsPerUnit) - (row[2] == "CheckBox" ? CheckBoxGlyph : edge);
+            var height = (int)(int.Parse(row[4]!) * PixelsPerUnit) - edge;
+            // A button shows one line inside its edge; a checkbox's and a text's words wrap, and what passes the foot is cut.
+            var flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix | (row[2] == "PushButton" ? TextFormatFlags.SingleLine : TextFormatFlags.WordBreak);
+            var drawn = TextRenderer.MeasureText(text, font, new Size(width, int.MaxValue), flags);
+            if (drawn.Width > width || drawn.Height > height)
+            {
+                cut.Add($"{row[0]}.{row[1]} \"{text[..Math.Min(40, text.Length)]}\": {drawn.Width}×{drawn.Height} px of words in {width}×{height} px");
+            }
+        }
+
+        Assert.Empty(cut);
     }
 
     [PublishedPackagesFact]
