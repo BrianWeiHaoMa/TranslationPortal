@@ -149,11 +149,18 @@ Optional
   not already govern.
 
 
-Third-party notices
--------------------
+Licence, notices and terms
+--------------------------
+
+TranslationPortal's own code is under the MIT licence in LICENSE.txt in this folder.
 
 THIRD-PARTY-NOTICES.txt in this folder names every third-party component in this folder and every model
 TranslationPortal downloads, with each one's licence. The licence texts it names are in this folder.
+
+Some files in this folder are Microsoft's and NVIDIA's, which they let TranslationPortal include only for people who
+agree to their terms: MICROSOFT-AND-NVIDIA-TERMS.txt names those files and sets out the terms. By installing,
+extracting, starting or passing on TranslationPortal you agree to those terms for those files. They govern only those
+files and add nothing to the MIT licence.
 
 
 Update an existing copy

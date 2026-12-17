@@ -1,7 +1,7 @@
-.NET 10.0.13 (its application host in TranslationPortal.exe and TranslationPortal.EngineHost.exe, System.Numerics.Tensors,
-Microsoft.Bcl.AsyncInterfaces, Microsoft.Bcl.Memory, Microsoft.Extensions.DependencyInjection.Abstractions and
-Microsoft.Extensions.Logging.Abstractions) is published under this licence, the LICENSE.TXT of dotnet/runtime at the
-commit their packages record: https://github.com/dotnet/dotnet/blob/4099f83977f4d29604a9aeb971fb0a7bc1d5f699/src/runtime/LICENSE.TXT
+.NET's application host in TranslationPortal.exe and TranslationPortal.EngineHost.exe, and .NET 10.0.13's
+System.Numerics.Tensors, Microsoft.Bcl.AsyncInterfaces, Microsoft.Bcl.Memory,
+Microsoft.Extensions.DependencyInjection.Abstractions and Microsoft.Extensions.Logging.Abstractions, are published under
+this licence, the LICENSE.TXT of dotnet/runtime at the commit those packages record: https://github.com/dotnet/dotnet/blob/4099f83977f4d29604a9aeb971fb0a7bc1d5f699/src/runtime/LICENSE.TXT
 
 The MIT License (MIT)
 

@@ -3,5 +3,5 @@ Component: NVIDIA CUDA 12 runtime
 What: NVIDIA's cudart 12.9.79 and cuBLAS 12.9.2.10 libraries, unmodified, in one folder beside whisper.cpp's CUDA 12 build, from which both CUDA 12 builds use them
 Version: CUDA 12.9.2
 Licence: NVIDIA's CUDA licence, whose Attachment A lets an application redistribute these files
-Text: cuda_cudart.LICENSE.txt, libcublas.LICENSE.txt
+Text: cuda_cudart.LICENSE.txt, libcublas.LICENSE.txt, MICROSOFT-AND-NVIDIA-TERMS.txt
 Files: runtimes/cuda12/win-x64/cudart64_12.dll, runtimes/cuda12/win-x64/cublas64_12.dll, runtimes/cuda12/win-x64/cublasLt64_12.dll

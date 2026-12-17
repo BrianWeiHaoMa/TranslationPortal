@@ -21,6 +21,8 @@ public sealed partial class PublishedArchiveTests
 
     private const string UserTextName = "README.txt";
 
+    private const string LicenceSection = "Licence, notices and terms";
+
     private const string ExclusionsKeyPath = @"HKCU:\Software\Microsoft\Windows\Windows Error Reporting\ExcludedApplications";
 
     // Built from this repository with the building PC's folders in them; every other file of the folder is archived.
@@ -59,7 +61,7 @@ public sealed partial class PublishedArchiveTests
         Assert.Contains("the virtual microphone Audio names, \"CABLE Output (VB-Audio Virtual Cable)\" as VB-CABLE installs it,", Section("To make your first call"), StringComparison.Ordinal);
         Assert.Contains("Pin to Start", start, StringComparison.Ordinal);
         Assert.Contains("Pin to taskbar", start, StringComparison.Ordinal);
-        Assert.Contains(ThirdPartyNoticesIndex.FileName, Section("Third-party notices"), StringComparison.Ordinal);
+        Assert.Contains(ThirdPartyNoticesIndex.FileName, Section(LicenceSection), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -233,13 +235,24 @@ public sealed partial class PublishedArchiveTests
     }
 
     [Fact]
-    public void The_text_covers_both_directions_and_listening_and_quotes_no_specification_label_or_terms_of_its_own()
+    public void The_text_covers_both_directions_and_listening_and_quotes_no_specification_label()
     {
         Assert.Contains("incoming", UserText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Listening", UserText, StringComparison.Ordinal);
-        Assert.DoesNotContain("MIT", UserText, StringComparison.Ordinal);
-        Assert.DoesNotContain("terms", UserText, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(SpecificationLabel().Matches(UserText));
+    }
+
+    [Fact]
+    public void The_text_names_the_mit_licence_of_translationportals_own_code_and_the_terms_that_using_it_accepts_for_others_files()
+    {
+        var section = Section(LicenceSection);
+
+        Assert.Contains($"TranslationPortal's own code is under the MIT licence in {LicenceAndTermsTests.LicenceName} in this folder.", section, StringComparison.Ordinal);
+        // Microsoft's and NVIDIA's licences require recipients to agree: the text names the terms and says that using it
+        // accepts them, and that they reach no further than those files.
+        Assert.Contains(LicenceAndTermsTests.TermsName, section, StringComparison.Ordinal);
+        Assert.Contains("By installing,\nextracting, starting or passing on TranslationPortal you agree to those terms for those files.", section, StringComparison.Ordinal);
+        Assert.Contains("They govern only those\nfiles and add nothing to the MIT licence.", section, StringComparison.Ordinal);
     }
 
     [PublishedFolderFact]

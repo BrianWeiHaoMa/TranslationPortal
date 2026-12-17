@@ -58,21 +58,34 @@
        the C++ runtime's and NVIDIA's parts only where their files are, and the runtimes' part, with their texts from their
        runtime packs, only in a self-contained folder (a publish, or the build it makes), where the runtimes' own files are. -->
   <Target Name="AddThirdPartyNoticesToAppFolder" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveFrameworkReferences">
+    <ItemGroup>
+      <NoticedRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
+      <NoticedDesktopRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
+    </ItemGroup>
     <PropertyGroup>
       <ThirdPartyNoticesIndex>$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.txt'))</ThirdPartyNoticesIndex>
       <ThirdPartyNoticesIndex Condition="Exists('$(VisualCppRuntimeDirectory)\msvcp140.dll')">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.msvc.txt'))</ThirdPartyNoticesIndex>
       <ThirdPartyNoticesIndex Condition="'$(CudaRuntimeFound)' == 'true'">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.cuda.txt'))</ThirdPartyNoticesIndex>
       <ThirdPartyNoticesIndex Condition="'$(SelfContained)' == 'true'">$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.self-contained.txt'))</ThirdPartyNoticesIndex>
       <ThirdPartyNoticesIndex>$(ThirdPartyNoticesIndex)$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Notices\notices-index.models.txt'))</ThirdPartyNoticesIndex>
+      <!-- The application host and the runtimes are the versions the SDK building this resolves, which moves with each SDK
+           update; the index takes them from that resolution (the host's version is its pack folder's name). -->
+      <NoticedAppHostDirectory>@(ResolvedAppHostPack->'%(PackageDirectory)')</NoticedAppHostDirectory>
+      <NoticedAppHostVersion>$([System.IO.Path]::GetFileName('$(NoticedAppHostDirectory)'))</NoticedAppHostVersion>
+      <ThirdPartyNoticesIndex>$(ThirdPartyNoticesIndex.Replace('{app-host-version}', '$(NoticedAppHostVersion)'))</ThirdPartyNoticesIndex>
+      <NoticedRuntimeVersion>@(NoticedRuntimePack->'%(NuGetPackageVersion)')</NoticedRuntimeVersion>
+      <NoticedDesktopRuntimeVersion>@(NoticedDesktopRuntimePack->'%(NuGetPackageVersion)')</NoticedDesktopRuntimeVersion>
+      <ThirdPartyNoticesIndex>$(ThirdPartyNoticesIndex.Replace('{runtime-version}', '$(NoticedRuntimeVersion)'))</ThirdPartyNoticesIndex>
+      <ThirdPartyNoticesIndex>$(ThirdPartyNoticesIndex.Replace('{desktop-runtime-version}', '$(NoticedDesktopRuntimeVersion)'))</ThirdPartyNoticesIndex>
     </PropertyGroup>
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(NoticedAppHostVersion)', '^\d+\.\d+\.\d+')) Or $(ThirdPartyNoticesIndex.Contains('-version}')) Or ('$(SelfContained)' == 'true' And !($([System.Text.RegularExpressions.Regex]::IsMatch('$(NoticedRuntimeVersion)', '^\d+\.\d+\.\d+$')) And $([System.Text.RegularExpressions.Regex]::IsMatch('$(NoticedDesktopRuntimeVersion)', '^\d+\.\d+\.\d+$'))))"
+           Text="The notices index names a version the build did not resolve." />
     <WriteLinesToFile File="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" Lines="$([MSBuild]::Escape($(ThirdPartyNoticesIndex.TrimEnd())))"
                       Overwrite="true" WriteOnlyWhenDifferent="true" />
     <ItemGroup>
       <FileWrites Include="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" />
       <Content Include="$(IntermediateOutputPath)THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt"
                CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
-      <NoticedRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.NETCore.App.Runtime.win-x64'" />
-      <NoticedDesktopRuntimePack Include="@(ResolvedRuntimePack)" Condition="'$(SelfContained)' == 'true' And '%(ResolvedRuntimePack.Identity)' == 'Microsoft.WindowsDesktop.App.Runtime.win-x64'" />
       <Content Include="@(NoticedRuntimePack->'%(PackageDirectory)\LICENSE.TXT')" Link="dotnet-runtime.LICENSE.txt"
                CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
       <Content Include="@(NoticedRuntimePack->'%(PackageDirectory)\THIRD-PARTY-NOTICES.TXT')" Link="dotnet-runtime.THIRD-PARTY-NOTICES.txt"
@@ -214,6 +227,10 @@
   <ItemGroup>
     <!-- The text for whoever extracts the archive: how to start, set up and remove TranslationPortal. -->
     <Content Include="Packaging\README.txt" Link="README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <!-- TranslationPortal's own licence, the repository's one copy, and the terms recipients agree to for Microsoft's and
+         NVIDIA's files, which those files' licences require; every folder carries both, whichever of those files it holds. -->
+    <Content Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
+    <Content Include="Notices\MICROSOFT-AND-NVIDIA-TERMS.txt" Link="MICROSOFT-AND-NVIDIA-TERMS.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
   </ItemGroup>
 
   <!-- The archive is the product as it reaches a PC (T4): the default publish folder in one zip file, entries at their

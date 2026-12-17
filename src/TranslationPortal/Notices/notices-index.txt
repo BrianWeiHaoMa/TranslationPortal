@@ -6,9 +6,13 @@ ships, is in this folder in the files named under "Text". Under "Files", * stand
 folders; a file built from a component's code or data is named under that component too. After the components come the
 models TranslationPortal downloads when the local engine is chosen; they are not in this folder.
 
+TranslationPortal's own code is under the MIT licence in LICENSE.txt. Microsoft's and NVIDIA's files that
+MICROSOFT-AND-NVIDIA-TERMS.txt names come with those terms, which whoever uses or passes on this folder agrees to; they
+govern only those files and add nothing to the MIT licence.
+
 Component: .NET application host
 What: the program in TranslationPortal.exe and TranslationPortal.EngineHost.exe that starts .NET and then TranslationPortal
-Version: .NET 10.0.13
+Version: .NET {app-host-version}
 Licence: MIT
 Text: dotnet.LICENSE.txt, dotnet.THIRD-PARTY-NOTICES.txt
 Files: TranslationPortal.exe, TranslationPortal.EngineHost.exe

@@ -1,0 +1,69 @@
+Terms for Microsoft's and NVIDIA's files in TranslationPortal
+=============================================================
+
+TranslationPortal's own code is offered under the MIT licence in LICENSE.txt. These terms add nothing to that licence
+and take nothing from it: they govern only the Microsoft and NVIDIA files named below, which Microsoft and NVIDIA let
+TranslationPortal be distributed with only to people who agree to terms like these.
+
+By installing, extracting, starting or passing on TranslationPortal with these files (its installer, its archive, or
+the folder either makes), you agree to these terms for them. If you do not agree, you may not use those files: delete
+them, or the installer, archive or folder that holds them. TranslationPortal's own code stays yours to use under the
+MIT licence either way.
+
+
+The files
+---------
+
+Each file named here, wherever it is in TranslationPortal's folder:
+
+1. Microsoft's Visual C++ runtime, version 14.44.35211.0, which Microsoft licenses as Distributable Code under its
+   licence terms for Visual Studio 2022: every copy of msvcp140.dll, msvcp140_1.dll, vcruntime140.dll,
+   vcruntime140_1.dll and vcomp140.dll. msvc-runtime.NOTICE.txt names the folders that hold them.
+2. Two files of Microsoft's .NET runtime, which Microsoft licenses under the .NET Library License in
+   dotnet-library-license.txt: coreclr.dll and Microsoft.DiaSymReader.Native.amd64.dll.
+3. NVIDIA's CUDA 12 runtime libraries, from CUDA 12.9.2, which NVIDIA licenses under its CUDA licence in
+   cuda_cudart.LICENSE.txt and libcublas.LICENSE.txt: runtimes\cuda12\win-x64\cudart64_12.dll,
+   runtimes\cuda12\win-x64\cublas64_12.dll and runtimes\cuda12\win-x64\cublasLt64_12.dll.
+
+Microsoft owns the files in 1 and 2, and NVIDIA the files in 3. Below, "the files" means only these, and "its owner"
+means Microsoft or NVIDIA, as each file's owner.
+
+
+What you agree to
+-----------------
+
+1. The files are licensed, not sold. Their owners and their owners' suppliers keep every right in them that these terms
+   do not give you.
+2. You may use the files only as part of TranslationPortal, and only TranslationPortal may load or call them. You may
+   not use them on their own or in, or from, any other program.
+3. You may not modify the files; reverse engineer, decompile or disassemble them, except only as far as the law that
+   applies to you expressly allows despite this limit; work around any technical limit in them, or bypass, disable or
+   circumvent any encryption, security, digital rights management or authentication mechanism in them; remove, hide or
+   change any notice of their owners or their owners' suppliers in them; or use them in any way that is against the law.
+4. You may not share, publish, rent, lease, lend, sell, sublicense or otherwise distribute the files, except that you
+   may pass on Microsoft's files unmodified, as part of TranslationPortal, together with these terms, and only to people
+   who agree to these terms for them. If you pass on the two .NET files, you indemnify, defend and hold harmless
+   Microsoft from any claims, including attorneys' fees, related to what you distribute or its use, except to the
+   extent that a claim is based solely on the unmodified files. NVIDIA's licence gives no right to let others
+   distribute NVIDIA's files: to pass them on, even as part of TranslationPortal, you need your own licence from NVIDIA
+   to distribute them. To distribute any of the files in any other way, or with any other program, you need your own
+   licence from their owner.
+5. You may not use or distribute the files in any way that would make them subject to a licence that requires, as a
+   condition of using, modifying or distributing them, that they be disclosed or distributed in source code form,
+   licensed for making derivative works, or redistributable at no charge.
+6. You may not use any owner's trademarks in a way that suggests that what you make or pass on comes from, or is
+   endorsed by, that owner.
+7. You must comply with every export law and regulation that applies to the files, including restrictions on
+   destinations, end users and end use.
+8. The files are provided "as is". Their owners and their owners' suppliers give no warranty, guarantee or condition
+   for them and, as far as the law that applies to you allows, exclude the implied warranties of merchantability,
+   fitness for a particular purpose and non-infringement, and are not liable to you for any damages arising from them.
+   NVIDIA's files are not tested or certified by NVIDIA for any system whose failure could threaten human life or
+   cause catastrophic damage, such as in avionics, navigation, autonomous vehicles, medical devices or life support.
+9. These terms also protect each owner's files for that owner, who may enforce them. Besides these terms, each owner's
+   own licence terms for its files apply to them as far as they bind someone who receives them: for the Visual C++
+   runtime, Microsoft's licence terms for that runtime at
+   https://visualstudio.microsoft.com/license-terms/vs2022-cruntime/; for the two .NET files, the .NET Library
+   License; and for NVIDIA's files, the CUDA licence. Where these terms and an owner's licence differ, the one that
+   protects the owner's files more applies to them, except that clause 4 alone says when you may pass on Microsoft's
+   files.

@@ -3,5 +3,5 @@ Component: Microsoft Visual C++ Runtime
 What: Microsoft's C++ runtime files, from Visual Studio 2022's app-local redistributable, beside the libraries that import them
 Version: 14.44.35211.0
 Licence: Microsoft's licence terms for Visual Studio 2022, Distributable Code
-Text: msvc-runtime.NOTICE.txt
+Text: msvc-runtime.NOTICE.txt, MICROSOFT-AND-NVIDIA-TERMS.txt
 Files: msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll, runtimes/**/msvcp140.dll, runtimes/**/msvcp140_1.dll, runtimes/**/vcruntime140.dll, runtimes/**/vcruntime140_1.dll, runtimes/**/vcomp140.dll

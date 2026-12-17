@@ -22,13 +22,14 @@ public sealed partial class ThirdPartyNoticesIndex
 {
     public const string FileName = "THIRD-PARTY-NOTICES.txt";
 
-    // The files compiled or written in this repository, beside the page's files: the index and the text for the user. The two
-    // executables are also .NET's application host, which the index names.
+    // The files compiled or written in this repository, beside the page's files: the index, the text for the user,
+    // TranslationPortal's own licence and the terms for Microsoft's and NVIDIA's files. The two executables are also .NET's
+    // application host, which the index names.
     private static readonly string[] OwnFiles =
     [
         "TranslationPortal.exe", "TranslationPortal.dll", "TranslationPortal.pdb", "TranslationPortal.deps.json", "TranslationPortal.runtimeconfig.json",
         "TranslationPortal.EngineHost.exe", "TranslationPortal.EngineHost.dll", "TranslationPortal.EngineHost.pdb", "TranslationPortal.EngineHost.deps.json",
-        "TranslationPortal.EngineHost.runtimeconfig.json", FileName, "README.txt",
+        "TranslationPortal.EngineHost.runtimeconfig.json", FileName, "README.txt", "LICENSE.txt", "MICROSOFT-AND-NVIDIA-TERMS.txt",
     ];
 
     private ThirdPartyNoticesIndex(IReadOnlyList<NoticedComponent> components, IReadOnlyList<NoticedModel> models)
@@ -103,7 +104,7 @@ public sealed partial class ThirdPartyNoticesIndex
 
             foreach (var pattern in component.Files)
             {
-                var matched = files.Where(file => Glob(pattern).IsMatch(file)).ToList();
+                var matched = Matching(files, pattern);
                 if (matched.Count == 0)
                 {
                     problems.Add($"{component.Name} names {pattern}, which matches no file in the folder.");
@@ -127,9 +128,21 @@ public sealed partial class ThirdPartyNoticesIndex
             OwnFiles.Contains(file, StringComparer.OrdinalIgnoreCase)
             || (file.StartsWith("Page/", StringComparison.Ordinal) && File.Exists(Path.Combine(pageSource, file["Page/".Length..])));
         problems.AddRange(files.Where(file => !covered.Contains(file) && !IsOwn(file)).Select(file => $"{file} belongs to no component the index names."));
-        problems.AddRange(files.Where(file => IsNoticeFile(file) && file != FileName && !Components.Any(component => component.Texts.Contains(file, StringComparer.OrdinalIgnoreCase)))
+        problems.AddRange(files.Where(file => IsNoticeFile(file) && !IsOwn(file) && !Components.Any(component => component.Texts.Contains(file, StringComparer.OrdinalIgnoreCase)))
             .Select(file => $"{file} holds a licence or notices that no component cites."));
         return problems;
+    }
+
+    /// <summary>The files of the folder that the component's patterns and listed packages cover, by their paths from it.</summary>
+    public static IReadOnlyList<string> FilesCoveredBy(NoticedComponent component, string folder)
+    {
+        var files = FilesOf(folder);
+        return
+        [
+            .. component.Files.SelectMany(pattern => Matching(files, pattern))
+                .Concat(component.ListedIn.SelectMany(deps => ListedFiles(folder, deps, component.Packages)).Where(file => files.Contains(file, StringComparer.OrdinalIgnoreCase)))
+                .Distinct(StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     /// <summary>
@@ -175,6 +188,8 @@ public sealed partial class ThirdPartyNoticesIndex
             }
         }
     }
+
+    private static List<string> Matching(IReadOnlyList<string> files, string pattern) => [.. files.Where(file => Glob(pattern).IsMatch(file))];
 
     private static Regex Glob(string pattern) => new(
         "^" + string.Join("/", pattern.Split('/').Select(segment => segment == "**" ? "\u0000" : Regex.Escape(segment).Replace(@"\*", "[^/]*", StringComparison.Ordinal)))

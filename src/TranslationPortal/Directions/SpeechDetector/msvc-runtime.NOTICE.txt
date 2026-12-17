@@ -3,8 +3,18 @@ Copyright Microsoft Corporation. All rights reserved.
 
 Visual Studio 2022 app-local redistributable files:
 msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll, and vcomp140.dll
-(Microsoft.VC143.OpenMP). Copies of all five sit beside each Whisper build, in
-runtimes\win-x64 and runtimes\noavx\win-x64.
+(Microsoft.VC143.OpenMP). The first four sit in this folder, and copies of all five
+sit beside each build of whisper.cpp and llama.cpp, in these folders:
+runtimes\win-x64
+runtimes\noavx\win-x64
+runtimes\cuda12\win-x64
+runtimes\win-x64\native\avx
+runtimes\win-x64\native\avx2
+runtimes\win-x64\native\avx512
+runtimes\win-x64\native\noavx
+runtimes\win-x64\native\cuda12
+
+Whoever uses or passes on these files agrees to MICROSOFT-AND-NVIDIA-TERMS.txt for them.
 
 Visual Studio 2022 redistribution terms and list:
 https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution#visual-c-runtime-files

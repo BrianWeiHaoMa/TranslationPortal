@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using TranslationPortal.EngineHost;
 using TranslationPortal.Engines;
@@ -99,9 +100,10 @@ public sealed class ThirdPartyNoticesTests
             .. File.Exists(Path.Combine(folder, "coreclr.dll"))
                 ?
                 [
-                    ("dotnet-runtime.LICENSE.txt", Path.Combine("microsoft.netcore.app.runtime.win-x64", "10.0.13", "LICENSE.TXT")),
-                    ("dotnet-runtime.THIRD-PARTY-NOTICES.txt", Path.Combine("microsoft.netcore.app.runtime.win-x64", "10.0.13", "THIRD-PARTY-NOTICES.TXT")),
-                    ("windowsdesktop-runtime.LICENSE.txt", Path.Combine("microsoft.windowsdesktop.app.runtime.win-x64", "10.0.13", "LICENSE")),
+                    // The runtime packs of the version the SDK resolved for this folder, as its deps.json records.
+                    ("dotnet-runtime.LICENSE.txt", Path.Combine("microsoft.netcore.app.runtime.win-x64", RuntimePackVersion(folder, "Microsoft.NETCore.App.Runtime.win-x64"), "LICENSE.TXT")),
+                    ("dotnet-runtime.THIRD-PARTY-NOTICES.txt", Path.Combine("microsoft.netcore.app.runtime.win-x64", RuntimePackVersion(folder, "Microsoft.NETCore.App.Runtime.win-x64"), "THIRD-PARTY-NOTICES.TXT")),
+                    ("windowsdesktop-runtime.LICENSE.txt", Path.Combine("microsoft.windowsdesktop.app.runtime.win-x64", RuntimePackVersion(folder, "Microsoft.WindowsDesktop.App.Runtime.win-x64"), "LICENSE")),
                 ]
                 : Array.Empty<(string, string)>(),
         ];
@@ -230,6 +232,28 @@ public sealed class ThirdPartyNoticesTests
 
             Assert.Equal(File.ReadAllBytes(Path.Combine(EngineHostDeploymentTests.AppFolder, notice)), File.ReadAllBytes(Path.Combine(published, notice)));
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(EngineHostDeploymentTests.ShippedFolders), MemberType = typeof(EngineHostDeploymentTests))]
+    public void The_application_host_version_the_index_gives_is_a_resolved_one_and_in_a_self_contained_folder_the_runtimes(string folder)
+    {
+        // The build writes the version of the host pack it resolved; a self-contained folder's host comes with its runtime.
+        var index = File.ReadAllText(Path.Combine(folder, ThirdPartyNoticesIndex.FileName)).ReplaceLineEndings("\n");
+        var version = Regex.Match(index, @"\nComponent: \.NET application host\n[^\n]*\nVersion: \.NET (\d+\.\d+\.\d+)\n");
+        Assert.True(version.Success, "The index gives no resolved version of .NET's application host.");
+        if (File.Exists(Path.Combine(folder, "coreclr.dll")))
+        {
+            Assert.Equal(RuntimePackVersion(folder, "Microsoft.NETCore.App.Runtime.win-x64"), version.Groups[1].Value);
+        }
+    }
+
+    private static string RuntimePackVersion(string folder, string pack)
+    {
+        using var deps = JsonDocument.Parse(File.ReadAllText(Path.Combine(folder, "TranslationPortal.deps.json")));
+        return deps.RootElement.GetProperty("libraries").EnumerateObject()
+            .Select(library => library.Name.Split('/'))
+            .Single(name => name[0] == $"runtimepack.{pack}")[1];
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
