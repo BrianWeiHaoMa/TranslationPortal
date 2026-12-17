@@ -35,27 +35,28 @@ its window forward instead of starting a second copy.
 Try it in your headphones first
 -------------------------------
 
-You can hear your translations privately before you install anything: the headphone test needs no VB-CABLE and no
-call app, and only you hear it. Until everything is ready, Session's empty transcript shows Set up your session with
-four rows, Engine, Microphone & headphones, Profile and Virtual microphone. Some row buttons act right on Session
-(Download models, Use Windows defaults, and Get VB-CABLE when VB-CABLE is missing); the rest open Engines, Audio or
-Profiles. Whenever you finish a step on another view, the strip at the top offers Next for the next unfinished step
-(passing over a download that is already running) or Back to Session. Steps 1 to 3 follow the first three rows; once
-they are ready, step 4 tries the test. If you stop a test while a row is still missing, Remaining setup keeps showing it
-above the transcript.
+You can hear your translations privately before you install anything: the headphone test needs no VB-CABLE and no call
+app, and only you hear it. Until everything is ready, Session's empty transcript shows Set up your session with four
+rows, Engine, Microphone & headphones, Profile and Virtual microphone. Some row buttons act right on Session (Download
+Standard or Download High quality, Use Windows defaults, and Get VB-CABLE when VB-CABLE is missing); the rest open
+Engines, Audio or Profiles. Whenever you finish a step on another view, the strip at the top offers Next for the next
+unfinished step (passing over a download that is already running) or Back to Session. Steps 1 to 3 follow the first
+three rows; once they are ready, step 4 tries the test. If you stop a test while a row is still missing, Remaining setup
+keeps showing it above the transcript.
 
-1. Engine. On Session's Engine row, Local engine is selected first. The row says in one line each what Local engine
-   and Gemini mean (their languages, where your speech goes, their cost and what readies them), and shows the model
-   set's download size and reference hardware: choose Download models right there to start downloading while you
-   finish the other steps, and the local models then run on this PC without sending your speech, the call's speech,
-   recognized text or profile context off it. To use Gemini instead, choose Use Gemini on the Engine row to jump to
-   Gemini's key field in Engines (or open Engines from the navigation rail or the Engine menu in the header). Engines
-   lists Local engine under On this PC and Gemini under Cloud providers; choosing one in the list shows its detail
-   beside it, where Local engine also offers Download models. In Gemini's detail, choose Open Google AI Studio to make
-   a key in your browser, paste it as the Google AI Studio API key and choose Check and save key. Saving the key
-   selects Gemini if the selected Local engine is unready; otherwise choose Select at the top of Gemini's detail.
-   Gemini sends your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context
-   and recent conversation to Google.
+1. Engine. On Session's Engine row, Local engine is selected first. The row says in one line each what Local engine and
+   Gemini mean (their languages, where your speech goes, their cost and what readies them), and shows the model set's
+   download size and reference hardware: choose its Download button, Download Standard or Download High quality after
+   the chosen model set, at first the one recommended for this PC, right there to start downloading while you finish the
+   other steps, and the local models then run on this PC without sending your speech, the call's speech, recognized text
+   or profile context off it. To use Gemini instead, choose Use Gemini on the Engine row to jump to Gemini's key field
+   in Engines (or open Engines from the navigation rail or the Engine menu in the header). Engines lists Local engine
+   under On this PC and Gemini under Cloud providers; choosing one in the list shows its detail beside it, where Local
+   engine also offers both model sets to choose and download. In Gemini's detail, choose Open Google AI Studio to make a
+   key in your browser, paste it as the Google AI Studio API key and choose Check and save key. Saving the key selects
+   Gemini if the selected Local engine is unready; otherwise choose Select at the top of Gemini's detail. Gemini sends
+   your speech, the call app's speech while Incoming or Listening is on, recognized text, profile context and recent
+   conversation to Google.
    The engines differ in languages: every engine offers English, Japanese and Mandarin Chinese, and a cloud engine
    such as Gemini offers more. Each engine's detail lists the languages it offers, and Compare all, at the top of
    Engines, shows every engine side by side. A profile in a language the selected engine lacks stays saved; Session

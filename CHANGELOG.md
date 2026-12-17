@@ -1,0 +1,27 @@
+# Changelog
+
+What changed in each release of TranslationPortal, newest first, in the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) shape. A release renames `Unreleased` to its version and date
+and starts a new, empty `Unreleased` above it.
+
+## [Unreleased]
+
+The first release.
+
+### Added
+
+- Speak your language in any Windows voice call and the call hears a synthesized voice in theirs, through VB-CABLE's
+  virtual microphone: push-to-talk or open mic, Pass-through for your own voice, cancel, and typing a line to speak.
+- Hear the call translated into your language in your headphones beside its own sound, with one call app chosen.
+- A local engine that runs on your PC and works offline once its models are downloaded: English, Japanese, Mandarin
+  Chinese and Spanish, with a Standard and a High quality model set, on an NVIDIA graphics card or the processor.
+- Google's Gemini as a cloud engine with your own API key: 18 languages and an optional voice style.
+- Profiles with your language, the call's language, a context, names and terms, and a voice style, and an optional
+  separate profile for what you hear.
+- A transcript of the current run showing what was heard, what was voiced and how late, with copy and replay;
+  conversation memory so translations follow the conversation.
+- A headphone test that only you hear, hotkeys on keys or mouse buttons that work in games, sounds for every switch,
+  light and dark themes, start with Windows, and keeping running in the notification area.
+- Export and import of profiles and settings between PCs.
+- A per-user `.msi` installer and a portable `.zip`, each carrying TranslationPortal's MIT licence, the third-party
+  notices, and Microsoft's and NVIDIA's terms for their runtime files.

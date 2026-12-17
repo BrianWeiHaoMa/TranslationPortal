@@ -55,7 +55,8 @@ public sealed partial class LicenceAndTermsTests
     [Fact]
     public void The_repository_licence_is_the_mit_text_unchanged_under_brian_wei_hao_ma()
     {
-        Assert.Equal(MitLicence, RepositoryLicence);
+        // The raw literal takes this file's line ends, which a checkout with core.autocrlf turns into CRLF.
+        Assert.Equal(MitLicence.ReplaceLineEndings("\n"), RepositoryLicence);
     }
 
     [Theory]

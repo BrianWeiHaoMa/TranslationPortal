@@ -32,9 +32,6 @@ public sealed partial class PublishedArchiveTests
         };
         """;
 
-    private static string ModelsAbsentMessage() =>
-        WindowMessages.LocalModels(new LocalModelsState(false, false, 5_200_000_000, null, null), removing: false);
-
     private static string NoGeminiKeyMessage() =>
         EngineMessages.CloudKey(EngineName.Gemini, new CloudKeyStatus(false, false, null), busy: false, feedback: null);
 
@@ -57,7 +54,8 @@ public sealed partial class PublishedArchiveTests
 
     private static void CheckFirstRunWithCable(FirstCallSections parts)
     {
-        using var app = new AppRig(withCable: true);
+        // The real local engine over an empty models folder, so the page gets both model sets as the app sends them.
+        using var app = new AppRig(withCable: true, openLocalModels: LocalModels.Open, scriptedCloud: true);
         app.Local.SetReady(false);
         app.Gemini.SetReady(false);
         var mic = app.Edge.AddMicrophone("mic-1", "USB Microphone");
@@ -67,7 +65,7 @@ public sealed partial class PublishedArchiveTests
         app.PageLoaded();
         app.Settle();
 
-        OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Deliver(ModelsAbsentMessage()), Deliver(NoGeminiKeyMessage())], ReadmeCheckHelpers, page =>
+        OperateAtCssViewport(1280, 800, [.. app.Sent.Select(Deliver), Deliver(NoGeminiKeyMessage())], ReadmeCheckHelpers, page =>
         {
             AssertShownAndNamed(page, "#transcript-empty-title", parts.Intro);
             AssertShownAndNamed(page, "[data-setup-line='engine'] strong", parts.Intro);

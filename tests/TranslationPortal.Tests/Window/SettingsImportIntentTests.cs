@@ -300,7 +300,7 @@ public sealed class SettingsImportIntentTests : IDisposable
     internal static JsonObject ImportState(AppRig app) => app.Sent.Select(text => JsonNode.Parse(text)!.AsObject())
         .Last(message => (string?)message["type"] == SettingsImportMessages.ImportType);
 
-    // The pass-through hotkey in D01's words, as the Hotkeys & sounds view was last sent it.
+    // The pass-through hotkey in words, as the Hotkeys & sounds view was last sent it.
     private static string PassThroughWords(AppRig app)
     {
         app.Settle();
