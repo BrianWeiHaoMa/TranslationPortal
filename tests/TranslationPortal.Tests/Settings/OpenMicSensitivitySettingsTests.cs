@@ -36,7 +36,7 @@ public sealed class OpenMicSensitivitySettingsTests : IDisposable
         Assert.Equal(sensitivity, SettingsStore.Open(data.Path).Current.OpenMicSensitivity);
         var saved = JsonNode.Parse(File.ReadAllBytes(Path.Combine(data.Path, SettingsStore.FileName)))!;
         Assert.Equal(stored, (string?)saved["openMicSensitivity"]);
-        Assert.Equal("0.11.0", (string?)saved["version"]);
+        Assert.Equal("0.1.0", (string?)saved["version"]);
     }
 
     [Fact]
@@ -77,14 +77,14 @@ public sealed class OpenMicSensitivitySettingsTests : IDisposable
         Assert.Equal(OpenMicSensitivity.High, SettingsStore.Open(otherPc.Path).Current.OpenMicSensitivity);
 
         // The build before it would drop the choice, so it refuses the file as written by a later version (G31).
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
-        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 10, 0)));
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
+        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 10)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("0.10.0")]
-    [InlineData("0.1.0")]
+    [InlineData("0.0.10")]
+    [InlineData("0.0.1")]
     public void An_earlier_builds_files_without_it_read_as_normal(string version)
     {
         var earlier = new JsonObject { ["version"] = version, ["theme"] = "dark", ["openMicPauseMilliseconds"] = 1200 };

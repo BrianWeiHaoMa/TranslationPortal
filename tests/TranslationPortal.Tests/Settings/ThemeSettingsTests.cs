@@ -23,7 +23,7 @@ public sealed class ThemeSettingsTests
         using var folder = new ScratchFolder();
         File.WriteAllText(folder.File(SettingsStore.FileName), """
             {
-                "version": "0.1.1",
+                "version": "0.0.1",
                 "engine": "gemini",
                 "modeSoundsSilenced": true,
                 "recentConversationLength": 3
@@ -73,7 +73,7 @@ public sealed class ThemeSettingsTests
     [Fact]
     public void The_build_that_stores_the_theme_is_later_than_every_build_before_it()
     {
-        // 0.1.1 was the last build without the field: it must refuse a document this build wrote (G31).
-        Assert.True(SettingsStore.BuildVersion > new Version(0, 1, 1));
+        // 0.0.1 was the last build without the field: it must refuse a document this build wrote (G31).
+        Assert.True(SettingsStore.BuildVersion > new Version(0, 0, 1));
     }
 }

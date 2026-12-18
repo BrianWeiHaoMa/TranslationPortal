@@ -55,13 +55,13 @@ public sealed class TextSizeSettingsTests : IDisposable
         Assert.Equal(size, other.Current.TextSize);
         Assert.Equal(size, SettingsStore.Open(otherPc.Path).Current.TextSize);
 
-        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 2, 0)));
+        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 2)));
     }
 
     [Fact]
     public void An_earlier_builds_files_without_a_text_size_read_as_the_standard_size()
     {
-        var earlier = new JsonObject { ["version"] = "0.2.0", ["theme"] = "dark" };
+        var earlier = new JsonObject { ["version"] = "0.0.2", ["theme"] = "dark" };
         Assert.Equal(TextSize.Standard, SettingsExportFile.Decode(SettingsImportTests.Seal(earlier), SettingsStore.BuildVersion).TextSize);
 
         var settings = SettingsStore.Open(data.Path);

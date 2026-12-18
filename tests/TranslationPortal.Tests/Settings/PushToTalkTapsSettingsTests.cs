@@ -48,7 +48,7 @@ public sealed class PushToTalkTapsSettingsTests : IDisposable
     [Fact]
     public void A_settings_json_and_an_export_written_before_the_setting_read_it_as_on()
     {
-        var earlier = new JsonObject { ["version"] = "0.5.0", ["cueVolume"] = 0.7 };
+        var earlier = new JsonObject { ["version"] = "0.0.5", ["cueVolume"] = 0.7 };
         File.WriteAllText(data.File(SettingsStore.FileName), earlier.ToJsonString());
 
         var opened = SettingsStore.Open(data.Path).Current;
@@ -69,7 +69,7 @@ public sealed class PushToTalkTapsSettingsTests : IDisposable
     [Fact]
     public void A_value_that_is_not_true_or_false_is_refused_and_changes_nothing()
     {
-        var text = "{\"version\": \"0.5.0\", \"pushToTalkTapsCancel\": \"yes\"}";
+        var text = "{\"version\": \"0.0.5\", \"pushToTalkTapsCancel\": \"yes\"}";
         File.WriteAllText(data.File(SettingsStore.FileName), text);
 
         Assert.Throws<SettingsUnreadableException>(() => SettingsStore.Open(data.Path));

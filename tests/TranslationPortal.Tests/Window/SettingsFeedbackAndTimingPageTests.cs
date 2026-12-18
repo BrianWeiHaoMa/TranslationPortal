@@ -304,7 +304,7 @@ public sealed class SettingsFeedbackAndTimingPageTests
         using var data = new ScratchFolder();
         var earlier = new JsonObject
         {
-            ["version"] = "0.9.0",
+            ["version"] = "0.0.9",
             ["openMicPauseMilliseconds"] = 1275,
             ["openMicMaximumMilliseconds"] = 15125,
             ["incomingPauseMilliseconds"] = 333,

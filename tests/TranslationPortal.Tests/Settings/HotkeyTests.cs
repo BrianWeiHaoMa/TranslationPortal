@@ -207,7 +207,7 @@ public sealed class HotkeyTests : IDisposable
     public void A_settings_file_of_the_shape_before_buttons_reads_as_before()
     {
         File.WriteAllText(folder.File(SettingsStore.FileName), """
-            {"version": "0.3.0", "hotkeys": {"pushToTalk": {"scanCode": 66, "extended": false, "modifiers": []}, "off": {"virtualKey": 179, "modifiers": ["ctrl"]}}}
+            {"version": "0.0.3", "hotkeys": {"pushToTalk": {"scanCode": 66, "extended": false, "modifiers": []}, "off": {"virtualKey": 179, "modifiers": ["ctrl"]}}}
             """);
 
         var current = SettingsStore.Open(folder.Path).Current;

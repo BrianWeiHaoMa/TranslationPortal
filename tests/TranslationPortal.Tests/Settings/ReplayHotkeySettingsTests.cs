@@ -67,8 +67,8 @@ public sealed class ReplayHotkeySettingsTests : IDisposable
         Assert.Equal(
             (F9, F10, VoiceSpeed.Faster, VoiceSpeed.Slowest),
             (imported.HotkeyFor(HotkeyAction.Replay), imported.HotkeyFor(HotkeyAction.ClearConversation), imported.OutgoingVoiceSpeed, imported.IncomingVoiceSpeed));
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
-        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 9, 0)));
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
+        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 9)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }
 
@@ -77,7 +77,7 @@ public sealed class ReplayHotkeySettingsTests : IDisposable
     {
         var earlier = new JsonObject
         {
-            ["version"] = "0.9.0",
+            ["version"] = "0.0.9",
             ["hotkeys"] = new JsonObject { ["clearConversation"] = new JsonObject { ["scanCode"] = 0x44, ["extended"] = false, ["modifiers"] = new JsonArray("ctrl") } },
         };
         var settings = SettingsStore.Open(data.Path);

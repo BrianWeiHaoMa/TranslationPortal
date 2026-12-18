@@ -6,6 +6,8 @@ and starts a new, empty `Unreleased` above it.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-17
+
 The first release.
 
 ### Added

@@ -5,7 +5,7 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Settings;
 
 /// <summary>
-/// Keep running when I close the window as a saved setting since 0.4.0 (G23, G31): saved in settings.json and in
+/// Keep running when I close the window as a saved setting since 0.0.4 (G23, G31): saved in settings.json and in
 /// exports, off in every earlier file, and an export holding it refused by the build before.
 /// </summary>
 public sealed class CloseToTraySettingsTests : IDisposable
@@ -27,8 +27,8 @@ public sealed class CloseToTraySettingsTests : IDisposable
         var file = elsewhere.File("keep-running.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
-        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 3, 0)));
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
+        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 3)));
 
         using var otherPc = new ScratchFolder();
         var target = SettingsStore.Open(otherPc.Path);
@@ -39,9 +39,9 @@ public sealed class CloseToTraySettingsTests : IDisposable
     }
 
     [Fact]
-    public void A_0_3_0_settings_json_and_export_without_the_setting_read_it_off_and_are_accepted()
+    public void A_0_0_3_settings_json_and_export_without_the_setting_read_it_off_and_are_accepted()
     {
-        var earlier = new JsonObject { ["version"] = "0.3.0", ["textSize"] = 125, ["listening"] = true };
+        var earlier = new JsonObject { ["version"] = "0.0.3", ["textSize"] = 125, ["listening"] = true };
         File.WriteAllText(data.File(SettingsStore.FileName), earlier.ToJsonString());
 
         var opened = SettingsStore.Open(data.Path).Current;

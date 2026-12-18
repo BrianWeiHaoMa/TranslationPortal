@@ -5,8 +5,8 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Settings;
 
 /// <summary>
-/// The sounds' saved choices, added in 0.5.0 (G30, G23, G31): Sound effects, the three groups and the cue volume, none
-/// silencing until the user chooses it; a 0.4.0 file keeps its mode-sound choice and silences nothing more; a volume
+/// The sounds' saved choices, added in 0.0.5 (G30, G23, G31): Sound effects, the three groups and the cue volume, none
+/// silencing until the user chooses it; a 0.0.4 file keeps its mode-sound choice and silences nothing more; a volume
 /// outside its range is refused wherever it arrives.
 /// </summary>
 public sealed class SoundSettingsTests : IDisposable
@@ -32,9 +32,9 @@ public sealed class SoundSettingsTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_0_4_0_settings_json_and_export_keep_the_mode_sound_choice_and_silence_nothing_more(bool modeSoundsSilenced)
+    public void A_0_0_4_settings_json_and_export_keep_the_mode_sound_choice_and_silence_nothing_more(bool modeSoundsSilenced)
     {
-        var earlier = new JsonObject { ["version"] = "0.4.0", ["modeSoundsSilenced"] = modeSoundsSilenced, ["closeToTray"] = true };
+        var earlier = new JsonObject { ["version"] = "0.0.4", ["modeSoundsSilenced"] = modeSoundsSilenced, ["closeToTray"] = true };
         File.WriteAllText(data.File(SettingsStore.FileName), earlier.ToJsonString());
 
         var opened = SettingsStore.Open(data.Path).Current;
@@ -54,7 +54,7 @@ public sealed class SoundSettingsTests : IDisposable
         Assert.Null(reading.Refusal);
         Assert.True(target.Import(reading.Import!).IsSaved);
         AssertNothingSilencedBeyond(target.Current, modeSoundsSilenced);
-        Assert.Equal(new Version(0, 11, 0), target.Current.Version);
+        Assert.Equal(new Version(0, 1, 0), target.Current.Version);
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class SoundSettingsTests : IDisposable
 
         var file = elsewhere.File("sounds.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
-        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 4, 0)));
+        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 4)));
         using var otherPc = new ScratchFolder();
         var target = SettingsStore.Open(otherPc.Path);
         var reading = target.ReadImport(file);
@@ -120,7 +120,7 @@ public sealed class SoundSettingsTests : IDisposable
     [InlineData("null")]
     public void A_settings_json_or_an_export_with_a_volume_outside_its_range_is_refused_and_changes_nothing(string volume)
     {
-        var text = "{\"version\": \"0.5.0\", \"cueVolume\": " + volume + "}";
+        var text = "{\"version\": \"0.0.5\", \"cueVolume\": " + volume + "}";
         File.WriteAllText(data.File(SettingsStore.FileName), text);
         Assert.Throws<SettingsUnreadableException>(() => SettingsStore.Open(data.Path));
         Assert.Equal(text, File.ReadAllText(data.File(SettingsStore.FileName)));

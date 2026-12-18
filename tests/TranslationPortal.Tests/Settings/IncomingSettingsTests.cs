@@ -7,7 +7,7 @@ using TranslationPortal.Tests.Support;
 namespace TranslationPortal.Tests.Settings;
 
 /// <summary>
-/// Saved incoming settings, build version 0.5.0, 0.1.2 upgrades, incoming hotkey uniqueness and clearing,
+/// Saved incoming settings, build version 0.1.0, 0.0.1 upgrades, incoming hotkey uniqueness and clearing,
 /// G16 separate incoming profile deletion rules, and atomic conditional call-app relocation (G11, G13, G15, G16, G23, G25, G31, R5).
 /// </summary>
 public sealed class IncomingSettingsTests : IDisposable
@@ -24,7 +24,7 @@ public sealed class IncomingSettingsTests : IDisposable
     [Fact]
     public void Build_version_is_0_4_0_and_defaults_keep_incoming_unassigned_and_listening_off()
     {
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
 
         var document = SettingsStore.Open(folder.Path).Current;
 
@@ -142,11 +142,11 @@ public sealed class IncomingSettingsTests : IDisposable
     }
 
     [Fact]
-    public void Undamaged_0_1_2_settings_json_and_export_upgrade_with_incoming_defaults()
+    public void Undamaged_0_0_1_settings_json_and_export_upgrade_with_incoming_defaults()
     {
         var legacy = new JsonObject
         {
-            ["version"] = "0.1.2",
+            ["version"] = "0.0.1",
             ["profiles"] = new JsonArray(new JsonObject
             {
                 ["id"] = "p1",
@@ -178,14 +178,14 @@ public sealed class IncomingSettingsTests : IDisposable
         var target = SettingsStore.Open(targetFolder.Path);
         Assert.True(target.SetListening(true).IsSaved);
         Assert.True(target.SetIncomingVoiceVolume(0.3).IsSaved);
-        var exportFile = elsewhere.File("legacy-0.1.2.tpsettings");
+        var exportFile = elsewhere.File("legacy-0.0.1.tpsettings");
         File.WriteAllBytes(exportFile, SettingsImportTests.Seal(legacy));
 
         var reading = target.ReadImport(exportFile);
         Assert.Null(reading.Refusal);
         Assert.True(target.Import(reading.Import!).IsSaved);
         AssertUpgraded(target.Current);
-        Assert.Equal(new Version(0, 11, 0), target.Current.Version);
+        Assert.Equal(new Version(0, 1, 0), target.Current.Version);
 
         static void AssertUpgraded(SettingsDocument doc)
         {
@@ -236,7 +236,7 @@ public sealed class IncomingSettingsTests : IDisposable
     {
         var legacy = new JsonObject
         {
-            ["version"] = "0.2.0",
+            ["version"] = "0.0.2",
             ["profiles"] = new JsonArray(
                 new JsonObject { ["id"] = "p1", ["name"] = "One", ["userLanguage"] = "ja", ["callLanguage"] = "en", ["context"] = "" },
                 new JsonObject { ["id"] = "p2", ["name"] = "Two", ["userLanguage"] = "zh", ["callLanguage"] = "en", ["context"] = "" }),

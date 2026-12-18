@@ -101,7 +101,7 @@ public sealed class ProfileVoiceStyleTests : IDisposable
     {
         File.WriteAllText(data.File(SettingsStore.FileName), """
             {
-                "version": "0.1.0",
+                "version": "0.0.1",
                 "profiles": [{ "id": "p1", "name": "Earlier", "userLanguage": "ja", "callLanguage": "en", "context": "Kept." }],
                 "selectedProfile": "p1"
             }
@@ -117,7 +117,7 @@ public sealed class ProfileVoiceStyleTests : IDisposable
     {
         File.WriteAllText(data.File(SettingsStore.FileName), """
             {
-                "version": "0.7.0",
+                "version": "0.0.7",
                 "profiles": [{ "id": "p1", "name": "Spaced", "userLanguage": "ja", "callLanguage": "en", "context": "", "voiceStyle": "  calm  " }]
             }
             """);
@@ -182,7 +182,7 @@ public sealed class ProfileVoiceStyleTests : IDisposable
         Assert.True(settings.CreateProfile("Here", Language.Japanese, Language.English, "", voiceStyle: "calm").IsSaved);
         var earlier = new JsonObject
         {
-            ["version"] = "0.1.0",
+            ["version"] = "0.0.1",
             ["profiles"] = new JsonArray(new JsonObject
             {
                 ["id"] = "p1",

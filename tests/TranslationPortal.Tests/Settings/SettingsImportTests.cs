@@ -195,7 +195,7 @@ public sealed class SettingsImportTests : IDisposable
         // As a build before the theme wrote it: an earlier version, no theme, no monitor volume, and no off or cancel hotkey.
         var earlier = new JsonObject
         {
-            ["version"] = "0.1.0",
+            ["version"] = "0.0.1",
             ["profiles"] = new JsonArray(new JsonObject
             {
                 ["id"] = "p1",

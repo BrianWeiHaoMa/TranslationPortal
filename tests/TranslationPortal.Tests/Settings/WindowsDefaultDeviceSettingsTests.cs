@@ -61,12 +61,12 @@ public sealed class WindowsDefaultDeviceSettingsTests : IDisposable
         var file = elsewhere.File("new.tpsettings");
         Assert.True(settings.Export(file).IsSaved);
 
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
-        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 2, 0)));
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
+        Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 2)));
 
         var earlier = new JsonObject
         {
-            ["version"] = "0.2.0",
+            ["version"] = "0.0.2",
             ["microphone"] = new JsonObject { ["id"] = "{0.0.1.00000000}.{4b1c}", ["name"] = "Microphone (USB Audio)" },
             ["headphones"] = null,
         };
@@ -86,7 +86,7 @@ public sealed class WindowsDefaultDeviceSettingsTests : IDisposable
     {
         var contradictory = new JsonObject
         {
-            ["version"] = "0.3.0",
+            ["version"] = "0.0.3",
             [slot] = new JsonObject { ["id"] = "{0.0.1.00000000}.{4b1c}", ["name"] = "Microphone (USB Audio)" },
             [slot + "WindowsDefault"] = true,
         };

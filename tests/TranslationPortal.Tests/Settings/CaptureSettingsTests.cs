@@ -70,7 +70,7 @@ public sealed class CaptureSettingsTests : IDisposable
     [InlineData("\"outgoingCaptureStyle\": \"open-mic\", \"openMicPauseMilliseconds\": 650", OutgoingCaptureStyle.OpenMic, 650, 15000)]
     public void An_absent_capture_field_defaults_independently(string savedFields, OutgoingCaptureStyle style, int pause, int maximum)
     {
-        File.WriteAllText(folder.File(SettingsStore.FileName), $$"""{"version": "0.1.0", {{savedFields}}}""");
+        File.WriteAllText(folder.File(SettingsStore.FileName), $$"""{"version": "0.0.1", {{savedFields}}}""");
 
         var document = Reopen();
 
@@ -179,7 +179,7 @@ public sealed class CaptureSettingsTests : IDisposable
     {
         File.WriteAllText(folder.File(SettingsStore.FileName), """
             {
-                "version": "0.1.0",
+                "version": "0.0.1",
                 "profiles": [{"id": "apex", "name": "Apex – Japanese", "userLanguage": "ja", "callLanguage": "en", "context": "A game with friends."}],
                 "selectedProfile": "apex",
                 "hotkeys": {"pushToTalk": {"scanCode": 46, "extended": false, "modifiers": ["ctrl"]}, "off": null},

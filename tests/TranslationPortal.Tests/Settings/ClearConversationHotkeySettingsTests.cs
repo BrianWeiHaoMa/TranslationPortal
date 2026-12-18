@@ -82,13 +82,13 @@ public sealed class ClearConversationHotkeySettingsTests : IDisposable
         Import(other, unassigned);
         Assert.Null(SettingsStore.Open(otherPc.Path).Current.HotkeyFor(HotkeyAction.ClearConversation));
 
-        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(assigned), new Version(0, 8, 0)));
+        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(assigned), new Version(0, 0, 8)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("0.8.0")]
-    [InlineData("0.5.0")]
+    [InlineData("0.0.8")]
+    [InlineData("0.0.5")]
     public void An_earlier_builds_files_read_it_as_unassigned(string version)
     {
         var earlier = new JsonObject

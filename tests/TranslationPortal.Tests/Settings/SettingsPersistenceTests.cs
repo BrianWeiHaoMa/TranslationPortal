@@ -151,7 +151,7 @@ public sealed class SettingsPersistenceTests : IDisposable
     public void A_document_saved_before_headphones_could_be_chosen_reads_as_none_chosen_and_keeps_its_microphone()
     {
         File.WriteAllText(folder.File(SettingsStore.FileName), """
-            {"version": "0.1.0", "microphone": {"id": "{0.0.1.00000000}.{4b1c}", "name": "Microphone (USB Audio)"}}
+            {"version": "0.0.1", "microphone": {"id": "{0.0.1.00000000}.{4b1c}", "name": "Microphone (USB Audio)"}}
             """);
 
         var document = SettingsStore.Open(folder.Path).Current;

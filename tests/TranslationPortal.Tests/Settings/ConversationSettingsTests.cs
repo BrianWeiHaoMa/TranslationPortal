@@ -13,7 +13,7 @@ public sealed class ConversationSettingsTests
         using var folder = new ScratchFolder();
         File.WriteAllText(folder.File(SettingsStore.FileName), """
             {
-                "version": "0.1.0",
+                "version": "0.0.1",
                 "profiles": [{"id": "garden", "name": "Garden", "userLanguage": "ja", "callLanguage": "en", "context": "We are planting herbs."}],
                 "selectedProfile": "garden",
                 "microphone": {"id": "mic", "name": "USB Microphone"},

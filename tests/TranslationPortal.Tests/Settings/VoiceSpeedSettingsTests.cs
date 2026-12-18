@@ -60,14 +60,14 @@ public sealed class VoiceSpeedSettingsTests : IDisposable
         var reopened = SettingsStore.Open(otherPc.Path).Current;
         Assert.Equal((VoiceSpeed.Faster, VoiceSpeed.Slowest), (reopened.OutgoingVoiceSpeed, reopened.IncomingVoiceSpeed));
 
-        Assert.Equal(new Version(0, 11, 0), SettingsStore.BuildVersion);
-        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 7, 0)));
+        Assert.Equal(new Version(0, 1, 0), SettingsStore.BuildVersion);
+        var refused = Assert.Throws<ImportRefusedException>(() => SettingsExportFile.Decode(File.ReadAllBytes(file), new Version(0, 0, 7)));
         Assert.Contains("later version", refused.Message, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("0.7.0")]
-    [InlineData("0.5.0")]
+    [InlineData("0.0.7")]
+    [InlineData("0.0.5")]
     public void An_earlier_builds_files_without_speeds_read_as_normal_in_both_directions(string version)
     {
         var earlier = new JsonObject { ["version"] = version, ["theme"] = "dark" };
