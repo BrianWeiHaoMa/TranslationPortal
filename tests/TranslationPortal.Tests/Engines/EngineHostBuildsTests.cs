@@ -16,6 +16,7 @@ public sealed class EngineHostBuildsTests
     private static readonly TimeSpan Generous = TimeSpan.FromSeconds(60);
 
     [Fact]
+    [Trait("Needs", "RuntimeFolders")]
     public async Task A_host_allowed_the_card_tries_each_librarys_cuda_build_without_a_toolkit_and_names_the_cpu_builds_that_serve_here()
     {
         // Started with no CUDA_PATH, as on a PC with the display driver and no CUDA toolkit.
@@ -143,6 +144,7 @@ public sealed class EngineHostBuildsTests
     }
 
     [Fact]
+    [Trait("Needs", "RuntimeFolders")]
     public async Task A_host_ended_from_outside_before_answering_a_card_load_is_followed_by_the_cpu_builds_in_the_same_prepare_for_the_rest_of_the_run()
     {
         using var local = new RealLocalEngine();

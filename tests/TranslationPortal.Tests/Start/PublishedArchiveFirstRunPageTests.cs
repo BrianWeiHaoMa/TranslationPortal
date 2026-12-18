@@ -36,6 +36,7 @@ public sealed partial class PublishedArchiveTests
         EngineMessages.CloudKey(EngineName.Gemini, new CloudKeyStatus(false, false, null), busy: false, feedback: null);
 
     [Fact]
+    [Trait("Needs", "Browser")]
     public void The_first_call_section_names_every_control_as_the_page_shows_it_in_each_state()
     {
         var parts = FirstCallParts();

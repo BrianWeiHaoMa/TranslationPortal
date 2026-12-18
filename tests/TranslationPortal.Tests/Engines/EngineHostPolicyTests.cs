@@ -120,6 +120,7 @@ public sealed class EngineHostPolicyTests
     }
 
     [Fact]
+    [Trait("Needs", "RuntimeFolders")]
     public async Task An_armed_attempt_ended_before_its_load_answered_stays_armed_for_the_next_load()
     {
         using var local = new RealLocalEngine();

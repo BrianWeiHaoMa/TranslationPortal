@@ -117,6 +117,7 @@ public sealed class ExecutableTests
 
     // Only where the process has a desktop: without one, Windows refuses the executable its control.
     [DesktopFact]
+    [Trait("Needs", "Browser")]
     public void Started_hidden_by_windows_it_shows_no_window_until_a_second_start_asks_for_it()
     {
         using var localAppData = new ScratchFolder();

@@ -43,6 +43,7 @@ public sealed class EngineHostDeploymentTests
 
     [Theory]
     [MemberData(nameof(ShippedFolders))]
+    [Trait("Needs", "RuntimeFolders")]
     public void The_app_folder_holds_the_host_both_whisper_cpu_builds_with_their_runtime_and_licences_and_no_other_platforms_builds(string folder)
     {
         foreach (var file in new[] { EngineHostWire.HostFileName, "TranslationPortal.EngineHost.dll", "TranslationPortal.EngineHost.deps.json", "TranslationPortal.EngineHost.runtimeconfig.json", "Whisper.net.dll" })
@@ -215,6 +216,7 @@ public sealed class EngineHostDeploymentTests
 
     [Theory]
     [MemberData(nameof(HostFolders))]
+    [Trait("Needs", "RuntimeFolders")]
     public void The_folder_holds_both_cuda_12_builds_and_nvidias_three_libraries_once_with_every_import_resolving_without_a_toolkit(string folder, bool shipped)
     {
         // whisper.cpp's CUDA 12 build where Whisper.net looks for it, and llama.cpp's where LLamaSharp does, each with the
@@ -298,6 +300,7 @@ public sealed class EngineHostDeploymentTests
 
     [Theory]
     [MemberData(nameof(HostFolderPaths))]
+    [Trait("Needs", "RuntimeFolders")]
     public async Task The_host_started_from_the_folder_prepares_and_answers_on_the_cpu_builds_with_its_cpp_runtime_from_that_folder(string folder)
     {
         using var local = new RealLocalEngine(hostPath: Path.Combine(folder, EngineHostWire.HostFileName));
