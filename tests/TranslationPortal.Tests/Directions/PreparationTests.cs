@@ -149,6 +149,8 @@ public sealed class PreparationTests
         using var selection = rig.Local.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
         await Entered(selection);
+        // The event that started the preparation may still be publishing, which reads the languages too.
+        rig.Settle();
         var pressed = new TaskCompletionSource<Instant>(TaskCreationOptions.RunContinuationsAsynchronously);
         rig.Local.ReadingLanguages = () =>
         {
@@ -181,6 +183,8 @@ public sealed class PreparationTests
         using var selection = rig.Local.HoldPreparation();
         Assert.True(rig.Settings.ChooseEngine(EngineName.Local).IsSaved);
         await Entered(selection);
+        // The event that started the preparation may still be publishing, which samples the readiness too.
+        rig.Settle();
         rig.Local.ReadinessSampled = () =>
         {
             rig.Local.ReadinessSampled = null;

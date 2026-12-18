@@ -430,7 +430,7 @@ public sealed class PushToTalkTapsTests
             var switching = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Translating));
             await preparation.Entered.WaitAsync(TimeSpan.FromSeconds(5));
             preparation.Finish(new StepFailure(FailureCause.EngineError, "The engine could not start."));
-            Assert.True((await switching.WaitAsync(TimeSpan.FromSeconds(5))).Accepted);
+            Assert.True(DirectionsRig.AnswerTo(switching).Accepted);
             rig.WaitForView(view => view.Mode == OutgoingMode.Translating);
         }
 

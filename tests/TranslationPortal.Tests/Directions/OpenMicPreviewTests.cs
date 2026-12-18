@@ -174,6 +174,8 @@ public sealed class OpenMicPreviewTests
         // Start the rest off the call-app poll's 500 ms beat (see Audio_s_chooser_keeps_the_capture_after_the_test_ends_and_closes_it_after_its_rest).
         rig.Advance(TimeSpan.FromMilliseconds(250));
         Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        // The answer comes before Directions notes that the capture's demand ended: the rest is counted from then.
+        rig.Settle();
         rig.Advance(TimeSpan.FromSeconds(10));
         microphone.RefusesToOpen = true;
         Assert.False(TestTiming(rig, 1, on: true).Accepted);

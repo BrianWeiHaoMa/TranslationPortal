@@ -382,7 +382,7 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
     public IntentAnswer Ask(Intent intent)
     {
         var automatic = EffectiveEngine.PreparesAutomatically;
-        var answer = Directions.HandIntent(intent).GetAwaiter().GetResult();
+        var answer = AnswerTo(Directions.HandIntent(intent));
         if (answer.Accepted && automatic)
         {
             if (intent.Name == Intent.OutgoingModeName && intent.Arguments["mode"] == "translating")
@@ -401,6 +401,12 @@ public sealed class DirectionsRig : IDirectionsListener, IDisposable
 
         return answer;
     }
+
+    /// <summary>
+    /// The answer to an intent handed over, waited for on the check's own thread: Directions completes it inline, so a check
+    /// that awaits it can go on on Directions' thread and block it.
+    /// </summary>
+    public static IntentAnswer AnswerTo(Task<IntentAnswer> handed) => handed.WaitAsync(EventWait.Limit).GetAwaiter().GetResult();
 
     public void WaitForView(Func<DirectionsView, bool> matches) =>
         ObservedChange.Wait(views, () => views.Count > 0 && matches(views[^1]), "Directions did not publish the expected view.");

@@ -202,7 +202,7 @@ public sealed class CancelCanActTests
             var switching = rig.Directions.HandIntent(Intent.SwitchOutgoing(OutgoingMode.Translating));
             await preparation.Entered.WaitAsync(5 * Second);
             preparation.Finish(new StepFailure(FailureCause.EngineError, "The engine could not start."));
-            Assert.True((await switching.WaitAsync(5 * Second)).Accepted);
+            Assert.True(DirectionsRig.AnswerTo(switching).Accepted);
             rig.WaitForView(view => view.Mode == OutgoingMode.Translating);
         }
 

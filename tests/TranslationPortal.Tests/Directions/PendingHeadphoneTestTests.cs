@@ -106,7 +106,7 @@ public sealed class PendingHeadphoneTestTests
         using var stillHeld = rig.Local.HoldPreparation();
         if (sharedRoute == "incoming")
         {
-            Assert.True((await rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
+            Assert.True(DirectionsRig.AnswerTo(rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
             Assert.True(rig.View.Incoming.Pending);
         }
         else
@@ -248,7 +248,7 @@ public sealed class PendingHeadphoneTestTests
         Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
         await preparation.Entered.WaitAsync(EventWait.Limit);
         using var stillHeld = rig.Local.HoldPreparation();
-        Assert.True((await rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
+        Assert.True(DirectionsRig.AnswerTo(rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
         var viewsBeforeFinish = rig.Views.Count;
 
         preparation.Finish();
