@@ -4,6 +4,7 @@ function makeGeneralView(postIntent) {
   const generalPage = document.getElementById('general-page');
   const length = document.getElementById('recent-conversation-length');
   const lengthHint = document.getElementById('recent-conversation-hint');
+  const memoryState = document.getElementById('recent-conversation-state');
   const lengthStepButtons = Array.from(document.querySelectorAll('[data-length-step]'));
   const theme = document.getElementById('theme-choice');
   const themeCards = Array.from(document.querySelectorAll('[data-theme-choice]'));
@@ -339,6 +340,11 @@ function makeGeneralView(postIntent) {
       confirmed = String(conversation.length);
       length.value = confirmed;
       syncLengthVisuals();
+      if (memoryState) {
+        const words = generalMemoryStateWords(view);
+        memoryState.textContent = words;
+        memoryState.hidden = words === '';
+      }
     },
     answer(answer) {
       if (textSize.answer(answer) || windowCard.answer(answer) || onThisPc.answer(answer)) {

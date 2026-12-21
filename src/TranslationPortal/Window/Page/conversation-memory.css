@@ -97,9 +97,42 @@
 .conversation-context .context-head h2 { flex: 1; min-width: 0; }
 /* Focus lands on the title as the dialog opens, for screen readers; it is not a control, so it draws no ring. */
 .conversation-context .context-head h2:focus { outline: none; }
-.conversation-context .dialog-body { gap: 6px; }
+.conversation-context .dialog-body { gap: 8px; }
 .conversation-context p { margin: 0; overflow-wrap: anywhere; }
 .conversation-context h3 { margin: 4px 0 0; font-size: var(--type-sm); font-weight: 600; color: var(--text); }
+.conversation-context .context-section {
+  display: grid;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.conversation-context .context-section h3 { margin-top: 0; }
+.conversation-context .context-status { color: var(--text); font-size: var(--type-sm); }
+.conversation-context .context-unchanged { color: var(--text-2); font-size: var(--type-sm); }
+.conversation-context .context-listening-row { gap: 10px; padding-top: 4px; border-top: 1px solid var(--border); }
+.conversation-context .context-listening-row label { cursor: pointer; }
+.conversation-context .context-call-app { margin: 0; gap: 4px; }
+.conversation-context .context-call-app .select { max-width: 100%; }
+.conversation-context .context-call-app .call-app-status { font-size: var(--type-sm); color: var(--text-2); }
+.conversation-context .context-call-app .call-app-status.is-missing { color: var(--red); }
+.conversation-context .context-blocked {
+  display: grid;
+  gap: 4px;
+  padding: 8px 10px;
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  font-size: var(--type-sm);
+}
+.conversation-context .context-blocked-title { font-weight: 600; color: var(--text); }
+.conversation-context .context-blocked .lacks { margin: 0; padding-left: 16px; }
+.conversation-context .context-blocked .says { color: var(--text); font-weight: 600; }
+.conversation-context .context-blocked .remedy { color: var(--text-2); }
+/* Operable remedy buttons on the tinted blocked surface keep >= 3:1 resting border contrast in both themes (G32). */
+.conversation-context .context-blocked .message-action { background: var(--surface); border-color: var(--edge); }
 .conversation-context .context-profiles { display: grid; gap: 6px; }
 .conversation-context .context-profile { display: grid; gap: 2px; min-width: 0; }
 .conversation-context .context-text { white-space: pre-wrap; color: var(--text); }
@@ -120,3 +153,64 @@
 .conversation-context .context-turn-text.is-missing { font-style: italic; }
 .conversation-context .context-feedback { font-size: var(--type-sm); }
 .conversation-context [hidden] { display: none; }
+
+/* Session's Incoming card Listening switch (G25): shares the heading row in full form and small viewports, and shares
+   the Incoming hotkey row in compact form so the three cards keep zero-scroll fit and headphones keep their full room
+   beside Incoming's heading (transcript.css). */
+.side-card.in {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: center;
+}
+.side-card.in > * { grid-column: 1 / -1; }
+.side-card.in > h2 { grid-area: 1 / 1; }
+.side-card.in > .session-listening-ctl {
+  grid-area: 1 / 2;
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: -3px 0 6px;
+  font-size: var(--type-sm);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.side-card.in > .session-listening-ctl label { cursor: pointer; }
+@media (width >= 800px) and (height >= 580px) {
+  .side.is-compact .side-card.in {
+    grid-template-columns: max-content minmax(0, 1fr) auto;
+    column-gap: 0;
+  }
+  .side.is-compact .side-card.in > h2 { grid-area: 1 / 1 / 2 / 2; }
+  .side.is-compact .side-card.in > .side-foot { grid-area: 1 / 2 / 2 / 4; padding-left: 8px; }
+  .side.is-compact .side-card.in > #session-incoming-keys {
+    grid-area: 4 / 1 / 5 / 3;
+    min-width: 0;
+    padding-right: 8px;
+  }
+  .side.is-compact .side-card.in > .session-listening-ctl {
+    grid-area: 4 / 3 / 5 / 4;
+    justify-self: end;
+    align-self: stretch;
+    margin: 0;
+    padding-top: 4px;
+    border-top: 1px solid var(--border);
+  }
+  .side.is-compact .side-card.in > .session-listening-ctl .switch-wrap {
+    margin-block: -3px;
+  }
+  .view:has(#setbacks:not([hidden])) .side.is-compact .side-card.in:has(> #session-incoming-keys:not(:has(> .key-assigned))) > .session-listening-ctl {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    justify-content: flex-end;
+  }
+}
+@media (width < 800px), (height < 580px) {
+  .side-card.in > .session-listening-ctl { margin: -2px 0 0; font-size: var(--type-xs); }
+  .side-card.in > .session-listening-ctl .switch-wrap { margin-block: -3px; }
+}
+@media (width < 800px) {
+  /* Below 800 px wide side-card controls tighten below 24 px so the third card stays inside 776 x 468 (transcript.css). */
+  .side-card.in > .session-listening-ctl .switch-track { --switch-width: 32px; --switch-height: 18px; }
+}

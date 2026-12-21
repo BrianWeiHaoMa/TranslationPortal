@@ -39,6 +39,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
   const listeningIndicator = document.getElementById('listening-indicator');
   const listeningSummary = document.getElementById('listening-blocked-summary');
   const listeningCause = document.getElementById('listening-blocked-cause');
+  const listeningStateNote = document.getElementById('listening-state-note');
   const switchButtons = Array.from(document.querySelectorAll('.incoming-mode [data-incoming]'));
   const listening = document.getElementById('listening');
 
@@ -123,14 +124,7 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
     });
   }
 
-  listening.addEventListener('change', () => {
-    if (!settings) {
-      return;
-    }
-    const proposed = listening.checked;
-    listening.checked = Boolean(settings.listening);
-    postConfirmedSetting('set-listening', { value: String(proposed) });
-  });
+  bindListeningSwitch(listening, () => settings?.listening, postConfirmedSetting);
 
   return {
     syncListeningCause,
@@ -168,6 +162,11 @@ function makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue,
       voiceSpeed.show(next);
       listening.checked = Boolean(next.listening);
       listening.disabled = false;
+      if (listeningStateNote) {
+        const note = incomingListeningStateWords(view);
+        listeningStateNote.textContent = note;
+        listeningStateNote.hidden = note === '';
+      }
       for (const control of numericControls) {
         control.show(next);
       }

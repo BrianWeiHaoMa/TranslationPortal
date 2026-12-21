@@ -1,12 +1,13 @@
 'use strict';
 
-// Session's Translation context (G24): what the next translations are given and where they go. It names the engine in
-// effect, not one still preparing (the G5 entry: "until then the window shows the engine ... as it was"), each
-// direction's governing profile and its context (G16, G17), and the remembered utterances as the host holds them,
-// oldest first, each with the languages its utterance was stamped with, never the profile's current ones. Forget
-// removes one utterance from memory by its entry's number; its transcript entry stays (G18). Like a profile dialog, it
-// covers only the view's content and page.js docks the transcript beside or below it, so speech stays visible (G18).
-function makeConversationContext(postIntent, layoutChanged) {
+// Session's Translation context (G1, G2, G3, G14, G16, G17, G18, G21, G23, G24, G25, P2): clearly separates
+// (1) what is listened to and which sides add new turns now—with inline Listening, call-app selection, and
+// prerequisite-fix controls—(2) what leaves this PC under local versus cloud engines, and (3) each direction's
+// governing profile context and the turns currently held in memory, oldest first, each with the languages its
+// utterance was stamped with, never the profile's current ones. Forget removes one utterance from memory by its
+// entry's number; its transcript entry stays (G18). Like a profile dialog, it covers only the view's content and
+// page.js docks the transcript beside or below it, so speech stays visible (G18).
+function makeConversationContext(postIntent, postConfirmedSetting, layoutChanged) {
   const viewContent = document.querySelector('.view-content');
   const heading = document.querySelector('.recent-row h2');
 
@@ -35,18 +36,98 @@ function makeConversationContext(postIntent, layoutChanged) {
   title.textContent = 'Translation context';
   const body = document.createElement('div');
   body.className = 'dialog-body';
+
+  // Section 1: what is listened to, which sides add new turns now, and inline Listening / call-app / fix controls.
+  const captureSection = document.createElement('section');
+  captureSection.className = 'context-section context-capture';
+  const captureHeading = document.createElement('h3');
+  captureHeading.textContent = 'What adds to memory now';
+  const captureListen = paragraph('context-status');
+  captureListen.id = 'context-capture-listen';
+  const captureMemory = paragraph('context-status');
+  captureMemory.id = 'context-capture-memory';
+  const captureUnchanged = paragraph('context-unchanged');
+  captureUnchanged.id = 'context-capture-unchanged';
+
+  const listeningRow = document.createElement('div');
+  listeningRow.className = 'toggle-row context-listening-row';
+  const listeningText = document.createElement('div');
+  listeningText.className = 'text';
+  const listeningTitle = document.createElement('div');
+  listeningTitle.className = 'title';
+  const listeningLabel = document.createElement('label');
+  listeningLabel.htmlFor = 'context-listening';
+  listeningLabel.textContent = 'Listen while Incoming is off';
+  listeningTitle.append(listeningLabel);
+  const listeningSub = paragraph('sub');
+  listeningSub.id = 'context-listening-hint';
+  listeningSub.textContent = 'Recognize the call app for conversation memory, marked Heard and never voiced. Starts after your first direction switch each run.';
+  listeningText.append(listeningTitle, listeningSub);
+  const listeningWrap = document.createElement('span');
+  listeningWrap.className = 'switch-wrap';
+  const listeningInput = document.createElement('input');
+  listeningInput.type = 'checkbox';
+  listeningInput.className = 'switch-input';
+  listeningInput.id = 'context-listening';
+  listeningInput.setAttribute('aria-describedby', listeningSub.id);
+  listeningInput.disabled = true;
+  const listeningTrack = document.createElement('span');
+  listeningTrack.className = 'switch-track incoming';
+  listeningTrack.setAttribute('aria-hidden', 'true');
+  listeningWrap.append(listeningInput, listeningTrack);
+  listeningRow.append(listeningText, listeningWrap);
+
+  const callAppField = document.createElement('div');
+  callAppField.className = 'field context-call-app';
+  const callAppLabel = document.createElement('label');
+  callAppLabel.className = 'field-label';
+  callAppLabel.htmlFor = 'context-call-app-choice';
+  callAppLabel.textContent = 'Call app';
+  const callAppSelect = document.createElement('select');
+  callAppSelect.className = 'select';
+  callAppSelect.id = 'context-call-app-choice';
+  callAppSelect.setAttribute('aria-describedby', 'context-call-app-status');
+  callAppSelect.disabled = true;
+  const callAppStatus = paragraph('call-app-status');
+  callAppStatus.id = 'context-call-app-status';
+  callAppField.append(callAppLabel, callAppSelect, callAppStatus);
+
+  const blockedBox = document.createElement('div');
+  blockedBox.className = 'context-blocked';
+  blockedBox.id = 'context-listening-blocked';
+  blockedBox.hidden = true;
+  const blockedTitle = paragraph('context-blocked-title');
+  blockedTitle.id = 'context-listening-blocked-title';
+  const blockedList = document.createElement('ul');
+  blockedList.className = 'lacks';
+  blockedList.id = 'context-listening-blocked-items';
+  blockedBox.append(blockedTitle, blockedList);
+
+  captureSection.append(captureHeading, captureListen, captureMemory, captureUnchanged, listeningRow, callAppField, blockedBox);
+
+  // Section 2: what leaves this PC under the engine in effect (G1, G2, G3).
+  const privacySection = document.createElement('section');
+  privacySection.className = 'context-section context-privacy';
+  const privacyHeading = document.createElement('h3');
+  privacyHeading.textContent = 'What leaves this PC';
   const engineLine = paragraph('context-engine');
+  privacySection.append(privacyHeading, engineLine);
+
+  // Section 3: governing profile context and remembered utterances currently held in memory.
   const profilesBox = document.createElement('div');
   profilesBox.className = 'context-profiles';
   const memoryHeading = document.createElement('h3');
   memoryHeading.className = 'context-memory-title';
+  const retainedNote = paragraph('context-note context-retained-note');
+  retainedNote.id = 'context-retained-note';
+  retainedNote.hidden = true;
   const list = document.createElement('ol');
   list.className = 'context-turns';
   list.setAttribute('aria-labelledby', 'context-memory-title');
   memoryHeading.id = 'context-memory-title';
   const empty = paragraph('context-empty');
   empty.textContent = 'No remembered utterances.';
-  body.append(engineLine, profilesBox, memoryHeading, list, empty);
+  body.append(captureSection, privacySection, profilesBox, memoryHeading, retainedNote, list, empty);
   // Close shares the title's row, so the body keeps every line a short window leaves under the docked transcript.
   const head = document.createElement('div');
   head.className = 'context-head';
@@ -69,10 +150,14 @@ function makeConversationContext(postIntent, layoutChanged) {
 
   let view = null;
   let items = [];
+  let renderedBlocked = null;
   const rows = new Map();
   // The entry whose Forget was pressed: once the host's context leaves it out, focus goes to the next row's Forget.
   let forgetting = null;
   const forgets = new Set();
+
+  bindListeningSwitch(listeningInput, () => view?.incoming?.settings?.listening, postConfirmedSetting);
+  const callAppChooser = makeCallAppSelect(callAppSelect, callAppStatus, postIntent, () => title);
 
   function paragraph(className) {
     const element = document.createElement('p');
@@ -99,18 +184,44 @@ function makeConversationContext(postIntent, layoutChanged) {
     return languageWords(view?.profiles?.languages, code);
   }
 
-  function engineWords() {
-    const engines = view.engines ?? [];
-    const inEffect = engines.find((engine) => engine.name === view.engine.name);
-    const label = view.engine.label || inEffect?.label || view.engine.name;
-    const where = view.engine.isLocal
-      ? `Translations use ${label}, on this PC: this context and memory never leave it.`
-      : `Translations use ${label}: this context and memory are sent to ${label} with each translation.`;
-    if (view.engine.savedName && view.engine.savedName !== view.engine.name) {
-      const saved = engines.find((engine) => engine.name === view.engine.savedName)?.label ?? view.engine.savedName;
-      return `${where} ${saved} takes over once its preparation ends.`;
+  function renderCapture() {
+    const words = callContextCaptureWords(view, items);
+    captureListen.textContent = words.listenLine;
+    captureMemory.textContent = words.memoryLine;
+    captureUnchanged.textContent = words.unchangedLine;
+    retainedNote.textContent = words.retainedNote;
+    retainedNote.hidden = words.retainedNote === '';
+
+    const incoming = view.incoming;
+    listeningInput.checked = Boolean(incoming?.settings?.listening);
+    listeningInput.disabled = !incoming;
+    if (incoming?.callApp) {
+      callAppChooser.show(incoming.callApp);
     }
-    return where;
+
+    const blocked = incoming?.listeningBlocked ?? null;
+    const blockedItems = blocked?.items ?? [];
+    const signature = blocked ? JSON.stringify([blocked.title, blockedItems]) : '';
+    const wasFocusedInside = blockedBox.contains(document.activeElement);
+    const focusedLack = wasFocusedInside ? document.activeElement.closest('li')?.dataset.lack ?? null : null;
+    blockedBox.hidden = !blocked || blockedItems.length === 0;
+    if (signature !== renderedBlocked) {
+      renderedBlocked = signature;
+      if (!blockedBox.hidden) {
+        blockedTitle.textContent = blocked.title || 'Listening needs';
+        blockedList.replaceChildren(...blockedItems.map((item) => setbackItem(item, true)));
+      } else {
+        blockedTitle.textContent = '';
+        blockedList.replaceChildren();
+      }
+      if (wasFocusedInside) {
+        const target = (!blockedBox.hidden && focusedLack
+          ? blockedList.querySelector(`li[data-lack="${focusedLack}"] button, li[data-lack="${focusedLack}"] a`)
+          : null) ?? blockedList.querySelector('button, a') ?? title;
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest' });
+      }
+    }
   }
 
   // One profile's block: whom it governs, its name and languages, and the context it gives, or why it gives none.
@@ -233,7 +344,8 @@ function makeConversationContext(postIntent, layoutChanged) {
 
   function render() {
     if (!view?.engine) return;
-    engineLine.textContent = engineWords();
+    renderCapture();
+    engineLine.textContent = callContextPrivacyWords(view);
     renderProfiles();
     renderTurns();
   }
@@ -244,8 +356,9 @@ function makeConversationContext(postIntent, layoutChanged) {
   return {
     inspectorOpen: () => !dialog.hidden,
     close: () => end(false),
-    // Forget's answer is said in the dialog, which is where the press was made.
+    // Call-app saves use save-feedback; Forget's answer is said in the dialog, which is where the press was made.
     answered(answer) {
+      if (callAppChooser.answer(answer)) return true;
       if (!forgets.delete(answer.id)) return false;
       feedback.textContent = answer.reason ?? '';
       feedback.hidden = feedback.textContent === '';
@@ -259,6 +372,10 @@ function makeConversationContext(postIntent, layoutChanged) {
     received(message) {
       if (message.type === 'view') {
         view = message;
+        if (view.incoming?.settings) {
+          listeningInput.checked = Boolean(view.incoming.settings.listening);
+          listeningInput.disabled = false;
+        }
       } else if (message.type === 'conversation-context') {
         items = message.items;
       } else {

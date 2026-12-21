@@ -64,9 +64,9 @@ public sealed class SwitchAccentPageTests
               added.setAttribute('aria-checked', 'true');
               document.body.append(added);
 
-              const incomingIds = new Set(['listening', 'separate-incoming-toggle', 'profile-menu-separate']);
+              const incomingIds = new Set(['listening', 'session-listening', 'context-listening', 'separate-incoming-toggle', 'profile-menu-separate']);
               const requiredIds = [
-                'listening', 'separate-incoming-toggle', 'profile-menu-separate',
+                'listening', 'session-listening', 'context-listening', 'separate-incoming-toggle', 'profile-menu-separate',
                 'headphone-test-switch', 'close-to-tray-switch', 'start-with-windows-switch',
                 'push-to-talk-taps-switch', 'synthetic-future-switch',
               ];

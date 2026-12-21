@@ -68,6 +68,46 @@ function callAppStepWords(callApp) {
   };
 }
 
+function makeCallAppSelect(callAppSelect, callAppStatus, postIntent, onEmptyFocusTarget) {
+  let selectedCallAppPath = '';
+  let hasCallAppOptions = false;
+  let renderedCallAppOptions = '';
+  const callAppSaves = makePendingSelect(callAppSelect, () => selectedCallAppPath,
+    (requested) => postIntent('choose-call-app', { path: requested }));
+
+  return {
+    show(callApp) {
+      // Only treat the running option as selected when Audio confirmed the saved identity is present (P2, G31).
+      const matched = callApp.path === null || callApp.state !== 'present'
+        ? null
+        : callApp.options.find((option) => option.path.toLowerCase() === callApp.path.toLowerCase()) ?? null;
+      selectedCallAppPath = matched ? matched.path : '';
+      hasCallAppOptions = callApp.options.length > 0;
+      const placeholder = callApp.name !== null && !selectedCallAppPath
+        ? callApp.name
+        : hasCallAppOptions ? 'Choose a running call app' : 'No running programs found';
+      const listing = JSON.stringify([placeholder, callApp.options]);
+      if (listing !== renderedCallAppOptions) {
+        const empty = new Option(placeholder, '');
+        empty.disabled = true;
+        callAppSelect.replaceChildren(empty, ...callAppOptions(callApp.options));
+        renderedCallAppOptions = listing;
+      }
+      callAppSelect.value = selectedCallAppPath;
+      window.tpSelectTitle?.(callAppSelect);
+      // Keep the list enabled across saves so keyboard focus never drops; if the last running program exits while
+      // focused, hand focus to the fallback heading before disabling.
+      if (!hasCallAppOptions && callAppSelect === document.activeElement) {
+        onEmptyFocusTarget?.()?.focus({ preventScroll: true });
+      }
+      callAppSelect.disabled = !hasCallAppOptions;
+      callAppSelect.setAttribute('aria-disabled', String(!hasCallAppOptions));
+      renderCallAppStatus(callApp, callAppStatus);
+    },
+    answer: callAppSaves.answer,
+  };
+}
+
 function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const callAppSelect = document.getElementById('call-app-choice');
   const callAppStatus = document.getElementById('call-app-status');
@@ -108,42 +148,10 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
   const vmName = document.createElement('b');
   vmName.id = 'audio-virtual-mic-name';
 
-  let selectedCallAppPath = '';
-  let hasCallAppOptions = false;
-  let renderedCallAppOptions = '';
   let currentVirtualMicName = '';
   let renderedSteps = '';
-  const callAppSaves = makePendingSelect(callAppSelect, () => selectedCallAppPath,
-    (requested) => postIntent('choose-call-app', { path: requested }));
-
-  function showCallApp(callApp) {
-    // Only treat the running option as selected when Audio confirmed the saved identity is present (P2, G31).
-    const matched = callApp.path === null || callApp.state !== 'present'
-      ? null
-      : callApp.options.find((option) => option.path.toLowerCase() === callApp.path.toLowerCase()) ?? null;
-    selectedCallAppPath = matched ? matched.path : '';
-    hasCallAppOptions = callApp.options.length > 0;
-    const placeholder = callApp.name !== null && !selectedCallAppPath
-      ? callApp.name
-      : hasCallAppOptions ? 'Choose a running call app' : 'No running programs found';
-    const listing = JSON.stringify([placeholder, callApp.options]);
-    if (listing !== renderedCallAppOptions) {
-      const empty = new Option(placeholder, '');
-      empty.disabled = true;
-      callAppSelect.replaceChildren(empty, ...callAppOptions(callApp.options));
-      renderedCallAppOptions = listing;
-    }
-    callAppSelect.value = selectedCallAppPath;
-    window.tpSelectTitle(callAppSelect);
-    // Keep the list enabled across saves so keyboard focus never drops; if the last running program exits while
-    // focused, hand focus to the card's heading before disabling.
-    if (!hasCallAppOptions && callAppSelect === document.activeElement) {
-      document.getElementById('call-app-title')?.focus({ preventScroll: true });
-    }
-    callAppSelect.disabled = !hasCallAppOptions;
-    callAppSelect.setAttribute('aria-disabled', String(!hasCallAppOptions));
-    renderCallAppStatus(callApp, callAppStatus);
-  }
+  const callAppChooser = makeCallAppSelect(callAppSelect, callAppStatus, postIntent,
+    () => document.getElementById('call-app-title'));
 
   function showSteps(callApp, view) {
     const mode = view.outgoing?.mode;
@@ -242,10 +250,10 @@ function makeCallAppCard(postIntent, fillRemedy, copyToClipboard) {
       showVirtualMicrophoneUse(view.virtualMicrophone, view.outgoing?.mode);
       const callApp = view.incoming?.callApp ?? null;
       if (callApp) {
-        showCallApp(callApp);
+        callAppChooser.show(callApp);
       }
       showSteps(callApp, view);
     },
-    answer: callAppSaves.answer,
+    answer: callAppChooser.answer,
   };
 }

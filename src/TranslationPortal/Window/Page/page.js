@@ -47,7 +47,7 @@
   const engines = makeEnginesView(postIntent, (reason) => session.showModelRefusal(reason));
   const engineFallback = makeEngineFallback(engines, shown, () => activeView, syncSetbacks);
   const profiles = makeProfilesView(postIntent, syncLiveDock);
-  const conversationContext = makeConversationContext(postIntent, syncLiveDock);
+  const conversationContext = makeConversationContext(postIntent, postConfirmedSetting, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
   const general = makeGeneralView(postIntent);
@@ -362,13 +362,13 @@
     if (general.exportAnswered(answer) || general.importAnswered(answer) || general.aboutAnswered(answer)) {
       return;
     }
-    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || session.answer(answer) || general.answer(answer)) {
+    if (confirmedSettingAnswered(answer) || profiles.answer(answer) || outgoingSettings.answer(answer) || callAppCard.answer(answer) || session.answer(answer) || general.answer(answer) || conversationContext.answered(answer)) {
       if (!answer.accepted && !saveFeedback.hidden) {
         saveFeedback.scrollIntoView({ block: 'nearest' });
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || conversationContext.answered(answer) || transcriptReadings.answered(answer) || transcriptType.answered(answer)) {
+    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || transcriptReadings.answered(answer) || transcriptType.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
