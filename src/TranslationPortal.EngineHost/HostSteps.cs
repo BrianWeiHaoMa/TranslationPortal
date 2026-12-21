@@ -1,18 +1,20 @@
-using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
 using TranslationPortal.Engines;
 using Whisper.net;
 
 namespace TranslationPortal.EngineHost;
 
 /// <summary>
-/// Runs the host's requests one at a time, in the order they arrived, on one thread. An abandon answers a waiting
-/// request <see cref="EngineHostWire.Causes.Abandoned"/> at once and skips it on dequeue, or stops the running one,
-/// which is then answered <see cref="EngineHostWire.Causes.Abandoned"/> once the model has stopped computing it.
+/// Runs the host's requests one at a time on one thread in strict operation precedence (<c>load</c> &gt; <c>synthesize</c>
+/// &gt; <c>translate</c> &gt; <c>recognize</c>, FIFO within each operation) so newly arriving background recognitions
+/// never stall in-flight translation or synthesis. An abandon answers a waiting request
+/// <see cref="EngineHostWire.Causes.Abandoned"/> at once and skips it on dequeue, or stops the running one, which is then
+/// answered <see cref="EngineHostWire.Causes.Abandoned"/> once the model has stopped computing it.
 /// </summary>
 internal sealed class HostSteps
 {
     private readonly Action<EngineHostAnswer> answer;
-    private readonly BlockingCollection<EngineHostRequest> waiting = [];
+    private readonly Queue<EngineHostRequest>[] buckets = [[], [], [], [], []];
     private readonly HashSet<long> queued = [];
     private readonly HashSet<long> abandoned = [];
     private readonly object gate = new();
@@ -36,7 +38,8 @@ internal sealed class HostSteps
             if (request.Op != EngineHostWire.Abandon)
             {
                 queued.Add(request.Id);
-                waiting.Add(request);
+                buckets[PriorityOf(request.Op)].Enqueue(request);
+                Monitor.Pulse(gate);
             }
             else if (running is { } step && step.Id == request.Id)
             {
@@ -57,17 +60,49 @@ internal sealed class HostSteps
         }
     }
 
+    private static int PriorityOf(string op) => op switch
+    {
+        EngineHostWire.Load => 0,
+        EngineHostWire.Synthesize => 1,
+        EngineHostWire.Translate => 2,
+        EngineHostWire.Recognize => 3,
+        _ => 4,
+    };
+
+    private bool TryDequeueNext([NotNullWhen(true)] out EngineHostRequest? request)
+    {
+        for (var i = 0; i < buckets.Length; i++)
+        {
+            var bucket = buckets[i];
+            while (bucket.Count > 0)
+            {
+                var candidate = bucket.Dequeue();
+                queued.Remove(candidate.Id);
+                if (abandoned.Remove(candidate.Id))
+                {
+                    continue;
+                }
+
+                request = candidate;
+                return true;
+            }
+        }
+
+        request = null;
+        return false;
+    }
+
     private void Run()
     {
-        foreach (var request in waiting.GetConsumingEnumerable())
+        while (true)
         {
+            EngineHostRequest? request = null;
             using var abandon = new CancellationTokenSource();
             lock (gate)
             {
-                queued.Remove(request.Id);
-                if (abandoned.Remove(request.Id))
+                while (!TryDequeueNext(out request))
                 {
-                    continue;
+                    Monitor.Wait(gate);
                 }
 
                 running = (request.Id, abandon);

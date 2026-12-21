@@ -25,6 +25,7 @@ internal sealed class RecentConversation
     private long textLength;
 
     public long Generation { get; private set; }
+    public int Length => length;
     public int Count => turns.Count;
 
     /// <summary>Rises with every change to the turns held, their text, or the generation, so the window can follow them.</summary>

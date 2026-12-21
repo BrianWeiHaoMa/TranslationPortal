@@ -20,7 +20,7 @@ namespace TranslationPortal.Directions;
 internal sealed partial class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
     IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech,
-    Action<TranscriptEntry, SynthesizedClip> offerForReplay) : IClipOwner
+    Action<TranscriptEntry, SynthesizedClip> offerForReplay, CallTurnCoordination coordination) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
     private readonly List<OutgoingUtterance> inOrder = [];
@@ -80,6 +80,7 @@ internal sealed partial class OutgoingUtterances(
     public void CompleteDetection(OutgoingUtterance utterance, SpeechEnded end)
     {
         utterance.CompleteDetection(end);
+        utterance.CaptureCompletedOrder = coordination.NextCaptureOrder();
         EndCapture(utterance);
         StartNextSteps();
         WakeAtNextLatestStart();
@@ -97,8 +98,14 @@ internal sealed partial class OutgoingUtterances(
     /// </summary>
     public void Release(Instant released, Instant end, Instant? capturedThrough)
     {
-        Held!.Release(released, end, capturedThrough);
-        EndCapture(Held);
+        var held = Held!;
+        held.Release(released, end, capturedThrough);
+        if (held.Phase == UtterancePhase.Captured)
+        {
+            held.CaptureCompletedOrder = coordination.NextCaptureOrder();
+        }
+
+        EndCapture(held);
         Held = null;
         StartNextSteps();
         WakeAtNextLatestStart();
@@ -113,6 +120,10 @@ internal sealed partial class OutgoingUtterances(
         foreach (var utterance in inOrder.Where(utterance => utterance is { Phase: UtterancePhase.Capturing, Detected: false }))
         {
             utterance.Take(block);
+            if (utterance.Phase == UtterancePhase.Captured)
+            {
+                utterance.CaptureCompletedOrder = coordination.NextCaptureOrder();
+            }
         }
 
         StartNextSteps();
@@ -151,6 +162,7 @@ internal sealed partial class OutgoingUtterances(
         monitorCopies.Clear();
 
         Held = null;
+        ClearContextWait();
         foreach (var utterance in inOrder)
         {
             _ = utterance.Abandon.CancelAsync();
@@ -165,6 +177,7 @@ internal sealed partial class OutgoingUtterances(
         }
 
         inOrder.Clear();
+        coordination.ResumeDeferredListening();
         WakeAtNextLatestStart();
         return stopsOrDiscards;
     }
@@ -172,6 +185,7 @@ internal sealed partial class OutgoingUtterances(
     /// <summary>At shutdown: every open step is abandoned.</summary>
     public void AbandonAll()
     {
+        ClearContextWait();
         foreach (var utterance in inOrder)
         {
             _ = utterance.Abandon.CancelAsync();
@@ -244,9 +258,14 @@ internal sealed partial class OutgoingUtterances(
         WakeAtNextLatestStart();
     }
 
+    private OutgoingUtterance? NextCaptured() =>
+        inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is { Phase: UtterancePhase.Captured } next
+            ? next
+            : null;
+
     private void StartNextSteps()
     {
-        if (inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is not { Phase: UtterancePhase.Captured } next)
+        if (NextCaptured() is not { } next)
         {
             return;
         }
@@ -319,6 +338,12 @@ internal sealed partial class OutgoingUtterances(
             return;
         }
 
+        TranslateOrWaitForContext(utterance, text);
+    }
+
+    private void StartTranslate(OutgoingUtterance utterance, string text)
+    {
+        var profile = utterance.Stamp.Profile;
         // The engine may read its request after later clip reports, clears, or selections have changed the conversation.
         var turns = conversation.Snapshot(utterance.Stamp.ConversationGeneration);
         Run(
@@ -365,11 +390,12 @@ internal sealed partial class OutgoingUtterances(
         utterance.Clip = clip;
         utterance.Phase = UtterancePhase.Whole;
         VoiceNext();
-        StartNextSteps();
+        AdvanceAfterStepExit();
     }
 
     private void Fail(OutgoingUtterance utterance, StepFailure failure)
     {
+        ClearContextWaitIf(utterance);
         transcript.Revise(utterance.Number, entry => entry with { Outcome = UtteranceOutcome.Failed, Failure = failure });
         playFailureSound();
         inOrder.Remove(utterance);
@@ -379,7 +405,7 @@ internal sealed partial class OutgoingUtterances(
         }
 
         VoiceNext();
-        StartNextSteps();
+        AdvanceAfterStepExit();
     }
 
     /// <summary>
@@ -474,7 +500,7 @@ internal sealed partial class OutgoingUtterances(
         }
 
         VoiceNext();
-        StartNextSteps();
+        AdvanceAfterStepExit();
     }
 
     /// <summary>Whether the clock has passed the latest start of <paramref name="utterance"/>: equality may still start (G27).</summary>
@@ -493,12 +519,13 @@ internal sealed partial class OutgoingUtterances(
 
         Skip(utterance);
         VoiceNext();
-        StartNextSteps();
+        AdvanceAfterStepExit();
         return true;
     }
 
     /// <summary>Whether it waits outside an engine step, where the clock alone can find it late; in a step, the step's end decides.</summary>
-    private static bool WaitsOutsideSteps(OutgoingUtterance utterance) => utterance.Phase != UtterancePhase.InSteps;
+    private bool WaitsOutsideSteps(OutgoingUtterance utterance) =>
+        utterance.Phase != UtterancePhase.InSteps || IsWaitingForContext(utterance);
 
     /// <summary>Marks not voiced each utterance past its latest start that waits outside an engine step.</summary>
     private void SkipWaitingLate()
@@ -515,12 +542,13 @@ internal sealed partial class OutgoingUtterances(
 
         if (late.Count > 0)
         {
-            StartNextSteps();
+            AdvanceAfterStepExit();
         }
     }
 
     private void Skip(OutgoingUtterance utterance)
     {
+        ClearContextWaitIf(utterance);
         // A preparation failure it carries is what the engine would have answered first: it fails with that cause (G19).
         if (WaitsOutsideSteps(utterance)
             && utterance.Stamp.Preparation is { Recovered: false } preparation

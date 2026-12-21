@@ -37,6 +37,12 @@ internal sealed class IncomingUtterance(int number, Instant begun, UtteranceStam
 
     public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
 
+    /// <summary>Monotonic sequence assigned on Directions' thread when capture completes (<see cref="UtterancePhase.Captured"/>).</summary>
+    public long CaptureCompletedOrder { get; set; }
+
+    /// <summary>True once recognition succeeded and admitted recognized text to conversation memory.</summary>
+    public bool RecognitionCompleted { get; set; }
+
     public CancellationTokenSource Abandon { get; } = new();
 
     public SynthesizedClip? Clip { get; set; }
@@ -79,9 +85,10 @@ internal interface IIncomingVoice
 /// headphones one at a time after page acknowledgment under the incoming lag limit. Shares <paramref name="clips"/>
 /// with outgoing so clip IDs never collide across directions. Directions' thread only (R1).
 /// </summary>
-internal sealed class IncomingUtterances(
+internal sealed partial class IncomingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IIncomingVoice voice,
-    ClipReports clips, IClock clock, Action playFailureSound, Action<TranscriptEntry, SynthesizedClip> offerForReplay) : IClipOwner
+    ClipReports clips, IClock clock, Action playFailureSound, Action<TranscriptEntry, SynthesizedClip> offerForReplay,
+    CallTurnCoordination coordination) : IClipOwner
 {
     private readonly List<IncomingUtterance> inOrder = [];
     private Voicing? voicing;
@@ -109,6 +116,7 @@ internal sealed class IncomingUtterances(
     public void CompleteDetection(IncomingUtterance utterance, SpeechEnded end)
     {
         utterance.CompleteDetection(end);
+        utterance.CaptureCompletedOrder = coordination.NextCaptureOrder();
         transcript.Revise(utterance.Number, entry => entry with { Capturing = false });
         StartNextSteps();
         WakeAtNextLatestStart();
@@ -204,9 +212,19 @@ internal sealed class IncomingUtterances(
         conversation.Add(utterance.Stamp.ConversationGeneration, utterance.Number, utterance.Stamp.Profile.CallLanguage,
             utterance.Stamp.Profile.UserLanguage, new(Direction.Incoming, text, null));
 
+    private IncomingUtterance? NextCaptured() =>
+        inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is { Phase: UtterancePhase.Captured } next
+            ? next
+            : null;
+
     private void StartNextSteps()
     {
-        if (inOrder.FirstOrDefault(utterance => utterance.Phase != UtterancePhase.Whole) is not { Phase: UtterancePhase.Captured } next)
+        if (NextCaptured() is not { } next)
+        {
+            return;
+        }
+
+        if (coordination.ShouldDeferListening(next))
         {
             return;
         }
@@ -252,6 +270,7 @@ internal sealed class IncomingUtterances(
 
     private void Recognized(IncomingUtterance utterance, string text)
     {
+        utterance.RecognitionCompleted = true;
         if (utterance.RecognizedOnly)
         {
             // Recognized only, marked Heard without voicing, and admitted to the recent conversation (G13, G18, G24, G25).

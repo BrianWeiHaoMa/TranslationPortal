@@ -73,24 +73,24 @@ public sealed class LocalEngine : IEngine, IEngineReloads
         return IsReady ? Task.Run(() => host.Prepare(abandon)) : Task.FromResult<StepFailure?>(NotDownloaded);
     }
 
-    // Off the caller's thread: the samples are encoded and written to the host there. The result says where the host
-    // that answered ran it.
+    // Off the caller's thread inside host.Recognize: samples are encoded and written there, and answers are delivered in
+    // host completion order so Directions receives an earlier incoming recognition before a later outgoing one.
     public Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
-        IsReady ? Task.Run(() => host.Recognize(samples, language, abandon)) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
+        IsReady ? host.Recognize(samples, language, abandon) : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
-    // Off the caller's thread, as recognition is: the request is written to the host there.
+    // Off the caller's thread inside host.Translate, preserving host completion order.
     public Task<StepResult<string>> Translate(
         string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
         IsReady
-            ? Task.Run(() => host.Translate(text, from, to, context, conversation, abandon))
+            ? host.Translate(text, from, to, context, conversation, abandon)
             : Task.FromResult(StepResult<string>.Failed(NotDownloaded));
 
-    // Off the caller's thread, as the other steps are. The voice model runs on the processor in every build, so
+    // Off the caller's thread inside host.Synthesize. The voice model runs on the processor in every build, so
     // synthesis says no placement. Kokoro takes no delivery, so a style is not used; it takes a speed factor (S11).
     public Task<StepResult<SynthesizedClip>> Synthesize(
         string text, Language language, string voice, CancellationToken abandon, string style = "", VoiceSpeed speed = VoiceSpeed.Normal) =>
         IsReady
-            ? Task.Run(() => host.Synthesize(text, language, voice, speed, abandon))
+            ? host.Synthesize(text, language, voice, speed, abandon)
             : Task.FromResult(StepResult<SynthesizedClip>.Failed(NotDownloaded));
 
     /// <summary>This PC's processing preference, where the last load ran, and the graphics-card attempt (G2).</summary>
