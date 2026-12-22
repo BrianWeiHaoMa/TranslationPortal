@@ -205,6 +205,241 @@ public sealed class SoundGroupTests
         HeardCues.AssertCue(ProductSound.EnteredTranslating, headphones.Handed[start..]);
     }
 
+    [Fact]
+    public void Failure_sounds_within_one_second_play_once_and_play_again_once_a_second_has_passed()
+    {
+        using var rig = new DirectionsRig { AcknowledgeEachEntry = true };
+        var (headphones, _, _) = Ready(rig);
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        var start = Mark(rig, headphones);
+
+        // First failure starts the sound and opens the one-second window.
+        FailTyped(rig, "one", "First failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(400));
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[start..]);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+
+        // Within a second: marked failed with its cause, silent, and does not extend the window.
+        var duringCooldown = headphones.Handed.Length;
+        FailTyped(rig, "two", "Second failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(590));
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(9));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[duringCooldown..]));
+        Assert.Equal(new StepFailure(FailureCause.EngineError, "Second failure."), rig.Entry(2).Failure);
+
+        // At 999 ms after the first sound: still suppressed, checked directly before time crosses one second.
+        FailTyped(rig, "three", "Third failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(400));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[duringCooldown..]));
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(3).Outcome);
+
+        // Now past one second since the first sound (even though 400 ms after the suppressed third): sounds once.
+        var atSecondSound = headphones.Handed.Length;
+        FailTyped(rig, "four", "Fourth failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(400));
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[atSecondSound..]);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(4).Outcome);
+
+        // Suppressed at 400 ms into the new window, then allowed at exact 1,000 ms (does not require > 1,000 ms).
+        var duringSecondWindow = headphones.Handed.Length;
+        FailTyped(rig, "five", "Fifth failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(590));
+        rig.Clock.Advance(TimeSpan.FromMilliseconds(10));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[duringSecondWindow..]));
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(5).Outcome);
+
+        FailTyped(rig, "six", "Sixth failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(400));
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[duringSecondWindow..]);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(6).Outcome);
+
+        // 400 ms after the sixth failure started its sound: suppressed again, and later utterances proceed as usual.
+        var afterThirdSound = headphones.Handed.Length;
+        FailTyped(rig, "seven", "Seventh failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(400));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[afterThirdSound..]));
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(7).Outcome);
+
+        Assert.True(rig.Ask(new Intent(Intent.SayTextName, new Dictionary<string, string> { [Intent.SayTextText] = "eight" })).Accepted);
+        rig.EndTranslate("eight translated");
+        rig.EndSynthesize();
+        rig.Advance(Second);
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(8).Outcome);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_one_second_failure_sound_limit_is_shared_across_directions(bool outgoingFirst)
+    {
+        using var rig = new DirectionsRig();
+        var (headphones, _, app) = Ready(rig);
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        Assert.True(rig.SwitchIncoming(true).Accepted);
+        // Submit the outgoing line before call-app audio arrives so both steps stay open at once and can fail in either order.
+        Assert.True(rig.Ask(new Intent(Intent.SayTextName, new Dictionary<string, string> { [Intent.SayTextText] = "out" })).Accepted);
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(TimeSpan.FromMilliseconds(1500));
+        var start = Mark(rig, headphones);
+
+        if (outgoingFirst)
+        {
+            rig.FailStep<TranslateGiven>(FailureCause.EngineError, "Outgoing failed.");
+            rig.Settle();
+            rig.Advance(TimeSpan.FromMilliseconds(500));
+            HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[start..]);
+
+            var afterFirst = headphones.Handed.Length;
+            rig.FailStep<RecognizeGiven>(FailureCause.EngineError, "Incoming failed.");
+            rig.Settle();
+            rig.Advance(TimeSpan.FromMilliseconds(450));
+            Assert.Empty(HeardCues.TrimSilence(headphones.Handed[afterFirst..]));
+        }
+        else
+        {
+            rig.FailStep<RecognizeGiven>(FailureCause.EngineError, "Incoming failed.");
+            rig.Settle();
+            rig.Advance(TimeSpan.FromMilliseconds(500));
+            HeardCues.AssertCue(ProductSound.IncomingFailure, headphones.Handed[start..]);
+
+            var afterFirst = headphones.Handed.Length;
+            rig.FailStep<TranslateGiven>(FailureCause.EngineError, "Outgoing failed.");
+            rig.Settle();
+            rig.Advance(TimeSpan.FromMilliseconds(450));
+            Assert.Empty(HeardCues.TrimSilence(headphones.Handed[afterFirst..]));
+        }
+
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(2).Outcome);
+    }
+
+    [Fact]
+    public void Headphone_test_and_listening_failures_share_the_same_one_second_limit()
+    {
+        using var rig = new DirectionsRig();
+        var (headphones, _, app) = Ready(rig);
+        Assert.True(rig.Settings.SetIncomingPauseMilliseconds(200).IsSaved);
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.Settle();
+        // Listening activates after the run's first successful switch, then stays on while outgoing is off for a test.
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        Assert.True(rig.Switch(OutgoingMode.Off).Accepted);
+        Assert.True(rig.Ask(new Intent(Intent.StartHeadphoneTestName, new Dictionary<string, string>())).Accepted);
+        rig.WaitForView(view => view.HeadphoneTest.Active && view.Incoming.ListeningActive);
+        Assert.True(rig.Ask(new Intent(Intent.SayTextName, new Dictionary<string, string> { [Intent.SayTextText] = "test" })).Accepted);
+        app.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(12_288), .. new float[8_000]]);
+        rig.Advance(TimeSpan.FromMilliseconds(1500));
+        var start = Mark(rig, headphones);
+
+        rig.FailStep<TranslateGiven>(FailureCause.EngineError, "Test failed.");
+        rig.Settle();
+        rig.Advance(TimeSpan.FromMilliseconds(500));
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[start..]);
+
+        var afterFirst = headphones.Handed.Length;
+        rig.FailStep<RecognizeGiven>(FailureCause.EngineError, "Listening failed.");
+        rig.Settle();
+        rig.Advance(TimeSpan.FromMilliseconds(450));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[afterFirst..]));
+        Assert.True(rig.Entry(1).IsTest);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(1).Outcome);
+        Assert.Equal(UtteranceOutcome.Failed, rig.Entry(2).Outcome);
+    }
+
+    [Fact]
+    public void Warning_sounds_neither_suppress_nor_are_suppressed_by_the_failure_sound_limit()
+    {
+        using var rig = new DirectionsRig();
+        var (headphones, _, _) = Ready(rig);
+        Assert.True(rig.Settings.ChooseCallApp(null).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        var start = Mark(rig, headphones);
+
+        // Failure first, then a refused incoming switch within one second: the warning still plays.
+        FailTyped(rig, "before-warning", "Failed before warning.");
+        rig.Advance(TimeSpan.FromMilliseconds(450));
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[start..]);
+
+        var warningStart = headphones.Handed.Length;
+        Assert.False(rig.SwitchIncoming(true).Accepted);
+        rig.Advance(Second);
+        HeardCues.AssertCue(ProductSound.Warning, headphones.Handed[warningStart..]);
+
+        // Warning first, then a failure within one second: the failure sound still plays.
+        var secondWarning = headphones.Handed.Length;
+        Assert.False(rig.SwitchIncoming(true).Accepted);
+        rig.Advance(TimeSpan.FromMilliseconds(450));
+        HeardCues.AssertCue(ProductSound.Warning, headphones.Handed[secondWarning..]);
+
+        var afterWarning = headphones.Handed.Length;
+        FailTyped(rig, "after-warning", "Failed after warning.");
+        rig.Advance(Second);
+        HeardCues.AssertCue(ProductSound.Failure, headphones.Handed[afterWarning..]);
+    }
+
+    [Theory]
+    [InlineData(Silencing.SoundEffects)]
+    [InlineData(Silencing.WarningsAndFailures)]
+    [InlineData(Silencing.None)]
+    public void A_silenced_or_unheard_failure_does_not_start_the_one_second_failure_sound_window(Silencing silencing)
+    {
+        using var rig = new DirectionsRig();
+        var (headphones, _, _) = Ready(rig);
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        rig.Advance(Second);
+
+        if (silencing != Silencing.None)
+        {
+            Silence(rig, silencing);
+        }
+        else
+        {
+            headphones.Remove();
+            rig.Settle();
+        }
+
+        var firstStart = headphones.Handed.Length;
+        FailTyped(rig, "first", "First failure.");
+        rig.Advance(TimeSpan.FromMilliseconds(200));
+        Assert.Empty(HeardCues.TrimSilence(headphones.Handed[firstStart..]));
+
+        StandInEndpoint activeHeadphones;
+        if (silencing == Silencing.SoundEffects)
+        {
+            Assert.True(rig.Settings.SetSoundEffectsSilenced(false).IsSaved);
+            rig.Settle();
+            activeHeadphones = headphones;
+        }
+        else if (silencing == Silencing.WarningsAndFailures)
+        {
+            Assert.True(rig.Settings.SetWarningSoundsSilenced(false).IsSaved);
+            rig.Settle();
+            activeHeadphones = headphones;
+        }
+        else
+        {
+            activeHeadphones = rig.Edge.AddHeadphones(format: StandInAudioEdge.Mono48k);
+            Assert.True(rig.Settings.ChooseHeadphones(new DeviceChoice(activeHeadphones.Endpoint.Id, activeHeadphones.Endpoint.Name)).IsSaved);
+            rig.Settle();
+        }
+
+        // Still inside one second of the first failure, the second failure sounds because the first never started one.
+        var secondStart = activeHeadphones.Handed.Length;
+        FailTyped(rig, "second", "Second failure.");
+        rig.Advance(Second);
+        HeardCues.AssertCue(ProductSound.Failure, activeHeadphones.Handed[secondStart..]);
+    }
+
+    private static void FailTyped(DirectionsRig rig, string text, string reason)
+    {
+        Assert.True(rig.Ask(new Intent(Intent.SayTextName, new Dictionary<string, string> { [Intent.SayTextText] = text })).Accepted);
+        rig.FailStep<TranslateGiven>(FailureCause.EngineError, reason);
+        rig.Settle();
+    }
+
     /// <summary>Everything both directions need, the headphones chosen and returned with the microphone.</summary>
     private static (StandInEndpoint Headphones, StandInEndpoint Microphone, StandInProcess CallApp) Ready(DirectionsRig rig)
     {

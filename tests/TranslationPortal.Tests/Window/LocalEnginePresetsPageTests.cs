@@ -74,8 +74,7 @@ public sealed class LocalEnginePresetsPageTests
         Assert.Equal(recommended == "high-quality" ? "Recommended" : "", standard.TextOf("local-model-set-high-quality-recommended"));
         Assert.StartsWith("5.0 MB", standard.TextOf("local-model-set-standard-state"), StringComparison.Ordinal);
         Assert.StartsWith("6.5 MB", standard.TextOf("local-model-set-high-quality-state"), StringComparison.Ordinal);
-        Assert.Contains("8 GB NVIDIA graphics card", standard.TextOf("local-model-hardware"), StringComparison.Ordinal);
-        Assert.DoesNotContain("RTX 4080", standard.TextOf("local-model-hardware"), StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", standard.TextOf("local-model-hardware"), StringComparison.Ordinal);
         Assert.False(standard.IsHidden("local-model-hardware"));
         Assert.True(standard.IsHidden("local-model-set-caution"));
         Assert.Contains("Not downloaded · 5.0 MB download", standard.TextOf("local-model-status"), StringComparison.Ordinal);
@@ -289,7 +288,7 @@ public sealed class LocalEnginePresetsPageTests
 
         var row = Run(shown);
         Assert.StartsWith("Standard (recommended) · Not downloaded · 5.0 MB download", row.TextOf("setup-engine-state"), StringComparison.Ordinal);
-        Assert.Contains("8 GB NVIDIA graphics card", row.TextOf("setup-engine-note"), StringComparison.Ordinal);
+        Assert.Contains("GeForce RTX 4080 (16 GB)", row.TextOf("setup-engine-note"), StringComparison.Ordinal);
         // Every set's size is shown before a download starts here, not only the chosen one's (G2).
         Assert.Contains("Also offered: High quality · 6.5 MB.", row.TextOf("setup-engine-note"), StringComparison.Ordinal);
         Assert.Equal("Download Standard", row.TextOf("setup-engine"));

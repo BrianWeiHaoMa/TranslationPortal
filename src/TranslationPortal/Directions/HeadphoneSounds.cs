@@ -1,10 +1,17 @@
 using TranslationPortal.Audio;
+using TranslationPortal.Clock;
 using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
 public sealed partial class DirectionsPart
 {
+    // G19: at most one failure sound per second across both directions and headphone tests, counted from when
+    // Directions actually started a failure sound (not silenced, and accepted on present headphones).
+    private static readonly TimeSpan FailureSoundCooldown = TimeSpan.FromSeconds(1);
+
+    private Instant? lastFailureSoundStartedAt;
+
     /// <summary>The three groups G30 lets the user silence one by one.</summary>
     private enum SoundGroup
     {
@@ -23,7 +30,7 @@ public sealed partial class DirectionsPart
     /// sound's setting or by its group's, otherwise played at the cue volume. The headphones' test sound (G33) and voice
     /// samples (G29) are never asked here.
     /// </summary>
-    private void PlayCue(ProductSound sound, SoundGroup group)
+    private bool PlayCue(ProductSound sound, SoundGroup group)
     {
         var current = document!;
         var silenced = current.SoundEffectsSilenced || group switch
@@ -33,10 +40,7 @@ public sealed partial class DirectionsPart
             SoundGroup.WarningsAndFailures => current.WarningSoundsSilenced,
             _ => throw new ArgumentOutOfRangeException(nameof(group)),
         };
-        if (!silenced)
-        {
-            router!.PlaySound(sound, CueGain(current));
-        }
+        return !silenced && router!.PlaySound(sound, CueGain(current));
     }
 
     // The default volume plays each sound exactly as made, as builds before the setting did.
@@ -115,11 +119,26 @@ public sealed partial class DirectionsPart
 
     private void PlayWarningSound() => PlayCue(ProductSound.Warning, SoundGroup.WarningsAndFailures);
 
+    // Shared across outgoing, test, incoming, and listening failures so a burst plays at most one failure sound per second (G19).
+    private void PlayFailureCue(ProductSound sound)
+    {
+        var now = clock.Now;
+        if (lastFailureSoundStartedAt is { } previous && now - previous < FailureSoundCooldown)
+        {
+            return;
+        }
+
+        if (PlayCue(sound, SoundGroup.WarningsAndFailures))
+        {
+            lastFailureSoundStartedAt = now;
+        }
+    }
+
     /// <summary>An outgoing or test utterance's failure (G19, G29).</summary>
-    private void PlayFailureSound() => PlayCue(ProductSound.Failure, SoundGroup.WarningsAndFailures);
+    private void PlayFailureSound() => PlayFailureCue(ProductSound.Failure);
 
     /// <summary>An incoming or listening utterance's failure, its own sound so the ear tells the directions apart (G19, G30).</summary>
-    private void PlayIncomingFailureSound() => PlayCue(ProductSound.IncomingFailure, SoundGroup.WarningsAndFailures);
+    private void PlayIncomingFailureSound() => PlayFailureCue(ProductSound.IncomingFailure);
 
     /// <summary>The eighth sound, for the clear-memory hotkey's emptying, grouped with the mode sounds (G30).</summary>
     private void PlayConversationEmptiedSound() => PlayCue(ProductSound.ConversationEmptied, SoundGroup.ModeAndCancel);

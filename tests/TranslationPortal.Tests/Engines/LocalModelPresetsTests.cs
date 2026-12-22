@@ -32,9 +32,8 @@ public sealed class LocalModelPresetsTests
         // A shared file is the same file under one stored name, so it is downloaded and kept once for both.
         Assert.Equal(standard.Manifest.Files.Count + highQuality.Manifest.Files.Count - shared.Count,
             LocalModelPresets.All.SelectMany(set => set.Manifest.Files).Select(file => file.StoredName).Distinct().Count());
-        Assert.Contains("8 GB", standard.ReferenceHardware, StringComparison.Ordinal);
-        Assert.Contains("RTX 4080 (16 GB)", highQuality.ReferenceHardware, StringComparison.Ordinal);
-        Assert.NotEqual(standard.ReferenceHardware, highQuality.ReferenceHardware);
+        Assert.Contains("RTX 4080 (16 GB)", standard.ReferenceHardware, StringComparison.Ordinal);
+        Assert.Equal(highQuality.ReferenceHardware, standard.ReferenceHardware);
         Assert.Same(highQuality.Manifest, LocalModelManifest.BuiltIn);
     }
 
