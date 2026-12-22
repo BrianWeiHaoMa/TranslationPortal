@@ -17,6 +17,7 @@ internal static class LocalModelPresets
     internal const string HighQualityId = "high-quality";
 
     private const string KokoroAddress = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/1939ad2a8e416c0acfeecc08a694d14ef25f2231";
+    private const string ReferenceHardware = "a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed";
 
     // T1's until-measured choices. Each address names one commit, so a publisher replacing a file cannot change what is fetched.
     // Whisper large-v3-turbo, q5_0, MIT.
@@ -36,7 +37,7 @@ internal static class LocalModelPresets
     internal static readonly LocalModelSet Standard = new(
         StandardId,
         "Standard",
-        "an 8 GB NVIDIA graphics card (such as a GeForce RTX 4060 8 GB), an 8-core processor and 16 GB of memory, with NVIDIA's display driver installed",
+        ReferenceHardware,
         // Tencent Hy-MT3-1.8B, Q4_K_M, Apache-2.0.
         Manifest(new(
             "Hy-MT3-1.8B-Q4_K_M.gguf",
@@ -47,7 +48,7 @@ internal static class LocalModelPresets
     internal static readonly LocalModelSet HighQuality = new(
         HighQualityId,
         "High quality",
-        "a GeForce RTX 4080 (16 GB) graphics card, a Ryzen 9 9950X3D processor and 96 GB of memory, with NVIDIA's display driver installed",
+        ReferenceHardware,
         // Tencent Hy-MT2-7B, Q4_K_M, Apache-2.0.
         Manifest(new(
             "Hy-MT2-7B-Q4_K_M.gguf",

@@ -68,6 +68,7 @@ internal sealed partial class OutgoingUtterances
     {
         var utterance = Open(at, stamp, isTest, detected: true, typed: text);
         utterance.Submit(at);
+        utterance.CaptureCompletedOrder = coordination.NextCaptureOrder();
         // Under a same-language profile the first revision already carries the text voiced (G17): the page may
         // acknowledge it while the line still waits its turn (the G18 entry).
         if (stamp.Profile.IsSameLanguage)

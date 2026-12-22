@@ -73,12 +73,12 @@ microphone, or leave TranslationPortal running in Pass-through. The full guide i
 
 ## Good to know
 
-- **Seconds behind.** A translation is voiced after you stop speaking. On a model set's reference hardware, shown
-  before you download it (High quality: a GeForce RTX 4080 16 GB, a Ryzen 9 9950X3D and 96 GB of memory; Standard: an
-  8 GB NVIDIA card such as a GeForce RTX 4060, an 8-core processor and 16 GB of memory, each with NVIDIA's display
-  driver), with the local engine on Automatic, default settings, nothing else started but TranslationPortal and one call
-  app, and nothing else being translated, a spoken sentence of up to 10 seconds starts being voiced within 4 seconds of
-  its end. Other PCs, the processor, a busy game, or Gemini can be slower.
+- **Seconds behind.** A translation is voiced after you stop speaking. On the reference hardware shown before you
+  download either local model set (a GeForce RTX 4080 16 GB, a Ryzen 9 9950X3D and 96 GB of memory, with NVIDIA's
+  display driver), with the local engine loaded on the graphics card under Automatic, default settings, nothing else
+  started but TranslationPortal and one call app, and nothing else being translated, a spoken sentence of up to 10
+  seconds starts being voiced within 4 seconds of its end. Other PCs, the processor, a busy game, or Gemini can be
+  slower.
 - **Nothing kept.** TranslationPortal writes no audio, text or translation to a file; the transcript lasts for the
   current run. There is no account and no telemetry.
 - **Mistakes happen.** Recognition and translation can be wrong; the transcript shows what was voiced.

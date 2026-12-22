@@ -69,101 +69,67 @@ internal sealed partial class LocalEngineHost
     internal async Task<StepFailure?> Prepare(CancellationToken abandon) => (await Load(abandon).ConfigureAwait(false)).Failure;
 
     /// <summary>The words in <paramref name="samples"/>, recognized in <paramref name="language"/>, which the host is told.</summary>
-    internal async Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon)
-    {
-        var encoded = EngineHostWire.Samples(samples);
-        var stepped = await Step(id => new EngineHostRequest(id, EngineHostWire.Recognize, Language: language.Name(), Samples: encoded), abandon)
-            .ConfigureAwait(false);
-        return stepped switch
-        {
-            { Failure: { } failure } => StepResult<string>.Failed(failure),
-            { Answer.Text: { } text } => StepResult<string>.Done(text) with { ServedOn = stepped.ServedOn },
-            { Answer.Cause: EngineHostWire.Causes.NoSpeech } => StepResult<string>.Failed(NoSpeech),
-            _ => StepResult<string>.Failed(StepError),
-        };
-    }
+    internal Task<StepResult<string>> Recognize(float[] samples, Language language, CancellationToken abandon) =>
+        StepOrdered(
+            id => new EngineHostRequest(id, EngineHostWire.Recognize, Language: language.Name(), Samples: EngineHostWire.Samples(samples)),
+            static (answer, failure, servedOn) => (answer, failure, servedOn) switch
+            {
+                (_, { } failed, _) => StepResult<string>.Failed(failed),
+                ({ Text: { } text }, _, _) => StepResult<string>.Done(text) with { ServedOn = servedOn },
+                ({ Cause: EngineHostWire.Causes.NoSpeech }, _, _) => StepResult<string>.Failed(NoSpeech),
+                _ => StepResult<string>.Failed(StepError),
+            },
+            abandon,
+            preserveSendOrder: true);
 
     /// <summary>
     /// <paramref name="text"/> in <paramref name="to"/>, translated by the host given the whole context and conversation,
     /// in order; a request that does not fit fails (Composition Engines).
     /// </summary>
-    internal async Task<StepResult<string>> Translate(
-        string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon)
-    {
-        var turns = conversation.Select(turn => new EngineHostTurn(
-            turn.Direction == Direction.Outgoing ? EngineHostTurn.Outgoing : EngineHostTurn.Incoming, turn.RecognizedText, turn.TranslatedText)).ToList();
-        var stepped = await Step(id => new EngineHostRequest(
-                id, EngineHostWire.Translate, Text: text, From: from.Name(), To: to.Name(), Context: context, Conversation: turns), abandon)
-            .ConfigureAwait(false);
-        return stepped switch
-        {
-            { Failure: { } failure } => StepResult<string>.Failed(failure),
-            { Answer.Text: { } translated } => StepResult<string>.Done(translated) with { ServedOn = stepped.ServedOn },
-            { Answer.Cause: EngineHostWire.Causes.DoesNotFit } => StepResult<string>.Failed(DoesNotFit),
-            { Answer.Cause: EngineHostWire.Causes.ReplyUnended } => StepResult<string>.Failed(ReplyUnended),
-            _ => StepResult<string>.Failed(TranslationError),
-        };
-    }
+    internal Task<StepResult<string>> Translate(
+        string text, Language from, Language to, string context, IReadOnlyList<ConversationTurn> conversation, CancellationToken abandon) =>
+        StepOrdered(
+            id =>
+            {
+                var turns = conversation.Select(turn => new EngineHostTurn(
+                    turn.Direction == Direction.Outgoing ? EngineHostTurn.Outgoing : EngineHostTurn.Incoming, turn.RecognizedText, turn.TranslatedText)).ToList();
+                return new EngineHostRequest(id, EngineHostWire.Translate, Text: text, From: from.Name(), To: to.Name(), Context: context, Conversation: turns);
+            },
+            static (answer, failure, servedOn) => (answer, failure, servedOn) switch
+            {
+                (_, { } failed, _) => StepResult<string>.Failed(failed),
+                ({ Text: { } translated }, _, _) => StepResult<string>.Done(translated) with { ServedOn = servedOn },
+                ({ Cause: EngineHostWire.Causes.DoesNotFit }, _, _) => StepResult<string>.Failed(DoesNotFit),
+                ({ Cause: EngineHostWire.Causes.ReplyUnended }, _, _) => StepResult<string>.Failed(ReplyUnended),
+                _ => StepResult<string>.Failed(TranslationError),
+            },
+            abandon);
 
     /// <summary>
     /// <paramref name="text"/> spoken by the host in <paramref name="voice"/>, one of <paramref name="language"/>'s, as one
     /// whole clip at the voice model's rate, at <paramref name="speed"/>.
     /// </summary>
-    internal async Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, VoiceSpeed speed, CancellationToken abandon)
+    internal Task<StepResult<SynthesizedClip>> Synthesize(string text, Language language, string voice, VoiceSpeed speed, CancellationToken abandon)
     {
         if (!LocalVoices.Of(language).Contains(voice) || !Enum.IsDefined(speed))
         {
-            return StepResult<SynthesizedClip>.Failed(SynthesisError);
+            return Task.FromResult(StepResult<SynthesizedClip>.Failed(SynthesisError));
         }
 
-        return await Step(id => SynthesisRequest(id, text, language, voice, speed), abandon)
-            .ConfigureAwait(false) switch
-        {
-            { Failure: { } failure } => StepResult<SynthesizedClip>.Failed(failure),
-            { Answer: { Samples: { } samples, SampleRate: { } rate } } => StepResult<SynthesizedClip>.Done(new(EngineHostWire.Samples(samples), rate)),
-            _ => StepResult<SynthesizedClip>.Failed(SynthesisError),
-        };
+        return StepOrdered(
+            id => SynthesisRequest(id, text, language, voice, speed),
+            static (answer, failure, _) => (answer, failure) switch
+            {
+                (_, { } failed) => StepResult<SynthesizedClip>.Failed(failed),
+                ({ Samples: { } samples, SampleRate: { } rate }, _) => StepResult<SynthesizedClip>.Done(new(EngineHostWire.Samples(samples), rate)),
+                _ => StepResult<SynthesizedClip>.Failed(SynthesisError),
+            },
+            abandon);
     }
 
     /// <summary>The request asking the host to speak <paramref name="text"/> at <paramref name="speed"/>'s factor (S11).</summary>
     internal static EngineHostRequest SynthesisRequest(long id, string text, Language language, string voice, VoiceSpeed speed) =>
         new(id, EngineHostWire.Synthesize, Language: language.Name(), Text: text, Voice: voice, Speed: speed.Factor());
-
-    /// <summary>The host's answer to the request <paramref name="ask"/> builds, with where that host runs, or the failure that ended the step without one.</summary>
-    private async Task<(EngineHostAnswer? Answer, StepFailure? Failure, LocalModelsHardware? ServedOn)> Step(Func<long, EngineHostRequest> ask, CancellationToken abandon)
-    {
-        while (true)
-        {
-            // Never held by a host that may be killed to stop an abandoned step: its exit would fail this one too. A step
-            // abandoned so recently that its own stop has not begun is stopped from here.
-            Task stopped;
-            lock (gate)
-            {
-                foreach (var asked in inFlight.Values.Where(asked => asked.Abandon.IsCancellationRequested).ToList())
-                {
-                    Stop(asked);
-                }
-
-                stopped = stopping;
-            }
-
-            await stopped.WaitAsync(abandon).ConfigureAwait(false);
-            var loaded = await Load(abandon).ConfigureAwait(false);
-            if (loaded.Failure is not null)
-            {
-                return (null, loaded.Failure, null);
-            }
-
-            var (sent, answer) = await Ask(loaded.Host!, ask(NextId()), abandon).ConfigureAwait(false);
-            if (!sent)
-            {
-                // Its host exited before this was sent, so it held nothing of it: the next load replaces that host.
-                continue;
-            }
-
-            return answer is null ? (null, StepFailure.EngineStopped, null) : (answer, null, loaded.Host!.Placement);
-        }
-    }
 
     /// <summary>
     /// Ends every host still running, the serving one and any a reload left draining, and lets none start afterwards;
@@ -288,7 +254,7 @@ internal sealed partial class LocalEngineHost
                 contained = true;
             }
 
-            host = HostProcess.Start(hostPath, builds.Launch(), OnExited);
+            host = HostProcess.Start(hostPath, builds.Launch(), OnExited, answerDelivery);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -477,16 +443,18 @@ internal sealed partial class LocalEngineHost
     {
         private readonly Process process;
         private readonly Action<HostProcess> exited;
-        private readonly Dictionary<long, TaskCompletionSource<EngineHostAnswer?>> held = [];
+        private readonly OrderedActionQueue answerDelivery;
+        private readonly Dictionary<long, (TaskCompletionSource<EngineHostAnswer?> Wait, Action<EngineHostAnswer?>? Ordered)> held = [];
         private readonly object writing = new();
         private readonly TaskCompletionSource ended = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private bool hasExited;
         private bool endedHere;
 
-        private HostProcess(Process process, Action<HostProcess> exited)
+        private HostProcess(Process process, Action<HostProcess> exited, OrderedActionQueue answerDelivery)
         {
             this.process = process;
             this.exited = exited;
+            this.answerDelivery = answerDelivery;
         }
 
         /// <summary>Ends once the process has exited.</summary>
@@ -517,7 +485,7 @@ internal sealed partial class LocalEngineHost
             }
         }
 
-        internal static HostProcess Start(string path, HostLaunch launch, Action<HostProcess> exited)
+        internal static HostProcess Start(string path, HostLaunch launch, Action<HostProcess> exited, OrderedActionQueue answerDelivery)
         {
             var start = new ProcessStartInfo(path, launch.HostArguments)
             {
@@ -531,7 +499,7 @@ internal sealed partial class LocalEngineHost
                 WorkingDirectory = Path.GetDirectoryName(path),
             };
             var process = Process.Start(start) ?? throw new InvalidOperationException("The engine host did not start.");
-            var host = new HostProcess(process, exited) { Launch = launch };
+            var host = new HostProcess(process, exited, answerDelivery) { Launch = launch };
             // Read and dropped, so a full error pipe never stops the host; nothing of it is kept (R4).
             process.ErrorDataReceived += (_, _) => { };
             process.BeginErrorReadLine();
@@ -543,8 +511,10 @@ internal sealed partial class LocalEngineHost
         /// Null when the host had already exited and nothing was sent; otherwise the answer to <paramref name="request"/>,
         /// which is null once the host exits without one.
         /// </summary>
-        internal Task<EngineHostAnswer?>? Send(EngineHostRequest request)
+        internal Task<EngineHostAnswer?>? Send(EngineHostRequest request, Action<EngineHostAnswer?>? onAnswer = null)
         {
+            // Serialize before taking held so an oversized-payload ArgumentException never leaks an entry in held.
+            var line = EngineHostWire.Line(request);
             var answer = new TaskCompletionSource<EngineHostAnswer?>(TaskCreationOptions.RunContinuationsAsynchronously);
             lock (held)
             {
@@ -555,7 +525,7 @@ internal sealed partial class LocalEngineHost
 
                 if (request.Op != EngineHostWire.Abandon)
                 {
-                    held[request.Id] = answer;
+                    held[request.Id] = (answer, onAnswer);
                 }
             }
 
@@ -564,7 +534,7 @@ internal sealed partial class LocalEngineHost
             {
                 try
                 {
-                    process.StandardInput.WriteLine(EngineHostWire.Line(request));
+                    process.StandardInput.WriteLine(line);
                     process.StandardInput.Flush();
                 }
                 catch (Exception error) when (error is IOException or ObjectDisposedException or InvalidOperationException)
@@ -623,12 +593,20 @@ internal sealed partial class LocalEngineHost
                         continue;
                     }
 
-                    TaskCompletionSource<EngineHostAnswer?>? waiting;
+                    (TaskCompletionSource<EngineHostAnswer?> Wait, Action<EngineHostAnswer?>? Ordered) waiting;
+                    bool found;
                     lock (held)
                     {
-                        if (held.Remove(answer.Id, out waiting))
+                        found = held.Remove(answer.Id, out waiting);
+                    }
+
+                    if (found)
+                    {
+                        waiting.Wait.SetResult(answer);
+                        if (waiting.Ordered is { } ordered)
                         {
-                            waiting.SetResult(answer);
+                            var captured = answer;
+                            answerDelivery.Enqueue(() => ordered(captured));
                         }
                     }
                 }
@@ -639,7 +617,7 @@ internal sealed partial class LocalEngineHost
             }
 
             Kill();
-            List<TaskCompletionSource<EngineHostAnswer?>> unanswered;
+            List<(TaskCompletionSource<EngineHostAnswer?> Wait, Action<EngineHostAnswer?>? Ordered)> unanswered;
             lock (held)
             {
                 hasExited = true;
@@ -650,7 +628,11 @@ internal sealed partial class LocalEngineHost
             exited(this);
             foreach (var waiting in unanswered)
             {
-                waiting.SetResult(null);
+                waiting.Wait.SetResult(null);
+                if (waiting.Ordered is { } ordered)
+                {
+                    answerDelivery.Enqueue(() => ordered(null));
+                }
             }
 
             process.WaitForExit();

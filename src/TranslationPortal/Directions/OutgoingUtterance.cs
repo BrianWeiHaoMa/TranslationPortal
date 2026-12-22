@@ -90,6 +90,9 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public UtterancePhase Phase { get; set; } = UtterancePhase.Capturing;
 
+    /// <summary>Monotonic sequence assigned on Directions' thread when capture completes (<see cref="UtterancePhase.Captured"/>).</summary>
+    public long CaptureCompletedOrder { get; set; }
+
     /// <summary>Abandons its steps: an abandoned step's result is discarded (Composition Engines).</summary>
     public CancellationTokenSource Abandon { get; } = new();
 

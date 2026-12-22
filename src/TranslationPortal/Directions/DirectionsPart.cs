@@ -25,6 +25,7 @@ public sealed partial class DirectionsPart : IDisposable
     private readonly Action<EngineName>? release;
     private readonly Action engineChanged;
     private readonly Transcript transcript;
+    private readonly CallTurnCoordination coordination;
     private readonly OutgoingUtterances outgoing;
     private readonly IncomingUtterances incoming;
     private readonly OutgoingStamps stamps = new();
@@ -64,11 +65,14 @@ public sealed partial class DirectionsPart : IDisposable
         thread = new DirectionsThread(AfterEvent);
         engineChanged = () => thread.Post(() => Reconsider());
         transcript = new Transcript(listener);
+        coordination = new CallTurnCoordination(conversation);
         outgoing = new OutgoingUtterances(
             transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard,
-            replayClips.Offer);
+            replayClips.Offer, coordination);
         incoming = new IncomingUtterances(
-            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound, replayClips.Offer);
+            transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound, replayClips.Offer,
+            coordination);
+        coordination.Attach(outgoing, incoming);
         headphones = new Headphones(() => thread.NextPlace);
     }
 
@@ -507,6 +511,13 @@ public sealed partial class DirectionsPart : IDisposable
 
     private void AfterEvent()
     {
+        // Re-evaluate any pre-translation context wait once the whole event (including prerequisite checks and shutdown)
+        // has settled so deleting a profile or quitting never issues a doomed translation before discarding outgoing work.
+        if (!shuttingDown)
+        {
+            outgoing.ReconsiderContextWait();
+        }
+
         KeepOpenMicPreviewToState();
         KeepMicrophoneCaptureToDemand();
         // Engine and clip reports can change the recent conversation (its count, a budget eviction at the same count, whether

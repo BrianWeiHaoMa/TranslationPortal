@@ -122,11 +122,12 @@ public sealed partial class RepositoryReadmeTests
         }
 
         var hardware = string.Join(" ", LocalModelPresets.All.Select(set => set.ReferenceHardware));
-        Assert.All(new[] { "RTX 4080", "Ryzen 9 9950X3D", "96 GB of memory", "RTX 4060", "8-core processor", "16 GB of memory" }, words =>
+        Assert.All(new[] { "RTX 4080", "Ryzen 9 9950X3D", "96 GB of memory" }, words =>
         {
             Assert.Contains(words, hardware, StringComparison.Ordinal);
             Assert.Contains(words, readme, StringComparison.Ordinal);
         });
+        Assert.DoesNotContain("RTX 4060", readme, StringComparison.Ordinal);
         Assert.Contains("English, Japanese, Mandarin Chinese, Spanish", readme, StringComparison.Ordinal);
         Assert.All(Paragraphs(Readme).Where(paragraph => paragraph.Contains("seconds of its end", StringComparison.Ordinal)), paragraph =>
             Assert.Contains("reference hardware", paragraph, StringComparison.Ordinal));

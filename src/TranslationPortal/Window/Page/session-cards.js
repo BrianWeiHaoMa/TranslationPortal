@@ -73,7 +73,7 @@ function incomingLackWords(view, lack) {
   }
 }
 
-function makeSessionCards(postIntent, languageCode, languageLabel) {
+function makeSessionCards(postIntent, postConfirmedSetting, languageCode, languageLabel) {
   const outKeys = document.getElementById('session-outgoing-keys');
   const inKeys = document.getElementById('session-incoming-keys');
   const outPair = document.getElementById('session-outgoing-pair');
@@ -85,6 +85,7 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
   const callAppButton = document.getElementById('incoming-summary-call-app');
   const callAppName = document.getElementById('incoming-summary-call-app-name');
   const sound = document.getElementById('incoming-summary-sound');
+  const sessionListening = document.getElementById('session-listening');
   let view = null;
   let choosing = null;
   let renderedMenuSignature = null;
@@ -93,6 +94,10 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
   let menuHeading = null;
   let menuRule = null;
   let menuSettings = null;
+
+  if (sessionListening) {
+    bindListeningSwitch(sessionListening, () => view?.incoming?.settings?.listening, postConfirmedSetting);
+  }
 
   // A chip names its hotkey as its Hotkeys & sounds row does, and shows the key in the host's words, whole.
   function keyChip(hotkey, words, label) {
@@ -184,6 +189,10 @@ function makeSessionCards(postIntent, languageCode, languageLabel) {
     callAppButton.classList.toggle('is-missing', absent);
     // The call app's own sound is unchanged only while it runs to make one (G14).
     sound.hidden = callApp.name === null || callApp.state === 'not-running';
+    if (sessionListening) {
+      sessionListening.checked = Boolean(incoming.settings.listening);
+      sessionListening.disabled = false;
+    }
   }
 
   // The running programs as Audio lists them (P2): the chosen one checked, or named with why it cannot serve when it

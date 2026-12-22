@@ -478,3 +478,17 @@ function makeSettingSaves(postIntent) {
 
   return { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered };
 }
+
+// One home for confirmed-before-save Listening switches across Settings → Incoming, Session, and Translation context
+// (G23, G25, State: Settings).
+function bindListeningSwitch(input, getConfirmed, postConfirmedSetting) {
+  input.addEventListener('change', () => {
+    const confirmed = getConfirmed();
+    if (confirmed === null || confirmed === undefined) {
+      return;
+    }
+    const proposed = input.checked;
+    input.checked = Boolean(confirmed);
+    postConfirmedSetting('set-listening', { value: String(proposed) });
+  });
+}

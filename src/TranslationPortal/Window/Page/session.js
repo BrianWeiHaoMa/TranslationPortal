@@ -7,7 +7,7 @@ function captureStyleName(style) {
 }
 
 function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, downloadModels, postIntent, languageCode, languageLabel) {
-  const cards = makeSessionCards(postIntent, languageCode, languageLabel);
+  const cards = makeSessionCards(postIntent, postConfirmedSetting, languageCode, languageLabel);
   const emptyHint = document.getElementById('transcript-empty-hint');
   const emptyTitle = document.getElementById('transcript-empty-title');
   const readiness = document.getElementById('session-readiness');

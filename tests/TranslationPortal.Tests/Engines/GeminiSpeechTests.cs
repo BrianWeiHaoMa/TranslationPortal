@@ -102,10 +102,10 @@ public sealed partial class GeminiSpeechTests
             Assert.Equal(targetCode, prompt.GetProperty("target_language").GetString());
             Assert.Equal(text, prompt.GetProperty("text").GetString());
             Assert.Equal(context, prompt.GetProperty("context").GetString());
-            Assert.Collection(prompt.GetProperty("conversation").EnumerateArray(),
+            Assert.Collection(prompt.GetProperty("earlier_conversation").EnumerateArray(),
                 turn => AssertTurn(turn, "incoming", "Where is the exit?", null),
-                turn => AssertTurn(turn, "outgoing", "あの標識", "That sign"),
-                turn => AssertTurn(turn, "incoming", "哪扇门？", "Which door?"));
+                turn => AssertTurn(turn, "outgoing", "あの標識", "That sign"));
+            AssertTurn(prompt.GetProperty("latest_exchange"), "incoming", "哪扇门？", "Which door?");
         });
 
         Assert.Equal(translation, (await speech.Translate(text, from, to, context, history, default)).Value);

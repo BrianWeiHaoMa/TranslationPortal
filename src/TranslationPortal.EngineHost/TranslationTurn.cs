@@ -3,22 +3,21 @@ namespace TranslationPortal.EngineHost;
 /// <summary>
 /// How one user turn is framed for the translation model, from the chat template its own file carries
 /// (<c>tokenizer.chat_template</c>): Hy-MT2 and Hy-MT3 mark a turn with different control tokens, and a model given the
-/// other's markers reads them as text. <paramref name="NamingRule"/> enables the Hy-MT2-verified context placement and
-/// glossary rule only for models carrying Hy-MT2's own chat template.
+/// other's markers reads them as text.
 /// </summary>
-public sealed record TranslationTurn(string Start, string End, bool NamingRule = false)
+public sealed record TranslationTurn(string Start, string End)
 {
     public const string TemplateKey = "tokenizer.chat_template";
     public const string ArchitectureKey = "general.architecture";
 
     /// <summary>Hy-MT2's turn: <c>'&lt;|startoftext|&gt;' + content + '&lt;|extra_0|&gt;'</c> in its template.</summary>
-    public static readonly TranslationTurn HyMt2 = new("<|startoftext|>", "<|extra_0|>", NamingRule: true);
+    public static readonly TranslationTurn HyMt2 = new("<|startoftext|>", "<|extra_0|>");
 
     /// <summary>Hy-MT3's turn with no system message, then the generation prompt.</summary>
     public static readonly TranslationTurn HyMt3 = new("<｜hy_begin▁of▁sentence｜><｜hy_User｜>", "<｜hy_Assistant｜>");
 
-    /// <summary>Turn for a non-Hunyuan test model with no chat template: Hy-MT2's markers without its naming rule.</summary>
-    public static readonly TranslationTurn TemplateLess = HyMt2 with { NamingRule = false };
+    /// <summary>Turn for a non-Hunyuan test model with no chat template: Hy-MT2's markers.</summary>
+    public static readonly TranslationTurn TemplateLess = HyMt2;
 
     /// <summary>
     /// The turn the model's metadata names, or null when its template is one no build knows, or a Hunyuan model carries

@@ -26,17 +26,17 @@ public sealed class EngineHostTranslationTests
         ]);
 
     [Fact]
-    public void The_model_is_given_the_context_then_each_turn_in_order_with_its_direction_and_texts_then_the_text_and_its_languages()
+    public void The_model_is_given_earlier_turns_then_context_then_the_latest_turn_then_the_text_and_its_languages()
     {
         var text = Prompt(Request)!;
 
         // A stock translate-this-sentence prompt would hold only the last two.
         string[] inOrder =
         [
-            "My friend ミカ is always called Captain M in English.",
             "Outgoing, said: ミカはどこ？",
             "Outgoing, translated: Where is Captain M?",
             "Incoming, said: Has your sister found her keys?",
+            "My friend ミカ is always called Captain M in English.",
             "Incoming, said: She went left.",
             "Incoming, translated: 左に行った。",
             "Japanese text into English",
@@ -69,8 +69,9 @@ public sealed class EngineHostTranslationTests
             Assert.Contains(turn.RecognizedText, largest, StringComparison.Ordinal);
             Assert.Contains(turn.TranslatedText!, largest, StringComparison.Ordinal);
         });
-        Assert.DoesNotContain("[Background Information]", bare, StringComparison.Ordinal);
-        Assert.DoesNotContain("[Recent Conversation]", bare, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Background Information", bare, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Earlier Conversation", bare, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Latest Exchange", bare, StringComparison.Ordinal);
         Assert.StartsWith("Please translate the following Japanese text into English.", bare, StringComparison.Ordinal);
     }
 
@@ -250,11 +251,11 @@ public sealed class EngineHostTranslationTests
     }
 
     // Each model's own tokenizer.chat_template, as its published GGUF file carries it.
-    private const string HyMt2Template = """
+    internal const string HyMt2Template = """
         {% set ns = namespace(has_head=true) %}{% set loop_messages = messages %}{% for message in loop_messages %}{% set content = message['content'] %}{% if loop.index0 == 0 %}{% if content == '' %}{% set ns.has_head = false %}{% elif message['role'] == 'system' %}{% set content = '<|startoftext|>' + content + '<|extra_4|>' %}{% endif %}{% endif %}{% if message['role'] == 'user' %}{% if loop.index0 == 1 and ns.has_head %}{% set content = content + '<|extra_0|>' %}{% else %}{% set content = '<|startoftext|>' + content + '<|extra_0|>' %}{% endif %}{% elif message['role'] == 'assistant' %}{% set content = content + '<|eos|>' %}{% endif %}{{ content }}{% endfor %}
         """;
 
-    private const string HyMt3Template = """
+    internal const string HyMt3Template = """
         {% if messages[0]['role'] == 'system' %}{% set loop_messages = messages[1:] %}{% set system_message = messages[0]['content'] %}<｜hy_begin▁of▁sentence｜>{{ system_message }}<｜hy_place▁holder▁no▁3｜>{% else %}{% set loop_messages = messages %}<｜hy_begin▁of▁sentence｜>{% endif %}{% for message in loop_messages %}{% if message['role'] == 'user' %}<｜hy_User｜>{{ message['content'] }}{% elif message['role'] == 'assistant' %}<｜hy_Assistant｜>{{ message['content'] }}<｜hy_place▁holder▁no▁2｜>{% endif %}{% endfor %}{% if add_generation_prompt %}<｜hy_Assistant｜>{% else %}<｜hy_place▁holder▁no▁8｜>{% endif %}
         """;
 
@@ -300,7 +301,7 @@ public sealed class EngineHostTranslationTests
 
         foreach (var turn in new[] { TranslationTurn.HyMt2, TranslationTurn.HyMt3, TranslationTurn.TemplateLess })
         {
-            var prompt = Prompt(request, turn)!;
+            var prompt = Prompt(request)!;
             var segments = turn.Segments(prompt);
 
             Assert.Equal(new (string, bool)[] { (turn.Start, true), (prompt, false), (turn.End, true) }, segments);
@@ -330,44 +331,43 @@ public sealed class EngineHostTranslationTests
     }
 
     [Fact]
-    public void Hy_mt2_places_the_recent_conversation_before_background_information_and_prepends_the_glossary_rule()
+    public void Background_information_with_glossary_rule_follows_earlier_turns_and_precedes_the_latest_exchange()
     {
         const string expectedRule =
-            "Glossary rule: whenever a name is specified below for a person, title, or role, output that exact name instead of translating the title or role.";
-        var hyMt2 = TranslationTurn.Of(new Dictionary<string, string>
-        {
-            [TranslationTurn.ArchitectureKey] = "hunyuan-dense",
-            [TranslationTurn.TemplateKey] = HyMt2Template,
-        })!;
+            "Strictly apply any naming rule below (use the exact specified name instead of translating a person, title, or role, even if conversation turns did not).";
 
-        var withHistory = Prompt(Request, hyMt2)!;
+        var withHistory = Prompt(Request)!;
         string[] inOrder =
         [
-            "[Recent Conversation]\n",
+            "[Earlier Conversation (Older Context — Ignore After a Topic Shift)]\n",
             "Outgoing, said: ミカはどこ？",
             "Outgoing, translated: Where is Captain M?",
             "Incoming, said: Has your sister found her keys?",
+            $"[Background Information and Glossary]\n{expectedRule}\n{Request.Context}\n\n",
+            "[Latest Exchange (Immediate Context)]\n",
             "Incoming, said: She went left.",
             "Incoming, translated: 左に行った。",
-            $"[Background Information]\n{expectedRule}\n{Request.Context}\n\n",
-            "Please translate the following Japanese text into English, taking the provided background information and the recent conversation into consideration.",
+            "Please translate the following Japanese text into English.",
+            "Resolve omitted subjects, objects, pronouns, and ambiguous words from [Latest Exchange (Immediate Context)] first;",
+            "Always enforce any naming or glossary rule from [Background Information and Glossary].",
             "[Source Text]\nまだ探している",
         ];
         var at = inOrder.Select(part => withHistory.IndexOf(part, StringComparison.Ordinal)).ToArray();
-        Assert.All(at, (found, i) => Assert.True(found >= 0, $"Missing in Hy-MT2 prompt: {inOrder[i]}"));
+        Assert.All(at, (found, i) => Assert.True(found >= 0, $"Missing in prompt: {inOrder[i]}"));
         Assert.Equal(at.Order(), at);
 
-        var withoutHistory = Prompt(Request with { Conversation = [] }, hyMt2)!;
-        Assert.DoesNotContain("[Recent Conversation]", withoutHistory, StringComparison.Ordinal);
+        var withoutHistory = Prompt(Request with { Conversation = [] })!;
+        Assert.DoesNotContain("[Earlier Conversation", withoutHistory, StringComparison.Ordinal);
+        Assert.DoesNotContain("[Latest Exchange", withoutHistory, StringComparison.Ordinal);
         Assert.StartsWith(
-            $"[Background Information]\n{expectedRule}\n{Request.Context}\n\nPlease translate the following Japanese text into English, taking the provided background information into consideration.",
+            $"[Background Information and Glossary]\n{expectedRule}\n{Request.Context}\n\nPlease translate the following Japanese text into English, taking the provided background information into consideration.",
             withoutHistory,
             StringComparison.Ordinal);
         Assert.EndsWith("\n[Source Text]\nまだ探している", withoutHistory, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void Hy_mt3_the_template_less_test_model_and_an_empty_context_keep_the_unchanged_prompt()
+    public void Both_local_turn_templates_carry_their_own_markers_and_empty_context_omits_background_and_glossary()
     {
         var hyMt2 = TranslationTurn.Of(new Dictionary<string, string>
         {
@@ -384,28 +384,22 @@ public sealed class EngineHostTranslationTests
             [TranslationTurn.ArchitectureKey] = "llama",
         })!;
 
-        Assert.True(hyMt2.NamingRule);
-        Assert.False(hyMt3.NamingRule);
-        Assert.False(templateLess.NamingRule);
-        Assert.NotEqual(hyMt2, templateLess);
+        Assert.Equal(TranslationTurn.HyMt2, hyMt2);
+        Assert.Equal(TranslationTurn.HyMt3, hyMt3);
+        Assert.Equal(TranslationTurn.TemplateLess, templateLess);
+        Assert.NotEqual(hyMt2, hyMt3);
 
-        var unchanged = Prompt(Request)!;
-        Assert.Equal(unchanged, Prompt(Request, hyMt3));
-        Assert.Equal(unchanged, Prompt(Request, templateLess));
-        Assert.DoesNotContain("Glossary rule:", unchanged, StringComparison.Ordinal);
-
-        var emptyContext = Request with { Context = "" };
-        var nullContext = Request with { Context = null };
-        var bare = Request with { Context = "", Conversation = [] };
-        Assert.Equal(Prompt(emptyContext), Prompt(emptyContext, hyMt2));
-        Assert.Equal(Prompt(nullContext), Prompt(nullContext, hyMt2));
-        Assert.Equal(Prompt(bare), Prompt(bare, hyMt2));
-        Assert.DoesNotContain("Glossary rule:", Prompt(emptyContext, hyMt2)!, StringComparison.Ordinal);
-        Assert.DoesNotContain("[Background Information]", Prompt(emptyContext, hyMt2)!, StringComparison.Ordinal);
+        var emptyContext = Prompt(Request with { Context = "" })!;
+        var nullContext = Prompt(Request with { Context = null })!;
+        Assert.Equal(emptyContext, nullContext);
+        Assert.DoesNotContain("[Background Information", emptyContext, StringComparison.Ordinal);
+        Assert.DoesNotContain("Always enforce any naming or glossary rule", emptyContext, StringComparison.Ordinal);
+        Assert.Contains("[Earlier Conversation", emptyContext, StringComparison.Ordinal);
+        Assert.Contains("[Latest Exchange", emptyContext, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Hy_mt2s_added_naming_instruction_is_counted_against_the_translation_context_limit()
+    public async Task Prompt_framing_and_glossary_rule_are_counted_against_the_translation_context_limit()
     {
         using var folder = new ScratchFolder();
         var hyMt2 = folder.File("hy-mt2.gguf");
@@ -415,7 +409,7 @@ public sealed class EngineHostTranslationTests
         Assert.Null(loaded.Cause);
 
         // Each '文' is three UTF-8 byte tokens in stories260K.gguf; sized so the base prompt fits in 16,384 - 512 tokens,
-        // and adding Hy-MT2's glossary rule pushes it over.
+        // and adding the glossary rule pushes it over.
         var atBoundary = new EngineHostRequest(
             1, EngineHostWire.Translate, Text: "Hi", From: "ja", To: "en",
             Context: new string('文', 5_215));
@@ -429,8 +423,7 @@ public sealed class EngineHostTranslationTests
     }
 
     // The text the host's own translation builds for this request.
-    private static string? Prompt(EngineHostRequest request, TranslationTurn? turn = null) => TranslationPrompt.Text(
+    private static string? Prompt(EngineHostRequest request) => TranslationPrompt.Text(
         request.Text, request.From, request.To, request.Context,
-        request.Conversation?.Select(item => ((string?)item.Direction, (string?)item.RecognizedText, item.TranslatedText)).ToList(),
-        turn);
+        request.Conversation?.Select(item => ((string?)item.Direction, (string?)item.RecognizedText, item.TranslatedText)).ToList());
 }

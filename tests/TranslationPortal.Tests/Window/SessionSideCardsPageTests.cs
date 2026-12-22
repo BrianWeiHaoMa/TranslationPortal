@@ -374,10 +374,12 @@ public sealed class SessionSideCardsPageTests
 
         RunAtCssViewport(1280, 800, [.. rig.Sent.Select(Deliver), Deliver(hotkeys.ToJsonString()), Inspect(true)], """
             function inspectPage() {
-              // Listening is set in Settings → Incoming alone; Session's Incoming card shows whether it listens.
+              // Listening is operable directly on Session's Incoming card beside Settings → Incoming so outgoing-only users
+              // can discover and enable call-context listening without crossing views (G25).
               const settings = document.querySelector('label[for="listening"]').textContent;
-              if (document.getElementById('session-listening') || settings !== 'Listen while Incoming is off') {
-                throw new Error('Listening is set on Session, or Settings says "' + settings + '"');
+              const session = document.getElementById('session-listening');
+              if (!session || settings !== 'Listen while Incoming is off') {
+                throw new Error('Listening is missing on Session, or Settings says "' + settings + '"');
               }
               const labels = id => [...document.getElementById(id).children].map(chip => chip.lastChild.textContent).join(', ');
               if (labels('session-incoming-keys') !== 'Incoming') throw new Error('Incoming reminder: ' + labels('session-incoming-keys'));

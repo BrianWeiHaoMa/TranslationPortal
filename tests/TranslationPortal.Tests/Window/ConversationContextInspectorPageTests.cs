@@ -571,10 +571,10 @@ public sealed class ConversationContextInspectorPageTests
           const dialog = document.getElementById('conversation-context');
           const box = dialog.getBoundingClientRect();
           const body = dialog.querySelector('.dialog-body');
-          const head = dialog.querySelector('.context-head');
+          const privacy = dialog.querySelector('.context-privacy');
           const engine = dialog.querySelector('.context-engine');
           const profiles = dialog.querySelector('.context-profiles');
-          if (!head.contains(engine)) faults.push('engine privacy note is not in .context-head');
+          if (!privacy?.contains(engine)) faults.push('engine privacy note is not in .context-privacy');
           if (getComputedStyle(profiles).backgroundColor === getComputedStyle(dialog).backgroundColor) {
             faults.push('profile context card does not sit on a distinct surface');
           }
