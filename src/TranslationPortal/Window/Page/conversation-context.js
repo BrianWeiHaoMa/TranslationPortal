@@ -38,6 +38,9 @@ function makeConversationContext(postIntent, layoutChanged) {
   const engineLine = paragraph('context-engine');
   const profilesBox = document.createElement('div');
   profilesBox.className = 'context-profiles';
+  const memorySection = document.createElement('section');
+  memorySection.className = 'context-memory';
+  memorySection.setAttribute('aria-labelledby', 'context-memory-title');
   const memoryHeading = document.createElement('h3');
   memoryHeading.className = 'context-memory-title';
   const list = document.createElement('ol');
@@ -46,16 +49,20 @@ function makeConversationContext(postIntent, layoutChanged) {
   memoryHeading.id = 'context-memory-title';
   const empty = paragraph('context-empty');
   empty.textContent = 'No remembered utterances.';
-  body.append(engineLine, profilesBox, memoryHeading, list, empty);
-  // Close shares the title's row, so the body keeps every line a short window leaves under the docked transcript.
+  memorySection.append(memoryHeading, list, empty);
+  body.append(profilesBox, memorySection);
+  // Close shares the header row beside the title and engine privacy note, keeping the body tall under a docked transcript.
   const head = document.createElement('div');
   head.className = 'context-head';
+  const headText = document.createElement('div');
+  headText.className = 'context-head-text';
+  headText.append(title, engineLine);
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'btn btn-small';
   close.id = 'conversation-context-close';
   close.textContent = 'Close';
-  head.append(title, close);
+  head.append(headText, close);
   const feedback = paragraph('context-feedback');
   feedback.setAttribute('role', 'status');
   feedback.hidden = true;
@@ -72,7 +79,7 @@ function makeConversationContext(postIntent, layoutChanged) {
   const rows = new Map();
   // The entry whose Forget was pressed: once the host's context leaves it out, focus goes to the next row's Forget.
   let forgetting = null;
-  const forgets = new Set();
+  const forgets = new Map();
 
   function paragraph(className) {
     const element = document.createElement('p');
@@ -83,9 +90,11 @@ function makeConversationContext(postIntent, layoutChanged) {
   function open() {
     if (!dialog.hidden) return;
     feedback.textContent = '';
+    feedback.classList.remove('is-error');
     feedback.hidden = true;
     render();
     panel.open(title, trigger.id);
+    dialog.scrollTop = 0;
     layoutChanged();
   }
 
@@ -116,7 +125,8 @@ function makeConversationContext(postIntent, layoutChanged) {
   // One profile's block: whom it governs, its name and languages, and the context it gives, or why it gives none.
   function profileBlock(directionWords, profile, direction) {
     const block = document.createElement('section');
-    block.className = 'context-profile';
+    block.className = direction === 'outgoing' ? 'context-profile is-out'
+      : direction === 'incoming' ? 'context-profile is-in' : 'context-profile';
     const head = document.createElement('h3');
     head.textContent = directionWords;
     block.append(head);
@@ -172,7 +182,7 @@ function makeConversationContext(postIntent, layoutChanged) {
     forget.addEventListener('click', () => {
       forgetting = item.number;
       forget.disabled = true;
-      forgets.add(postIntent('forget-conversation-entry', { number: String(item.number) }));
+      forgets.set(postIntent('forget-conversation-entry', { number: String(item.number) }), item.number);
     });
     const texts = document.createElement('div');
     texts.className = 'context-turn-texts';
@@ -183,13 +193,17 @@ function makeConversationContext(postIntent, layoutChanged) {
 
   function fillRow(row, item) {
     const [meta, recognized, translated] = row.firstChild.children;
-    const words = item.direction === 'outgoing' ? 'You' : 'Call';
+    const outgoing = item.direction === 'outgoing';
+    row.classList.toggle('is-out', outgoing);
+    row.classList.toggle('is-in', !outgoing);
+    const words = outgoing ? 'You' : 'Call';
     const same = isSameLanguageEntry(item);
     meta.textContent = same || item.translatedText == null
       ? `${words} · ${languageName(item.recognizedLanguage)}`
       : `${words} · ${languageName(item.recognizedLanguage)} → ${languageName(item.translatedLanguage)}`;
     recognized.textContent = item.recognizedText;
     const shown = !same && item.translatedText != null;
+    row.classList.toggle('is-recognized-only', !shown);
     translated.textContent = shown ? item.translatedText : 'Recognized only';
     translated.classList.toggle('is-missing', !shown);
   }
@@ -246,13 +260,22 @@ function makeConversationContext(postIntent, layoutChanged) {
     close: () => end(false),
     // Forget's answer is said in the dialog, which is where the press was made.
     answered(answer) {
-      if (!forgets.delete(answer.id)) return false;
+      const number = forgets.get(answer.id);
+      if (number === undefined) return false;
+      forgets.delete(answer.id);
       feedback.textContent = answer.reason ?? '';
+      feedback.classList.toggle('is-error', !answer.accepted);
       feedback.hidden = feedback.textContent === '';
-      // A refused Forget leaves its utterance: its button works again.
+      // A refused Forget leaves its utterance: re-enable its button and return stranded focus to it.
       if (!answer.accepted) {
-        forgetting = null;
-        for (const button of list.querySelectorAll('.context-forget:disabled')) button.disabled = false;
+        const button = rows.get(number)?.querySelector('.context-forget');
+        if (button) button.disabled = false;
+        if (forgetting === number) forgetting = null;
+        const stranded = !document.activeElement || document.activeElement === document.body;
+        if (!dialog.hidden && button) {
+          if (stranded) button.focus({ preventScroll: false });
+          if (document.activeElement === button) button.scrollIntoView({ block: 'nearest' });
+        }
       }
       return true;
     },
