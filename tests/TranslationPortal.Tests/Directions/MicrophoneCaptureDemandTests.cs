@@ -1,4 +1,5 @@
 using TranslationPortal.Audio;
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Directions;
 using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
@@ -137,7 +138,7 @@ public sealed class MicrophoneCaptureDemandTests
     [Fact]
     public void A_microphone_that_will_not_reopen_when_preparation_ends_refuses_translating()
     {
-        var held = new HeldMicrophoneReports();
+        var held = new HeldAudioReports();
         using var rig = new DirectionsRig(audioListener: held.Between);
         var microphone = rig.MakeEverythingPresent();
         var headphones = ChooseHeadphones(rig);
@@ -249,9 +250,26 @@ public sealed class MicrophoneCaptureDemandTests
     }
 
     [Fact]
+    public void A_chooser_refresh_that_discovers_a_missing_default_ends_pass_through()
+    {
+        using var rig = new DirectionsRig();
+        var mic = rig.MakeEverythingPresent();
+        rig.Edge.SetDefault(EndpointFlow.Capture, mic);
+        Assert.True(rig.Settings.ChooseMicrophone(DeviceChoice.WindowsDefault).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        rig.Edge.SetDefault(EndpointFlow.Capture, null, notify: false);
+
+        rig.ShowMicrophoneChooser();
+        rig.Settle();
+        Assert.False(rig.View.Microphone.Present);
+        Assert.Equal(OutgoingMode.Off, rig.View.Mode);
+    }
+
+    [Fact]
     public void A_report_Audio_made_before_its_answer_cannot_undo_a_switch_the_answer_allowed()
     {
-        var held = new HeldMicrophoneReports();
+        var held = new HeldAudioReports();
         using var rig = new DirectionsRig(audioListener: held.Between);
         var microphone = rig.MakeEverythingPresent();
         microphone.RefusesToOpen = true;
@@ -269,6 +287,89 @@ public sealed class MicrophoneCaptureDemandTests
         Assert.Equal(OutgoingMode.PassThrough, rig.View.Mode);
         Assert.Null(rig.View.Setback);
         Assert.True(microphone.Stream!.IsRunning);
+    }
+
+    [Theory]
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    public async Task A_device_swap_takes_its_answer_even_while_another_notice_is_being_delivered(
+        bool test, bool windowsDefault, bool refuse)
+    {
+        var notices = new HeldAudioReports();
+        using var rig = new DirectionsRig(audioListener: notices.Between) { AcknowledgeEachEntry = true };
+        var mic = rig.MakeEverythingPresent();
+        var first = test ? ChooseHeadphones(rig) : mic;
+        var second = test ? rig.Edge.AddHeadphones("b", "Second") : rig.AddMicrophone("b", "Second");
+        var flow = test ? EndpointFlow.Render : EndpointFlow.Capture;
+        var spare = rig.AddMicrophone("spare", "Unused");
+        void Choose(StandInEndpoint endpoint)
+        {
+            rig.Edge.SetDefault(flow, endpoint, notify: false);
+            var device = windowsDefault ? DeviceChoice.WindowsDefault : new DeviceChoice(endpoint.Endpoint.Id, endpoint.Endpoint.Name);
+            Assert.True((test ? rig.Settings.ChooseHeadphones(device) : rig.Settings.ChooseMicrophone(device)).IsSaved);
+            rig.Settle();
+        }
+
+        Choose(first);
+        Assert.True((test ? rig.Ask(StartTest) : rig.Switch(OutgoingMode.Translating)).Accepted);
+        rig.Settle();
+        bool Active() => test ? rig.View.HeadphoneTest.Active : rig.View.Mode == OutgoingMode.Translating;
+        AudioDeviceView Device() => test ? rig.View.Headphones : rig.View.Microphone;
+        await notices.WhileDelivering(spare, () =>
+        {
+            Choose(second);
+            Assert.True(Active());
+            Assert.True(Device().Present);
+            Assert.Equal("b", Device().EndpointId);
+            Assert.True(second.Stream!.IsRunning);
+
+            // A -> B -> A, or a default that moves twice without a separate Windows notification.
+            first.RefusesToOpen = refuse;
+            Choose(first);
+            Assert.Equal(!refuse, Active());
+            Assert.Equal(!refuse, Device().Present);
+            Assert.Equal(first.Endpoint.Id, Device().EndpointId);
+        });
+        rig.Settle();
+        Assert.Equal(!refuse, Active());
+        Assert.Equal(!refuse, Device().Present);
+        if (refuse)
+        {
+            return;
+        }
+
+        mic.Sound = _ => 0.25f;
+        rig.Hold();
+        Assert.Empty(rig.ClipFrames());
+        Assert.Contains(rig.EndRecognize("speech").Samples, sample => sample > 0);
+        rig.EndTranslate("translated");
+        rig.EndSynthesize();
+        rig.Advance(Second);
+        Assert.Equal(UtteranceOutcome.Voiced, rig.Entry(1).Outcome);
+        Assert.Equal(test, rig.Entry(1).IsTest);
+        Assert.Contains((test ? first : rig.Cable!).Handed, sample => sample != 0);
+        if (test)
+        {
+            Assert.Empty(rig.ClipFrames());
+        }
+
+        // A real loss must end the route even if the same endpoint has already reopened by delivery.
+        await notices.WhileDelivering(spare, () =>
+        {
+            var old = first.Stream!;
+            first.FailStream();
+            Choose(first);
+            Assert.False(Active());
+            Assert.True(Device().Present);
+            Assert.NotSame(old, first.Stream);
+        });
+        rig.Settle();
+        Assert.False(Active());
+        Assert.True(Device().Present);
     }
 
     private static void Refuse(StandInEndpoint microphone, bool failStart, bool refuse)
@@ -304,54 +405,4 @@ public sealed class MicrophoneCaptureDemandTests
     }
 
     private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
-
-    /// <summary>Holds Audio's microphone reports back from Directions while <see cref="Holding"/>, as a drain on another thread can.</summary>
-    private sealed class HeldMicrophoneReports
-    {
-        private readonly List<Action> held = [];
-
-        public bool Holding { get; set; }
-
-        public int Released { get; private set; }
-
-        public IAudioListener Between(IAudioListener inner) => new Listener(this, inner);
-
-        public void Release()
-        {
-            Holding = false;
-            Released = held.Count;
-            foreach (var report in held)
-            {
-                report();
-            }
-        }
-
-        private sealed class Listener(HeldMicrophoneReports owner, IAudioListener inner) : IAudioListener
-        {
-            public void MicrophoneCaptured(CapturedBlock block) => inner.MicrophoneCaptured(block);
-
-            public void MicrophoneLevelMeasured(MicrophoneReading reading) => inner.MicrophoneLevelMeasured(reading);
-
-            public void PresenceChanged(PresenceReport report, long? microphoneStream = null) => inner.PresenceChanged(report, microphoneStream);
-
-            public void DeviceOptionsChanged(AudioDeviceOptions options) => inner.DeviceOptionsChanged(options);
-
-            public void VirtualCableListed(VirtualCableListing listing) => inner.VirtualCableListed(listing);
-
-            public void ClipStarted(long clipId, TranslationPortal.Clock.Instant at) => inner.ClipStarted(clipId, at);
-
-            public void ClipEnded(long clipId, ClipEnd end) => inner.ClipEnded(clipId, end);
-
-            void IAudioListener.MicrophonePresenceChanged(PresenceReport report, long? microphoneStream, long order)
-            {
-                if (owner.Holding)
-                {
-                    owner.held.Add(() => inner.MicrophonePresenceChanged(report, microphoneStream, order));
-                    return;
-                }
-
-                inner.MicrophonePresenceChanged(report, microphoneStream, order);
-            }
-        }
-    }
 }

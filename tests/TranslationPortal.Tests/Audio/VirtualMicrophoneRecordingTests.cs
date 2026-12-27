@@ -175,6 +175,119 @@ public sealed class VirtualMicrophoneRecordingTests
     }
 
     [Fact]
+    public async Task An_overdue_replacement_poll_does_not_wait_under_the_audio_lock_for_the_previous_read()
+    {
+        var rig = new AudioRig();
+        try
+        {
+            await ReplaceDuringRead(rig);
+            WaitForRecording(rig, "Fresh");
+            Assert.DoesNotContain(rig.Listings, listing => listing.RecordingPrograms is ["Old"]);
+            Assert.Single(rig.Clock.PendingWakes, at => at == rig.Clock.Now + Poll);
+            rig.Edge.CableRecording!.Sessions = [];
+            rig.Clock.Advance(Poll);
+            WaitForRecording(rig, null);
+            Assert.Empty(rig.Listings[^1].RecordingPrograms!);
+            Assert.Single(rig.Clock.PendingWakes, at => at == rig.Clock.Now + Poll);
+        }
+        finally
+        {
+            rig.Router.Shutdown();
+        }
+        Assert.Empty(rig.Clock.PendingWakes);
+    }
+
+    private static async Task ReplaceDuringRead(AudioRig rig)
+    {
+        var recording = rig.Edge.CableRecording!;
+        recording.Sessions = [new(50, true, false, "Old")];
+        using var reading = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        rig.Edge.WhileReadingSessions = () =>
+        {
+            rig.Edge.WhileReadingSessions = null;
+            reading.Set();
+            Assert.True(release.Wait(EventWait.Limit));
+        };
+        var replacement = Task.CompletedTask;
+        var prior = Task.Run(() => rig.Clock.Advance(Poll));
+        try
+        {
+            Assert.True(reading.Wait(EventWait.Limit));
+            recording.Remove();
+            recording.Sessions = [new(51, true, false, "Fresh")];
+            rig.Clock.DelayNextArmUntilDue = true;
+            replacement = Task.Run(recording.Return);
+            await replacement.WaitAsync(EventWait.Limit);
+        }
+        finally
+        {
+            release.Set();
+            await Task.WhenAll(prior, replacement).WaitAsync(EventWait.Limit);
+        }
+    }
+
+    private static void WaitForRecording(AudioRig rig, string? name) =>
+        Assert.True(SpinWait.SpinUntil(() =>
+        {
+            lock (rig.Listings)
+            {
+                var programs = rig.Listings[^1].RecordingPrograms;
+                return name is null ? programs is [] : programs is [var program] && program == name;
+            }
+        }, EventWait.Limit));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void An_overdue_arm_does_not_nest_a_read_or_lose_the_next_wake_at_shutdown(bool replace)
+    {
+        var rig = new AudioRig();
+        var recording = rig.Edge.CableRecording!;
+        recording.Sessions = [new(50, true, false, "First")];
+        var reads = 0;
+        var inline = false;
+        using var advancing = new ThreadLocal<bool>();
+        rig.Edge.WhileReadingSessions = () =>
+        {
+            if (++reads == 1)
+            {
+                recording.Sessions = [new(51, true, false, "Second")];
+                rig.Clock.DelayNextArmUntilDue = true;
+                if (replace)
+                {
+                    recording.Remove();
+                    recording.Return();
+                }
+            }
+            else
+            {
+                inline = advancing.Value;
+            }
+        };
+        advancing.Value = true;
+        rig.Clock.Advance(Poll);
+        advancing.Value = false;
+        WaitForRecording(rig, "Second");
+        Assert.False(inline);
+        Assert.Single(rig.Clock.PendingWakes, at => at == rig.Clock.Now + Poll);
+        Assert.Equal(!replace, rig.Listings.Any(listing => listing.RecordingPrograms is ["First"]));
+        Assert.Equal<string>(["Second"], rig.Listings[^1].RecordingPrograms!);
+        var heard = rig.Listings.Count;
+        recording.Sessions = [];
+        rig.Edge.WhileReadingSessions = () =>
+        {
+            reads++;
+            rig.Router.Shutdown();
+        };
+        rig.Clock.Advance(Poll);
+        Assert.Empty(rig.Clock.PendingWakes);
+        rig.Clock.Advance(Poll * 5);
+        Assert.Equal(3, reads);
+        Assert.Equal(heard, rig.Listings.Count);
+    }
+
+    [Fact]
     public void After_shutdown_nothing_is_read_and_a_read_under_way_reports_nothing()
     {
         var rig = new AudioRig();

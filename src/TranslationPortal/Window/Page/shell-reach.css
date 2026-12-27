@@ -70,7 +70,9 @@
 
 /* Read by screen readers only: finished outcomes are announced here, never through the transcript's own rows. Pinned to
    the corner, since below the full-height window it would make the page scroll. */
-.transcript-announcer {
+.transcript-announcer,
+/* Mount each live status before the first refusal without adding space between controls. */
+.device-refusal:empty {
   position: fixed;
   top: 0;
   left: 0;

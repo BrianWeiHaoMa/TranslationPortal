@@ -36,6 +36,7 @@ public static class OpenMicMeterMessages
         ["state"] = State(preview.State),
         ["visit"] = preview.Visit,
         ["failure"] = preview.Failure,
+        ["failureVisit"] = preview.FailureVisit,
     };
 
     public static string Reading(OpenMicMeterReading reading) => new JsonObject

@@ -279,7 +279,8 @@ public static class WindowMessages
         return message.ToJsonString();
     }
 
-    internal static string SaveFeedback(IEnumerable<(string Reason, string Occurrence)> refusals, string? confirmation, string? confirmationSubject = null)
+    internal static string SaveFeedback(IEnumerable<(string Reason, string Occurrence)> refusals, string? confirmation,
+        string? confirmationSubject = null, long? refusedRequest = null)
     {
         var active = refusals.ToList();
         var words = active.Select(item => item.Reason).Distinct(StringComparer.Ordinal).ToList();
@@ -287,6 +288,7 @@ public static class WindowMessages
         {
             ["type"] = SaveFeedbackType,
             ["accepted"] = words.Count == 0,
+            ["refusedRequest"] = refusedRequest,
             ["refusalOccurrences"] = new JsonArray([.. active.Select(item => (JsonNode)JsonValue.Create(item.Occurrence))]),
             ["text"] = string.Join("\n", words),
             // Apart from the refusals, so the page confirms a save while another setting's refusal stands.

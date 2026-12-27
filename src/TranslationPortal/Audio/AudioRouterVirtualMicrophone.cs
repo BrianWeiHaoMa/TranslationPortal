@@ -49,7 +49,7 @@ public sealed partial class AudioRouter
         }
 
         var generation = recordingEndpointGeneration;
-        recordingProgramsPoll = edge.Clock.WakeAt(edge.Clock.Now + RecordingProgramsPoll, () => ReadRecordingPrograms(endpointId, generation));
+        recordingProgramsPoll = WakeWithoutReentry(RecordingProgramsPoll, () => ReadRecordingPrograms(endpointId, generation));
     }
 
     /// <summary>Ends the poll for good. Under stateGate, at shutdown.</summary>

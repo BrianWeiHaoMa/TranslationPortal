@@ -154,24 +154,7 @@ public sealed partial class AudioRouter
         }
 
         oldWake?.Dispose();
-        var due = edge.Clock.Now + RenderRetryDelays[step];
-        // SystemClock invokes the callback inline if the calling thread was descheduled past the deadline before
-        // WakeAt ran; offload any inline invocation so a failing render thread can never take deviceGate and deadlock
-        // Shutdown joining that thread.
-        var armingThreadId = Environment.CurrentManagedThreadId;
-        var arming = true;
-        var wake = edge.Clock.WakeAt(due, () =>
-        {
-            if (Volatile.Read(ref arming) && Environment.CurrentManagedThreadId == armingThreadId)
-            {
-                ThreadPool.QueueUserWorkItem(_ => OnRetryWake(slot, generation));
-            }
-            else
-            {
-                OnRetryWake(slot, generation);
-            }
-        });
-        Volatile.Write(ref arming, false);
+        var wake = WakeWithoutReentry(RenderRetryDelays[step], () => OnRetryWake(slot, generation));
         var disposeNew = false;
         lock (stateGate)
         {
@@ -189,6 +172,27 @@ public sealed partial class AudioRouter
         {
             wake.Dispose();
         }
+    }
+
+    // An overdue WakeAt calls back inline. Never take deviceGate on a failing render thread that shutdown
+    // can join, or recordingReadGate while arming the session poll under stateGate.
+    private IDisposable WakeWithoutReentry(TimeSpan delay, Action action)
+    {
+        var armingThreadId = Environment.CurrentManagedThreadId;
+        var arming = true;
+        var wake = edge.Clock.WakeAt(edge.Clock.Now + delay, () =>
+        {
+            if (Volatile.Read(ref arming) && Environment.CurrentManagedThreadId == armingThreadId)
+            {
+                ThreadPool.QueueUserWorkItem(_ => action());
+            }
+            else
+            {
+                action();
+            }
+        });
+        Volatile.Write(ref arming, false);
+        return wake;
     }
 
     // Under stateGate, during Shutdown.

@@ -398,7 +398,7 @@ public sealed partial class WindowHost : IDirectionsListener
         {
             WhenAnswered(save, answer =>
             {
-                RememberSave(intent.Name, answer, generation);
+                RememberSave(intent.Name, answer, generation, id);
                 SendAnswer(id, answer, generation);
             });
             return;
@@ -407,12 +407,14 @@ public sealed partial class WindowHost : IDirectionsListener
         WhenAnswered(attached.HandIntent(intent), answer => SendAnswer(id, answer, generation));
     }
 
-    private void RememberSave(string name, IntentAnswer answer, long generation)
+    private void RememberSave(string name, IntentAnswer answer, long generation, long? id = null)
     {
         saveFeedback.Remember(name, answer);
         // A confirmation answers the page that made the save; a page loaded since then hears only the refusals.
         var confirmation = answer.Accepted && generation == pageGeneration ? answer.Reason ?? SaveFeedback.ChangeSaved : null;
-        SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation, confirmation is null ? null : answer.Subject));
+        // Request numbers start over on reload. Only the originating page can join this refusal to its answer.
+        long? refused = !answer.Accepted && !answer.VisitOnly && generation == pageGeneration ? id : null;
+        SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation, confirmation is null ? null : answer.Subject, refused));
     }
 
     private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));
@@ -560,6 +562,12 @@ public sealed partial class WindowHost : IDirectionsListener
         lock (gate)
         {
             current = theme;
+        }
+
+        // A queued view from the previous page can reuse the new page's first meter visit number.
+        if (view.OpenMicPreview is { Failure: not null } preview && preview.FailurePage != pageGeneration)
+        {
+            view = view with { OpenMicPreview = preview with { Failure = null, FailureVisit = null } };
         }
 
         var message = JsonNode.Parse(WindowMessages.View(view))!.AsObject();

@@ -2,26 +2,25 @@ namespace TranslationPortal.Settings;
 
 public sealed partial class SettingsStore
 {
-    private long headphonesChoiceVersion;
+    private (long Microphone, long Headphones) deviceChoices;
 
-    // Incremented only when a headphones choice is explicitly saved, so Directions can retry missing headphones on
-    // re-selection without unrelated settings saves interrupting AudioRouter's retry backoff.
-    internal long HeadphonesChoiceVersion
+    // Read alongside each document in Subscribe. Only committed choices retry a stream, even on an equal import.
+    internal (long Microphone, long Headphones) DeviceChoices
     {
         get
         {
             lock (gate)
             {
-                return headphonesChoiceVersion;
+                return deviceChoices;
             }
         }
     }
 
     public SettingsResult ChooseMicrophone(DeviceChoice microphone) =>
-        Change(document => document with { Microphone = microphone });
+        Change(document => document with { Microphone = microphone }, chooseMicrophone: true);
 
     public SettingsResult ChooseHeadphones(DeviceChoice headphones) =>
-        ChangeHeadphonesChoice(() => Change(document => document with { Headphones = headphones }));
+        Change(document => document with { Headphones = headphones }, chooseHeadphones: true);
 
     /// <summary>
     /// Chooses Windows' default as both the microphone and the headphones in one replacement, only while neither is
@@ -31,31 +30,24 @@ public sealed partial class SettingsStore
     public SettingsResult UseWindowsDefaults(Func<bool> defaultsEligible)
     {
         ArgumentNullException.ThrowIfNull(defaultsEligible);
-        return ChangeHeadphonesChoice(() => Change(document => document.Microphone is not null || document.Headphones is not null
+        return Change(document => document.Microphone is not null || document.Headphones is not null
             ? Refuse("A microphone or headphones are already chosen; choose each in Audio instead.")
             : !defaultsEligible()
                 ? Refuse("Windows' default microphone and headphones are not both available now; choose each in Audio instead.")
-                : document with { Microphone = DeviceChoice.WindowsDefault, Headphones = DeviceChoice.WindowsDefault }));
+                : document with { Microphone = DeviceChoice.WindowsDefault, Headphones = DeviceChoice.WindowsDefault },
+            chooseMicrophone: true, chooseHeadphones: true);
     }
 
-    private SettingsResult ChangeHeadphonesChoice(Func<SettingsResult> save)
+    private void RecordDeviceChoices(bool microphone, bool headphones)
     {
-        lock (gate)
+        if (microphone)
         {
-            var before = headphonesChoiceVersion;
-            var currentBefore = current;
-            headphonesChoiceVersion++;
-            try
-            {
-                return save();
-            }
-            finally
-            {
-                if (ReferenceEquals(current, currentBefore))
-                {
-                    headphonesChoiceVersion = before;
-                }
-            }
+            deviceChoices.Microphone++;
+        }
+
+        if (headphones)
+        {
+            deviceChoices.Headphones++;
         }
     }
 }

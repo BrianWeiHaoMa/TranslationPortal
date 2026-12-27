@@ -10,6 +10,10 @@ namespace TranslationPortal.Window;
 /// <summary>Runs the page's saved changes in request order, away from the window and Directions threads.</summary>
 internal sealed class SettingsIntents : IDisposable
 {
+    internal const string ChooseMicrophoneName = "choose-microphone";
+    internal const string ChooseHeadphonesName = "choose-headphones";
+    internal const string UseDefaultsName = "use-windows-default-devices";
+
     private readonly Dictionary<string, Func<Intent, IntentAnswer>> handlers;
     private readonly BlockingCollection<RequestedSave> requests = new();
     private readonly Thread worker;
@@ -22,9 +26,9 @@ internal sealed class SettingsIntents : IDisposable
         catalogues = engines.ToDictionary(engine => engine.Name);
         handlers = new(StringComparer.Ordinal)
         {
-            ["choose-microphone"] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
-            ["choose-headphones"] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
-            ["use-windows-default-devices"] = _ => UseWindowsDefaults(audio, settings),
+            [ChooseMicrophoneName] = intent => ChooseDevice(intent, audio, AudioDevice.Microphone, "microphone", settings.ChooseMicrophone),
+            [ChooseHeadphonesName] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
+            [UseDefaultsName] = _ => UseWindowsDefaults(audio, settings),
             ["choose-call-app"] = intent => ChooseCallApp(intent, audio, settings, directions),
             ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
@@ -135,13 +139,13 @@ internal sealed class SettingsIntents : IDisposable
 
         if (!intent.Arguments.TryGetValue("endpointId", out var id) || string.IsNullOrWhiteSpace(id))
         {
-            return IntentAnswer.No($"Choose a {label} from the device list. The change was not saved.");
+            return IntentAnswer.No($"Choose a {label} from the device list. The change was not saved.") with { VisitOnly = true };
         }
 
         // Only the endpoint ID comes from the page. Validate it when this request reaches the front of the queue.
         if (audio.FindListedDevice(device, id) is not { } choice)
         {
-            return IntentAnswer.No($"Windows no longer lists that choice as an available {label}. The change was not saved.");
+            return IntentAnswer.No($"Windows no longer lists that choice as an available {label}. The change was not saved.") with { VisitOnly = true };
         }
 
         var result = save(choice);
@@ -151,7 +155,7 @@ internal sealed class SettingsIntents : IDisposable
     private static IntentAnswer UseWindowsDefaults(AudioRouter audio, SettingsStore settings)
     {
         var result = settings.UseWindowsDefaults(audio.WindowsDefaultsListed);
-        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!);
+        return result.IsSaved ? IntentAnswer.Yes : IntentAnswer.No(result.Reason!) with { VisitOnly = result.Outcome == SettingsOutcome.Refused };
     }
 
     private static IntentAnswer ChooseCallApp(

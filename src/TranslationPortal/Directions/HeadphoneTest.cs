@@ -82,6 +82,7 @@ public sealed partial class DirectionsPart
         }
 
         DemandMicrophone();
+        RefreshHeadphones();
         var facts = Facts();
         var lacks = HeadphoneTestLacks(facts);
         if (lacks != OutgoingLacks.None)

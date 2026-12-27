@@ -32,9 +32,10 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
       defaultsButton.type = 'button';
       defaultsButton.hidden = true;
       defaultsButton.setAttribute('aria-describedby', state.id);
+      const refusal = deviceRefusal(defaultsButton, state);
       // One request at a time: a second click before the answer would only be refused once the first has saved.
       defaultsButton.addEventListener('click', () => {
-        defaultsPending = postIntent('use-windows-default-devices', {});
+        defaultsPending = postIntent('use-windows-default-devices', {}, refusal);
         defaultsButton.disabled = true;
       });
     }

@@ -20,11 +20,10 @@ public interface IAudioListener
     void PresenceChanged(PresenceReport report, long? microphoneStream = null);
 
     /// <summary>
-    /// The microphone's presence with its order among Audio's microphone reports, so a listener that also takes
-    /// <see cref="AudioRouter.MicrophoneNow"/>'s answers can drop a report older than one it took.
+    /// Ordered with the direct answers to device choices, even when another thread is delivering an older notice.
     /// </summary>
-    internal void MicrophonePresenceChanged(PresenceReport report, long? microphoneStream, long order) =>
-        PresenceChanged(report, microphoneStream);
+    internal void DevicePresenceChanged(DeviceAnswer answer) =>
+        PresenceChanged(answer.Report, answer.Report.Device == AudioDevice.Microphone ? answer.Stream : null);
 
     /// <summary>The allowed microphone and headphone options, reported whenever the active list changes.</summary>
     void DeviceOptionsChanged(AudioDeviceOptions options);

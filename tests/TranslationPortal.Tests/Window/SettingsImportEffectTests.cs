@@ -24,6 +24,28 @@ public sealed class SettingsImportEffectTests : IDisposable
     public void Dispose() => elsewhere.Dispose();
 
     [Fact]
+    public void Confirming_the_same_microphone_retries_a_failed_open_without_leaving_Audio()
+    {
+        using var app = new AppRig();
+        var mic = app.MakeEverythingPresent();
+        mic.Sound = _ => 0.5f;
+        mic.RefusesToOpen = true;
+        app.PageLoaded();
+        app.PageShowsMicrophoneChooser(1);
+        app.Settle();
+        Assert.False((bool)app.View["microphone"]!["present"]!);
+        var file = elsewhere.File("same.tpsettings");
+        Assert.True(app.Settings.Export(file).IsSaved);
+
+        mic.RefusesToOpen = false;
+        Import(app, file);
+
+        Assert.True((bool)app.View["microphone"]!["present"]!);
+        app.Advance(Second);
+        Assert.Contains(app.MicrophoneLevelsSent, level => (double)level["peak"]! > 0.4);
+    }
+
+    [Fact]
     public void A_changed_selected_profile_governs_the_next_utterance_and_empties_the_conversation_while_one_begun_before_keeps_its_stamp()
     {
         using var app = Translating();

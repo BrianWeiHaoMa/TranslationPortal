@@ -3,10 +3,6 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Audio;
 
-/// <summary>The chosen microphone's presence as of one moment, ordered among Audio's microphone reports.</summary>
-/// <param name="Order">Every microphone report numbered at or below it is older than this answer.</param>
-internal sealed record MicrophoneAnswer(PresenceReport Report, long? Stream, long Order);
-
 /// <summary>
 /// The microphone's stream follows the caller's capture (Composition Audio, Captured sound): Audio opens it only while
 /// the caller keeps capture open and closes it at once when the caller lets go, so a resting app holds no microphone.
@@ -17,13 +13,12 @@ public sealed partial class AudioRouter
 {
     private string? meantMicrophoneId;
     private string? failedMicrophoneId;
-    private long microphoneReportOrder;
 
     /// <summary>
     /// With capture open, opens the chosen microphone's stream again unless one runs, whatever failed before; then
     /// answers with the microphone's presence as of now. The caller holds capture open.
     /// </summary>
-    internal MicrophoneAnswer RetryMicrophone()
+    internal DeviceAnswer RetryMicrophone()
     {
         lock (deviceGate)
         {
@@ -32,16 +27,6 @@ public sealed partial class AudioRouter
 
         outbox.Drain();
         return MicrophoneNow();
-    }
-
-    /// <summary>The chosen microphone's presence as of now, numbered so the caller can drop any report made before it.</summary>
-    internal MicrophoneAnswer MicrophoneNow()
-    {
-        lock (stateGate)
-        {
-            var (present, endpointId, stream) = MicrophoneStateLocked();
-            return new MicrophoneAnswer(new PresenceReport(AudioDevice.Microphone, chosen, present, endpointId), stream, microphoneReportOrder);
-        }
     }
 
     // Under deviceGate: reconciles the microphone alone against what Windows lists now.
@@ -151,33 +136,10 @@ public sealed partial class AudioRouter
     }
 
     // Under stateGate.
-    private (bool Present, string? EndpointId, long? Stream) MicrophoneStateLocked()
-    {
-        if (captureOpen)
-        {
-            return microphone is { Failed: false, Started: true } running ? (true, running.EndpointId, running.StreamNumber) : (false, null, null);
-        }
-
-        return meantMicrophoneId is { } meant && meant != failedMicrophoneId ? (true, meant, null) : (false, null, null);
-    }
-
-    // Under stateGate: reports a change of presence, endpoint or running stream, or answers a new choice.
     private void ReportMicrophone(bool answer)
     {
-        if (chosen is null)
-        {
-            return;
-        }
-
-        var (present, endpointId, stream) = MicrophoneStateLocked();
-        var report = new PresenceReport(AudioDevice.Microphone, chosen, present, endpointId);
-        if (answer || microphoneReported != report || microphoneStreamReported != stream)
-        {
-            microphoneReported = report;
-            var order = ++microphoneReportOrder;
-            outbox.Post(listener => listener.MicrophonePresenceChanged(report, stream, order));
-        }
-
-        microphoneStreamReported = stream;
+        var running = captureOpen && microphone is { Failed: false, Started: true } ? microphone : null;
+        var listed = meantMicrophoneId != failedMicrophoneId ? meantMicrophoneId : null;
+        ReportDevicePresence(ref microphoneAnswer, chosen, captureOpen ? running?.EndpointId : listed, running?.StreamNumber, answer);
     }
 }

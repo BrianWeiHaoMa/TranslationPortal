@@ -13,6 +13,51 @@ namespace TranslationPortal.Tests.Window;
 public sealed class AudioDeviceIntentTests
 {
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Rechoosing_a_listed_microphone_in_Audio_retries_it_and_reconnects_the_meter(bool windowsDefault)
+    {
+        using var app = new AppRig();
+        var mic = app.Edge.AddMicrophone("mic", "Desk");
+        mic.Sound = _ => 0.5f;
+        mic.RefusesToStart = true;
+        app.Edge.SetDefault(TranslationPortal.Audio.Edge.EndpointFlow.Capture, mic);
+        app.PageLoaded();
+        app.PageShowsMicrophoneChooser(1);
+        void Choose(long id)
+        {
+            var args = windowsDefault ? new JsonObject { ["windowsDefault"] = "true" } : new JsonObject { ["endpointId"] = "mic" };
+            AssertAccepted(app.PageAsks(id, "choose-microphone", args));
+            app.Settle();
+        }
+
+        Choose(1);
+        Assert.False((bool)app.View["microphone"]!["present"]!);
+        var attempts = mic.Streams.Count;
+        Choose(2);
+        Assert.Equal(attempts + 1, mic.Streams.Count);
+        Assert.False((bool)app.View["microphone"]!["present"]!);
+
+        mic.RefusesToStart = false;
+        using (app.DenyCreatingSettingsFiles())
+        {
+            AssertRefused(Ask(app, 3, "choose-microphone", "mic"));
+        }
+
+        Assert.True(app.Settings.SetOutgoingVoiceVolume(0.5).IsSaved);
+        app.Settle();
+        Assert.Equal(attempts + 1, mic.Streams.Count);
+        Choose(4);
+        Assert.True((bool)app.View["microphone"]!["present"]!);
+        var stream = mic.Stream;
+        Assert.True(app.Settings.SetOutgoingVoiceVolume(0.7).IsSaved);
+        app.Advance(TimeSpan.FromSeconds(1));
+        Assert.Same(stream, mic.Stream);
+        Assert.True(stream!.IsRunning);
+        Assert.Contains(app.MicrophoneLevelsSent, level => (double)level["peak"]! > 0.4);
+    }
+
+    [Theory]
     [InlineData("microphone")]
     [InlineData("headphones")]
     public void The_page_lists_active_Windows_choices_of_the_right_kind_excluding_the_virtual_cable(string device)

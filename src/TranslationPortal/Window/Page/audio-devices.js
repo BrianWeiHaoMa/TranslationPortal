@@ -47,6 +47,7 @@ function makeAudioDevicesView(postIntent) {
 
   function chooser(kind, emptyLabel, noOptionsLabel, [one, many]) {
     const select = document.getElementById(kind + '-choice');
+    const refusal = deviceRefusal(select, select);
     const status = document.getElementById(kind + '-status');
     const missingHint = document.getElementById(kind + '-missing-hint');
     let selected = '';
@@ -55,7 +56,7 @@ function makeAudioDevicesView(postIntent) {
 
     const saves = makePendingSelect(select, () => selected, (requested) => {
       const args = requested === windowsDefaultValue ? { windowsDefault: 'true' } : { endpointId: requested };
-      return postIntent('choose-' + kind, args);
+      return postIntent('choose-' + kind, args, refusal);
     });
     select.addEventListener('change', syncTestButton);
 
@@ -134,13 +135,25 @@ function makeAudioDevicesView(postIntent) {
     });
   }
 
+  function testRefusal(reason) {
+    if (reason) {
+      testFeedback.failed(reason);
+      showingReason = false;
+      saidReason = headphonesUnready;
+    } else if (!showingReason) {
+      testFeedback.clear();
+      saidReason = '';
+      syncTestButton();
+    }
+  }
+
   test.addEventListener('click', () => {
     if (playingTest !== null || headphones.waiting()) {
       return;
     }
     testFeedback.clear();
     showingReason = false;
-    playingTest = postIntent('play-headphone-test', {});
+    playingTest = postIntent('play-headphone-test', {}, testRefusal);
     syncTestButton();
   });
 
@@ -160,11 +173,9 @@ function makeAudioDevicesView(postIntent) {
       }
       if (answer.accepted) {
         testFeedback.succeeded('Test sound started.');
-      } else {
-        testFeedback.failed(answer.reason);
+        showingReason = false;
+        saidReason = headphonesUnready;
       }
-      showingReason = false;
-      saidReason = headphonesUnready;
       playingTest = null;
       syncTestButton();
       return true;

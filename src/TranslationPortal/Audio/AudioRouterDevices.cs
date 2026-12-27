@@ -3,9 +3,33 @@ using TranslationPortal.Settings;
 
 namespace TranslationPortal.Audio;
 
+// A direct answer can overtake queued reports. Remember a real loss even if a retry has already recovered.
+internal sealed record DeviceAnswer(PresenceReport Report, long? Stream, long Order, long LastMissingOrder)
+{
+    public static DeviceAnswer Unchosen(AudioDevice device) => new(new PresenceReport(device, null, false), null, 0, 0);
+}
+
 public sealed partial class AudioRouter
 {
     private AudioDeviceOptions listedDevices = AudioDeviceOptions.Empty;
+    private DeviceAnswer microphoneAnswer = DeviceAnswer.Unchosen(AudioDevice.Microphone);
+    private DeviceAnswer headphonesAnswer = DeviceAnswer.Unchosen(AudioDevice.Headphones);
+
+    internal DeviceAnswer MicrophoneNow()
+    {
+        lock (stateGate)
+        {
+            return microphoneAnswer;
+        }
+    }
+
+    internal DeviceAnswer HeadphonesNow()
+    {
+        lock (stateGate)
+        {
+            return headphonesAnswer;
+        }
+    }
 
     /// <summary>Resolves a new choice by ID against what Windows lists now, while Audio still owns its edge.</summary>
     internal DeviceChoice? FindListedDevice(AudioDevice device, string endpointId)
@@ -63,21 +87,22 @@ public sealed partial class AudioRouter
         }
     }
 
-    // Under stateGate, report a change in the running endpoint even when the stored choice and readiness are unchanged.
+    // Under stateGate, publish the same completed reconciliation to synchronous callers and the listener.
     private void ReportDevicePresence(
-        AudioDevice device, DeviceChoice? choice, string? runningId, bool answer, ref PresenceReport? previous,
-        long? microphoneStream = null)
+        ref DeviceAnswer previous, DeviceChoice? choice, string? endpointId, long? stream, bool answer)
     {
-        if (choice is null)
+        var report = new PresenceReport(previous.Report.Device, choice, endpointId is not null, endpointId);
+        if (!answer && previous.Report == report && previous.Stream == stream)
         {
             return;
         }
 
-        var report = new PresenceReport(device, choice, runningId is not null, runningId);
-        if (answer || previous != report)
+        var order = previous.Order + 1;
+        var next = new DeviceAnswer(report, stream, order, report.IsPresent ? previous.LastMissingOrder : order);
+        previous = next;
+        if (choice is not null)
         {
-            previous = report;
-            outbox.Post(listener => listener.PresenceChanged(report, microphoneStream));
+            outbox.Post(listener => listener.DevicePresenceChanged(next));
         }
     }
 }

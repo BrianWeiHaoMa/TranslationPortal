@@ -75,6 +75,7 @@ public sealed partial class DirectionsPart
     {
         if (turnOn)
         {
+            RefreshHeadphones();
             var facts = IncomingFactsNow();
             var lacks = IncomingNeeds.Lacks(facts);
             if (lacks != IncomingLacks.None)

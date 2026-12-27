@@ -30,7 +30,7 @@ public sealed partial class DirectionsPart : IDisposable
     private readonly IncomingUtterances incoming;
     private readonly OutgoingStamps stamps = new();
     private readonly ClipReports clips = new();
-    private readonly Headphones headphones;
+    private readonly Headphones headphones = new();
 
     private AudioRouter? router;
     private IDisposable? capture;
@@ -40,13 +40,10 @@ public sealed partial class DirectionsPart : IDisposable
     private OutgoingSetback? setback;
     private DirectionsView? lastView;
 
-    private bool microphoneHanded;
-    private DeviceChoice? microphone;
-    private long microphoneChosenAt;
+    private DeviceChoice? microphone => document?.Microphone;
     private string? runningMicrophoneId;
     private bool virtualMicrophonePresent;
     private VirtualCableListing cableListing = new(false, null);
-    private List<(PresenceReport Report, long? Stream, long Order)>? answersDuringChoice;
 
     // Just after the last sample of the last block handled: the gain is confirmed up to here, so a key event handed
     // behind such a block takes effect from here, never recalling what passed (STAGE: instants and confirming a gain).
@@ -73,7 +70,6 @@ public sealed partial class DirectionsPart : IDisposable
             transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound, replayClips.Offer,
             coordination);
         coordination.Attach(outgoing, incoming);
-        headphones = new Headphones(() => thread.NextPlace);
     }
 
     /// <summary>
@@ -182,12 +178,12 @@ public sealed partial class DirectionsPart : IDisposable
         WatchEngineReloads();
         subscription = settings.Subscribe(handed =>
         {
-            var headphonesChoice = settings.HeadphonesChoiceVersion;
-            thread.Post(() => OnDocument(handed, headphonesChoice));
+            var choices = settings.DeviceChoices;
+            thread.Post(() => OnDocument(handed, choices));
         });
     }
 
-    private void OnDocument(SettingsDocument handed, long headphonesChoiceVersion)
+    private void OnDocument(SettingsDocument handed, (long Microphone, long Headphones) choices)
     {
         var before = document;
         var monitorBefore = document?.MonitorVolume;
@@ -203,12 +199,7 @@ public sealed partial class DirectionsPart : IDisposable
             router!.SetMonitorVolume(handed.MonitorVolume);
         }
 
-        if (!microphoneHanded || handed.Microphone != microphone)
-        {
-            ChooseMicrophone(handed.Microphone);
-        }
-
-        headphones.Choose(handed, headphonesChoiceVersion, router!);
+        TakeDeviceChoices(before, handed, choices);
         var hadCallAppCapture = TakeCallAppChoice(before, handed);
 
         TakeEngineChoice(engineBefore, handed.Engine);
@@ -222,59 +213,6 @@ public sealed partial class DirectionsPart : IDisposable
 
         // The saved mute must reach Audio before the window clears the own-voice indication.
         Publish();
-    }
-
-    /// <summary>
-    /// Hands Audio the chosen microphone, which counts as missing until Audio answers for it: reports handed before the
-    /// choice are about an earlier one and are ignored, and the answer Audio gives during the call is taken at once.
-    /// </summary>
-    private void ChooseMicrophone(DeviceChoice? choice)
-    {
-        var previousStream = reportedMicrophoneStream;
-        microphoneHanded = true;
-        microphone = choice;
-        runningMicrophoneId = null;
-        reportedMicrophoneStream = null;
-        microphoneChosenAt = thread.NextPlace;
-        answersDuringChoice = [];
-        try
-        {
-            router!.ChooseMicrophone(choice);
-        }
-        finally
-        {
-            var answers = answersDuringChoice;
-            answersDuringChoice = null;
-            foreach (var (report, stream, order) in answers)
-            {
-                TakeOrderedMicrophoneReport(report, stream, order);
-            }
-
-            OnMicrophoneStreamChanged(previousStream);
-        }
-    }
-
-    private void OnPresence(PresenceReport report, long? stream, long place)
-    {
-        if (report.Device == AudioDevice.VirtualMicrophone)
-        {
-            virtualMicrophonePresent = report.IsPresent;
-        }
-        else if (report.Device == AudioDevice.Headphones)
-        {
-            headphones.Take(report, place);
-        }
-
-        Reconsider();
-    }
-
-    private void TakeMicrophoneReport(PresenceReport report, long? stream)
-    {
-        if (report.Choice == microphone)
-        {
-            runningMicrophoneId = report.EndpointId;
-            reportedMicrophoneStream = stream;
-        }
     }
 
     // Blocks reach Directions only after their last sample was captured, and everything handed before them has been
@@ -588,15 +526,28 @@ public sealed partial class DirectionsPart : IDisposable
 
         public void MicrophoneLevelMeasured(MicrophoneReading reading) => part.thread.Post(() => part.OnMicrophoneLevel(reading));
 
-        public void PresenceChanged(PresenceReport report, long? microphoneStream)
+        public void PresenceChanged(PresenceReport report, long? microphoneStream) => part.thread.Post(() =>
         {
-            if (part.thread.IsCurrent && report.Device == AudioDevice.Headphones && part.headphones.TakeDuringChoice(report))
+            if (report.Device == AudioDevice.VirtualMicrophone)
             {
-                return;
+                part.virtualMicrophonePresent = report.IsPresent;
+            }
+            else
+            {
+                // A listener forwarding only public callbacks has no report order. Use Audio's current answer.
+                part.TakeDeviceAnswer(report.Device == AudioDevice.Microphone ? part.router!.MicrophoneNow() : part.router!.HeadphonesNow());
             }
 
-            part.thread.Post(place => part.OnPresence(report, microphoneStream, place));
-        }
+            part.Reconsider();
+        });
+
+        void IAudioListener.DevicePresenceChanged(DeviceAnswer answer) => part.thread.Post(() =>
+        {
+            if (part.TakeDeviceAnswer(answer))
+            {
+                part.Reconsider();
+            }
+        });
 
         public void VirtualCableListed(VirtualCableListing listing) => part.thread.Post(() =>
         {

@@ -27,7 +27,11 @@ public enum OpenMicPreviewState
 }
 
 /// <summary>The meter's state in the view: what it can show, the page visit whose test runs, and why the last test stopped by itself.</summary>
-public sealed record OpenMicPreviewView(OpenMicPreviewState State, int? Visit, string? Failure);
+public sealed record OpenMicPreviewView(OpenMicPreviewState State, int? Visit, string? Failure)
+{
+    internal int? FailureVisit { get; init; }
+    internal long FailurePage { get; init; }
+}
 
 public enum OpenMicMeterPhase
 {
@@ -81,10 +85,15 @@ public sealed partial class DirectionsPart
     private OpenMicPreviewView OpenMicPreviewForView()
     {
         var state = OpenMicPreviewStateNow();
+        var failure = state == OpenMicPreviewState.Available && OpenMicMeterShown ? previewFailure : null;
         return new(
             state,
             state == OpenMicPreviewState.Testing ? previewVisit : null,
-            state == OpenMicPreviewState.Available && OpenMicMeterShown ? previewFailure : null);
+            failure)
+        {
+            FailureVisit = failure is null ? null : openMicMeterVisit,
+            FailurePage = failure is null ? 0 : meterPageGeneration,
+        };
     }
 
     private OpenMicPreviewState OpenMicPreviewStateNow()

@@ -84,13 +84,76 @@ function makeFeedback(id, label, options) {
   return function show(text, { error = false, occurrence, renew } = {}) {
     const words = text ?? '';
     const identity = JSON.stringify([occurrence ?? words, error]);
-    if (content.textContent !== words) {
+    // A second failed write can have identical words. Refresh the live region for the new occurrence only.
+    if (content.textContent !== words || (renew && words)) {
       content.textContent = words;
     }
     panel.classList.toggle('is-error', error);
     for (const part of failure) part.hidden = !error;
     message.show(Boolean(words), renew ?? (identity !== previous));
     previous = identity;
+  };
+}
+
+// A device action can be answered after leaving its view. Keep the claim until that answer arrives, but
+// end its words on departure. A denied write already has a standing banner, identified by request, not text.
+function makeDeviceRequests() {
+  const pending = new Map();
+  const shown = new Map();
+  let visit = 0;
+  let standing = null;
+  return {
+    track(id, name, show) {
+      pending.set(id, { visit, name, show });
+    },
+    saved(message) {
+      // The host sends this immediately before the corresponding answer, never on a replay.
+      standing = message.refusedRequest;
+    },
+    answer(answer) {
+      const covered = standing === answer.id;
+      if (covered) standing = null;
+      const request = pending.get(answer.id);
+      if (!request) return covered;
+      pending.delete(answer.id);
+      if (request.visit === visit) {
+        const reason = answer.accepted || covered ? '' : answer.reason;
+        request.show(reason);
+        if (reason) shown.set(request.name, request.show);
+        else shown.delete(request.name);
+      }
+      return true;
+    },
+    leave() {
+      visit++;
+      for (const show of shown.values()) show('');
+      shown.clear();
+    },
+  };
+}
+
+// A setup row can disappear before the answer. Keep its fallback separate from unrelated global messages.
+function deviceRefusal(control, after) {
+  const slot = document.createElement('p');
+  slot.id = control.id + '-refusal';
+  slot.setAttribute('role', 'status');
+  slot.className = 'device-refusal';
+  after.after(slot);
+  const description = control.getAttribute('aria-describedby');
+  return (reason) => {
+    if (!reason) {
+      slot.textContent = '';
+      slot.className = 'device-refusal';
+      if (slot.previousElementSibling !== after) after.after(slot);
+      control.setAttribute('aria-describedby', description);
+      return;
+    }
+    control.setAttribute('aria-describedby', description + ' ' + slot.id);
+    const local = after.checkVisibility();
+    slot.className = local ? 'device-refusal hint is-error' : 'device-refusal banner note is-error';
+    const anchor = local ? after : document.getElementById('note');
+    if (slot.previousElementSibling !== anchor) anchor.after(slot);
+    slot.textContent = reason;
   };
 }
 

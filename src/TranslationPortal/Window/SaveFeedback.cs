@@ -21,15 +21,25 @@ internal sealed class SaveFeedback
         if (answer.Accepted)
         {
             refusals.Remove(operation);
+            // Either individual choice retires the one-shot shortcut, which requires both choices to be empty.
+            if (operation is SettingsIntents.ChooseMicrophoneName or SettingsIntents.ChooseHeadphonesName)
+            {
+                refusals.Remove(SettingsIntents.UseDefaultsName);
+            }
+            else if (operation == SettingsIntents.UseDefaultsName)
+            {
+                refusals.Remove(SettingsIntents.ChooseMicrophoneName);
+                refusals.Remove(SettingsIntents.ChooseHeadphonesName);
+            }
         }
-        else
+        else if (!answer.VisitOnly)
         {
             refusals[operation] = (answer.Reason!, $"save-{++nextOccurrence}");
         }
     }
 
     /// <summary>The standing refusals, with <paramref name="confirmation"/> only on the message that answers that save.</summary>
-    public string Message(CallAppView? callApp, string? confirmation = null, string? confirmationSubject = null)
+    public string Message(CallAppView? callApp, string? confirmation = null, string? confirmationSubject = null, long? refusedRequest = null)
     {
         IEnumerable<(string Reason, string Occurrence)> active = refusals.Values;
         if (callApp?.RelocationSaveFailure is { } reason)
@@ -37,6 +47,6 @@ internal sealed class SaveFeedback
             active = active.Append((reason, $"relocation-{callApp.RelocationFailureOccurrence}"));
         }
 
-        return WindowMessages.SaveFeedback(active, confirmation, confirmationSubject);
+        return WindowMessages.SaveFeedback(active, confirmation, confirmationSubject, refusedRequest);
     }
 }

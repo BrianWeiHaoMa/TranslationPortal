@@ -14,7 +14,7 @@ public sealed partial class AudioRouter
 {
     private HeadphonesLink? headphones;
     private DeviceChoice? headphonesChosen;
-    private PresenceReport? headphonesReported;
+    private long lastHeadphonesStream;
     private readonly List<TaskCompletionSource> soundsWaiting = [];
 
     /// <summary>
@@ -27,11 +27,7 @@ public sealed partial class AudioRouter
         {
             lock (stateGate)
             {
-                if (choice != headphonesChosen)
-                {
-                    headphonesChosen = choice;
-                    headphonesReported = null;
-                }
+                headphonesChosen = choice;
             }
 
             ReconcileHeadphonesOnly(answer: true, fromRetryWake: false, resetBackoff: true);
@@ -201,12 +197,9 @@ public sealed partial class AudioRouter
             OpenHeadphones(meant.Id);
         }
 
-        if (choice is not null)
+        lock (stateGate)
         {
-            lock (stateGate)
-            {
-                ReportHeadphones(RunningHeadphones() is not null, answer);
-            }
+            ReportHeadphones(answer);
         }
 
         UpdateRetry(headphonesRetry, meant?.Id, fromRetryWake, resetBackoff);
@@ -222,7 +215,7 @@ public sealed partial class AudioRouter
 
     private void OpenHeadphones(string endpointId)
     {
-        var link = new HeadphonesLink(this, endpointId);
+        var link = new HeadphonesLink(this, endpointId, ++lastHeadphonesStream);
         if (Open(() => edge.OpenRender(endpointId, link)) is not { } stream)
         {
             return;
@@ -246,8 +239,11 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportHeadphones(bool present, bool answer) =>
-        ReportDevicePresence(AudioDevice.Headphones, headphonesChosen, present ? headphones!.EndpointId : null, answer, ref headphonesReported);
+    private void ReportHeadphones(bool answer)
+    {
+        var running = RunningHeadphones();
+        ReportDevicePresence(ref headphonesAnswer, headphonesChosen, running?.EndpointId, running?.StreamNumber, answer);
+    }
 
     /// <summary>Under stateGate, once the headphones' stream failed: what played there is lost, and they are missing.</summary>
     private void HeadphonesFailed()
@@ -257,7 +253,7 @@ public sealed partial class AudioRouter
         DetachMonitorCopies(notices);
         outbox.PostAll(notices);
         ReleaseSoundsWaiting();
-        ReportHeadphones(false, answer: false);
+        ReportHeadphones(answer: false);
     }
 
     private void FillHeadphones(HeadphonesLink link, Span<float> frames, RenderTiming timing)
@@ -345,8 +341,10 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
-    private sealed class HeadphonesLink(AudioRouter router, string endpointId) : Link(router, endpointId), IRenderSource
+    private sealed class HeadphonesLink(AudioRouter router, string endpointId, long streamNumber) : Link(router, endpointId), IRenderSource
     {
+        public long StreamNumber { get; } = streamNumber;
+
         public HeadphonesMix? Mix { get; set; }
 
         /// <summary>Its stream started; set once, under stateGate.</summary>

@@ -68,14 +68,16 @@ public sealed partial class DirectionsPart
                 return;
             }
 
+            // A missed device loss rechecks pending routes. Keep the selection backing them until that check ends.
+            RefreshPreparingDevices();
+            if (preparingSelection != attempt)
+            {
+                return;
+            }
+
             preparingSelection = null;
             var ready = engine.IsReady;
             ApplyEngineChoice(saved, ready ? failure : null);
-            if (preparingRoute is { TranslatingRequested: true } or { TestRequested: true })
-            {
-                DemandMicrophone();
-            }
-
             Reconsider(preparedSelection: ready ? engine : null);
         });
     }
@@ -127,11 +129,7 @@ public sealed partial class DirectionsPart
                     return;
                 }
 
-                if (route.TranslatingRequested || route.TestRequested)
-                {
-                    // Audio's answer, not a report still on its way, decides whether the microphone is there (G21).
-                    DemandMicrophone();
-                }
+                RefreshPreparingDevices();
 
                 // Keep preparingStartup set during Reconsider so route and listening checks see the backing
                 // preparation and do not launch a second Prepare while rechecking prerequisites.
@@ -307,10 +305,9 @@ public sealed partial class DirectionsPart
         preparingRoute = route;
         attempt.Start(engine, thread.Post, failure =>
         {
-            if (preparingRoute == route && (route.TranslatingRequested || route.TestRequested))
+            if (preparingRoute == route)
             {
-                // Audio's answer, not a report still on its way, decides whether the microphone is there (G21).
-                DemandMicrophone();
+                RefreshPreparingDevices();
             }
 
             Reconsider();

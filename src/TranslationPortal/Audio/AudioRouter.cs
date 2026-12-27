@@ -24,8 +24,6 @@ public sealed partial class AudioRouter
     private bool? cableReported;
     private DeviceChoice? chosen;
     private CaptureLink? microphone;
-    private PresenceReport? microphoneReported;
-    private long? microphoneStreamReported;
     private bool captureOpen;
 
     private AudioRouter(IAudioEdge edge, IAudioListener listener)
@@ -59,11 +57,7 @@ public sealed partial class AudioRouter
         {
             lock (stateGate)
             {
-                if (choice != chosen)
-                {
-                    chosen = choice;
-                    microphoneReported = null;
-                }
+                chosen = choice;
             }
 
             ReconcileMicrophoneNow(answer: true);
@@ -339,7 +333,7 @@ public sealed partial class AudioRouter
 
             // A stream can deliver its first packet during Start, before reconciliation reports its presence.
             link.Started = true;
-            if (microphoneStreamReported != link.StreamNumber)
+            if (microphoneAnswer.Stream != link.StreamNumber)
             {
                 ReportMicrophone(answer: true);
             }

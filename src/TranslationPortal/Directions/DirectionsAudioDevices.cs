@@ -24,6 +24,86 @@ public sealed record AudioDeviceView(
 public sealed partial class DirectionsPart
 {
     private AudioDeviceOptions deviceOptions = AudioDeviceOptions.Empty;
+    private (long Microphone, long Headphones) deviceChoices;
+    private (long Microphone, long Headphones) deviceReports;
+
+    private void RefreshHeadphones()
+    {
+        if (TakeDeviceAnswer(router!.HeadphonesNow()))
+        {
+            Reconsider();
+        }
+    }
+
+    // A preparation can finish before Audio delivers a loss. Check each route's actual devices before activation.
+    private void RefreshPreparingDevices()
+    {
+        if (preparingRoute is { TranslatingRequested: true } or { TestRequested: true })
+        {
+            DemandMicrophone();
+        }
+
+        if (preparingRoute is { TestRequested: true } or { IncomingRequested: true })
+        {
+            TakeDeviceAnswer(router!.HeadphonesNow());
+        }
+    }
+
+    private void TakeDeviceChoices(SettingsDocument? before, SettingsDocument handed, (long Microphone, long Headphones) choices)
+    {
+        // The listener may be busy delivering an older notice on another thread. Take Audio's completed
+        // answer before checking prerequisites, even on an explicit retry of the same Windows default.
+        if (before is null || choices.Microphone != deviceChoices.Microphone)
+        {
+            router!.ChooseMicrophone(handed.Microphone);
+            TakeDeviceAnswer(router.MicrophoneNow());
+        }
+
+        if (before is null || choices.Headphones != deviceChoices.Headphones)
+        {
+            router!.ChooseHeadphones(handed.Headphones);
+            TakeDeviceAnswer(router.HeadphonesNow());
+        }
+
+        deviceChoices = choices;
+    }
+
+    private bool TakeDeviceAnswer(DeviceAnswer answer)
+    {
+        var mic = answer.Report.Device == AudioDevice.Microphone;
+        ref var order = ref (mic ? ref deviceReports.Microphone : ref deviceReports.Headphones);
+        if (answer.Order <= order || answer.Report.Choice != (mic ? microphone : document?.Headphones))
+        {
+            return false;
+        }
+
+        // Recovery cannot keep a live route on across an actual loss that is still in the outbox.
+        var missedLoss = answer.LastMissingOrder > order && answer.Report.IsPresent;
+        order = answer.Order;
+        if (missedLoss && (mic ? runningMicrophoneId is not null : headphones.IsPresent))
+        {
+            SetRunningDevice(mic, null, null);
+            CheckPrerequisites();
+        }
+
+        SetRunningDevice(mic, answer.Report.EndpointId, answer.Stream);
+        return true;
+    }
+
+    private void SetRunningDevice(bool mic, string? endpointId, long? stream)
+    {
+        if (mic)
+        {
+            var previousStream = reportedMicrophoneStream;
+            runningMicrophoneId = endpointId;
+            reportedMicrophoneStream = stream;
+            OnMicrophoneStreamChanged(previousStream);
+        }
+        else
+        {
+            headphones.Take(endpointId, stream);
+        }
+    }
 
     private AudioDeviceView DeviceView(AudioDevice device, DeviceChoice? choice, string? runningEndpointId)
     {

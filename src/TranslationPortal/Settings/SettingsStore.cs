@@ -298,8 +298,9 @@ public sealed partial class SettingsStore
     public SettingsResult Import(SettingsImport import)
     {
         ArgumentNullException.ThrowIfNull(import);
-        var result = ChangeHeadphonesChoice(() => Change(
-            document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason), explicitEngineChoice: true));
+        var result = Change(
+            document => ReferenceEquals(document, import.Replaces) ? import.Document : Refuse(ChangedSinceReason),
+            explicitEngineChoice: true, chooseMicrophone: true, chooseHeadphones: true);
         return result.Outcome == SettingsOutcome.NotSaved ? result with { Reason = NotImportedReason } : result;
     }
 
@@ -375,7 +376,8 @@ public sealed partial class SettingsStore
 
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);
 
-    private SettingsResult Change(Func<SettingsDocument, SettingsDocument> edit, bool explicitEngineChoice = false)
+    private SettingsResult Change(Func<SettingsDocument, SettingsDocument> edit, bool explicitEngineChoice = false,
+        bool chooseMicrophone = false, bool chooseHeadphones = false)
     {
         lock (gate)
         {
@@ -407,6 +409,7 @@ public sealed partial class SettingsStore
 
             // Only now, with the new document under settings.json, does anyone see it.
             current = next;
+            RecordDeviceChoices(chooseMicrophone, chooseHeadphones);
             if (explicitEngineChoice)
             {
                 Interlocked.Increment(ref engineChoiceVersion);

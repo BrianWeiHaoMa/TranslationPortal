@@ -16,7 +16,6 @@ public sealed partial class DirectionsPart
     private bool windowVisible = true;
     private bool microphoneCaptureEnded;
     private bool microphoneDemandedOnlyByPreview;
-    private long microphoneReportFloor;
     private Instant? microphoneClosesAt;
     private IDisposable? microphoneCloseWake;
 
@@ -54,7 +53,7 @@ public sealed partial class DirectionsPart
             return false;
         }
 
-        MicrophoneAnswer answer;
+        DeviceAnswer answer;
         if (capture is null)
         {
             capture = router.OpenMicrophoneCapture();
@@ -67,8 +66,13 @@ public sealed partial class DirectionsPart
 
         var presentBefore = runningMicrophoneId;
         var streamBefore = reportedMicrophoneStream;
-        TakeOrderedMicrophoneReport(answer.Report, answer.Stream, answer.Order);
-        OnMicrophoneStreamChanged(streamBefore);
+        TakeDeviceAnswer(answer);
+        // The queued duplicate will be ignored. A chooser refresh can discover loss during a live route.
+        if (presentBefore is not null && runningMicrophoneId is null)
+        {
+            CheckPrerequisites();
+        }
+
         return presentBefore != runningMicrophoneId || streamBefore != reportedMicrophoneStream;
     }
 
@@ -127,9 +131,10 @@ public sealed partial class DirectionsPart
         var streamBefore = reportedMicrophoneStream;
         capture?.Dispose();
         capture = null;
-        // Audio's report of the closed stream follows; until then no block of it is taken.
-        reportedMicrophoneStream = null;
-        OnMicrophoneStreamChanged(streamBefore);
+        if (streamBefore is not null)
+        {
+            TakeDeviceAnswer(router!.MicrophoneNow());
+        }
     }
 
     private void StopMicrophoneCloseWake()
@@ -137,43 +142,5 @@ public sealed partial class DirectionsPart
         microphoneCloseWake?.Dispose();
         microphoneCloseWake = null;
         microphoneClosesAt = null;
-    }
-
-    private void OnMicrophonePresence(PresenceReport report, long? stream, long order, long place)
-    {
-        if (place >= microphoneChosenAt)
-        {
-            var previousStream = reportedMicrophoneStream;
-            TakeOrderedMicrophoneReport(report, stream, order);
-            OnMicrophoneStreamChanged(previousStream);
-        }
-
-        Reconsider();
-    }
-
-    // A report older than one already taken, such as one still queued behind an answer, says nothing new.
-    private void TakeOrderedMicrophoneReport(PresenceReport report, long? stream, long order)
-    {
-        if (order <= microphoneReportFloor)
-        {
-            return;
-        }
-
-        microphoneReportFloor = order;
-        TakeMicrophoneReport(report, stream);
-    }
-
-    private sealed partial class AudioIntake
-    {
-        void IAudioListener.MicrophonePresenceChanged(PresenceReport report, long? microphoneStream, long order)
-        {
-            if (part.thread.IsCurrent && part.answersDuringChoice is { } answers)
-            {
-                answers.Add((report, microphoneStream, order));
-                return;
-            }
-
-            part.thread.Post(place => part.OnMicrophonePresence(report, microphoneStream, order, place));
-        }
     }
 }

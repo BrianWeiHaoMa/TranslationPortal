@@ -1,4 +1,5 @@
 using TranslationPortal.Audio;
+using TranslationPortal.Audio.Edge;
 using TranslationPortal.Directions;
 using TranslationPortal.Engines;
 using TranslationPortal.Settings;
@@ -15,6 +16,124 @@ public sealed class PendingHeadphoneTestTests
 {
     private const int Rate = CapturedBlock.SampleRate;
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_chooser_refresh_that_discovers_loss_also_cancels_a_pending_request(bool test)
+    {
+        using var rig = new DirectionsRig();
+        var mic = rig.MakeEverythingPresent();
+        ChooseHeadphones(rig);
+        rig.Edge.SetDefault(EndpointFlow.Capture, mic);
+        Assert.True(rig.Settings.ChooseMicrophone(DeviceChoice.WindowsDefault).IsSaved);
+        rig.Settle();
+        using var preparation = rig.Local.HoldPreparation();
+        Assert.True((test ? StartTest(rig) : rig.Switch(OutgoingMode.Translating)).Accepted);
+        rig.Settle();
+        Assert.True(test ? rig.View.HeadphoneTest.Active : rig.View.TranslatingPending);
+
+        rig.Edge.SetDefault(EndpointFlow.Capture, null, notify: false);
+        rig.ShowMicrophoneChooser();
+        rig.Settle();
+        Assert.False(rig.View.Microphone.Present);
+        Assert.False(rig.View.HeadphoneTest.Active);
+        Assert.False(rig.View.TranslatingPending);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_switch_that_needs_headphones_cannot_overtake_their_loss(bool test)
+    {
+        var delivery = new HeldAudioReports();
+        using var rig = new DirectionsRig(audioListener: delivery.Between);
+        rig.MakeEverythingPresent();
+        var (_, headphones) = rig.MakeIncomingReady();
+        var spare = rig.AddMicrophone("spare", "Unused");
+        await delivery.WhileDelivering(spare, () =>
+        {
+            headphones.FailStream();
+            var answer = test ? StartTest(rig) : rig.SwitchIncoming(true);
+            Assert.False(answer.Accepted);
+            rig.Settle();
+            Assert.False(rig.View.Headphones.Present);
+            Assert.False(rig.View.HeadphoneTest.Active);
+            Assert.False(rig.View.Incoming.On);
+        });
+    }
+
+    [Fact]
+    public async Task A_headphone_loss_during_shared_preparation_is_taken_before_either_route_can_start()
+    {
+        var delivery = new HeldAudioReports();
+        using var rig = new DirectionsRig(audioListener: delivery.Between);
+        rig.MakeEverythingPresent();
+        var (_, headphones) = rig.MakeIncomingReady();
+        var spare = rig.AddMicrophone("spare", "Unused");
+        using var preparation = rig.Local.HoldPreparation();
+        Assert.True(StartTest(rig).Accepted);
+        await preparation.Entered.WaitAsync(EventWait.Limit);
+        Assert.True(DirectionsRig.AnswerTo(rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
+        rig.Settle();
+        Assert.True(rig.View.HeadphoneTest.Active && rig.View.Incoming.Pending);
+        await delivery.WhileDelivering(spare, () =>
+        {
+            headphones.FailStream();
+            preparation.Finish();
+            rig.WaitForView(view => !view.Incoming.Pending);
+            Assert.False(rig.View.Incoming.On);
+            Assert.False(rig.View.HeadphoneTest.Active);
+            Assert.False(rig.View.Headphones.Present);
+        });
+    }
+
+    [Fact]
+    public async Task A_missed_headphone_loss_cancels_only_incoming_without_preparing_the_selected_engine_twice()
+    {
+        var delivery = new HeldAudioReports();
+        using var rig = new DirectionsRig(audioListener: delivery.Between);
+        rig.MakeEverythingPresent();
+        var (_, headphones) = rig.MakeIncomingReady();
+        var spare = rig.AddMicrophone("spare", "Unused");
+        using var preparation = rig.Local.HoldPreparation();
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+        await preparation.Entered.WaitAsync(EventWait.Limit);
+        Assert.True(DirectionsRig.AnswerTo(rig.Directions.HandIntent(Intent.SwitchIncoming(true))).Accepted);
+        rig.Gemini.SetReady(true);
+        using var selection = rig.Gemini.HoldPreparation();
+        Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+        await selection.Entered.WaitAsync(EventWait.Limit);
+        rig.Settle();
+        Assert.True(rig.View.TranslatingPending && rig.View.Incoming.Pending);
+        await delivery.WhileDelivering(spare, () =>
+        {
+            headphones.FailStream();
+            headphones.Return();
+            selection.Finish();
+            rig.WaitForView(view => view.Engine == EngineName.Gemini && !view.TranslatingPending);
+            Assert.False(rig.View.Incoming.On);
+            Assert.Equal(OutgoingMode.Translating, rig.View.Mode);
+            Assert.Equal(1, rig.Gemini.PreparationCount);
+        });
+    }
+
+    [Fact]
+    public void A_listener_forwarding_public_reports_cannot_mistake_headphone_loss_for_cable_loss()
+    {
+        var delivery = new HeldAudioReports { PublicCallbacksOnly = true };
+        using var rig = new DirectionsRig(audioListener: delivery.Between);
+        rig.MakeEverythingPresent();
+        var (_, headphones) = rig.MakeIncomingReady();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        Assert.True(rig.SwitchIncoming(true).Accepted);
+
+        headphones.FailStream();
+        rig.Settle();
+        Assert.False(rig.View.Incoming.On);
+        Assert.False(rig.View.Headphones.Present);
+        Assert.Equal(OutgoingMode.PassThrough, rig.View.Mode);
+    }
 
     [Theory]
     [InlineData(OutgoingCaptureStyle.OpenMic)]

@@ -117,6 +117,7 @@ function buildOpenMicMeter(timingGroup) {
   const note = document.createElement('p');
   note.className = 'hint open-mic-meter-note';
   note.id = 'open-mic-meter-note';
+  note.setAttribute('role', 'status');
   field.append(head, rows, last, note);
   timingGroup.append(field);
   return { field, test, status, level, pause, length, last, note };
@@ -146,6 +147,7 @@ function makeOpenMicTimingMeter(postIntent, reportVisit) {
   let visitNumber = 0;
   let visit = null;
   let preview = { state: 'no-microphone', visit: null, failure: null };
+  let refused = null;
   let settings = null;
   let phase = null;
 
@@ -175,13 +177,16 @@ function makeOpenMicTimingMeter(postIntent, reportVisit) {
     test.setAttribute('aria-pressed', String(testing));
     test.disabled = visit === null || !(preview.state === 'available' || testing);
     field.classList.toggle('is-running', running);
-    note.textContent = preview.failure || openMicMeterNotes[preview.state];
+    const failure = visit !== null && preview.failureVisit === visit ? preview.failure : null;
+    const words = failure || refused || openMicMeterNotes[preview.state];
+    if (note.textContent !== words) note.textContent = words;
     if (!running) showReading(null);
   }
 
   function leave() {
     if (visit === null) return;
     visit = null;
+    refused = null;
     reportVisit(null);
   }
 
@@ -203,7 +208,13 @@ function makeOpenMicTimingMeter(postIntent, reportVisit) {
   test.addEventListener('click', () => {
     if (visit === null) return;
     const on = !(preview.state === 'testing' && preview.visit === visit);
-    postIntent('open-mic-preview', { on: String(on), visit: String(visit) });
+    const requested = visit;
+    postIntent('open-mic-preview', { on: String(on), visit: String(visit) }, (reason) => {
+      if (requested !== visit) return;
+      // A switch can win the race with Test timing. Keep that refusal until the mode or visit changes.
+      refused = reason;
+      render();
+    });
   });
 
   new MutationObserver(sync).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
@@ -215,6 +226,7 @@ function makeOpenMicTimingMeter(postIntent, reportVisit) {
   return {
     received(message) {
       if (message.type === 'view') {
+        if (message.openMicPreview?.state !== preview.state) refused = null;
         if (message.openMicPreview?.visit === visit && visit !== null && preview.visit !== visit) last.textContent = '';
         preview = message.openMicPreview ?? preview;
         settings = message.outgoingSettings ?? settings;

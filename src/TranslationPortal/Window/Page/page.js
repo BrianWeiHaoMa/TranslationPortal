@@ -33,6 +33,7 @@
   // Each entry shown, by number: its row, the revision it shows, and that revision as sent.
   const shown = new Map();
   const emptyConversationIntents = new Set();
+  const deviceRequests = makeDeviceRequests();
   const { postConfirmedSetting, pendingSettingValue, confirmedSettingAnswered } = makeSettingSaves(postIntent);
   let nextIntent = 1;
   let activeView = 'session-view';
@@ -104,8 +105,9 @@
   });
   let importInFlight = false;
 
-  function postIntent(name, args) {
+  function postIntent(name, args, refusal) {
     const id = nextIntent++;
+    if (refusal) deviceRequests.track(id, name, refusal);
     webview.postMessage({ type: 'intent', id, name, arguments: args });
     return id;
   }
@@ -193,6 +195,7 @@
   function openView(view, focusPanel = false, leadsIn = false, setupLine = null) {
     entrySync.flush();
     const arriving = activeView !== view;
+    if (arriving) deviceRequests.leave();
     if (arriving) window.tpNumericDrafts.settle();
     if (arriving && activeView === 'general-view') general.leave();
     // A profile dialog opens over any view and ends with it.
@@ -359,6 +362,7 @@
   }
 
   function showAnswer(answer) {
+    const claimed = deviceRequests.answer(answer);
     if (general.exportAnswered(answer) || general.importAnswered(answer) || general.aboutAnswered(answer)) {
       return;
     }
@@ -379,7 +383,7 @@
       }
       return;
     }
-    if (!answer.coveredBySetback) {
+    if (!claimed && !answer.coveredBySetback) {
       showNote(answer.accepted ? '' : answer.reason, { error: true, occurrence: answer.id });
     }
   }
@@ -415,6 +419,7 @@
       sessionStart.answered(message);
       showAnswer(message);
     } else if (message.type === 'save-feedback') {
+      deviceRequests.saved(message);
       showSaveFeedback(message);
     } else if (message.type === 'cloud-key') {
       engineStates.showKey(message);

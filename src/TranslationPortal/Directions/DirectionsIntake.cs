@@ -71,6 +71,9 @@ public sealed record IntentAnswer(bool Accepted, string? Reason)
 
     internal bool CoveredBySetback { get; init; }
 
+    // A stale pick concerns the control's current visit. A failed settings write stays until a successful save.
+    internal bool VisitOnly { get; init; }
+
     /// <summary>The selection an accepted save confirms, for joining its confirmation to what it caused.</summary>
     internal string? Subject { get; init; }
 
