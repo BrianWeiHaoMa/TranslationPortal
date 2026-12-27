@@ -15,9 +15,9 @@ public static class IncomingMessages
     private static readonly (IncomingLacks Value, string Name, string? Restored)[] LackEntries =
     [
         (IncomingLacks.CallAppNotChosen, "call-app-not-chosen", "No call app was chosen; one is chosen now."),
-        (IncomingLacks.CallAppNotRunning, "call-app-not-running", "The chosen call app was not running; it is running now."),
+        (IncomingLacks.CallAppNotRunning, "call-app-not-running", "The chosen call app was not running at the time."),
         (IncomingLacks.CallAppUnverified, "call-app-unverified", "The call app could not be verified earlier."),
-        (IncomingLacks.CallAppStartedTranslationPortal, "call-app-started-translation-portal", "The chosen call app had started TranslationPortal; another call app is ready now."),
+        (IncomingLacks.CallAppStartedTranslationPortal, "call-app-started-translation-portal", "The call app selected at the time had started TranslationPortal."),
         (IncomingLacks.CallAppCaptureFailed, "call-app-capture-failed", null),
         (IncomingLacks.Headphones, "headphones", LackWords.HeadphonesRestored),
         (IncomingLacks.Profile, "profile", "A profile was missing; it is there now."),

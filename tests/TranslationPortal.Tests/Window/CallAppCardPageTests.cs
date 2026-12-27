@@ -129,6 +129,41 @@ public sealed class CallAppCardPageTests
     }
 
     [Fact]
+    public void A_call_app_that_started_TranslationPortal_is_not_ready_after_restarting_under_an_opaque_parent()
+    {
+        using var rig = new AppRig();
+        rig.MakeEverythingPresent();
+        rig.MakeHeadphonesPresent();
+        var launcher = rig.Edge.AddProcess(50, 0, 50, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Edge.SetSelfProcess(pid: 1, parentPid: 50, createdAtTicks: 100);
+        Assert.True(rig.Settings.ChooseCallApp(Discord).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+        Assert.False((bool)rig.PageAsksIncoming("on", id: 900)["accepted"]!);
+        rig.Settle();
+        Assert.Equal("started-translation-portal", (string?)rig.View["incoming"]!["callApp"]!["state"]);
+
+        rig.Edge.RemoveProcess(launcher);
+        var parent = rig.Edge.AddProcess(99, 0, null, null, ancestryKnown: false);
+        rig.Edge.AddProcess(100, 99, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Settle();
+        var page = Run([.. rig.Sent.Select(Deliver)]);
+        var banner = page.TextOf("incoming-refusal-items");
+        Assert.True(page.IsShown("incoming-refusal"));
+        Assert.Contains("started TranslationPortal", banner, StringComparison.Ordinal);
+        Assert.Contains("Can't verify this app", banner, StringComparison.Ordinal);
+        Assert.Contains("Refresh", banner, StringComparison.Ordinal);
+        Assert.DoesNotContain("ready", banner, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
+
+        rig.Edge.RemoveProcess(parent, notify: false);
+        Assert.True((bool)rig.PageAsks(901, "refresh-call-apps")["accepted"]!);
+        rig.Settle();
+        var refreshed = Run([.. rig.Sent.Select(Deliver)]);
+        Assert.Equal("Incoming is ready", refreshed.TextOf("incoming-refusal-title"));
+    }
+
+    [Fact]
     public void A_saved_unverified_app_names_the_reason_and_refresh_for_Incoming_and_Listening()
     {
         using var rig = new AppRig();
@@ -288,6 +323,14 @@ public sealed class CallAppCardPageTests
         Assert.Contains("choose another running program on Audio.", banner, StringComparison.Ordinal);
         Assert.Contains("aria-label=\"Open Audio · Discord is not running.\"", banner, StringComparison.Ordinal);
         Assert.DoesNotContain("Settings → Incoming", banner, StringComparison.Ordinal);
+
+        rig.Edge.FailProcessSnapshot = true;
+        rig.Edge.RaiseProcessesChanged();
+        rig.Settle();
+        var unverified = Run([.. rig.Sent.Select(Deliver)]).TextOf("incoming-refusal-items");
+        Assert.Contains("Can't verify this app", unverified, StringComparison.Ordinal);
+        Assert.Contains("Refresh", unverified, StringComparison.Ordinal);
+        Assert.DoesNotContain("running now", unverified, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
