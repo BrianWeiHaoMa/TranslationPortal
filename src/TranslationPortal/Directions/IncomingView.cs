@@ -34,6 +34,9 @@ public enum IncomingLacks
 
     /// <summary>The selected engine does not offer both of the incoming profile's languages.</summary>
     EngineLanguage = 128,
+
+    /// <summary>Windows cannot verify the chosen program's process tree.</summary>
+    CallAppUnverified = 256,
 }
 
 /// <summary>
@@ -52,6 +55,8 @@ public sealed record CallAppView(
     long RelocationFailureOccurrence = 0)
 {
     public static readonly CallAppView Empty = new(null, null, [], null);
+    internal ImmutableArray<CallAppChoice> Unverified { get; init; } = [];
+    internal bool VerificationFailed { get; init; }
 }
 
 /// <summary>The saved incoming settings as the window shows them.</summary>

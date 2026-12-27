@@ -19,6 +19,89 @@ public sealed class ListeningRouteTests
     private static readonly CallAppChoice Discord = new(@"C:\Apps\Discord\Discord.exe", "Discord", "Discord Inc.");
 
     [Fact]
+    public void A_queued_list_cannot_overtake_the_verification_answer_for_a_new_choice()
+    {
+        using var rig = new DirectionsRig();
+        var app = rig.AddCallApp(Discord);
+        rig.AfterView = _ =>
+        {
+            rig.AfterView = null;
+            Assert.True(rig.Settings.ChooseCallApp(Discord).IsSaved);
+            // Queue a listing after the save, then restore verification before Directions handles the save.
+            app.Info = app.Info with { AncestryKnown = false };
+            rig.Edge.RaiseProcessesChanged();
+            app.Info = app.Info with { AncestryKnown = true };
+        };
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.WaitForView(view => view.Incoming.CallApp.State == CallAppState.Present);
+        rig.Settle();
+        Assert.Contains(Discord, rig.View.Incoming.CallApp.Options);
+        Assert.Empty(rig.View.Incoming.CallApp.Unverified);
+    }
+
+    [Fact]
+    public void Listening_does_not_hand_an_unverified_capture_to_Incoming_before_the_next_poll()
+    {
+        using var rig = new DirectionsRig();
+        rig.MakeEverythingPresent();
+        var (app, _) = rig.MakeIncomingReady();
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.Settle();
+        Assert.True(rig.Switch(OutgoingMode.PassThrough).Accepted);
+        rig.WaitForView(view => view.Incoming.ListeningActive);
+        var stream = app.LatestStream!;
+        app.Info = app.Info with { AncestryKnown = false };
+        var before = rig.Views.Count;
+        rig.SwitchIncoming(true);
+        rig.Settle();
+        Assert.DoesNotContain(rig.Views.Skip(before), view => view.Incoming.On);
+        Assert.True(stream.IsDisposed);
+        Assert.False(rig.View.Incoming.ListeningActive);
+        Assert.Equal(IncomingLacks.CallAppUnverified, rig.View.Incoming.Setback?.Lacked);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_unverifiable_matching_process_stops_all_call_app_capture_until_verification(bool incoming)
+    {
+        using var rig = new DirectionsRig();
+        var (app, _) = rig.MakeIncomingReady();
+        Assert.True(rig.SwitchIncoming(true).Accepted);
+        if (!incoming)
+        {
+            Assert.True(rig.Settings.SetListening(true).IsSaved);
+            rig.Settle();
+            Assert.True(rig.SwitchIncoming(false).Accepted);
+            rig.WaitForView(view => view.Incoming.ListeningActive);
+        }
+
+        var stream = app.LatestStream!;
+        var parent = rig.Edge.AddProcess(40, 0, null, null, ancestryKnown: false);
+        var before = rig.Views.Count;
+        rig.AddCallApp(pid: 41, parentPid: 40);
+        Assert.True(stream.IsDisposed);
+        Assert.False(rig.View.Incoming.On);
+        Assert.False(rig.View.Incoming.ListeningActive);
+        Assert.Equal(IncomingLacks.CallAppUnverified, rig.View.Incoming.Lacks);
+        Assert.DoesNotContain(rig.Views.Skip(before), view =>
+            view.Incoming.CallApp.Unverified.Any() && view.Incoming.CallApp.State == CallAppState.Present);
+        Assert.Equal(rig.View.Incoming.Lacks, incoming
+            ? rig.View.Incoming.Setback?.Lacked : rig.View.Incoming.ListeningLacks);
+        Assert.False(rig.SwitchIncoming(true).Accepted);
+        Assert.Equal(rig.View.Incoming.Lacks, rig.View.Incoming.Setback?.Lacked);
+        rig.Edge.RemoveProcess(parent);
+        rig.Settle();
+        Assert.Equal(IncomingLacks.None, rig.View.Incoming.Lacks);
+        Assert.False(rig.View.Incoming.On);
+        if (!incoming)
+        {
+            rig.WaitForView(view => view.Incoming.ListeningActive);
+        }
+        Assert.Equal(!incoming, rig.View.Incoming.ListeningActive);
+    }
+
+    [Fact]
     public void Restart_with_listening_saved_on_opens_no_capture_across_refused_switches_and_headphone_tests_until_first_committed_switch()
     {
         using var folder = new ScratchFolder();

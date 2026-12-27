@@ -53,7 +53,7 @@ function makeEngineSetupRow(words, state, button) {
   useProvider.addEventListener('click', () => {
     const [first] = providers;
     if (first) {
-      openViewAtControl('engines-view', providers.length === 1 ? ['#select-' + first.name, '#' + first.name + '-key']
+      openViewAtControl('engines-view', providers.length === 1 ? ['#select-' + first.name, '#' + first.name + '-key', '#retry-' + first.name + '-key']
         : ['#' + first.name + '-engine-row'], undefined, 'engine');
     }
   });

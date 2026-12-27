@@ -24,7 +24,7 @@ public sealed class WindowsProcessSnapshotTests
         Assert.NotNull(self.CreatedAtTicks);
         Assert.False(string.IsNullOrEmpty(self.ExecutablePath));
 
-        var selectable = CallAppProcesses.Selectable(processes, edge.CurrentProcessId);
+        var selectable = new CallAppProcesses(processes, edge.CurrentProcessId).Listing().Selectable;
         Assert.DoesNotContain(selectable, choice => string.Equals(choice.Path, self.ExecutablePath, StringComparison.OrdinalIgnoreCase));
     }
 

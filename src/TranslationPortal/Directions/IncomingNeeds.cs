@@ -70,11 +70,16 @@ internal static class IncomingNeeds
         return lacks;
     }
 
-    private static IncomingLacks CallAppLacks(IncomingFacts facts)
+    internal static IncomingLacks CallAppLacks(IncomingFacts facts)
     {
         if (facts.CallApp is null)
         {
             return IncomingLacks.CallAppNotChosen;
+        }
+
+        if (facts.CallAppState == CallAppState.Unverified)
+        {
+            return IncomingLacks.CallAppUnverified;
         }
 
         if (facts.CallAppState == CallAppState.StartedTranslationPortal)
@@ -102,6 +107,11 @@ internal static class IncomingNeeds
         if (lacks.HasFlag(IncomingLacks.CallAppStartedTranslationPortal))
         {
             missing.Add("a call app that did not start TranslationPortal");
+        }
+
+        if (lacks.HasFlag(IncomingLacks.CallAppUnverified))
+        {
+            missing.Add("a call app Windows can verify");
         }
 
         if (lacks.HasFlag(IncomingLacks.CallAppCaptureFailed))

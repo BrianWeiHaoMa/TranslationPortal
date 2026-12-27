@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using TranslationPortal.Engines;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.HeadlessPageInspection;
 using static TranslationPortal.Tests.Support.LocalModelsPage;
@@ -20,6 +21,93 @@ public sealed class EnginesCardsPageTests
     private const string Candidate = "synthetic-key-only-for-tests-" + LastFour;
     private const string Replacement = "synthetic-replacement-only-for-tests-WMWM";
     private const string OpenEngines = "nav-engines";
+
+    [Theory]
+    [InlineData("retry")]
+    [InlineData("replace")]
+    [InlineData("remove")]
+    public void Unreadable_key_survives_page_loss_and_only_the_deliberate_action_recovers_it(string action)
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        byte[] original = [0xA5, 1];
+        File.WriteAllBytes(path, original);
+        var requests = 0;
+        var protection = new KeyProtection();
+        using var rig = new AppRig(storage: folder, openProductionKeys: root => CloudKeys.Open(root, GeminiProvider.Keys,
+            (request, _) =>
+            {
+                Assert.Equal(HttpMethod.Get, request.Method);
+                Interlocked.Increment(ref requests);
+                return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable));
+            }, protection));
+        rig.PageLoaded();
+        if (action != "replace")
+        {
+            Assert.True(rig.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+            rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        }
+        rig.PageFails();
+        var from = rig.Sent.Count;
+        rig.PageLoaded();
+        PageStep[] card = [.. rig.Sent.Skip(from).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")];
+        var page = Run(card);
+        Assert.Contains("can't read", page.TextOf("gemini-key-status"), StringComparison.OrdinalIgnoreCase);
+        Assert.True(page.IsHidden("gemini-key-form"));
+        Assert.True(page.IsHidden("gemini-stored-key-box"));
+        Assert.True(page.IsHidden("check-gemini-key"));
+        Assert.True(page.IsHidden("select-gemini"));
+        Assert.False(page.IsHidden("retry-gemini-key"));
+        Assert.False(page.IsHidden("replace-gemini-key"));
+        Assert.False(page.IsHidden("remove-gemini-key"));
+        if (action != "replace")
+        {
+            Assert.Equal("Key unreadable", page.TextOf("engine-readiness"));
+            Assert.Contains("can't read", page.TextOf("setup-engine-state"), StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(original, File.ReadAllBytes(path));
+        Assert.Equal(0, requests);
+        protection.Fails = false;
+        var clicked = action switch
+        {
+            "retry" => Run([.. card, Click("retry-gemini-key")]),
+            "replace" => Run([.. card, Click("replace-gemini-key"), TypeIn("gemini-key", Replacement), Click("save-gemini-key")]),
+            _ => Run([.. card, Click("remove-gemini-key"), Click("confirm-remove-gemini-key")]),
+        };
+        var intent = Assert.Single(Intents(clicked));
+        Assert.Equal(action + "-cloud-key", (string?)intent["name"]);
+        Assert.Equal(action == "replace" ? 2 : 1, intent["arguments"]!.AsObject().Count);
+        var beforeChange = rig.Sent.Count;
+        rig.PageSays(intent.ToJsonString());
+        rig.Settle();
+        Assert.Equal(action == "replace" ? 1 : 0, requests);
+        Assert.Equal(EngineName.Gemini, rig.Settings.Current.Engine);
+        rig.WaitForView(view => (string?)view["engine"]!["name"] == "gemini");
+        var recovered = Run([.. rig.Sent.Skip(from).Select(Deliver), Click(OpenEngines), Click("gemini-engine-row")]);
+        Assert.True(recovered.IsHidden("retry-gemini-key"));
+        Assert.Equal(action == "remove", !recovered.IsHidden("gemini-key-form"));
+        Assert.Equal(action switch
+        {
+            "retry" => "Ready",
+            "replace" => "Unchecked",
+            _ => "Gemini is not ready: no API key is stored.",
+        }, recovered.TextOf("setup-engine-state"));
+        if (action == "remove")
+        {
+            Assert.False(File.Exists(path));
+            // Removal changes the reason even though Gemini was already unavailable.
+            var beforeView = rig.Sent.Skip(beforeChange).Select(text => JsonNode.Parse(text)!)
+                .TakeWhile(message => (string?)message["type"] != WindowMessages.ViewType);
+            var key = beforeView.Last(message => (string?)message["type"] == EngineMessages.CloudKeyType);
+            Assert.False((bool)key["unreadable"]!);
+        }
+        else
+        {
+            Assert.Equal(action == "retry" ? original : new byte[] { 0xA5, 0 }, File.ReadAllBytes(path));
+            Assert.DoesNotContain(rig.Sent, message => message.Contains(Replacement, StringComparison.Ordinal));
+        }
+    }
 
     [Theory]
     [InlineData(800, 580, false)]

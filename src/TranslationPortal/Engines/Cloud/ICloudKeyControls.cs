@@ -4,7 +4,8 @@ namespace TranslationPortal.Engines;
 internal interface ICloudKeyControls
 {
     CloudKeyStatus KeyStatus { get; }
-    Task<CloudKeyEntryResult> EnterKeyAsync(string candidate);
+    Task<CloudKeyEntryResult> EnterKeyAsync(string candidate, bool replaceUnreadable);
+    Task<bool> RetryReadAsync();
     Task<bool> RemoveKeyAsync();
 
     /// <summary>Checks the stored unchecked key again without ever removing it; null when no unchecked key is stored.</summary>

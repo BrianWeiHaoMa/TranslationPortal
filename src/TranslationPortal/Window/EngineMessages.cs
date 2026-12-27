@@ -8,7 +8,7 @@ namespace TranslationPortal.Window;
 /// The engines' part of the wire, beside <see cref="WindowMessages"/>. In the view, <c>engines</c>: every registered
 /// engine by its stored name, with what the window calls it, whether it runs on this PC, whether it is ready, the codes
 /// of the languages it offers (G4, G21), and its description's words, a provider's maker and key help among them. And
-/// <c>cloud-key</c>, one provider's key state by its engine's name: whether a key is stored, its mark, its last four
+/// <c>cloud-key</c>, one provider's key state by its engine's name: whether a key is usable or unreadable, its mark, its last four
 /// characters, whether a change is running, and the last change's answer; never more of a key (G3).
 /// </summary>
 internal static class EngineMessages
@@ -34,6 +34,7 @@ internal static class EngineMessages
     private static JsonObject Engine(EngineLanguages engine)
     {
         var description = EngineRegistry.Describe(engine.Engine);
+        var unready = LackWords.EngineNotReady(description, engine.KeyUnreadable);
         return new JsonObject
         {
             ["name"] = engine.Engine.Name(),
@@ -42,11 +43,11 @@ internal static class EngineMessages
             ["ready"] = engine.IsReady,
             ["languages"] = new JsonArray([.. engine.Languages.Select(language => (JsonNode)JsonValue.Create(language.Name()))]),
             ["about"] = description.About,
-            ["notReady"] = description.NotReady,
-            ["readiedBy"] = description.ReadiedBy,
+            ["notReady"] = unready.Says,
+            ["readiedBy"] = unready.Remedy,
             ["rows"] = new JsonObject
             {
-                ["getReady"] = description.Rows.GetReady,
+                ["getReady"] = engine.KeyUnreadable ? unready.Remedy : description.Rows.GetReady,
                 ["speed"] = description.Rows.Speed,
                 ["cost"] = description.Rows.Cost,
                 ["privacy"] = description.Rows.Privacy,
@@ -70,6 +71,7 @@ internal static class EngineMessages
         ["type"] = CloudKeyType,
         ["engine"] = engine.Name(),
         ["stored"] = status.IsStored,
+        ["unreadable"] = status.IsUnreadable,
         ["checked"] = status.IsChecked,
         ["lastFour"] = status.LastFour,
         ["busy"] = busy,

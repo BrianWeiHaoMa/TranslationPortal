@@ -141,7 +141,7 @@ function setupLackWords(view, lack, named = true) {
     case 'engine-language':
       return languageLackOf(view, 'outgoing')?.lacks ?? view.engine.label + ' lacks a profile language';
     case 'engine-not-ready':
-      return 'Engine not ready';
+      return engineStates.key(view.engine.name)?.unreadable ? engineStates.cause(view.engine.name) : 'Engine not ready';
     default:
       return 'Setup incomplete';
   }
@@ -160,8 +160,7 @@ function headphoneTestReason(view) {
   return 'Test needs: ' + ordered.map(lack => setupLackWords(view, lack)).join(' · ');
 }
 
-// The chosen call app, when the incoming direction lacks it: not running, or the program that started TranslationPortal
-// (G21). With no call app chosen there is no line: nothing was chosen to be missing.
+// Only a chosen app that Incoming lacks gets a line, including when Windows cannot verify its process tree (G21).
 function callAppSetupLine(view) {
   const callApp = view.incoming?.callApp;
   const lacks = view.incoming?.lacks ?? [];
@@ -169,6 +168,10 @@ function callAppSetupLine(view) {
     return null;
   }
   const name = callApp.name || 'The chosen call app';
+  if (lacks.includes('call-app-unverified')) {
+    return { id: 'call-app', label: 'Call app', ready: false, detail: name + ' · ' + unverifiedApp + ' · Refresh on Audio',
+      lack: 'call-app-unverified' };
+  }
   if (lacks.includes('call-app-started-translation-portal')) {
     return { id: 'call-app', label: 'Call app', ready: false, detail: name + ' started TranslationPortal',
       lack: 'call-app-started-translation-portal' };

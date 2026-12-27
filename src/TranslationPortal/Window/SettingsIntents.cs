@@ -30,6 +30,17 @@ internal sealed class SettingsIntents : IDisposable
             [ChooseHeadphonesName] = intent => ChooseDevice(intent, audio, AudioDevice.Headphones, "headphones", settings.ChooseHeadphones),
             [UseDefaultsName] = _ => UseWindowsDefaults(audio, settings),
             ["choose-call-app"] = intent => ChooseCallApp(intent, audio, settings, directions),
+            ["refresh-call-apps"] = intent =>
+            {
+                if (intent.Arguments.Count != 0)
+                {
+                    return IntentAnswer.No("Refresh takes no options.");
+                }
+
+                audio.ProcessesChanged();
+                directions.Drained().GetAwaiter().GetResult();
+                return new(true, "Call app list refreshed.");
+            },
             ["choose-engine"] = intent => ChooseEngine(intent, settings, catalogues, directions),
             ["create-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: false),
             ["edit-profile"] = intent => ProfileIntents.Save(intent, settings, directions, editing: true),
@@ -161,15 +172,30 @@ internal sealed class SettingsIntents : IDisposable
     private static IntentAnswer ChooseCallApp(
         Intent intent, AudioRouter audio, SettingsStore settings, DirectionsPart directions)
     {
-        if (intent.Arguments.Count != 1 || !intent.Arguments.TryGetValue("path", out var path) || string.IsNullOrWhiteSpace(path))
+        if (!intent.Arguments.TryGetValue("path", out var path) || string.IsNullOrWhiteSpace(path)
+            || (intent.Arguments.Count != 1 && (intent.Arguments.Count != 3
+                || !intent.Arguments.ContainsKey("productName") || !intent.Arguments.ContainsKey("companyName"))))
         {
             return IntentAnswer.No("Choose a running call app from the list. The change was not saved.");
         }
 
-        // Only the executable path comes from the page. Validate it against a fresh running-process snapshot (P2).
-        if (audio.FindListedCallApp(path) is not { } choice)
+        // Save only Windows' answer. The names on a rendered row guard against a new program at that path (P2).
+        var (choice, unverified, previous) = audio.FindListedCallApp(path);
+        if (unverified)
+        {
+            return IntentAnswer.No("Can't verify this app. Refresh the call app list and try again. The change was not saved.");
+        }
+
+        if (choice is null)
         {
             return IntentAnswer.No("That program is no longer running. The change was not saved.");
+        }
+
+        var product = intent.Arguments.GetValueOrDefault("productName") ?? previous?.ProductName;
+        var company = intent.Arguments.GetValueOrDefault("companyName") ?? previous?.CompanyName;
+        if (product != choice.ProductName || company != choice.CompanyName)
+        {
+            return IntentAnswer.No("That program changed. Choose it again from the list. The change was not saved.");
         }
 
         var result = settings.ChooseCallApp(choice);
@@ -203,7 +229,14 @@ internal sealed class SettingsIntents : IDisposable
 
         if (engine != settings.Current.Engine && engine != directions.EffectiveEngine && catalogues.GetValueOrDefault(engine) is not { IsReady: true })
         {
-            return IntentAnswer.No(EngineRegistry.Describe(engine).SelectRefused);
+            var description = EngineRegistry.Describe(engine);
+            if (catalogues.GetValueOrDefault(engine) is ICloudKeyControls { KeyStatus.IsUnreadable: true })
+            {
+                var words = LackWords.UnreadableKey(description.Label);
+                return IntentAnswer.No($"{words.Says} {words.Remedy} The change was not saved.");
+            }
+
+            return IntentAnswer.No(description.SelectRefused);
         }
 
         var result = settings.ChooseEngine(engine);

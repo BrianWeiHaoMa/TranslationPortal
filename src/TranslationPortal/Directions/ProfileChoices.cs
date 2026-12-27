@@ -23,10 +23,11 @@ internal sealed record ProfilesView(
 }
 
 /// <summary>The languages one engine offers, in the languages' order, and whether it is ready (G21).</summary>
-internal sealed record EngineLanguages(EngineName Engine, ImmutableArray<Language> Languages, bool IsReady)
+internal sealed record EngineLanguages(EngineName Engine, ImmutableArray<Language> Languages, bool IsReady, bool KeyUnreadable = false)
 {
     public bool Equals(EngineLanguages? other) =>
-        other is not null && Engine == other.Engine && IsReady == other.IsReady && Languages.SequenceEqual(other.Languages);
+        other is not null && Engine == other.Engine && IsReady == other.IsReady && KeyUnreadable == other.KeyUnreadable
+        && Languages.SequenceEqual(other.Languages);
 
     public override int GetHashCode() => HashCode.Combine(Engine, Languages.Length);
 }
@@ -48,5 +49,6 @@ public sealed partial class DirectionsPart
 
     private ImmutableArray<EngineLanguages> EnginesLanguages() =>
         [.. Enum.GetValues<EngineName>().Where(engines.ContainsKey).Select(name => new EngineLanguages(
-            name, [.. Enum.GetValues<Language>().Where(engines[name].Languages.Contains)], engines[name].IsReady))];
+            name, [.. Enum.GetValues<Language>().Where(engines[name].Languages.Contains)], engines[name].IsReady,
+            engines[name] is ICloudKeyControls { KeyStatus.IsUnreadable: true }))];
 }

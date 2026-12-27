@@ -146,12 +146,18 @@ public static class LackWords
         OutgoingLacks.Headphones => new Words("No headphones are chosen.", "Choose your headphones in Audio."),
         OutgoingLacks.VirtualMicrophone => VirtualMicrophone(view.VirtualMicrophone),
         OutgoingLacks.Profile => new Words("No profile is selected for the outgoing direction.", "Create a profile, or select one in Profiles."),
-        OutgoingLacks.EngineNotReady => EngineNotReady(EngineRegistry.Describe(engine ?? view.Engine)),
+        OutgoingLacks.EngineNotReady => EngineNotReady(EngineRegistry.Describe(engine ?? view.Engine),
+            view.Profiles.Engines.Any(item => item.Engine == (engine ?? view.Engine) && item.KeyUnreadable)),
         OutgoingLacks.EngineLanguage => LanguageMissing(LanguageRoute.Outgoing, view),
         _ => throw new ArgumentOutOfRangeException(nameof(lack), lack, "Not one lack."),
     };
 
-    private static Words EngineNotReady(EngineDescription engine) => new(engine.NotReady, engine.ReadiedBy);
+    internal static Words EngineNotReady(EngineDescription engine, bool keyUnreadable) =>
+        keyUnreadable ? UnreadableKey(engine.Label) : new(engine.NotReady, engine.ReadiedBy);
+
+    internal static Words UnreadableKey(string label) => new(
+        $"Windows can't read the saved {label} key.",
+        $"In Engines, choose Retry under {label}, or replace or remove the key.");
 
     /// <summary>
     /// What a route lacks of its governing profile's languages under the selected engine (G4, G21, G25): each language

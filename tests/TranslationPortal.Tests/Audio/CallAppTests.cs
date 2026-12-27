@@ -91,6 +91,7 @@ public sealed class CallAppTests
 
         Assert.Null(capture);
         Assert.Equal((new CallAppPresenceReport(Discord, CallAppState.StartedTranslationPortal), (long?)null), rig.CallAppPresence.Last());
+        Assert.DoesNotContain(Discord, rig.CallAppOptions.Last());
         Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
     }
 
@@ -104,6 +105,24 @@ public sealed class CallAppTests
         rig.Router.ChooseCallApp(Discord);
 
         Assert.Equal((new CallAppPresenceReport(Discord, CallAppState.Present), (long?)null), rig.CallAppPresence.Last());
+    }
+
+    [Fact]
+    public void A_single_new_path_is_not_a_move_until_all_matching_trees_can_be_verified()
+    {
+        var rig = new AudioRig();
+        const string moved = @"C:\Apps\Discord\app-1.1\Discord.exe";
+        rig.Edge.AddProcess(20, 0, 200, moved, Discord.ProductName, Discord.CompanyName);
+        var parent = rig.Edge.AddProcess(21, 0, null, null, ancestryKnown: false);
+        rig.Edge.AddProcess(22, 21, 220, moved, Discord.ProductName, Discord.CompanyName);
+        rig.Router.ChooseCallApp(Discord);
+
+        Assert.Empty(rig.CallAppRelocations);
+        Assert.Equal(CallAppState.Unverified, rig.CallAppPresence.Last().Report.State);
+        Assert.DoesNotContain(Discord with { Path = moved }, rig.CallAppOptions.Last());
+        rig.Edge.RemoveProcess(parent);
+        Assert.Equal((Discord, moved), Assert.Single(rig.CallAppRelocations));
+        Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
     }
 
     [Fact]
@@ -214,14 +233,14 @@ public sealed class CallAppTests
         var rig = new AudioRig();
         var unknown = rig.Edge.AddProcess(15, 0, 150, Discord.Path, Discord.ProductName, Discord.CompanyName, ancestryKnown: false);
         rig.Router.ChooseCallApp(Discord);
-        Assert.Equal(CallAppState.NotRunning, rig.CallAppPresence.Last().Report.State);
+        Assert.Equal(CallAppState.Unverified, rig.CallAppPresence.Last().Report.State);
         Assert.Null(rig.Router.OpenCallAppCapture());
         rig.Edge.RemoveProcess(unknown);
 
         // A process whose living parent has unknown ancestry is also rejected.
         var opaqueParent = rig.Edge.AddProcess(16, 0, null, null, "", "", ancestryKnown: false);
         var childOfOpaque = rig.Edge.AddProcess(17, 16, 170, Discord.Path, Discord.ProductName, Discord.CompanyName, ancestryKnown: true);
-        Assert.Equal(CallAppState.NotRunning, rig.CallAppPresence.Last().Report.State);
+        Assert.Equal(CallAppState.Unverified, rig.CallAppPresence.Last().Report.State);
         Assert.Null(rig.Router.OpenCallAppCapture());
         rig.Edge.RemoveProcess(childOfOpaque);
         rig.Edge.RemoveProcess(opaqueParent);
@@ -323,6 +342,76 @@ public sealed class CallAppTests
         rig.Edge.AddProcess(30, 0, 300, @"C:\Apps\Discord\app-1.1\Discord.exe", Discord.ProductName, Discord.CompanyName, notify: false);
         rig.Edge.AddProcess(31, 0, null, @"C:\Apps\Discord\app-1.2\Discord.exe", Discord.ProductName, Discord.CompanyName, ancestryKnown: false);
         Assert.Empty(rig.CallAppRelocations);
+    }
+
+    [Fact]
+    public void Selecting_an_app_with_an_opaque_parent_reports_a_distinct_missing_reason_and_never_opens_capture()
+    {
+        var rig = new AudioRig(withCable: false);
+        rig.Edge.AddProcess(16, 0, null, null, ancestryKnown: false);
+        rig.Edge.AddProcess(17, 16, 170, Discord.Path, Discord.ProductName, Discord.CompanyName);
+
+        rig.Router.ChooseCallApp(Discord);
+        var report = rig.CallAppPresence.Last().Report;
+        using var capture = rig.Router.OpenCallAppCapture();
+
+        Assert.Null(capture);
+        Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
+        Assert.Equal(Discord, report.Choice);
+        Assert.Equal(CallAppState.Unverified, report.State);
+    }
+
+    [Fact]
+    public void Refresh_after_an_opaque_parent_becomes_verifiable_restores_the_chooser_and_capture_for_the_saved_choice()
+    {
+        var rig = new AudioRig(withCable: false);
+        var parent = rig.Edge.AddProcess(16, 0, null, null, ancestryKnown: false);
+        rig.Edge.AddProcess(17, 16, 170, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Edge.AddProcess(30, 0, 220, Zoom.Path, Zoom.ProductName, Zoom.CompanyName);
+        rig.Router.ChooseCallApp(Discord);
+        var optionsWithOpaqueParent = rig.CallAppOptions.Last();
+
+        rig.Edge.RemoveProcess(parent, notify: false);
+        rig.Edge.AddProcess(16, 0, 160, @"C:\Tools\Launcher.exe", notify: false);
+        rig.Edge.RaiseProcessesChanged();
+
+        Assert.Contains(Discord, rig.CallAppOptions.Last());
+        Assert.Equal(new CallAppPresenceReport(Discord, CallAppState.Present), rig.CallAppPresence.Last().Report);
+        Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
+        using var capture = rig.Router.OpenCallAppCapture();
+        Assert.NotNull(capture);
+        Assert.Equal(new ProcessIdentity(17, 170), Assert.Single(rig.Edge.OpenedProcessLoopbacks));
+
+        Assert.Contains(Zoom, optionsWithOpaqueParent);
+        Assert.DoesNotContain(Discord, optionsWithOpaqueParent);
+    }
+
+    [Fact]
+    public void A_parent_becoming_opaque_during_capture_closes_loopback_and_reports_the_app_as_unverifiable()
+    {
+        var rig = new AudioRig(withCable: false);
+        var parent = rig.Edge.AddProcess(16, 0, 160, @"C:\Tools\Launcher.exe");
+        var child = rig.Edge.AddProcess(17, 16, 170, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Router.ChooseCallApp(Discord);
+        using var capture = rig.Router.OpenCallAppCapture();
+        Assert.NotNull(capture);
+        var stream = child.LatestStream;
+        Assert.NotNull(stream);
+        Assert.True(stream.IsRunning);
+
+        rig.Edge.RemoveProcess(parent, notify: false);
+        rig.Edge.AddProcess(16, 0, null, null, ancestryKnown: false, notify: false);
+        rig.Edge.RaiseProcessesChanged();
+        var report = rig.CallAppPresence.Last().Report;
+
+        Assert.True(stream.IsDisposed);
+        Assert.Equal((Discord, capture.Stream), Assert.Single(rig.CallAppCaptureLosses));
+        using var retry = rig.Router.OpenCallAppCapture();
+        Assert.Null(retry);
+        Assert.Equal(new ProcessIdentity(17, 170), Assert.Single(rig.Edge.OpenedProcessLoopbacks));
+        Assert.Equal(Discord, report.Choice);
+        Assert.Equal(CallAppState.Unverified, report.State);
+        Assert.DoesNotContain(Discord, rig.CallAppOptions.Last());
     }
 
     private static void AssertContiguous(IReadOnlyList<CapturedBlock> blocks)

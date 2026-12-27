@@ -9,181 +9,145 @@ internal sealed record CallAppEvaluation(
     ImmutableArray<ProcessIdentity> Roots,
     string? RelocationPath);
 
-/// <summary>
-/// Pure process-tree analysis for call-app selection, ancestor exclusion, root identification, and relocation
-/// candidates (Composition Audio, G13, G14, G21, P2).
-/// </summary>
-internal static class CallAppProcesses
+internal sealed record CallAppListing(ImmutableArray<CallAppChoice> Selectable, ImmutableArray<CallAppChoice> Unverified, bool VerificationFailed)
 {
-    public static ImmutableArray<CallAppChoice> Selectable(IReadOnlyList<RunningProcess>? processes, int currentProcessId)
+    public static readonly CallAppListing Empty = new([], [], false);
+}
+
+/// <summary>One snapshot judges each executable identity as a whole, for both pickers and capture (G13, G14, G21).</summary>
+internal sealed class CallAppProcesses
+{
+    private readonly Dictionary<int, RunningProcess> byId;
+    private readonly HashSet<int> selfAncestors = [];
+    private readonly bool selfVerified;
+    private readonly IReadOnlyList<RunningProcess> processes;
+    private readonly HashSet<string> conflictingPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<(string Path, string Product, string Company), List<RunningProcess>> matches = [];
+
+    public CallAppProcesses(IReadOnlyList<RunningProcess>? snapshot, int currentProcessId)
     {
-        if (processes is null || processes.Count == 0)
-        {
-            return [];
-        }
-
-        var byId = IndexById(processes);
-        byId.TryGetValue(currentProcessId, out var self);
+        processes = snapshot ?? [];
+        byId = IndexById(processes);
+        selfVerified = byId.TryGetValue(currentProcessId, out var self)
+            && TryCollectAncestors(byId, self, out selfAncestors);
         var selfDescendants = FindDescendants(processes, byId, currentProcessId);
-
-        var seen = new HashSet<(string Path, string Product, string Company)>();
-        var list = new List<CallAppChoice>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var process in processes)
         {
             if (process.ProcessId == currentProcessId
                 || selfDescendants.Contains(process.ProcessId)
                 || process.ExecutablePath is not { Length: > 0 } path
-                || !process.AncestryKnown
-                || process.CreatedAtTicks is null
                 || IsSamePath(path, self?.ExecutablePath))
             {
                 continue;
             }
 
             var key = (path.ToUpperInvariant(), process.ProductName, process.CompanyName);
-            if (seen.Add(key))
+            if (!matches.TryGetValue(key, out var group))
             {
-                list.Add(new CallAppChoice(path, process.ProductName, process.CompanyName));
+                matches.Add(key, group = []);
+                // Windows reads version names from the file at this path. Conflicting reads cannot identify it.
+                if (!paths.Add(path))
+                {
+                    conflictingPaths.Add(path);
+                }
+            }
+
+            group.Add(process);
+        }
+    }
+
+    public CallAppListing Listing()
+    {
+        var selectable = new List<CallAppChoice>();
+        var unverified = new List<CallAppChoice>();
+        foreach (var group in matches.Values)
+        {
+            var choice = Choice(group[0]);
+            var state = Verify(group, choice, roots: null);
+            if (state == CallAppState.Unverified)
+            {
+                unverified.Add(choice);
+            }
+            else if (state == CallAppState.Present)
+            {
+                selectable.Add(choice);
             }
         }
 
-        list.Sort((a, b) =>
+        selectable.Sort(Compare);
+        unverified.Sort(Compare);
+        return new([.. selectable], [.. unverified], !selfVerified);
+
+        static int Compare(CallAppChoice a, CallAppChoice b)
         {
             var byName = StringComparer.OrdinalIgnoreCase.Compare(a.DisplayName, b.DisplayName);
             return byName != 0 ? byName : StringComparer.OrdinalIgnoreCase.Compare(a.Path, b.Path);
-        });
-        return [.. list];
+        }
     }
 
-    public static CallAppEvaluation Evaluate(IReadOnlyList<RunningProcess>? processes, int currentProcessId, CallAppChoice chosen)
+    public CallAppEvaluation Evaluate(CallAppChoice chosen)
     {
-        if (processes is null || processes.Count == 0)
+        if (matches.TryGetValue((chosen.Path.ToUpperInvariant(), chosen.ProductName, chosen.CompanyName), out var group))
         {
-            return new CallAppEvaluation(CallAppState.NotRunning, [], null);
+            var roots = new List<ProcessIdentity>();
+            var state = Verify(group, chosen, roots);
+            return state == CallAppState.Present
+                ? new(state, [.. roots.OrderBy(root => root.ProcessId).ThenBy(root => root.CreatedAtTicks)], null)
+                : new(state, [], null);
         }
 
-        var byId = IndexById(processes);
-        if (!byId.TryGetValue(currentProcessId, out var self)
-            || !TryCollectAncestors(byId, self, out var selfAncestors))
+        if (!selfVerified)
         {
-            // Whatever Audio cannot determine counts as missing (G21).
-            return new CallAppEvaluation(CallAppState.NotRunning, [], null);
+            return new(CallAppState.Unverified, [], null);
         }
 
-        foreach (var ancestorId in selfAncestors)
+        if (!string.IsNullOrWhiteSpace(chosen.ProductName) && !string.IsNullOrWhiteSpace(chosen.CompanyName)
+            && !processes.Any(process => IsSamePath(process.ExecutablePath, chosen.Path)))
         {
-            if (byId.TryGetValue(ancestorId, out var ancestor) && MatchesExact(ancestor, chosen))
+            // Count even unverifiable paths before deciding whether an update moved the app (G13).
+            var file = Path.GetFileName(chosen.Path);
+            var candidates = matches.Values.Where(entries => entries[0].ProductName == chosen.ProductName
+                && entries[0].CompanyName == chosen.CompanyName
+                && IsSamePath(Path.GetFileName(entries[0].ExecutablePath), file)).Take(2).ToArray();
+            if (candidates.Length == 1)
             {
-                return new CallAppEvaluation(CallAppState.StartedTranslationPortal, [], null);
+                var moved = Choice(candidates[0][0]);
+                var state = Verify(candidates[0], moved, roots: null);
+                return state == CallAppState.Present
+                    ? new(CallAppState.NotRunning, [], moved.Path)
+                    : new(state, [], null);
             }
         }
 
-        var selfDescendants = FindDescendants(processes, byId, currentProcessId);
-        var roots = new List<ProcessIdentity>();
-        var anyAtStoredPath = false;
-        foreach (var process in processes)
+        return new(CallAppState.NotRunning, [], null);
+    }
+
+    private static CallAppChoice Choice(RunningProcess process) =>
+        new(process.ExecutablePath!, process.ProductName, process.CompanyName);
+
+    private CallAppState Verify(List<RunningProcess> group, CallAppChoice choice, List<ProcessIdentity>? roots)
+    {
+        if (group.Any(process => selfAncestors.Contains(process.ProcessId)))
         {
-            if (IsSamePath(process.ExecutablePath, chosen.Path))
+            return CallAppState.StartedTranslationPortal;
+        }
+
+        foreach (var process in group)
+        {
+            if (!selfVerified || conflictingPaths.Contains(choice.Path) || !TryCollectAncestors(byId, process, out var ancestors))
             {
-                anyAtStoredPath = true;
+                // A verified sibling cannot establish that this tree is safe to capture.
+                return CallAppState.Unverified;
             }
 
-            if (process.ProcessId == currentProcessId
-                || selfDescendants.Contains(process.ProcessId)
-                || IsSamePath(process.ExecutablePath, self.ExecutablePath)
-                || !MatchesExact(process, chosen))
-            {
-                continue;
-            }
-
-            if (!TryCollectAncestors(byId, process, out var ancestors))
-            {
-                continue;
-            }
-
-            var hasMatchingAncestor = ancestors.Any(id => byId.TryGetValue(id, out var ancestor) && MatchesExact(ancestor, chosen));
-            if (!hasMatchingAncestor)
+            if (roots is not null && !ancestors.Any(id => MatchesExact(byId[id], choice)))
             {
                 roots.Add(new ProcessIdentity(process.ProcessId, process.CreatedAtTicks!.Value));
             }
         }
 
-        if (roots.Count > 0)
-        {
-            roots.Sort((a, b) =>
-            {
-                var byPid = a.ProcessId.CompareTo(b.ProcessId);
-                return byPid != 0 ? byPid : a.CreatedAtTicks.CompareTo(b.CreatedAtTicks);
-            });
-            return new CallAppEvaluation(CallAppState.Present, [.. roots], null);
-        }
-
-        string? relocationPath = null;
-        if (!anyAtStoredPath
-            && !string.IsNullOrWhiteSpace(chosen.ProductName)
-            && !string.IsNullOrWhiteSpace(chosen.CompanyName))
-        {
-            relocationPath = FindRelocationPath(processes, self, selfAncestors, selfDescendants, chosen);
-        }
-
-        return new CallAppEvaluation(CallAppState.NotRunning, [], relocationPath);
-    }
-
-    private static string? FindRelocationPath(
-        IReadOnlyList<RunningProcess> processes,
-        RunningProcess self,
-        HashSet<int> selfAncestors,
-        HashSet<int> selfDescendants,
-        CallAppChoice chosen)
-    {
-        var fileName = Path.GetFileName(chosen.Path);
-        if (string.IsNullOrEmpty(fileName))
-        {
-            return null;
-        }
-
-        string? candidatePath = null;
-        var hasVerifiedMatch = false;
-        foreach (var process in processes)
-        {
-            if (process.ProcessId == self.ProcessId
-                || selfDescendants.Contains(process.ProcessId)
-                || process.ExecutablePath is not { Length: > 0 } path
-                || IsSamePath(path, self.ExecutablePath))
-            {
-                continue;
-            }
-
-            if (!string.Equals(Path.GetFileName(path), fileName, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(process.ProductName, chosen.ProductName, StringComparison.Ordinal)
-                || !string.Equals(process.CompanyName, chosen.CompanyName, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            if (selfAncestors.Contains(process.ProcessId))
-            {
-                return null;
-            }
-
-            // Check path uniqueness across every running name match before requiring verified identity, so an
-            // unverified match at a second path never hides ambiguity (G13).
-            if (candidatePath is null)
-            {
-                candidatePath = path;
-            }
-            else if (!string.Equals(candidatePath, path, StringComparison.OrdinalIgnoreCase))
-            {
-                return null;
-            }
-
-            if (process.AncestryKnown && process.CreatedAtTicks is not null)
-            {
-                hasVerifiedMatch = true;
-            }
-        }
-
-        return hasVerifiedMatch ? candidatePath : null;
+        return CallAppState.Present;
     }
 
     private static Dictionary<int, RunningProcess> IndexById(IReadOnlyList<RunningProcess> processes)

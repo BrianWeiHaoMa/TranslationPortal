@@ -14,6 +14,129 @@ public sealed class CloudKeysTests
     private const string GeminiKey = "synthetic-gemini-key-G1G2";
     private const string OtherKey = "synthetic-other-key-K3K4";
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task An_unreadable_key_blocks_sending_and_ordinary_entry_until_a_local_retry_restores_its_mark(bool isChecked)
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        byte[] saved = [0xA5, (byte)(isChecked ? 1 : 0)];
+        File.WriteAllBytes(path, saved);
+        var sent = new Requests();
+        var protection = new KeyProtection();
+        var keys = CloudKeys.Open(folder.Path, GeminiProvider.Keys, sent.Accept, protection);
+        var engine = new GeminiEngine(keys);
+        var changes = 0;
+        engine.ReadinessChanged += () => changes++;
+        Assert.False(engine.IsReady);
+        Assert.True(keys.Status.IsUnreadable);
+        Assert.Null(keys.Status.LastFour);
+        Assert.NotNull(await engine.Prepare(default));
+        Assert.Null(await keys.SendAsync(HttpMethod.Post, "interactions", () => new StringContent(""), default));
+        Assert.Null(await keys.RecheckAsync());
+        Assert.Equal(CloudKeyChange.Unchanged, (await keys.EnterAsync(GeminiKey)).Change);
+        Assert.False(await keys.RetryReadAsync());
+        Assert.False(await keys.RetryReadAsync());
+        Assert.Equal(3, protection.Reads);
+        Assert.Equal(0, changes);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+        protection.Fails = false;
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            Assert.False(await keys.RetryReadAsync());
+            Assert.True(keys.Status.IsUnreadable);
+            Assert.Equal(3, protection.Reads);
+        }
+
+        Assert.True(await keys.RetryReadAsync());
+        Assert.True(engine.IsReady);
+        Assert.Equal(new CloudKeyStatus(true, isChecked, "1234"), keys.Status);
+        Assert.Equal(1, changes);
+        Assert.False(await keys.RetryReadAsync());
+        Assert.Equal(4, protection.Reads);
+        Assert.Empty(sent.Seen);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Read_denial_and_malformed_payload_are_not_missing()
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        Directory.CreateDirectory(path);
+        Assert.Throws<UnauthorizedAccessException>(() => File.ReadAllBytes(path));
+        var protection = new KeyProtection { Fails = false };
+        var keys = CloudKeys.Open(folder.Path, GeminiProvider.Keys, Unsent, protection);
+        Assert.True(keys.Status.IsUnreadable);
+        Assert.False(await keys.RetryReadAsync());
+        Directory.Delete(path);
+        File.WriteAllBytes(path, [0xA5, 2]);
+        Assert.False(await keys.RetryReadAsync());
+        Assert.True(keys.Status.IsUnreadable);
+        var reopened = CloudKeys.Open(folder.Path, GeminiProvider.Keys, Unsent, protection);
+        Assert.True(reopened.Status.IsUnreadable);
+        Assert.False(reopened.Status.IsStored);
+        Assert.True(await keys.RemoveAsync());
+        Assert.False(File.Exists(path));
+        Assert.Equal(default, keys.Status);
+    }
+
+    [Fact]
+    public async Task Only_a_successful_explicit_change_replaces_or_deletes_an_unreadable_key()
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        byte[] original = [0xA5, 0];
+        File.WriteAllBytes(path, original);
+        var sent = new Requests();
+        var protection = new KeyProtection();
+        var reject = true;
+        var keys = CloudKeys.Open(folder.Path, GeminiProvider.Keys,
+            (request, token) => reject ? sent.Reject(request, token) : sent.Accept(request, token), protection);
+        Task<CloudKeyEntryResult> Replace() => keys.EnterAsync(GeminiKey, replaceUnreadable: true);
+
+        Assert.Equal(new(CloudKeyCheckResult.Rejected, CloudKeyChange.Unchanged), await Replace());
+        Assert.Equal(original, File.ReadAllBytes(path));
+        reject = false;
+        Assert.Equal(CloudKeyChange.SaveFailed, (await Replace()).Change);
+        Assert.Equal(original, File.ReadAllBytes(path));
+        protection.Fails = false;
+        using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(CloudKeyChange.SaveFailed, (await Replace()).Change);
+            Assert.False(await keys.RemoveAsync());
+            Assert.True(keys.Status.IsUnreadable);
+            Assert.Equal(original, File.ReadAllBytes(path));
+            Assert.False(File.Exists(folder.File("gemini.key.new")));
+        }
+
+        Assert.Equal(new(CloudKeyCheckResult.Accepted, CloudKeyChange.Saved), await Replace());
+        Assert.Equal(4, sent.Seen.Count);
+        Assert.Equal(new CloudKeyStatus(true, true, GeminiKey[^4..]), keys.Status);
+        Assert.Equal(new byte[] { 0xA5, 1 }, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task Retry_waits_for_a_replacement_and_never_overwrites_its_result()
+    {
+        using var folder = new ScratchFolder();
+        File.WriteAllBytes(folder.File("gemini.key"), [0xA5, 0]);
+        var protection = new KeyProtection();
+        var held = new TaskCompletionSource<HttpResponseMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var keys = CloudKeys.Open(folder.Path, GeminiProvider.Keys, (_, _) => held.Task, protection);
+        protection.Fails = false;
+        var replacement = keys.EnterAsync(GeminiKey, replaceUnreadable: true);
+        var retry = keys.RetryReadAsync();
+        var waited = !retry.IsCompleted;
+        held.SetResult(new HttpResponseMessage(HttpStatusCode.OK));
+        Assert.Equal(CloudKeyChange.Saved, (await replacement.WaitAsync(EventWait.Limit)).Change);
+        Assert.False(await retry.WaitAsync(EventWait.Limit));
+        Assert.True(waited);
+        Assert.Equal(1, protection.Reads);
+        Assert.Equal(new CloudKeyStatus(true, true, GeminiKey[^4..]), keys.Status);
+    }
+
     // A provider no product registers: its own file name, destination and key header.
     private static readonly CloudProvider Other = new(
         "Example", "example.key", new Uri("https://api.example.invalid/v2/"), "x-example-key", "keys/self",

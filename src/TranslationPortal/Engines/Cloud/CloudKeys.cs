@@ -9,6 +9,8 @@ namespace TranslationPortal.Engines;
 /// <summary>The stored-key information that can be shown in the window.</summary>
 public readonly record struct CloudKeyStatus(bool IsStored, bool IsChecked, string? LastFour)
 {
+    internal bool IsUnreadable { get; init; }
+
     internal static CloudKeyStatus Saved(string key, bool isChecked) =>
         new(true, isChecked, key.Length > 4 ? key[^4..] : null);
 }
@@ -44,26 +46,31 @@ public sealed class CloudKeys
     private const int KeyOffset = 2;
     private readonly CloudProvider provider;
     private readonly CloudKeyFile file;
+    private readonly ICloudKeyProtection protection;
     private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send;
     private readonly SemaphoreSlim changes = new(1);
     private StoredKey? current;
 
-    private CloudKeys(string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send)
+    private CloudKeys(string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send,
+        ICloudKeyProtection? protection)
     {
         this.provider = provider;
         file = new CloudKeyFile(folder, provider);
+        this.protection = protection ?? new WindowsKeyProtection();
         this.send = send;
+        current = ReadKey(starting: true);
+    }
 
+    private StoredKey? ReadKey(bool starting)
+    {
         try
         {
-            if (file.Read() is { } protectedKey)
-            {
-                current = Unprotect(protectedKey);
-            }
+            var bytes = starting ? file.Read() : file.ReadCommitted();
+            return bytes is null ? null : Unprotect(bytes);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or CryptographicException)
         {
-            throw new IOException($"The saved {provider.Label} key could not be opened.");
+            return StoredKey.Unreadable;
         }
     }
 
@@ -71,8 +78,9 @@ public sealed class CloudKeys
 
     // Offline checks inspect the unsent request and supply only the provider's reply.
     internal static CloudKeys Open(
-        string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send) =>
-        new(Path.GetFullPath(folder), provider, send);
+        string folder, CloudProvider provider, Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>>? send,
+        ICloudKeyProtection? protection = null) =>
+        new(Path.GetFullPath(folder), provider, send, protection);
 
     public CloudKeyStatus Status => Volatile.Read(ref current)?.Status ?? default;
 
@@ -86,20 +94,42 @@ public sealed class CloudKeys
     internal async Task<HttpResponseMessage?> SendAsync(
         HttpMethod method, string resource, Func<HttpContent> createContent, CancellationToken cancel)
     {
-        if (Volatile.Read(ref current) is not { } key)
+        if (Volatile.Read(ref current)?.Value is not { } key)
         {
             return null;
         }
 
         // The request is made and sent for this owner's own provider: a key reaches no other destination (G3).
-        using var request = CloudTransport.CreateRequest(provider, method, resource, key.Value);
+        using var request = CloudTransport.CreateRequest(provider, method, resource, key);
         request.Content = createContent();
         var response = await CloudTransport.SendAsync(provider, request, cancel, send).ConfigureAwait(false);
         response.RequestMessage = null;
         return response;
     }
 
-    public async Task<CloudKeyEntryResult> EnterAsync(string candidate)
+    internal async Task<bool> RetryReadAsync()
+    {
+        await changes.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            // Even a transient absence must not turn a failed read into permission to overwrite a saved key.
+            if (!Status.IsUnreadable || ReadKey(starting: false) is not { Status.IsStored: true } restored)
+            {
+                return false;
+            }
+
+            Publish(restored);
+            return true;
+        }
+        finally
+        {
+            changes.Release();
+        }
+    }
+
+    public Task<CloudKeyEntryResult> EnterAsync(string candidate) => EnterAsync(candidate, replaceUnreadable: false);
+
+    internal async Task<CloudKeyEntryResult> EnterAsync(string candidate, bool replaceUnreadable)
     {
         if (!IsHeaderValue(candidate))
         {
@@ -110,6 +140,11 @@ public sealed class CloudKeys
         await changes.WaitAsync().ConfigureAwait(false);
         try
         {
+            if (Status.IsUnreadable != replaceUnreadable)
+            {
+                return new(CloudKeyCheckResult.InvalidEntry, CloudKeyChange.Unchanged);
+            }
+
             var check = await CloudKeyCheck.CheckAsync(provider, candidate, send).ConfigureAwait(false);
             if (check == CloudKeyCheckResult.Rejected)
             {
@@ -148,18 +183,18 @@ public sealed class CloudKeys
         await changes.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (current is not { Status.IsChecked: false } stored)
+            if (current is not { Value: { } value, Status.IsChecked: false })
             {
                 return null;
             }
 
-            var check = await CloudKeyCheck.CheckAsync(provider, stored.Value, send).ConfigureAwait(false);
+            var check = await CloudKeyCheck.CheckAsync(provider, value, send).ConfigureAwait(false);
             if (check != CloudKeyCheckResult.Accepted)
             {
                 return new(check, CloudKeyChange.Unchanged);
             }
 
-            var next = new StoredKey(stored.Value, isChecked: true);
+            var next = new StoredKey(value, isChecked: true);
             if (!TryReplace(next))
             {
                 return new(check, CloudKeyChange.SaveFailed);
@@ -200,7 +235,7 @@ public sealed class CloudKeys
 
     private void Publish(StoredKey? key)
     {
-        var presenceChanged = (current is null) != (key is null);
+        var presenceChanged = (current is null) != (key is null) || Status.IsUnreadable;
         Volatile.Write(ref current, key);
         if (presenceChanged)
         {
@@ -222,7 +257,7 @@ public sealed class CloudKeys
 
     private StoredKey Unprotect(byte[] protectedKey)
     {
-        var plaintext = ProtectedData.Unprotect(protectedKey, null, DataProtectionScope.CurrentUser);
+        var plaintext = protection.Unprotect(protectedKey);
         try
         {
             if (plaintext.Length <= KeyOffset || plaintext[0] != FormatVersion || plaintext[1] > 1)
@@ -244,15 +279,16 @@ public sealed class CloudKeys
         }
     }
 
-    private static byte[] Protect(StoredKey key)
+    private byte[] Protect(StoredKey key)
     {
-        var plaintext = new byte[KeyOffset + key.Value.Length];
+        var value = key.Value ?? throw new InvalidOperationException();
+        var plaintext = new byte[KeyOffset + value.Length];
         try
         {
             plaintext[0] = FormatVersion;
             plaintext[1] = key.Status.IsChecked ? (byte)1 : (byte)0;
-            Encoding.UTF8.GetBytes(key.Value.AsSpan(), plaintext.AsSpan(KeyOffset));
-            return ProtectedData.Protect(plaintext, null, DataProtectionScope.CurrentUser);
+            Encoding.UTF8.GetBytes(value.AsSpan(), plaintext.AsSpan(KeyOffset));
+            return protection.Protect(plaintext);
         }
         finally
         {
@@ -262,9 +298,12 @@ public sealed class CloudKeys
 
     private static bool IsHeaderValue(string key) => key.Length > 0 && key.All(c => c is >= '!' and <= '~');
 
-    private sealed class StoredKey(string value, bool isChecked)
+    private sealed class StoredKey(string? value, bool isChecked)
     {
-        public string Value { get; } = value;
-        public CloudKeyStatus Status { get; } = CloudKeyStatus.Saved(value, isChecked);
+        internal static readonly StoredKey Unreadable = new(null, false);
+        public string? Value { get; } = value;
+        public CloudKeyStatus Status { get; } = value is null
+            ? new() { IsUnreadable = true }
+            : CloudKeyStatus.Saved(value, isChecked);
     }
 }

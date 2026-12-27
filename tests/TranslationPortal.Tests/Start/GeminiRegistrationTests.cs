@@ -16,6 +16,95 @@ public sealed class GeminiRegistrationTests
     private static readonly TimeSpan WaitLimit = EventWait.Limit;
 
     [Fact]
+    public void A_checked_replacement_keeps_a_ready_Local_and_a_failed_retry_never_rechecks_or_sends()
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        byte[] saved = [0xA5, 0];
+        File.WriteAllBytes(path, saved);
+        var protection = new KeyProtection();
+        var checks = 0;
+        using var rig = new AppRig(storage: folder, local: new ScriptedEngine(EngineName.Local),
+            openProductionKeys: root => CloudKeys.Open(root, GeminiProvider.Keys, (_, _) =>
+            {
+                Interlocked.Increment(ref checks);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+            }, protection));
+        rig.MakeEverythingPresent();
+        rig.PageLoaded();
+        rig.PageSays("""{"type":"intent","id":80,"name":"retry-cloud-key","arguments":{"engine":"gemini"}}""");
+        Assert.False((bool)LastKeyState(rig)["feedback"]!["accepted"]!);
+        Assert.Equal(2, protection.Reads);
+        rig.PageSays("""{"type":"intent","id":81,"name":"check-cloud-key","arguments":{"engine":"gemini"}}""");
+        Assert.False((bool)LastKeyState(rig)["feedback"]!["accepted"]!);
+        Assert.Equal(0, checks);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+        protection.Fails = false;
+        var intent = JsonNode.Parse(AppRig.EnterGeminiKey(82, Replacement))!.AsObject();
+        intent["name"] = "replace-cloud-key";
+        rig.PageSays(intent.ToJsonString());
+        Assert.True((bool)LastKeyState(rig)["checked"]!);
+        Assert.Equal(1, checks);
+        Assert.Equal(EngineName.Local, rig.Settings.Current.Engine);
+        Assert.Equal("local", (string?)rig.View["engine"]!["name"]);
+        Assert.Equal(new byte[] { 0xA5, 1 }, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Unreadable_storage_allows_Local_translation_and_preserves_an_unavailable_Gemini_choice(bool locked)
+    {
+        using var folder = new ScratchFolder();
+        var path = folder.File("gemini.key");
+        byte[] damaged = [1, 2, 3];
+        File.WriteAllBytes(path, damaged);
+        using var held = locked ? File.Open(path, FileMode.Open, FileAccess.Read, FileShare.None) : null;
+        var requests = 0;
+        CloudKeys Open(string root) => GeminiKeys.Open(root, (_, _) =>
+        {
+            Interlocked.Increment(ref requests);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+        });
+
+        using (var local = new AppRig(storage: folder, openProductionKeys: Open, local: new ScriptedEngine(EngineName.Local))
+        {
+            AcknowledgeEachEntry = true,
+        })
+        {
+            local.MakeEverythingPresent();
+            local.PageLoaded();
+            Assert.True((bool)LastKeyState(local)["unreadable"]!);
+            Assert.True((bool)local.PageAsks("translating", 71)["accepted"]!);
+            local.Hold();
+            local.Steps.EndRecognize("こんにちは");
+            local.Steps.EndTranslate("Hello");
+            local.Steps.EndSynthesize();
+            local.Advance(TimeSpan.FromSeconds(1));
+            Assert.Equal("voiced", (string?)local.EntriesSent[^1]["outcome"]);
+            Assert.True(local.Settings.ChooseEngine(EngineName.Gemini).IsSaved);
+            local.WaitForView(IsGemini);
+        }
+
+        using var reopened = new AppRig(storage: folder, openProductionKeys: Open);
+        reopened.PageLoaded();
+        Assert.False((bool)reopened.PageAsks("translating", 72)["accepted"]!);
+        reopened.PageSays(AppRig.EnterGeminiKey(73, Candidate));
+        reopened.PageLoaded();
+        Assert.True(IsGemini(reopened.View));
+        Assert.Equal(EngineName.Gemini, reopened.Settings.Current.Engine);
+        Assert.True((bool)LastKeyState(reopened)["unreadable"]!);
+        Assert.False((bool)LastKeyState(reopened)["stored"]!);
+        Assert.Null(LastKeyState(reopened)["lastFour"]);
+        Assert.Contains("can't read", (string?)reopened.View["engine"]!["unreadyReason"], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Retry", reopened.View["outgoing"]!["setback"]!.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain(reopened.Sent, message => message.Contains(Candidate, StringComparison.Ordinal));
+        Assert.Equal(0, requests);
+        held?.Dispose();
+        Assert.Equal(damaged, File.ReadAllBytes(path));
+    }
+
+    [Fact]
     public void The_production_registration_checks_an_explicit_entry_and_reopens_a_saved_unready_choice()
     {
         using var folder = new ScratchFolder();

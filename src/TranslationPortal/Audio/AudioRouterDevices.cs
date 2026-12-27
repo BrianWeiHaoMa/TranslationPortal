@@ -61,16 +61,36 @@ public sealed partial class AudioRouter
     private AudioDeviceOptions SnapshotDevices(IReadOnlyList<AudioEndpoint>? active = null) =>
         AudioDeviceOptions.From(active ?? edge.ActiveEndpoints(), edge.DefaultEndpointId(EndpointFlow.Capture), edge.DefaultEndpointId(EndpointFlow.Render));
 
-    /// <summary>Resolves a new call-app choice by path against what Windows lists as selectable now, while Audio still owns its edge.</summary>
-    internal CallAppChoice? FindListedCallApp(string path)
+    internal bool RefreshCallAppCapture(CallAppCapture lease)
     {
-        lock (deviceGate)
+        ProcessesChanged();
+        lock (stateGate)
         {
-            // Process-list delivery can lag an exit. A save validates against a fresh process snapshot.
-            return IsShutDown()
-                ? null
-                : CallAppProcesses.Selectable(edge.RunningProcesses(), edge.CurrentProcessId)
-                    .FirstOrDefault(choice => string.Equals(choice.Path, path, StringComparison.OrdinalIgnoreCase));
+            return callAppSession is { Active: true, Ended: false } active && active.StreamNumber == lease.Stream;
+        }
+    }
+
+    /// <summary>Resolves a new call-app choice by path against what Windows lists as selectable now, while Audio still owns its edge.</summary>
+    internal (CallAppChoice? Choice, bool Unverified, CallAppChoice? Previous) FindListedCallApp(string path)
+    {
+        bool Matches(CallAppChoice choice) => string.Equals(choice.Path, path, StringComparison.OrdinalIgnoreCase);
+        CallAppChoice? previous;
+        lock (stateGate)
+        {
+            previous = listedCallApps?.Selectable.FirstOrDefault(Matches);
+        }
+
+        // Process-list delivery can lag a change. Refresh both choosers and capture before validating a stale pick.
+        ProcessesChanged();
+        lock (stateGate)
+        {
+            if (shutDown || listedCallApps is null)
+            {
+                return default;
+            }
+
+            return (listedCallApps.Selectable.FirstOrDefault(Matches),
+                listedCallApps.VerificationFailed || listedCallApps.Unverified.Any(Matches), previous);
         }
     }
 

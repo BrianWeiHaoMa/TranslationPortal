@@ -24,20 +24,42 @@ function callAppLabels(choices) {
   return choices.map(({ path, name }) => (counts.get(name) > 1 ? name + ' (' + path + ')' : name));
 }
 
-function callAppOptions(choices) {
-  const labels = callAppLabels(choices);
-  return choices.map(({ path }, index) => new Option(labels[index], path));
+const unverifiedApp = "Can't verify this app";
+
+function callAppPick(options, path) {
+  const { productName, companyName } = options.find(option => option.path === path) ?? {};
+  return { path, productName, companyName };
+}
+
+function canRefreshCallApps(callApp) {
+  return Boolean(callApp.verificationFailed || callApp.unverified?.length || callApp.state === 'unverified');
+}
+
+function callAppOptions(choices, unverified) {
+  const labels = callAppLabels([...choices, ...unverified]);
+  return labels.map((label, index) => {
+    if (index < choices.length) return new Option(label, choices[index].path);
+    const blocked = new Option(label + ' · ' + unverifiedApp, '');
+    blocked.disabled = true;
+    return blocked;
+  });
 }
 
 function renderCallAppStatus(callApp, callAppStatus) {
   let statusText = '';
   let missing = false;
-  if (callApp.name === null) {
+  if (callApp.name === null && callApp.verificationFailed) {
+    statusText = "Can't verify running programs. Refresh to try again.";
+    missing = true;
+  } else if (callApp.name === null) {
     statusText = 'No call app chosen. Start your call app and choose it here.';
   } else if (callApp.state === 'present') {
     statusText = 'Running';
   } else if (callApp.state === 'not-running') {
     statusText = 'Not running · start ' + callApp.name + ' or choose another running program.';
+    missing = true;
+  } else if (callApp.state === 'unverified') {
+    statusText = unverifiedApp + ' · Refresh the list or choose another running program.';
     missing = true;
   } else if (callApp.state === 'started-translation-portal') {
     statusText = 'Started TranslationPortal · start TranslationPortal outside ' + callApp.name + ', or choose another running program.';
@@ -69,28 +91,40 @@ function callAppStepWords(callApp) {
 }
 
 function makeCallAppSelect(callAppSelect, callAppStatus, postIntent, onEmptyFocusTarget) {
+  const refresh = document.createElement('button');
+  refresh.type = 'button';
+  refresh.id = callAppSelect.id.replace(/choice$/, 'refresh');
+  refresh.className = 'btn btn-ghost';
+  refresh.textContent = 'Refresh';
+  refresh.hidden = true;
+  refresh.addEventListener('click', () => postIntent('refresh-call-apps', {}));
+  callAppStatus.after(refresh);
   let selectedCallAppPath = '';
+  let choices = [];
   let hasCallAppOptions = false;
   let renderedCallAppOptions = '';
   const callAppSaves = makePendingSelect(callAppSelect, () => selectedCallAppPath,
-    (requested) => postIntent('choose-call-app', { path: requested }));
+    (requested) => postIntent('choose-call-app', callAppPick(choices, requested)));
 
   return {
     show(callApp) {
+      choices = callApp.options;
       // Only treat the running option as selected when Audio confirmed the saved identity is present (P2, G31).
       const matched = callApp.path === null || callApp.state !== 'present'
         ? null
         : callApp.options.find((option) => option.path.toLowerCase() === callApp.path.toLowerCase()) ?? null;
       selectedCallAppPath = matched ? matched.path : '';
       hasCallAppOptions = callApp.options.length > 0;
+      const unverified = callApp.unverified ?? [];
+      const canRetry = canRefreshCallApps(callApp);
       const placeholder = callApp.name !== null && !selectedCallAppPath
         ? callApp.name
-        : hasCallAppOptions ? 'Choose a running call app' : 'No running programs found';
-      const listing = JSON.stringify([placeholder, callApp.options]);
+        : hasCallAppOptions ? 'Choose a running call app' : canRetry ? 'No verified programs' : 'No running programs found';
+      const listing = JSON.stringify([placeholder, callApp.options, unverified]);
       if (listing !== renderedCallAppOptions) {
         const empty = new Option(placeholder, '');
         empty.disabled = true;
-        callAppSelect.replaceChildren(empty, ...callAppOptions(callApp.options));
+        callAppSelect.replaceChildren(empty, ...callAppOptions(callApp.options, unverified));
         renderedCallAppOptions = listing;
       }
       callAppSelect.value = selectedCallAppPath;
@@ -102,7 +136,14 @@ function makeCallAppSelect(callAppSelect, callAppStatus, postIntent, onEmptyFocu
       }
       callAppSelect.disabled = !hasCallAppOptions;
       callAppSelect.setAttribute('aria-disabled', String(!hasCallAppOptions));
+      if (!canRetry && refresh === document.activeElement) {
+        (hasCallAppOptions ? callAppSelect : onEmptyFocusTarget?.())?.focus({ preventScroll: true });
+      }
+      refresh.hidden = !canRetry;
       renderCallAppStatus(callApp, callAppStatus);
+      if (!hasCallAppOptions && unverified.length && callApp.state !== 'unverified') {
+        callAppStatus.textContent += ' ' + unverified.map(app => app.name + ' · ' + unverifiedApp).join('. ');
+      }
     },
     answer: callAppSaves.answer,
   };

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using TranslationPortal.Audio;
 using TranslationPortal.Clock;
 using TranslationPortal.Engines;
@@ -21,8 +20,9 @@ public sealed partial class DirectionsPart
     private bool callAppHanded;
     private CallAppChoice? callApp;
     private long callAppChosenAt;
+    private long callAppOptionsAt;
     private CallAppState? callAppState;
-    private ImmutableArray<CallAppChoice> callAppOptions = [];
+    private CallAppListing callAppOptions = CallAppListing.Empty;
     private CallAppCapture? callAppCapture;
     private string? callAppRelocationSaveFailure;
     private long relocationFailureOccurrence;
@@ -45,7 +45,11 @@ public sealed partial class DirectionsPart
             preparingRoute is { IncomingRequested: true },
             IncomingNeeds.Lacks(facts),
             incomingSetback,
-            new CallAppView(saved.CallApp, callAppState, callAppOptions, callAppRelocationSaveFailure, relocationFailureOccurrence),
+            new CallAppView(saved.CallApp, callAppState, callAppOptions.Selectable, callAppRelocationSaveFailure, relocationFailureOccurrence)
+            {
+                Unverified = callAppOptions.Unverified,
+                VerificationFailed = callAppOptions.VerificationFailed,
+            },
             new IncomingSettingsView(
                 saved.IncomingVoiceVolume,
                 saved.IncomingPauseMilliseconds,
@@ -133,6 +137,13 @@ public sealed partial class DirectionsPart
         CallAppCapture? lease;
         if (reusingLease)
         {
+            if (!router!.RefreshCallAppCapture(callAppCapture!))
+            {
+                // The queued presence report supplies the precise reason for the lost stream.
+                RefuseIncomingSwitch(IncomingLacks.CallAppCaptureFailed);
+                return;
+            }
+
             // Keep the already-open healthy capture across the Listening -> Incoming handoff so a refused switch never
             // destroys a working listening stream (G21), while abandoning any unvoiced listening utterances (G18, G25).
             lease = callAppCapture;
@@ -293,25 +304,29 @@ public sealed partial class DirectionsPart
         }
     }
 
-    private void OnCallAppPresence(CallAppPresenceReport report, long? stream, long place)
+    private void OnCallAppPresence(CallAppPresenceReport? report, long place, CallAppListing? options = null)
     {
-        if (place < callAppChosenAt || report.Choice != callApp)
+        if (options is not null && place >= callAppOptionsAt)
         {
+            callAppOptions = options;
+        }
+
+        if (report is null || place < callAppChosenAt || report.Choice != callApp)
+        {
+            if (options is not null)
+            {
+                Publish();
+            }
+
             return;
         }
 
         callAppState = report.State;
         listeningCaptureFailed = false;
-        if (!incomingOn && incomingSetback is { Refused: false, Lacked: IncomingLacks.CallAppCaptureFailed })
+        if (!incomingOn && incomingSetback is { Lacked: IncomingLacks.CallAppCaptureFailed } failure
+            && !report.IsPresent)
         {
-            if (report.State == CallAppState.NotRunning)
-            {
-                incomingSetback = new IncomingSetback(Refused: false, IncomingLacks.CallAppNotRunning);
-            }
-            else if (report.State == CallAppState.StartedTranslationPortal)
-            {
-                incomingSetback = new IncomingSetback(Refused: false, IncomingLacks.CallAppStartedTranslationPortal);
-            }
+            incomingSetback = failure with { Lacked = IncomingNeeds.CallAppLacks(IncomingFactsNow()) };
         }
 
         Reconsider();
@@ -476,14 +491,25 @@ public sealed partial class DirectionsPart
                 return;
             }
 
-            part.thread.Post(place => part.OnCallAppPresence(report, callAppStream, place));
+            part.thread.Post(place => part.OnCallAppPresence(report, place));
         }
 
-        public void CallAppOptionsChanged(ImmutableArray<CallAppChoice> options) => part.thread.Post(() =>
+        void IAudioListener.CallAppSnapshotChanged(CallAppListing options, CallAppPresenceReport? report, long? stream)
         {
-            part.callAppOptions = options;
-            part.Publish();
-        });
+            if (part.thread.IsCurrent && part.callAppAnswersDuringChoice is { } answers)
+            {
+                // A direct answer during a save can overtake a listing already queued on this thread.
+                part.callAppOptionsAt = part.thread.NextPlace;
+                part.callAppOptions = options;
+                if (report is not null)
+                {
+                    answers.Add((report, stream));
+                }
+                return;
+            }
+
+            part.thread.Post(place => part.OnCallAppPresence(report, place, options));
+        }
 
         public void CallAppRelocationSuggested(CallAppChoice stored, string newPath) =>
             part.thread.Post(place => part.OnCallAppRelocationSuggested(stored, newPath, place));

@@ -47,6 +47,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
       <button type="button" class="btn btn-ghost" id="open-${name}-key-page" hidden></button>
       <button type="button" class="btn btn-ghost" id="cancel-${name}-key-replacement" hidden>Cancel</button>
       <button type="button" class="btn" id="check-${name}-key" hidden>Check again</button>
+      <button type="button" class="btn" id="retry-${name}-key" hidden>Retry</button>
       <button type="button" class="btn" id="replace-${name}-key" disabled>Replace</button>
       <button type="button" class="btn btn-ghost engine-action-end" id="remove-${name}-key" hidden disabled><i class="icon i-trash" aria-hidden="true"></i>Remove</button>
     </div>`;
@@ -62,6 +63,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
   const inputLabel = part(name + '-key-label');
   const save = part('save-' + name + '-key');
   const recheck = part('check-' + name + '-key');
+  const retry = part('retry-' + name + '-key');
   const replace = part('replace-' + name + '-key');
   const cancelReplacement = part('cancel-' + name + '-key-replacement');
   const remove = part('remove-' + name + '-key');
@@ -98,24 +100,28 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
   function showControls() {
     const busy = changingKey !== null || key?.busy === true;
     const stored = Boolean(key?.stored);
+    const unreadable = Boolean(key?.unreadable);
+    const saved = stored || unreadable;
     // A re-check of the stored key, like a removal, runs with the form closed.
     const keyAsked = changingKeyName === 'remove-cloud-key' || changingKeyName === 'check-cloud-key';
-    const formOpen = !stored || replacing || (busy && !keyAsked);
-    input.disabled = key === null || busy;
+    const formOpen = !saved || replacing || (stored && busy && !keyAsked);
+    input.disabled = key === null || busy || !formOpen;
     save.disabled = input.disabled || input.value === '';
     storedKeyBox.hidden = !stored;
     form.hidden = !formOpen;
-    replace.hidden = !stored || formOpen;
+    retry.hidden = !unreadable || formOpen;
+    retry.disabled = busy;
+    replace.hidden = !saved || formOpen;
     replace.disabled = busy;
     // All key actions sit in the detail's footer row beside local models' actions; hide it only when nothing stands in it.
     save.hidden = !formOpen;
     keyPage.hidden = !formOpen || !keyAddress;
-    cancelReplacement.hidden = !stored || !formOpen;
+    cancelReplacement.hidden = !saved || !formOpen;
     cancelReplacement.disabled = busy;
-    remove.hidden = !stored || removal.isOpen();
+    remove.hidden = !saved || removal.isOpen();
     remove.disabled = busy;
     // Replacing and removing are two answers to one key: the open form ends the removal question.
-    if (!stored || busy || formOpen) {
+    if (!saved || busy || formOpen) {
       removal.close(false);
     }
     recheck.hidden = !stored || key.checked || formOpen;
@@ -128,10 +134,11 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     const ready = engineStates.isReady(name);
     readiness.textContent = ready ? caution || 'Ready' : 'Not ready';
     readiness.className = 'state ' + (!ready ? 'warn' : caution ? 'caution' : 'ok');
-    inputLabel.textContent = (stored ? 'Replacement ' : '') + keySource + ' API key';
+    inputLabel.textContent = (saved ? 'Replacement ' : '') + keySource + ' API key';
     if (key !== null) {
       // The pill above says Unchecked; this line says why, so the card says the word once.
-      status.textContent = stored ? (key.checked ? `Checked with ${maker}` : `${maker} could not confirm this key`) : 'No API key stored.';
+      status.textContent = unreadable ? "Windows can't read the saved key. Retry reads it on this PC without contacting " + maker + '.'
+        : stored ? (key.checked ? `Checked with ${maker}` : `${maker} could not confirm this key`) : 'No API key stored.';
       status.className = 'cloud-key-status' + (stored ? (key.checked ? ' state ok' : ' state unchecked') : ' dim');
     }
     onChange();
@@ -163,7 +170,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     const entered = input.value;
     // Keep the typed value out of the document before the host receives it (G3).
     input.value = '';
-    ask('enter-cloud-key', { key: entered });
+    ask(key.unreadable ? 'replace-cloud-key' : 'enter-cloud-key', { key: entered });
   });
   remove.addEventListener('click', () => {
     replacing = false;
@@ -171,6 +178,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     removal.open(showControls);
   });
   recheck.addEventListener('click', () => ask('check-cloud-key', {}));
+  retry.addEventListener('click', () => ask('retry-cloud-key', {}));
   keyPage.addEventListener('click', () => window.open(keyAddress, '_blank', 'noopener'));
   removal.onConfirm(() => {
     input.value = '';
@@ -194,6 +202,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     refresh: showControls,
     setPrimary(primary) {
       save.classList.toggle('btn-primary', Boolean(primary));
+      retry.classList.toggle('btn-primary', Boolean(primary) && !retry.hidden);
     },
     revealVerdict,
     // Each removal question says what it would stop on the call, from the latest view while it stays open (G21).
@@ -203,6 +212,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
     },
     // Opens the key's entry as its Replace opens it, and gives its field.
     openEntry() {
+      if (key?.unreadable && !replacing) return retry;
       if (key?.stored && !replacing) {
         replacing = true;
         showControls();
@@ -246,7 +256,7 @@ function makeCloudKeyCard(engine, postIntent, { makeRemovalQuestion, onChange })
       // The disabled or folded control that held focus gave it up; hand it to what the card now offers.
       const active = document.activeElement;
       if (!active || active === document.body || (card.contains(active) && (active.disabled || !active.getClientRects().length))) {
-        (!form.hidden ? input : removing ? remove : replace).focus();
+        (!form.hidden ? input : removing ? remove : !retry.hidden ? retry : replace).focus();
       }
       return true;
     },

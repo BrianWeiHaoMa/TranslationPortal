@@ -14,7 +14,10 @@ public sealed class GeminiEngine(CloudKeys keys) : IEngine, ICloudKeyControls
 
     CloudKeyStatus ICloudKeyControls.KeyStatus => keys.Status;
 
-    Task<CloudKeyEntryResult> ICloudKeyControls.EnterKeyAsync(string candidate) => keys.EnterAsync(candidate);
+    Task<CloudKeyEntryResult> ICloudKeyControls.EnterKeyAsync(string candidate, bool replaceUnreadable) =>
+        keys.EnterAsync(candidate, replaceUnreadable);
+
+    Task<bool> ICloudKeyControls.RetryReadAsync() => keys.RetryReadAsync();
 
     Task<bool> ICloudKeyControls.RemoveKeyAsync() => keys.RemoveAsync();
 

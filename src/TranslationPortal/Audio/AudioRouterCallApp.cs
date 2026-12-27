@@ -18,8 +18,7 @@ public sealed partial class AudioRouter
     private CallAppChoice? callAppChosen;
     private CallAppPresenceReport? callAppReported;
     private long? callAppStreamReported;
-    private ImmutableArray<CallAppChoice> listedCallApps = [];
-    private bool callAppOptionsReported;
+    private CallAppListing? listedCallApps;
     private (CallAppChoice Stored, string NewPath)? relocationReported;
     private CallAppSession? callAppSession;
     private List<CallAppRootLink> retiredCallAppRoots = [];
@@ -78,17 +77,24 @@ public sealed partial class AudioRouter
                 return null;
             }
 
-            var evaluation = CallAppProcesses.Evaluate(edge.RunningProcesses(), edge.CurrentProcessId, choice);
-            if (evaluation.State != CallAppState.Present || evaluation.Roots.IsEmpty)
+            var snapshot = new CallAppProcesses(edge.RunningProcesses(), edge.CurrentProcessId);
+            var evaluation = snapshot.Evaluate(choice);
+            if (evaluation.State != CallAppState.Present)
             {
-                return null;
+                // A change can precede Windows' notification. Report the reason from the snapshot that refused capture.
+                lock (stateGate)
+                {
+                    ReportCallAppPresenceLocked(new(choice, evaluation.State), null, answer: false, snapshot.Listing());
+                }
             }
-
-            var session = new CallAppSession(choice, Interlocked.Increment(ref lastCallAppStream), edge.Clock.Now);
-            if (TryStartInitialRoots(session, evaluation.Roots))
+            else if (!evaluation.Roots.IsEmpty)
             {
-                ArmCallAppPoll();
-                lease = new CallAppCapture(choice, session.StreamNumber, () => CloseCallAppCapture(session));
+                var session = new CallAppSession(choice, Interlocked.Increment(ref lastCallAppStream), edge.Clock.Now);
+                if (TryStartInitialRoots(session, evaluation.Roots))
+                {
+                    ArmCallAppPoll();
+                    lease = new CallAppCapture(choice, session.StreamNumber, () => CloseCallAppCapture(session));
+                }
             }
         }
 
@@ -237,7 +243,7 @@ public sealed partial class AudioRouter
         outbox.Drain();
     }
 
-    private void ProcessesChanged()
+    internal void ProcessesChanged()
     {
         lock (deviceGate)
         {
@@ -294,16 +300,19 @@ public sealed partial class AudioRouter
             return;
         }
 
-        var snapshot = edge.RunningProcesses();
-        var selectable = CallAppProcesses.Selectable(snapshot, edge.CurrentProcessId);
+        var snapshot = new CallAppProcesses(edge.RunningProcesses(), edge.CurrentProcessId);
+        var listing = snapshot.Listing();
 
         CallAppChoice? choice;
         CallAppSession? session;
         List<CallAppRootLink> toDispose;
         lock (stateGate)
         {
-            ReportCallAppOptionsLocked(selectable);
             choice = callAppChosen;
+            if (choice is null)
+            {
+                ReportCallAppPresenceLocked(null, null, answer: false, listing);
+            }
             session = callAppSession;
             toDispose = TakeRetiredRootsLocked();
         }
@@ -314,7 +323,7 @@ public sealed partial class AudioRouter
             return;
         }
 
-        var evaluation = CallAppProcesses.Evaluate(snapshot, edge.CurrentProcessId, choice);
+        var evaluation = snapshot.Evaluate(choice);
         if (session is not null && session.Choice == choice)
         {
             if (evaluation.State != CallAppState.Present || evaluation.Roots.IsEmpty)
@@ -323,6 +332,7 @@ public sealed partial class AudioRouter
                 {
                     if (callAppSession == session)
                     {
+                        ReportCallAppPresenceLocked(new(choice, evaluation.State), null, answer: false, listing);
                         toDispose.AddRange(EndCallAppSessionLocked(reportLost: true));
                     }
                 }
@@ -345,7 +355,7 @@ public sealed partial class AudioRouter
             var activeStream = callAppSession is { Active: true, Ended: false } active && active.Choice == choice
                 ? active.StreamNumber
                 : (long?)null;
-            ReportCallAppPresenceLocked(new CallAppPresenceReport(choice, evaluation.State), activeStream, answer);
+            ReportCallAppPresenceLocked(new CallAppPresenceReport(choice, evaluation.State), activeStream, answer, listing);
             ReportRelocationLocked(choice, evaluation.RelocationPath);
         }
     }
@@ -547,22 +557,23 @@ public sealed partial class AudioRouter
         }
     }
 
-    private void ReportCallAppOptionsLocked(ImmutableArray<CallAppChoice> next)
+    private void ReportCallAppPresenceLocked(
+        CallAppPresenceReport? report, long? stream, bool answer, CallAppListing? listing = null)
     {
-        if (!callAppOptionsReported || !next.SequenceEqual(listedCallApps))
-        {
-            callAppOptionsReported = true;
-            listedCallApps = next;
-            outbox.Post(listener => listener.CallAppOptionsChanged(next));
-        }
-    }
+        var changed = answer || callAppReported != report || callAppStreamReported != stream;
+        callAppReported = report;
+        callAppStreamReported = stream;
 
-    private void ReportCallAppPresenceLocked(CallAppPresenceReport report, long? stream, bool answer)
-    {
-        if (answer || callAppReported != report || callAppStreamReported != stream)
+        // Publish the chooser and readiness together so neither can contradict the same process snapshot.
+        if (listing is not null && (listedCallApps is null || listing.VerificationFailed != listedCallApps.VerificationFailed
+            || !listing.Selectable.SequenceEqual(listedCallApps.Selectable)
+            || !listing.Unverified.SequenceEqual(listedCallApps.Unverified)))
         {
-            callAppReported = report;
-            callAppStreamReported = stream;
+            listedCallApps = listing;
+            outbox.Post(listener => listener.CallAppSnapshotChanged(listing, changed ? report : null, stream));
+        }
+        else if (changed && report is not null)
+        {
             outbox.Post(listener => listener.CallAppPresenceChanged(report, stream));
         }
     }

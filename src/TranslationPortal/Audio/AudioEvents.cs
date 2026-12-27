@@ -52,6 +52,15 @@ public interface IAudioListener
     {
     }
 
+    internal void CallAppSnapshotChanged(CallAppListing listing, CallAppPresenceReport? report, long? stream)
+    {
+        CallAppOptionsChanged(listing.Selectable);
+        if (report is not null)
+        {
+            CallAppPresenceChanged(report, stream);
+        }
+    }
+
     /// <summary>
     /// Reported when no process runs from <paramref name="stored"/>'s path, both stored names are non-empty, and all
     /// running matches of (file name, product name, company name) share <paramref name="newPath"/>. Audio keeps
@@ -106,6 +115,7 @@ public enum CallAppState
     Present,
     NotRunning,
     StartedTranslationPortal,
+    Unverified,
 }
 
 /// <summary>A choice-tagged presence report for the chosen call app.</summary>

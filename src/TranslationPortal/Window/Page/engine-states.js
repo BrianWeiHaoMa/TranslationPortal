@@ -65,7 +65,7 @@ const engineStates = (() => {
       }
       if (!engine.isLocal) {
         const key = keys.get(name) ?? null;
-        return key === null || key.stored ? '' : 'No key';
+        return key === null || key.stored ? '' : key.unreadable ? 'Key unreadable' : 'No key';
       }
       if (models === null || models.ready) {
         return '';

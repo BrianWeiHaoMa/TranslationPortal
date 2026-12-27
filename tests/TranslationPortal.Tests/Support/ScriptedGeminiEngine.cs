@@ -28,8 +28,11 @@ internal sealed class ScriptedGeminiEngine : ScriptedEngine, ICloudKeyControls
 
     public bool RemovalSucceeds { get; set; } = true;
 
-    public async Task<GeminiKeyEntryResult> EnterKeyAsync(string candidate)
+    public Task<bool> RetryReadAsync() => Task.FromResult(false);
+
+    public async Task<GeminiKeyEntryResult> EnterKeyAsync(string candidate, bool replaceUnreadable)
     {
+        Assert.False(replaceUnreadable);
         var result = await Check(candidate);
         if (result.Change == GeminiKeyChange.Saved)
         {

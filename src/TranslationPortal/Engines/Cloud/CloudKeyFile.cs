@@ -1,4 +1,18 @@
+using System.Security.Cryptography;
+
 namespace TranslationPortal.Engines;
+
+internal interface ICloudKeyProtection
+{
+    byte[] Protect(byte[] plaintext);
+    byte[] Unprotect(byte[] protectedKey);
+}
+
+internal sealed class WindowsKeyProtection : ICloudKeyProtection
+{
+    public byte[] Protect(byte[] plaintext) => ProtectedData.Protect(plaintext, null, DataProtectionScope.CurrentUser);
+    public byte[] Unprotect(byte[] protectedKey) => ProtectedData.Unprotect(protectedKey, null, DataProtectionScope.CurrentUser);
+}
 
 /// <summary>Stores one provider's protected key as a whole file, under that provider's own name, in the app's data directory.</summary>
 internal sealed class CloudKeyFile(string folder, CloudProvider provider)
@@ -10,6 +24,11 @@ internal sealed class CloudKeyFile(string folder, CloudProvider provider)
     {
         // A locked replacement can be cleared on the next open or change. The committed key stays usable.
         TryDelete(replacementPath);
+        return ReadCommitted();
+    }
+
+    internal byte[]? ReadCommitted()
+    {
         try
         {
             return File.ReadAllBytes(path);

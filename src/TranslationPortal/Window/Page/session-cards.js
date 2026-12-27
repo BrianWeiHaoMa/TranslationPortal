@@ -50,7 +50,7 @@ function incomingFaultWords(view) {
   if (!incoming.callApp.path) {
     return null;
   }
-  const lack = ['call-app-started-translation-portal', 'call-app-not-running', 'call-app-capture-failed', 'headphones']
+  const lack = ['call-app-started-translation-portal', 'call-app-unverified', 'call-app-not-running', 'call-app-capture-failed', 'headphones']
     .find(each => incoming.lacks.includes(each));
   return lack ? incomingLackWords(view, lack) : null;
 }
@@ -62,6 +62,8 @@ function incomingLackWords(view, lack) {
       return 'No call app chosen';
     case 'call-app-not-running':
       return 'Call app not running';
+    case 'call-app-unverified':
+      return unverifiedApp;
     case 'call-app-started-translation-portal':
       return 'Call app started TranslationPortal';
     case 'call-app-capture-failed':
@@ -182,13 +184,13 @@ function makeSessionCards(postIntent, postConfirmedSetting, languageCode, langua
     inSpeakIcon.className = 'icon ' + (fault ? 'i-alert' : live && (!incoming.on || incoming.sameLanguage) ? 'i-ear' : 'i-headphones');
 
     const name = callApp.name ?? 'No call app chosen';
-    const absent = callApp.name !== null && ['not-running', 'started-translation-portal'].includes(callApp.state);
+    const absent = callApp.name !== null && ['not-running', 'started-translation-portal', 'unverified'].includes(callApp.state);
     callAppName.textContent = name;
     callAppButton.title = name + ' · choose the call app';
     callAppButton.setAttribute('aria-label', 'Call app: ' + name + (absent ? ', ' + incomingLackWords(view, 'call-app-' + callApp.state) : ''));
     callAppButton.classList.toggle('is-missing', absent);
     // The call app's own sound is unchanged only while it runs to make one (G14).
-    sound.hidden = callApp.name === null || callApp.state === 'not-running';
+    sound.hidden = callApp.name === null || ['not-running', 'unverified'].includes(callApp.state);
     if (sessionListening) {
       sessionListening.checked = Boolean(incoming.settings.listening);
       sessionListening.disabled = false;
@@ -207,8 +209,10 @@ function makeSessionCards(postIntent, postConfirmedSetting, languageCode, langua
       callApp.path,
       callApp.name,
       callApp.state,
+      callApp.unverified,
+      callApp.verificationFailed,
       choosing !== null,
-      callApp.options.map(option => [option.path, option.name]),
+      callApp.options,
     ]);
     if (signature === renderedMenuSignature && menuBox && menu.contains(menuBox)) {
       return false;
@@ -229,8 +233,9 @@ function makeSessionCards(postIntent, postConfirmedSetting, languageCode, langua
       menu.replaceChildren(menuBox);
     }
     const chosen = path => callApp.path !== null && path.toLowerCase() === callApp.path.toLowerCase();
-    // A chosen program that cannot serve is named once, below, with why.
-    const options = callApp.options.filter(option => callApp.state === 'present' || !chosen(option.path));
+    // Another program can take the path of a saved program that's no longer running.
+    const options = callApp.options.filter(option =>
+      callApp.state === 'present' || callApp.state === 'not-running' || !chosen(option.path));
     const labels = callAppLabels(options);
     const desired = [menuHeading];
     const activeKeys = new Set();
@@ -258,11 +263,19 @@ function makeSessionCards(postIntent, postConfirmedSetting, languageCode, langua
       const item = menuItem('call-app-menu-chosen', 'i-alert', callApp.name, true, true, null, callApp.path);
       const cause = document.createElement('span');
       cause.className = 'menu-cause';
-      cause.textContent = callApp.state === 'not-running' ? 'Not running' : 'Started TranslationPortal';
+      cause.textContent = callApp.state === 'unverified' ? unverifiedApp
+        : callApp.state === 'not-running' ? 'Not running' : 'Started TranslationPortal';
       item.append(cause);
       desired.push(item);
     }
-    if (options.length === 0) {
+    if (canRefreshCallApps(callApp)) {
+      desired.push(menuItem('call-app-menu-refresh', 'i-app', 'Refresh', false, false, () => postIntent('refresh-call-apps', {}), 'refresh'));
+      for (const [index, app] of (callApp.unverified ?? []).entries()) {
+        if (!chosen(app.path)) {
+          desired.push(menuItem('call-app-blocked-' + index, 'i-alert', app.name + ' · ' + unverifiedApp, false, true, null, app.path));
+        }
+      }
+    } else if (options.length === 0) {
       const note = document.createElement('p');
       note.className = 'menu-note';
       note.textContent = 'No running program to choose.';
@@ -325,7 +338,7 @@ function makeSessionCards(postIntent, postConfirmedSetting, languageCode, langua
 
   // A choice keeps the menu open; its items wait while the host saves it, and the tick moves with the host's view.
   function choose(path) {
-    choosing = postIntent('choose-call-app', { path });
+    choosing = postIntent('choose-call-app', callAppPick(view.incoming.callApp.options, path));
     menuControl.refresh();
   }
 

@@ -19,6 +19,9 @@ function renderIncomingHeader(incoming, incomingNow, listeningIndicator, switchB
     incomingNow.textContent = '· starting…';
   } else if (incoming.listeningActive) {
     incomingNow.textContent = appName ? '· ' + appName + ' unchanged' : '· listening';
+  } else if (appName && incoming.callApp.state === 'unverified') {
+    incomingNow.textContent = '· ' + unverifiedApp + ' · ' + appName;
+    missing = true;
   } else if (appName && incoming.callApp.state === 'not-running') {
     incomingNow.textContent = '· not running · ' + appName;
     missing = true;

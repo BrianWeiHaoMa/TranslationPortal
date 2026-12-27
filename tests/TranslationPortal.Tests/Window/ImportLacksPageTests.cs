@@ -108,6 +108,7 @@ public sealed partial class ImportLacksPageTests : IDisposable
     [Theory]
     [InlineData("none")]
     [InlineData("not-running")]
+    [InlineData("unverified")]
     [InlineData("started-translation-portal")]
     public void A_call_app_line_comes_only_from_a_chosen_call_app_the_incoming_direction_lacks(string callApp)
     {
@@ -124,6 +125,11 @@ public sealed partial class ImportLacksPageTests : IDisposable
         {
             app.Edge.AddProcess(50, 0, 50, Discord.Path, Discord.ProductName, Discord.CompanyName);
             app.Edge.SetSelfProcess(pid: 1, parentPid: 50, createdAtTicks: 100);
+        }
+        else if (callApp == "unverified")
+        {
+            app.Edge.AddProcess(50, 0, null, null, ancestryKnown: false);
+            app.Edge.AddProcess(51, 50, 60, Discord.Path, Discord.ProductName, Discord.CompanyName);
         }
 
         app.Settle();
@@ -143,8 +149,12 @@ public sealed partial class ImportLacksPageTests : IDisposable
         }
 
         Assert.Equal(["call-app"], Lines(shown));
-        Assert.Contains(callApp == "not-running" ? "Discord is not running" : "Discord started TranslationPortal",
-            shown.TextOf("import-lacks"), StringComparison.Ordinal);
+        Assert.Contains(callApp switch
+        {
+            "unverified" => "Discord · Can't verify this app · Refresh on Audio",
+            "not-running" => "Discord is not running",
+            _ => "Discord started TranslationPortal",
+        }, shown.TextOf("import-lacks"), StringComparison.Ordinal);
     }
 
     [Fact]

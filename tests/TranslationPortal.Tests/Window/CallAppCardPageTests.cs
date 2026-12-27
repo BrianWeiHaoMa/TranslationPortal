@@ -18,6 +18,144 @@ public sealed class CallAppCardPageTests
     private static readonly CallAppChoice Discord = new(@"C:\Apps\Discord\Discord.exe", "Discord", "Discord Inc.");
     private static readonly CallAppChoice Teams = new(@"C:\Apps\Teams\ms-teams.exe", "Microsoft Teams", "Microsoft Corporation");
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Conflicting_version_information_at_one_path_requires_verification(bool opaque)
+    {
+        using var rig = new AppRig();
+        rig.Edge.AddProcess(100, 0, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        var conflict = rig.Edge.AddProcess(101, 0, 201, Discord.Path, Discord.ProductName, "Another maker", ancestryKnown: !opaque);
+        Assert.True(rig.Settings.ChooseCallApp(Discord).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+        var app = rig.View["incoming"]!["callApp"]!;
+        Assert.Equal("unverified", (string?)app["state"]);
+        Assert.Empty(app["options"]!.AsArray());
+        rig.Edge.RemoveProcess(conflict);
+        rig.Settle();
+        Assert.Equal("present", (string?)rig.View["incoming"]!["callApp"]!["state"]);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public void A_different_program_at_the_same_path_requires_a_fresh_pick(bool? audio)
+    {
+        using var rig = new AppRig();
+        var original = rig.Edge.AddProcess(100, 0, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        Assert.True(rig.Settings.ChooseCallApp(Teams).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+        var stale = audio == true
+            ? Run([.. rig.Sent.Select(Deliver), Click(OpenAudio), ChooseOption(Chooser, Discord.Path)])
+            : Run([.. rig.Sent.Select(Deliver), Click("incoming-summary-call-app"), Click("call-app-menu-0")]);
+        original.Info = original.Info with { CompanyName = "Another maker" };
+        if (audio is null)
+        {
+            rig.PageAsks(1, "choose-call-app", new() { ["path"] = Discord.Path });
+        }
+        else
+        {
+            rig.PageSays(Assert.Single(Intents(stale)));
+        }
+        Assert.False((bool)Answer(rig, 1)["accepted"]!);
+        Assert.Equal(Teams, rig.Settings.Current.CallApp);
+
+        Assert.True(rig.Settings.ChooseCallApp(Discord).IsSaved);
+        rig.Settle();
+        var fresh = Run([.. rig.Sent.Select(Deliver), Click("incoming-summary-call-app"), Click("call-app-menu-0")]);
+        Assert.Equal(1, SendIntents(rig, fresh, firstId: 2));
+        Assert.Equal("Another maker", rig.Settings.Current.CallApp?.CompanyName);
+    }
+
+    [Fact]
+    public void A_failed_snapshot_during_a_pick_is_not_an_exit_and_can_be_refreshed_without_a_saved_app()
+    {
+        using var rig = new AppRig();
+        rig.Edge.AddProcess(100, 0, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Settle();
+        rig.PageLoaded();
+        var stale = Run([.. rig.Sent.Select(Deliver), Click(OpenAudio), ChooseOption(Chooser, Discord.Path)]);
+        rig.Edge.FailProcessSnapshot = true;
+        rig.PageSays(Assert.Single(Intents(stale)));
+        Assert.Contains("Can't verify this app", (string?)Answer(rig, 1)["reason"], StringComparison.Ordinal);
+        Assert.Null(rig.Settings.Current.CallApp);
+        rig.Settle();
+        var blocked = Run([.. rig.Sent.Select(Deliver), Click(OpenAudio), Reveal("call-app-refresh")]);
+        Assert.True(blocked.IsShown("call-app-refresh"));
+        Assert.Contains("Refresh", blocked.TextOf("call-app-status"), StringComparison.Ordinal);
+        rig.Edge.FailProcessSnapshot = false;
+        var session = Run([.. rig.Sent.Select(Deliver), Click("incoming-summary-call-app"), Click("call-app-menu-refresh")]);
+        Assert.Equal(1, SendIntents(rig, session, firstId: 2));
+        Assert.Single(rig.View["incoming"]!["callApp"]!["options"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void An_opaque_parent_blocks_a_stale_choice_and_both_choosers_can_refresh_an_empty_list(bool audio)
+    {
+        using var rig = new AppRig();
+        Assert.True(rig.Settings.ChooseCallApp(Teams).IsSaved);
+        var child = rig.Edge.AddProcess(100, 99, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        rig.Settle();
+        rig.PageLoaded();
+        var open = Click(audio ? OpenAudio : "incoming-summary-call-app");
+        var choice = audio ? ChooseOption(Chooser, Discord.Path) : Click("call-app-menu-0");
+        var stale = Run([.. rig.Sent.Select(Deliver), open, choice]);
+        var parent = rig.Edge.AddProcess(99, 0, null, null, ancestryKnown: false, notify: false);
+        rig.PageSays(Assert.Single(Intents(stale)));
+        Assert.False((bool)Answer(rig, 1)["accepted"]!);
+        Assert.Contains("Can't verify this app", (string)Answer(rig, 1)["reason"]!, StringComparison.Ordinal);
+        Assert.Equal(Teams, rig.Settings.Current.CallApp);
+
+        rig.Settle();
+        var refresh = audio ? "call-app-refresh" : "call-app-menu-refresh";
+        var blocked = Run([.. rig.Sent.Select(Deliver), open, Reveal(refresh), Click(refresh)]);
+        Assert.Contains("Can't verify this app", blocked.TextOf(audio ? Chooser : "call-app-blocked-0"), StringComparison.Ordinal);
+        Assert.True(blocked.IsShown(refresh));
+        Assert.False(blocked.IsDisabled(refresh));
+        Assert.Empty(rig.View["incoming"]!["callApp"]!["options"]!.AsArray());
+        rig.Edge.RemoveProcess(parent, notify: false);
+        Assert.Equal(1, SendIntents(rig, blocked, firstId: 2));
+        rig.Settle();
+        Assert.Single(rig.View["incoming"]!["callApp"]!["options"]!.AsArray());
+        var retry = Run([.. rig.Sent.Select(Deliver), open, choice]);
+        Assert.Equal(1, SendIntents(rig, retry, firstId: 3));
+        Assert.Equal(Discord, rig.Settings.Current.CallApp);
+        Assert.Null(child.LatestStream);
+    }
+
+    [Fact]
+    public void A_saved_unverified_app_names_the_reason_and_refresh_for_Incoming_and_Listening()
+    {
+        using var rig = new AppRig();
+        rig.Edge.AddProcess(99, 0, null, null, ancestryKnown: false);
+        rig.Edge.AddProcess(100, 99, 200, Discord.Path, Discord.ProductName, Discord.CompanyName);
+        Assert.True(rig.Settings.ChooseCallApp(Discord).IsSaved);
+        Assert.True(rig.Settings.SetListening(true).IsSaved);
+        rig.Settle();
+        rig.PageLoaded();
+        rig.PageAsksIncoming("on", id: 900);
+        var incoming = rig.View["incoming"]!;
+        Assert.Equal("unverified", (string?)incoming["callApp"]!["state"]);
+        foreach (var key in new[] { "setback", "listeningBlocked" })
+        {
+            var item = Assert.Single(incoming[key]!["items"]!.AsArray(), row => (string?)row!["lack"] == "call-app-unverified");
+            Assert.Contains("Can't verify this app", (string?)item!["says"], StringComparison.Ordinal);
+            Assert.Contains("Refresh", (string?)item["remedy"], StringComparison.Ordinal);
+        }
+        var session = Run([.. rig.Sent.Select(Deliver), Click("incoming-summary-call-app")]);
+        Assert.Contains("Can't verify this app", session.TextOf("call-app-menu-chosen"), StringComparison.Ordinal);
+        var audio = Run([.. rig.Sent.Select(Deliver), Click(OpenAudio)]);
+        Assert.Contains("Can't verify this app", audio.TextOf("call-app-status"), StringComparison.Ordinal);
+        Assert.True(audio.IsDisabled(Chooser));
+        Assert.False(audio.IsDisabled("call-app-refresh"));
+        Assert.Empty(rig.Edge.OpenedProcessLoopbacks);
+    }
+
     [Fact]
     public void Steps_use_Discord_menus_only_for_Discord_and_name_any_other_or_no_call_app_in_general_words()
     {

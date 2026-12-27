@@ -34,7 +34,7 @@ public sealed class AppRig : IDisposable
     /// <param name="startHotkeys">Hotkeys' start; by default on <see cref="Keyboard"/>.</param>
     /// <param name="gemini">The Gemini stand-in, optionally with controllable key changes.</param>
     /// <param name="storage">A scratch folder owned by the test, for restarting over the same files.</param>
-    /// <param name="openProductionKeys">Starts the executable's real registration of both engines with this key owner.</param>
+    /// <param name="openProductionKeys">Registers production providers with this key owner, beside the real Local unless <paramref name="local"/> supplies a stand-in.</param>
     /// <param name="withLocal">Registers a scripted local engine for checks that use it.</param>
     /// <param name="openLocalModels">
     /// Starts the executable's real registration of both engines with this store of the models, the real engine host
@@ -55,7 +55,7 @@ public sealed class AppRig : IDisposable
             folder = storage ?? cleanup.Own(new ScratchFolder());
             aboutFolder = cleanup.Own(new ScratchFolder());
             WindowThread = cleanup.Own(new StandInWindowThread());
-            realLocal = openLocalModels is not null || openProductionKeys is not null;
+            realLocal = openLocalModels is not null || (openProductionKeys is not null && local is null);
             Edge = new StandInAudioEdge(Clock) { AfterCapture = SettleDirections };
             Cable = withCable ? Edge.AddVirtualCable(StandInAudioEdge.Stereo48k) : null;
             Settings = SettingsStore.Open(folder.Path);
@@ -88,17 +88,15 @@ public sealed class AppRig : IDisposable
 
             AudioStart audio = (_, listener) => AudioRouter.Start(Edge, listener);
             HotkeysStart hotkeys = startHotkeys ?? ((clock, settings, receiver) => HotkeysPart.Start(Keyboard, clock, settings, receiver));
-            Parts = openProductionKeys is null && openLocalModels is null
-                ? RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, Gemini] : [Gemini], Host, startHidden)
-                : scriptedCloud && openLocalModels is not null
-                    ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, openLocalModels(folder.Path), RealLocalEngine.HostPath, [Gemini], Host,
-                        graphics ?? new StandInGraphics(null), startHidden)
-                    : RunningParts.StartWithEngines(
-                        Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path), RealLocalEngine.HostPath,
-                        EngineRegistry.OpenProviders(provider => openProductionKeys is not null && provider == GeminiProvider.Keys
-                            ? openProductionKeys(folder.Path)
-                            : CloudKeys.Open(folder.Path, provider, SendsNothing)),
-                        Host, graphics ?? new StandInGraphics(null), startHidden);
+            IEngine[] providers = (openProductionKeys is null && !realLocal) || (scriptedCloud && openLocalModels is not null)
+                ? [Gemini]
+                : EngineRegistry.OpenProviders(provider => openProductionKeys is not null && provider == GeminiProvider.Keys
+                    ? openProductionKeys(folder.Path)
+                    : CloudKeys.Open(folder.Path, provider, SendsNothing));
+            Parts = realLocal
+                ? RunningParts.StartWithEngines(Clock, Settings, audio, hotkeys, (openLocalModels ?? LocalModels.Open)(folder.Path),
+                    RealLocalEngine.HostPath, providers, Host, graphics ?? new StandInGraphics(null), startHidden)
+                : RunningParts.Start(Clock, Settings, audio, hotkeys, withLocal ? [Local, .. providers] : providers, Host, startHidden);
             cleanup.Add(Parts.Shutdown);
             Settle();
         }

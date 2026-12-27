@@ -30,6 +30,7 @@ function fixingView(lack, offeredBy = null) {
     case 'call-app-not-chosen':
     case 'call-app-not-running':
     case 'call-app-started-translation-portal':
+    case 'call-app-unverified':
     case 'microphone':
     case 'virtual-microphone':
     case 'headphones':
@@ -55,6 +56,8 @@ function fixingView(lack, offeredBy = null) {
 // none chosen, and the governing profile's Edit for a language no other engine offers.
 function fixingControlSelectors(lack, offeredBy = null) {
   switch (lack) {
+    case 'call-app-unverified':
+      return ['#call-app-refresh', '#call-app-choice', '#call-app-title'];
     case 'call-app-not-chosen':
     case 'call-app-not-running':
     case 'call-app-started-translation-portal':
@@ -70,11 +73,12 @@ function fixingControlSelectors(lack, offeredBy = null) {
     case 'profile':
       return ['#active-profile-outgoing', '#new-profile'];
     case 'engine-language':
-      if (offeredBy) return ['#select-' + offeredBy, '#' + offeredBy + '-key', '#download-' + offeredBy + '-models', '#engines-view'];
+      if (offeredBy) return ['#select-' + offeredBy, '#' + offeredBy + '-key', '#retry-' + offeredBy + '-key', '#download-' + offeredBy + '-models', '#engines-view'];
       return ['#profile-list li:has(.governs.out, .governs.both) [id^="edit-profile-"]',
         '#profile-list li:has(.governs.in) [id^="edit-profile-"]', '#new-profile'];
     case 'engine-not-ready':
-      return ['.engine-card.is-selected .cloud-key-form input', '.engine-card.is-selected [id^="replace-"][id$="-key"]',
+      return ['.engine-card.is-selected .cloud-key-form input', '.engine-card.is-selected [id^="retry-"][id$="-key"]',
+        '.engine-card.is-selected [id^="replace-"][id$="-key"]',
         // A download under way has nothing to press but its cancel, which no press should land on.
         '#local-engine-card.is-selected #download-local-models', '#engines-view'];
     default:

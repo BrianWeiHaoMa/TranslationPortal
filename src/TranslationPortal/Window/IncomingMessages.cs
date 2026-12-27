@@ -16,6 +16,7 @@ public static class IncomingMessages
     [
         (IncomingLacks.CallAppNotChosen, "call-app-not-chosen", "No call app was chosen; one is chosen now."),
         (IncomingLacks.CallAppNotRunning, "call-app-not-running", "The chosen call app was not running; it is running now."),
+        (IncomingLacks.CallAppUnverified, "call-app-unverified", "The call app could not be verified earlier."),
         (IncomingLacks.CallAppStartedTranslationPortal, "call-app-started-translation-portal", "The chosen call app had started TranslationPortal; another call app is ready now."),
         (IncomingLacks.CallAppCaptureFailed, "call-app-capture-failed", null),
         (IncomingLacks.Headphones, "headphones", LackWords.HeadphonesRestored),
@@ -145,6 +146,9 @@ public static class IncomingMessages
             IncomingLacks.CallAppStartedTranslationPortal => new Words(
                 $"{callAppName} started TranslationPortal and cannot be captured.",
                 "Start TranslationPortal outside that program, or choose another running call app on Audio."),
+            IncomingLacks.CallAppUnverified => new Words(
+                $"Can't verify this app — {callAppName}.",
+                "Refresh the call app list on Audio, or choose another running program."),
             IncomingLacks.CallAppCaptureFailed => new Words(
                 $"TranslationPortal could not capture sound from {callAppName}.",
                 "Check that the call app is running and playing sound in shared mode, then turn Incoming on again."),
@@ -179,16 +183,24 @@ public static class IncomingMessages
         {
             CallAppState.Present => "present",
             CallAppState.NotRunning => "not-running",
+            CallAppState.Unverified => "unverified",
             CallAppState.StartedTranslationPortal => "started-translation-portal",
             _ => null,
         },
-        ["options"] = new JsonArray([.. callApp.Options.Select(option => (JsonNode)new JsonObject
+        ["options"] = Programs(callApp.Options),
+        ["unverified"] = Programs(callApp.Unverified),
+        ["verificationFailed"] = callApp.VerificationFailed,
+        ["relocationSaveFailure"] = callApp.RelocationSaveFailure,
+    };
+
+    private static JsonArray Programs(IEnumerable<CallAppChoice> choices) =>
+        new([.. choices.Select(option => (JsonNode)new JsonObject
         {
             ["path"] = option.Path,
             ["name"] = option.DisplayName,
-        })]),
-        ["relocationSaveFailure"] = callApp.RelocationSaveFailure,
-    };
+            ["productName"] = option.ProductName,
+            ["companyName"] = option.CompanyName,
+        })]);
 
     private static JsonObject Settings(IncomingSettingsView settings) => new()
     {

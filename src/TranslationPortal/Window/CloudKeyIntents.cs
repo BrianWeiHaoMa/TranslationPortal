@@ -11,6 +11,8 @@ internal sealed class CloudKeyIntents(
     IReadOnlyDictionary<EngineName, ICloudKeyControls> controls, DirectionsPart directions, SettingsIntents saves)
 {
     public const string EnterName = "enter-cloud-key";
+    public const string ReplaceName = "replace-cloud-key";
+    public const string RetryName = "retry-cloud-key";
     public const string CheckName = "check-cloud-key";
     public const string RemoveName = "remove-cloud-key";
 
@@ -20,7 +22,7 @@ internal sealed class CloudKeyIntents(
     private readonly Dictionary<EngineName, Task<IntentAnswer>> pending = [];
     private readonly Dictionary<EngineName, IntentAnswer> feedback = [];
 
-    public static bool Handles(string name) => name is EnterName or CheckName or RemoveName;
+    public static bool Handles(string name) => name is EnterName or ReplaceName or RetryName or CheckName or RemoveName;
 
     /// <summary>Each provider whose key the window can change, in the registry's order.</summary>
     public IEnumerable<EngineName> Providers => controls.Keys.Order();
@@ -36,8 +38,8 @@ internal sealed class CloudKeyIntents(
 
     /// <summary>Each provider whose readiness differs between <paramref name="before"/> and <paramref name="after"/> (G21).</summary>
     public IEnumerable<EngineName> ReadinessMoved(DirectionsView? before, DirectionsView after) => Providers.Where(engine =>
-        before?.Profiles.Engines.FirstOrDefault(item => item.Engine == engine)?.IsReady
-            != after.Profiles.Engines.FirstOrDefault(item => item.Engine == engine)?.IsReady);
+        before?.Profiles.Engines.FirstOrDefault(item => item.Engine == engine)
+            != after.Profiles.Engines.FirstOrDefault(item => item.Engine == engine));
 
     /// <summary>The engine <paramref name="intent"/> names, or the refusal it gets before any key is touched.</summary>
     public (EngineName Engine, IntentAnswer? Refusal) Judge(Intent intent)
@@ -100,9 +102,11 @@ internal sealed class CloudKeyIntents(
             var keys = controls[engine];
             var result = intent.Name switch
             {
-                EnterName => await Enter(engine, keys, intent.Arguments, engineChoiceVersion).ConfigureAwait(false),
+                EnterName or ReplaceName => await Enter(engine, keys, intent, engineChoiceVersion).ConfigureAwait(false),
+                RetryName => await Retry(engine, keys, intent.Arguments).ConfigureAwait(false),
                 CheckName => await Recheck(engine, keys, intent.Arguments).ConfigureAwait(false),
-                _ => await Remove(engine, keys, intent.Arguments).ConfigureAwait(false),
+                RemoveName => await Remove(engine, keys, intent.Arguments).ConfigureAwait(false),
+                _ => IntentAnswer.No(NoProvider),
             };
 
             // A replacement must not make the engine ready again before Directions handles a removal.
@@ -115,9 +119,27 @@ internal sealed class CloudKeyIntents(
         }
     }
 
-    private async Task<IntentAnswer> Enter(
-        EngineName engine, ICloudKeyControls keys, IReadOnlyDictionary<string, string> arguments, long engineChoiceVersion)
+    private static async Task<IntentAnswer> Retry(EngineName engine, ICloudKeyControls keys, IReadOnlyDictionary<string, string> arguments)
     {
+        if (arguments.Count != 1 || !keys.KeyStatus.IsUnreadable)
+        {
+            return IntentAnswer.No("Retry reads only an unreadable saved key.");
+        }
+
+        return await keys.RetryReadAsync().ConfigureAwait(false)
+            ? new(true, $"The saved {Label(engine)} key is readable again.")
+            : IntentAnswer.No($"Still can't read the saved {Label(engine)} key. Retry, replace or remove it.");
+    }
+
+    private async Task<IntentAnswer> Enter(EngineName engine, ICloudKeyControls keys, Intent intent, long engineChoiceVersion)
+    {
+        var arguments = intent.Arguments;
+        var replace = intent.Name == ReplaceName;
+        if (keys.KeyStatus.IsUnreadable != replace)
+        {
+            return IntentAnswer.No("Check the saved key status in Engines before replacing it.");
+        }
+
         var description = EngineRegistry.Describe(engine);
         var (label, maker) = (description.Label, description.Provider!.Maker);
         if (arguments.Count != 2 || !arguments.TryGetValue("key", out var candidate))
@@ -125,7 +147,7 @@ internal sealed class CloudKeyIntents(
             return IntentAnswer.No($"Enter a {label} API key.");
         }
 
-        var result = await keys.EnterKeyAsync(candidate).ConfigureAwait(false);
+        var result = await keys.EnterKeyAsync(candidate, replace).ConfigureAwait(false);
         IntentAnswer answer = (result.Check, result.Change) switch
         {
             (CloudKeyCheckResult.Accepted, CloudKeyChange.Saved) => new(true, $"{label} accepted the API key. The key was saved."),
@@ -158,6 +180,11 @@ internal sealed class CloudKeyIntents(
 
     private static async Task<IntentAnswer> Recheck(EngineName engine, ICloudKeyControls keys, IReadOnlyDictionary<string, string> arguments)
     {
+        if (keys.KeyStatus.IsUnreadable)
+        {
+            return IntentAnswer.No(LackWords.UnreadableKey(Label(engine)).Remedy);
+        }
+
         var description = EngineRegistry.Describe(engine);
         var (label, maker) = (description.Label, description.Provider!.Maker);
         if (arguments.Count != 1)

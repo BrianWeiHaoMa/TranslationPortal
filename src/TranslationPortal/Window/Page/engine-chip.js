@@ -9,7 +9,7 @@ function openEngineToReady(engineName) {
   if (typeof engineName !== 'string' || !engineStates.list().some((item) => item.name === engineName)) {
     return;
   }
-  openViewAtControl('engines-view', ['#' + engineName + '-key', '#check-' + engineName + '-key',
+  openViewAtControl('engines-view', ['#' + engineName + '-key', '#retry-' + engineName + '-key', '#check-' + engineName + '-key',
     '#replace-' + engineName + '-key', '#download-' + engineName + '-models', '#' + engineName + '-engine-row'], undefined, 'engine');
 }
 
