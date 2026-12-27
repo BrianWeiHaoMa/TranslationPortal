@@ -24,6 +24,11 @@ public sealed class FrontEndsTests
     [InlineData("Do 3×4", "Do three times four", "Do 3÷4", "Do three divided by four")]
     [InlineData("Price 5€", "Price five euros", "Price 5", "Price five")]
     [InlineData("We need 5%", "We need five percent", "We need 5", "We need five")]
+    [InlineData("Stage ①", "Stage one", "Stage ②", "Stage two")]
+    [InlineData("x=-5", "x equals minus five", "x=5", "x equals five")]
+    [InlineData("Price ≥-CN¥5", "Price greater than or equal to minus five yuan", "Price ≥5", "Price greater than or equal to five")]
+    [InlineData("Price ≤ $1.⁵⁰", "Price less than or equal to one dollar and fifty cents", "Price ≤ $1", "Price less than or equal to one dollar")]
+    [InlineData("50%+ - members only.", "fifty percent plus - members only.", "50% - members only.", "fifty percent - members only.")]
     public void English_signs_reach_the_voice_as_their_words(string left, string leftWords, string right, string rightWords)
     {
         foreach (var voice in new[] { "af_heart", "bm_george" })
@@ -53,6 +58,13 @@ public sealed class FrontEndsTests
     [InlineData("Take 5±2")]
     [InlineData("Calculate 5*2")]
     [InlineData("Calculate x^2")]
+    [InlineData("Stage ❶")]
+    [InlineData("Stage ❷")]
+    [InlineData("5²")]
+    [InlineData("x=-y")]
+    [InlineData("x≠-y")]
+    [InlineData("x *y")]
+    [InlineData("x* y")]
     [InlineData("Add 5➕2")]
     [InlineData("Take 5➖2")]
     [InlineData("Divide 5➗2")]

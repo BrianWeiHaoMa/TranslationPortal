@@ -58,7 +58,7 @@ public sealed partial class EnglishFrontEnd
         var said = SpokenNumbers.English(normalized);
         // Misaki can silently discard a sign in punctuation or while spelling a word. Check the text while we still have it.
         if (ReplyText.HoldsInlineForm(said)
-            || said.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol))
+            || said.Any(c => char.IsNumber(c) || char.GetUnicodeCategory(c) is UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol))
         {
             return null;
         }
@@ -69,16 +69,21 @@ public sealed partial class EnglishFrontEnd
 
     private static bool HasUnsupportedSign(string text)
     {
+        var followsBase = false;
         foreach (var rune in text.EnumerateRunes())
         {
             // Normalization can turn a currency into letters (₨ → Rs) or discard an arithmetic sign as silent emoji.
+            // It also flattens powers (5² → 52), but superscript cents after a decimal point are digits.
             var category = Rune.GetUnicodeCategory(rune);
             if ((category == UnicodeCategory.CurrencySymbol && char.GetUnicodeCategory(rune.ToString().Normalize(NormalizationForm.FormKC), 0) != category)
                 || (rune.Value > 0xFFFF && category == UnicodeCategory.MathSymbol)
+                || (followsBase && rune.Value is '¹' or '²' or '³' or '⁰' or >= '⁴' and <= '⁹')
                 || rune.Value is '➕' or '➖' or '➗' or '✖' or 0x1F7F0)
             {
                 return true;
             }
+
+            followsBase = Rune.IsLetterOrDigit(rune) || rune.Value == ')';
         }
 
         return false;
@@ -167,7 +172,9 @@ public sealed partial class EnglishFrontEnd
     [GeneratedRegex(@"(?<=\d)(?=[¼-¾⅐-⅞])")]
     private static partial Regex FractionAfterDigit();
 
-    // ASCII multiplication and exponentiation are punctuation/modifier characters, outside Unicode's math category.
-    [GeneratedRegex(@"(?:[\p{L}\d)](?:[*^]+|\s+[*^]+\s+)[-−]?[\p{L}\d(]|\d\s*[*^]+|[*^]+\s*[-−]?\d)")]
+    // ASCII operators can look like emphasis or hyphens. Include uneven spacing between variables and
+    // a minus before a nonnumeric operand, leaving signed amounts (including -CN¥ and -JP¥) to SpokenNumbers.
+    [GeneratedRegex(@"[\p{L}\d)](?:[*^]+|\s+[*^]+\s+)[-−]?[\p{L}\d(]|\d\s*[*^]+|[*^]+\s*[-−]?\d" +
+        @"|\b\p{L}\s*[*^]+\s*\p{L}\b|\p{Sm}\s*-(?!\p{L}{2}¥)[(\p{L}]")]
     private static partial Regex UnsupportedArithmetic();
 }
