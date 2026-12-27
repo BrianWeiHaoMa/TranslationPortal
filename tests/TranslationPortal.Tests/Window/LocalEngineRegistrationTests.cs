@@ -79,6 +79,7 @@ public sealed class LocalEngineRegistrationTests
     [Fact]
     public void An_utterance_whose_host_is_killed_fails_with_its_cause_and_the_failure_sound_and_a_new_host_serves_the_next()
     {
+        using var steps = new HeldHostStep();
         using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path));
         var microphone = app.MakeEverythingPresent();
         var headphones = app.MakeHeadphonesPresent();
@@ -86,18 +87,16 @@ public sealed class LocalEngineRegistrationTests
         Assert.True((bool)app.PageAsks("translating", 93)["accepted"]!);
         WaitForTranslating(app);
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
 
-        // Sound, so the model computes (silence is answered without it): two of Whisper's 30-second windows, some four
-        // seconds here.
         microphone.Sound = _ => 0.25f;
         app.Keyboard.Down(KeyboardKey.F8);
         app.Settle();
-        app.Advance(TimeSpan.FromSeconds(40));
+        app.Advance(TimeSpan.FromSeconds(1));
         app.Keyboard.Up(KeyboardKey.F8);
         app.Settle();
         app.Advance(TimeSpan.FromMilliseconds(50));
-        RealLocalEngine.WaitUntilComputing(first, idle);
+        steps.WaitUntilRunning();
         var beforeFailure = headphones.Handed.Length;
         using (var process = Process.GetProcessById(first))
         {
@@ -121,6 +120,7 @@ public sealed class LocalEngineRegistrationTests
     [Fact]
     public void A_local_utterance_under_way_when_the_cloud_engine_is_selected_is_served_by_its_host_which_then_ends_and_local_again_loads_first()
     {
+        using var steps = new HeldHostStep();
         using var storage = new ScratchFolder();
         using var app = new AppRig(storage: storage, openLocalModels: path => RealLocalEngine.OpenModels(path), scriptedCloud: true);
         var microphone = app.MakeEverythingPresent();
@@ -131,18 +131,17 @@ public sealed class LocalEngineRegistrationTests
         Assert.True((bool)app.PageAsks("translating", 94)["accepted"]!);
         WaitForTranslating(app);
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
 
-        // Two of Whisper's 30-second windows: the recognition is under way when the cloud engine is selected.
         microphone.Sound = _ => 0.25f;
         app.Keyboard.Down(KeyboardKey.F8);
         app.Settle();
-        app.Advance(TimeSpan.FromSeconds(40));
+        app.Advance(TimeSpan.FromSeconds(1));
         app.Keyboard.Up(KeyboardKey.F8);
         app.Settle();
         app.Advance(TimeSpan.FromMilliseconds(50));
         microphone.Sound = null;
-        RealLocalEngine.WaitUntilComputing(first, idle);
+        steps.WaitUntilRunning();
         app.PageChoosesEngine(EngineName.Gemini, 95);
         WaitForEngine(app, "gemini");
         // Past the time a late press could still bring the earlier stamp: only the utterance keeps the engine.
@@ -152,6 +151,7 @@ public sealed class LocalEngineRegistrationTests
         // Its recognition is answered by the host that held it, not failed by a release: the test model hears no words in
         // the tone.
         // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        steps.Release();
         Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 1), Generous), Told(app));
         Assert.Empty(app.Steps.Given<RecognizeGiven>());
 
@@ -189,6 +189,7 @@ public sealed class LocalEngineRegistrationTests
     [Fact]
     public void Cloud_then_local_again_while_a_local_utterance_is_under_way_fails_no_step_and_ends_no_host()
     {
+        using var steps = new HeldHostStep();
         using var app = new AppRig(openLocalModels: path => RealLocalEngine.OpenModels(path), scriptedCloud: true);
         var microphone = app.MakeEverythingPresent();
         app.Gemini.SetReady(true);
@@ -197,23 +198,24 @@ public sealed class LocalEngineRegistrationTests
         Assert.True((bool)app.PageAsks("translating", 97)["accepted"]!);
         WaitForTranslating(app);
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
 
         microphone.Sound = _ => 0.25f;
         app.Keyboard.Down(KeyboardKey.F8);
         app.Settle();
-        app.Advance(TimeSpan.FromSeconds(40));
+        app.Advance(TimeSpan.FromSeconds(1));
         app.Keyboard.Up(KeyboardKey.F8);
         app.Settle();
         app.Advance(TimeSpan.FromMilliseconds(50));
         microphone.Sound = null;
-        RealLocalEngine.WaitUntilComputing(first, idle);
+        steps.WaitUntilRunning();
         app.PageChoosesEngine(EngineName.Gemini, 98);
         WaitForEngine(app, "gemini");
         app.PageChoosesEngine(EngineName.Local, 99);
         WaitForEngine(app, "local");
 
         // "An utterance in which the engine recognizes no words ... leaves no entry in the transcript" (G19).
+        steps.Release();
         Assert.True(SpinWait.SpinUntil(() => Withdrawn(app, 1), Generous), Told(app));
         app.Advance(TimeSpan.FromSeconds(2));
         app.Hold();

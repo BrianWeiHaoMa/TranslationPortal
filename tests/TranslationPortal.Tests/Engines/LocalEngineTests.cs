@@ -220,13 +220,14 @@ public sealed partial class LocalEngineTests
     [Fact]
     public async Task A_killed_host_fails_the_step_it_held_and_a_new_host_loaded_at_once_serves_the_next()
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine();
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
 
-        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, CancellationToken.None);
-        RealLocalEngine.WaitUntilComputing(first, idle);
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+        steps.WaitUntilRunning();
         using (var process = Process.GetProcessById(first))
         {
             process.Kill();
@@ -246,39 +247,40 @@ public sealed partial class LocalEngineTests
     [Fact]
     public async Task An_abandoned_recognition_lets_the_next_one_be_answered_in_about_its_own_time()
     {
+        using var steps = new HeldHostStep(releaseOnAbandon: true);
         using var local = new RealLocalEngine();
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         using var abandon = new CancellationTokenSource();
 
-        // Some 40 s of computing here unless it stops.
+        var serving = RealLocalEngine.OneHost();
+        steps.HoldNextRecognition();
         var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
-        Assert.NotSame(held, await Task.WhenAny(held, Task.Delay(TimeSpan.FromSeconds(1))));
+        steps.WaitUntilRunning();
         await abandon.CancelAsync();
+        steps.WaitUntilAbandoned();
         var next = await local.Engine.Recognize(new float[16_000], Language.English, CancellationToken.None)
             .WaitAsync(TimeSpan.FromSeconds(20));
 
         Assert.Equal(FailureCause.NoSpeech, next.Failure?.Cause);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held);
+        Assert.Equal([serving], RealLocalEngine.Hosts());
     }
 
     [Fact]
     public async Task A_host_that_does_not_stop_an_abandoned_step_in_time_is_replaced_and_its_exit_fails_the_other_steps_it_held()
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine(abandonGrace: TimeSpan.Zero);
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
         using var abandon = new CancellationTokenSource();
 
-        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
-        RealLocalEngine.WaitUntilComputing(first, idle);
-        var read = RealLocalEngine.ReadBy(first);
-        // Short, so its request and the abandon both fit the host's input pipe unread and neither write waits on a frozen host.
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, abandon.Token);
+        steps.WaitUntilRunning();
         var waiting = local.Engine.Recognize(new float[160], Language.English, CancellationToken.None);
-        RealLocalEngine.WaitUntilRead(first, read);
-        // The real host stops an abandoned step at once when it can; frozen, it certainly does not stop it in time.
-        RealLocalEngine.Freeze(first);
-        Assert.NotSame(waiting, await Task.WhenAny(waiting, Task.Delay(TimeSpan.FromSeconds(1))));
+        steps.WaitUntilQueued();
+        Assert.False(waiting.IsCompleted);
         await abandon.CancelAsync();
 
         // Composition Engines: the host's exit is "a failure of every step it held", and G19 retries nothing.
@@ -393,15 +395,15 @@ public sealed partial class LocalEngineTests
     [Fact]
     public async Task A_running_step_that_refuses_cancellation_past_a_positive_grace_window_terminates_the_host_and_replaces_it()
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine(abandonGrace: TimeSpan.FromMilliseconds(200));
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         var first = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(first);
+        steps.HoldNextRecognition();
         using var abandon = new CancellationTokenSource();
 
-        var held = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, abandon.Token);
-        RealLocalEngine.WaitUntilComputing(first, idle);
-        RealLocalEngine.Freeze(first);
+        var held = local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, abandon.Token);
+        steps.WaitUntilRunning();
         await abandon.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => held.WaitAsync(EventWait.Limit));

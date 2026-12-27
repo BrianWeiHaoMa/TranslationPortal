@@ -12,6 +12,70 @@ public sealed class FrontEndsTests
     private static readonly FrontEnds FrontEnds = FrontEnds.Load();
 
     [Theory]
+    [InlineData("We need ≥5", "We need greater than or equal to five", "We need ≤5", "We need less than or equal to five")]
+    [InlineData("HP≤20", "HP less than or equal to twenty", "HP≥20", "HP greater than or equal to twenty")]
+    [InlineData("x≠y", "x does not equal y", "x=y", "x equals y")]
+    [InlineData("If 5!=6, continue.", "If five does not equal six, continue.", "If 5=6, continue.", "If five equals six, continue.")]
+    [InlineData("5=5", "five equals five", "5≠5", "five does not equal five")]
+    [InlineData("10÷2", "ten divided by two", "10=2", "ten equals two")]
+    [InlineData("2<3", "two less than three", "2>3", "two greater than three")]
+    [InlineData("5+5", "five plus five", "5=5", "five equals five")]
+    [InlineData("Age 5+", "Age five plus", "Age 5", "Age five")]
+    [InlineData("Do 3×4", "Do three times four", "Do 3÷4", "Do three divided by four")]
+    [InlineData("Price 5€", "Price five euros", "Price 5", "Price five")]
+    [InlineData("We need 5%", "We need five percent", "We need 5", "We need five")]
+    public void English_signs_reach_the_voice_as_their_words(string left, string leftWords, string right, string rightWords)
+    {
+        foreach (var voice in new[] { "af_heart", "bm_george" })
+        {
+            var first = Symbols(left, voice);
+            var second = Symbols(right, voice);
+            Assert.Equal(Symbols(leftWords, voice), first);
+            Assert.Equal(Symbols(rightWords, voice), second);
+            Assert.NotEqual(first, second);
+        }
+    }
+
+    private static long[] Symbols(string text, string voice)
+    {
+        Assert.True(FrontEnds.CanSay(text, "en"));
+        var phonemes = FrontEnds.Phonemes(text, "en", voice);
+        Assert.NotNull(phonemes);
+        var symbols = Assert.Single(KokoroPhonemes.Passes(phonemes));
+        Assert.NotEmpty(symbols);
+        return symbols;
+    }
+
+    [Theory]
+    [InlineData("Price 5₹")]
+    [InlineData("Pay ₨50")]
+    [InlineData("I owe you $")]
+    [InlineData("Take 5±2")]
+    [InlineData("Calculate 5*2")]
+    [InlineData("Calculate x^2")]
+    [InlineData("Add 5➕2")]
+    [InlineData("Take 5➖2")]
+    [InlineData("Divide 5➗2")]
+    [InlineData("Multiply 5✖️2")]
+    [InlineData("Check 5🟰2")]
+    [InlineData("x≈y")]
+    [InlineData("Price ∞")]
+    [InlineData("5 ≤")]
+    [InlineData("5 ≥")]
+    [InlineData("5 ≠")]
+    [InlineData("5 =")]
+    [InlineData("5 ÷")]
+    [InlineData("a < b")]
+    [InlineData("x>=5")]
+    [InlineData("Use <tag> here.")]
+    public void Unreadable_English_signs_fail_translation_preflight_and_synthesis(string text)
+    {
+        Assert.False(FrontEnds.CanSay(text, "en"));
+        Assert.Null(FrontEnds.Phonemes(text, "en", "af_heart"));
+        Assert.Null(FrontEnds.Phonemes(text, "en", "bm_george"));
+    }
+
+    [Theory]
     [InlineData("你看过《ちいかわ》吗？", "zh", false)]
     [InlineData("你看过《Chiikawa》吗？", "zh", true)]
     [InlineData("안녕、元気？", "ja", false)]

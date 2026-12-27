@@ -7,7 +7,7 @@ namespace TranslationPortal.Tests.Engines;
 
 /// <summary>
 /// This PC's processing preference, the last load, and one new graphics-card attempt, through the real local engine and
-/// its host on this PC, which has no graphics card and no NVIDIA driver (G2, Composition Engines, R6, S10).
+/// its host with CUDA devices hidden (G2, Composition Engines, R6, S10).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostPolicyTests
@@ -17,6 +17,7 @@ public sealed class EngineHostPolicyTests
     [Fact]
     public async Task Processor_only_loads_no_cuda_build_says_so_for_its_steps_and_automatic_then_tries_the_card()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Assert.True(local.Engine.SetProcessing(LocalProcessing.ProcessorOnly));
 
@@ -41,7 +42,7 @@ public sealed class EngineHostPolicyTests
         local.Engine.Release();
         Assert.True(RealLocalEngine.Ends(chosen, Generous));
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
-        // No CUDA device here: the card was tried and the processor serves; one new attempt is offered.
+        // No visible CUDA device: the card was tried and the processor serves; one new attempt is offered.
         Assert.Equal(new LocalComputePolicy(LocalProcessing.Automatic, LocalModelsHardware.ProcessorWithoutCard, true, false, false), local.Engine.ComputePolicy);
 
         Assert.True(local.Engine.SetProcessing(LocalProcessing.ProcessorOnly));
@@ -53,6 +54,7 @@ public sealed class EngineHostPolicyTests
     [Fact]
     public async Task Every_change_of_the_policy_is_told_and_a_failed_attempt_settles_back_on_the_processor_with_a_new_attempt_offered()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         List<LocalComputePolicy> told = [];
         local.Engine.ComputePolicyChanged += () =>
@@ -85,7 +87,7 @@ public sealed class EngineHostPolicyTests
         AssertToldLast(local, told);
         Assert.True(local.Engine.TryCardOnNextLoad());
 
-        // The attempt: the next load tries the card, which cannot serve here, and settles back on the processor.
+        // The attempt: the next load tries the card, which cannot serve with CUDA devices hidden, and settles back on the processor.
         var serving = RealLocalEngine.OneHost();
         local.Engine.Release();
         Assert.True(RealLocalEngine.Ends(serving, Generous));
@@ -99,6 +101,7 @@ public sealed class EngineHostPolicyTests
     [Fact]
     public async Task Automatic_fallback_from_a_cardless_host_never_reports_a_reload_pending()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         List<LocalComputePolicy> told = [];
         local.Engine.ComputePolicyChanged += () =>
@@ -123,6 +126,7 @@ public sealed class EngineHostPolicyTests
     [Trait("Needs", "RuntimeFolders")]
     public async Task An_armed_attempt_ended_before_its_load_answered_stays_armed_for_the_next_load()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         var first = RealLocalEngine.OneHost();
@@ -154,6 +158,7 @@ public sealed class EngineHostPolicyTests
     [Fact]
     public async Task A_release_after_a_card_loading_host_died_still_settles_on_the_processor()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Task<StepFailure?> preparing;
         using (var held = new HeldModelFile(local.Models.RecognitionModelPath!))
@@ -186,19 +191,21 @@ public sealed class EngineHostPolicyTests
     [Fact]
     public async Task A_preference_change_leaves_the_steps_in_flight_to_the_host_serving_them()
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine();
         Assert.True(local.Engine.SetProcessing(LocalProcessing.ProcessorOnly));
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         var serving = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(serving);
+        steps.HoldNextRecognition();
 
-        // The host computes on the noise for seconds; the translation behind it waits on the same host meanwhile.
-        var heard = local.Engine.Recognize(RealLocalEngine.Noise(60), Language.English, CancellationToken.None);
-        RealLocalEngine.WaitUntilComputing(serving, idle);
+        var heard = local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+        steps.WaitUntilRunning();
         var translated = local.Engine.Translate("こんにちは", Language.Japanese, Language.English, "", [], CancellationToken.None);
+        steps.WaitUntilQueued();
         Assert.True(local.Engine.SetProcessing(LocalProcessing.Automatic));
         Assert.True(local.Engine.ComputePolicy.ReloadPending);
 
+        steps.Release();
         // Both answered by the host they were sent to (stories260K's reply never ends, which the host says), none stopped.
         Assert.Equal(FailureCause.NoSpeech, (await heard.WaitAsync(Generous)).Failure?.Cause);
         Assert.Equal(LocalEngineHost.ReplyUnended, (await translated.WaitAsync(Generous)).Failure);

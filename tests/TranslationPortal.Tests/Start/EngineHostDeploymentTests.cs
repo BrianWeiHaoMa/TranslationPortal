@@ -14,7 +14,7 @@ namespace TranslationPortal.Tests.Start;
 /// (Foundations Runtime and Local inference, R9, S12).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
-public sealed class EngineHostDeploymentTests
+public sealed class EngineHostDeploymentTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     /// <summary>Names a published app folder for these checks to read and start the host from as well.</summary>
     internal const string PublishedFolderVariable = "TRANSLATIONPORTAL_PUBLISHED_FOLDER";
@@ -301,8 +301,47 @@ public sealed class EngineHostDeploymentTests
     [Theory]
     [MemberData(nameof(HostFolderPaths))]
     [Trait("Needs", "RuntimeFolders")]
+    public async Task Hardware_smoke_automatic_reports_the_builds_serving_on_this_PC(string folder)
+    {
+        // Run Automatic unmasked, including the real fallback if CUDA ends its process during a load.
+        using var environment = new EngineHostEnvironment();
+        environment.Set("CUDA_PATH", null);
+        environment.Set("CUDA_VISIBLE_DEVICES", null);
+        using var local = new RealLocalEngine(hostPath: Path.Combine(folder, EngineHostWire.HostFileName));
+        Assert.Null(await local.Engine.Prepare(CancellationToken.None));
+        var placement = local.Engine.ComputePolicy.LastLoad;
+        var modules = EngineHostModules.ModulesOf(Assert.Single(RealLocalEngine.Hosts()));
+        var whisper = Assert.Single(modules, module => EngineHostModules.IsLibrary(module, "whisper.dll"));
+        var llama = Assert.Single(modules, module => EngineHostModules.IsLibrary(module, "llama.dll"));
+        var recognitionOnCard = EngineHostModules.In(whisper, Path.Combine(folder, WhisperCudaBuild));
+        var translationOnCard = EngineHostModules.In(llama, Path.Combine(folder, LlamaCudaBuild));
+        output.WriteLine($"Automatic: {placement}, recognition on GPU: {recognitionOnCard}, translation on GPU: {translationOnCard}");
+        Assert.True(placement is LocalModelsHardware.GraphicsCard or LocalModelsHardware.ProcessorWithoutCard or LocalModelsHardware.ProcessorAfterCardFailed);
+        Assert.Equal(placement == LocalModelsHardware.GraphicsCard, recognitionOnCard);
+        Assert.Equal(placement == LocalModelsHardware.GraphicsCard, translationOnCard);
+        if (!File.Exists(Path.Combine(Environment.SystemDirectory, NativeImports.DisplayDriverLibrary)))
+        {
+            Assert.Equal(LocalModelsHardware.ProcessorWithoutCard, placement);
+        }
+
+        if (recognitionOnCard)
+        {
+            Assert.Contains(modules, module => EngineHostModules.IsLibrary(module, NativeImports.DisplayDriverLibrary));
+            Assert.All(HostBuilds.CudaRuntimeLibraries, library => Assert.Contains(modules, module =>
+                EngineHostModules.IsLibrary(module, library) && EngineHostModules.In(module, Path.Combine(folder, WhisperCudaBuild))));
+        }
+
+        var heard = await local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None).WaitAsync(EventWait.Limit);
+        Assert.True(heard.Failure is null or { Cause: FailureCause.NoSpeech }, heard.Failure?.Sentence);
+        await local.AssertServes();
+    }
+
+    [Theory]
+    [MemberData(nameof(HostFolderPaths))]
+    [Trait("Needs", "RuntimeFolders")]
     public async Task The_host_started_from_the_folder_prepares_and_answers_on_the_cpu_builds_with_its_cpp_runtime_from_that_folder(string folder)
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine(hostPath: Path.Combine(folder, EngineHostWire.HostFileName));
 
         Assert.Null(await local.Engine.Prepare(CancellationToken.None));
@@ -317,7 +356,7 @@ public sealed class EngineHostDeploymentTests
         // The translation model loaded too, through a llama.cpp CPU build in the folder.
         var llama = Assert.Single(modules, module => string.Equals(module.ModuleName, "llama.dll", StringComparison.OrdinalIgnoreCase));
         Assert.StartsWith(Path.Combine(folder, "runtimes", "win-x64", "native") + Path.DirectorySeparatorChar, llama.FileName, StringComparison.OrdinalIgnoreCase);
-        // The first host tried the card, which cannot serve here; the host serving in its place loaded only the CPU
+        // The first host tried the card, which cannot serve with CUDA devices hidden; the host serving in its place loaded only the CPU
         // builds, nothing of a CUDA build or NVIDIA's, and the run keeps to them.
         Assert.False(local.Engine.HostBuilds.CardAllowed);
         Assert.DoesNotContain(modules, module =>

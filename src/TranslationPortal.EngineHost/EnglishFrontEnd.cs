@@ -43,19 +43,45 @@ public sealed partial class EnglishFrontEnd
     public string? Phonemes(string text, string voice)
     {
         var dialect = voice.StartsWith('a') ? american : voice.StartsWith('b') ? british : null;
-        if (dialect is null || HasUnreadableSupplementary(text.Normalize(NormalizationForm.FormKC)) || ReplyText.HoldsInlineForm(text))
+        if (dialect is null || HasUnsupportedSign(text) || HasUnreadableSupplementary(text.Normalize(NormalizationForm.FormKC))
+            || ReplyText.HoldsInlineForm(text))
         {
             return null;
         }
 
-        var said = SpokenNumbers.English(Normalized(text));
-        if (ReplyText.HoldsInlineForm(said) || said.IndexOfAny(['<', '>']) >= 0)
+        var normalized = Normalized(text);
+        if (UnsupportedArithmetic().IsMatch(normalized))
+        {
+            return null;
+        }
+
+        var said = SpokenNumbers.English(normalized);
+        // Misaki can silently discard a sign in punctuation or while spelling a word. Check the text while we still have it.
+        if (ReplyText.HoldsInlineForm(said)
+            || said.Any(c => char.GetUnicodeCategory(c) is UnicodeCategory.MathSymbol or UnicodeCategory.CurrencySymbol))
         {
             return null;
         }
 
         var phonemes = dialect.Phonemize(said).Phonemes;
         return phonemes.Contains(Unknown, StringComparison.Ordinal) ? null : phonemes;
+    }
+
+    private static bool HasUnsupportedSign(string text)
+    {
+        foreach (var rune in text.EnumerateRunes())
+        {
+            // Normalization can turn a currency into letters (₨ → Rs) or discard an arithmetic sign as silent emoji.
+            var category = Rune.GetUnicodeCategory(rune);
+            if ((category == UnicodeCategory.CurrencySymbol && char.GetUnicodeCategory(rune.ToString().Normalize(NormalizationForm.FormKC), 0) != category)
+                || (rune.Value > 0xFFFF && category == UnicodeCategory.MathSymbol)
+                || rune.Value is '➕' or '➖' or '➗' or '✖' or 0x1F7F0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -140,4 +166,8 @@ public sealed partial class EnglishFrontEnd
     // Between a digit and one of Unicode's fraction characters.
     [GeneratedRegex(@"(?<=\d)(?=[¼-¾⅐-⅞])")]
     private static partial Regex FractionAfterDigit();
+
+    // ASCII multiplication and exponentiation are punctuation/modifier characters, outside Unicode's math category.
+    [GeneratedRegex(@"(?:[\p{L}\d)](?:[*^]+|\s+[*^]+\s+)[-−]?[\p{L}\d(]|\d\s*[*^]+|[*^]+\s*[-−]?\d)")]
+    private static partial Regex UnsupportedArithmetic();
 }

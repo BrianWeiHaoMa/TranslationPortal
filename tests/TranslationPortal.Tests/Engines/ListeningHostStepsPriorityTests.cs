@@ -19,14 +19,14 @@ public sealed class ListeningHostStepsPriorityTests
     [Fact]
     public async Task HostSteps_dequeues_Load_Synthesize_Translate_Recognize_with_FIFO_per_op_and_single_answer_abandon()
     {
-        using var host = new RealEngineHost();
+        using var steps = new HeldHostStep();
+        using var host = new RealEngineHost(EngineHostWire.CpuBuildsOnly);
         var initialLoad = await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel), Generous);
         Assert.Null(initialLoad.Cause);
 
-        // Hold the host worker thread busy in a long Recognize so every queued request sits waiting together.
-        var idle = RealLocalEngine.ComputedBy(host.ProcessId);
-        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(120));
-        RealLocalEngine.WaitUntilComputing(host.ProcessId, idle);
+        steps.HoldNextRecognition();
+        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(1));
+        steps.WaitUntilRunning();
 
         // Enqueue in deliberately inverted priority order, with two live steps and one abandoned step per operation.
         var rec1 = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
@@ -44,10 +44,14 @@ public sealed class ListeningHostStepsPriorityTests
         var load1 = host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel);
         var load2 = host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel);
 
+        steps.WaitUntilQueued(11);
         // Abandon one queued request at each non-load priority, plus duplicate and unknown abandons.
         host.Abandon(recAbandoned);
+        steps.WaitUntilAbandoned();
         host.Abandon(transAbandoned);
+        steps.WaitUntilAbandoned();
         host.Abandon(synthAbandoned);
+        steps.WaitUntilAbandoned();
         host.Abandon(recAbandoned);
         host.Abandon(transAbandoned);
         host.Abandon(999_999);
@@ -58,8 +62,9 @@ public sealed class ListeningHostStepsPriorityTests
         Assert.Equal(EngineHostWire.Causes.Abandoned, (await host.Answer(synthAbandoned, Generous)).Cause);
         Assert.False(host.HasAnswered(held), "Queued abandons must answer before the running step finishes.");
 
-        // Stop held now so the host drains the remaining priority buckets quickly.
         host.Abandon(held);
+        steps.WaitUntilAbandoned();
+        steps.Release();
         Assert.Equal(EngineHostWire.Causes.Abandoned, (await host.Answer(held, Generous)).Cause);
 
         // Await every remaining queued step.

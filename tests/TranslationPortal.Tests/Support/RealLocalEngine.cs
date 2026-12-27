@@ -34,14 +34,15 @@ internal sealed class RealLocalEngine : IDisposable
     /// <param name="hostPath">The executable started as the host; by default the real one, <see cref="HostPath"/>.</param>
     /// <param name="translationNotAModel">The translation model is a file that is not a model, so every load fails.</param>
     /// <param name="voiceNotAModel">The manifest also names a voice model, a file that is not a model, so every load fails.</param>
+    /// <param name="testVoice">Load the real front ends and a small ONNX model that returns a constant clip per pass.</param>
     public RealLocalEngine(
         bool present = true, bool notAModel = false, Action? contain = null, TimeSpan? abandonGrace = null, ScratchFolder? storage = null,
-        string? hostPath = null, bool translationNotAModel = false, bool voiceNotAModel = false)
+        string? hostPath = null, bool translationNotAModel = false, bool voiceNotAModel = false, bool testVoice = false)
     {
         try
         {
             var folder = storage ?? cleanup.Own(new ScratchFolder());
-            Models = cleanup.Own(OpenModels(folder.Path, present, notAModel, translationNotAModel, voiceNotAModel));
+            Models = cleanup.Own(OpenModels(folder.Path, present, notAModel, translationNotAModel, voiceNotAModel, testVoice));
             Engine = new LocalEngine(Models, hostPath ?? HostPath, contain ?? (() => Interlocked.Increment(ref containments)), abandonGrace);
             cleanup.Add(Engine.Shutdown);
         }
@@ -56,7 +57,8 @@ internal sealed class RealLocalEngine : IDisposable
     /// models downloaded when <paramref name="present"/>; downloading them again needs no network.
     /// </summary>
     public static LocalModels OpenModels(
-        string dataFolder, bool present = true, bool notAModel = false, bool translationNotAModel = false, bool voiceNotAModel = false)
+        string dataFolder, bool present = true, bool notAModel = false, bool translationNotAModel = false, bool voiceNotAModel = false,
+        bool testVoice = false)
     {
         byte[] notModelBytes = [.. Enumerable.Range(0, 4096).Select(i => (byte)(i * 31))];
         var contents = new Dictionary<string, byte[]>
@@ -64,11 +66,17 @@ internal sealed class RealLocalEngine : IDisposable
             [RecognitionName] = notAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestModel),
             [TranslationName] = translationNotAModel ? notModelBytes : File.ReadAllBytes(RealEngineHost.TestTranslationModel),
         };
-        if (voiceNotAModel)
+        var withVoice = voiceNotAModel || testVoice;
+        if (withVoice)
         {
-            contents[VoiceModelName] = notModelBytes;
-            // A voice file of the right size, so only the model fails.
-            contents[$"{VoiceName}.bin"] = new byte[LocalVoices.FileSize];
+            // ONNX IR 8, opset 13: voice(int64[1,n] input_ids, float[1,256] style, float[1] speed)
+            // => float[1,256] waveform = Identity(style). Every style vector is 256 samples at 0.25.
+            contents[VoiceModelName] = voiceNotAModel ? notModelBytes : Convert.FromBase64String(
+                "CAg6jgEKGwoFc3R5bGUSCHdhdmVmb3JtIghJZGVudGl0eRIFdm9pY2VaHAoJaW5wdXRfaWRzEg8KDQgHEgkKAggBCgMSAW5aGAoF" +
+                "c3R5bGUSDwoNCAESCQoCCAEKAwiAAloTCgVzcGVlZBIKCggIARIECgIIAWIbCgh3YXZlZm9ybRIPCg0IARIJCgIIAQoDCIACQgIQDQ==");
+            var styles = new byte[LocalVoices.FileSize];
+            MemoryMarshal.Cast<byte, float>(styles.AsSpan()).Fill(0.25f);
+            contents[$"{VoiceName}.bin"] = styles;
         }
 
         var files = contents.Select(entry => new LocalModelFile(
@@ -86,8 +94,8 @@ internal sealed class RealLocalEngine : IDisposable
         return LocalModels.Open(
             dataFolder,
             new LocalModelManifest(
-                files, recognitionModel: RecognitionName, translationModel: TranslationName, voiceModel: voiceNotAModel ? VoiceModelName : null,
-                voices: voiceNotAModel ? new Dictionary<string, string> { [VoiceName] = $"{VoiceName}.bin" } : null),
+                files, recognitionModel: RecognitionName, translationModel: TranslationName, voiceModel: withVoice ? VoiceModelName : null,
+                voices: withVoice ? new Dictionary<string, string> { [VoiceName] = $"{VoiceName}.bin" } : null),
             (request, _) =>
                 Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
@@ -158,51 +166,11 @@ internal sealed class RealLocalEngine : IDisposable
         }
     }
 
-    /// <summary>
-    /// Waits until host <paramref name="id"/>, idle since it loaded, has computed for half a second: it holds a
-    /// recognition, not merely one on its way to it.
-    /// </summary>
-    public static void WaitUntilComputing(int id, TimeSpan idle)
-    {
-        using var process = Process.GetProcessById(id);
-        Assert.True(SpinWait.SpinUntil(() =>
-        {
-            process.Refresh();
-            return process.TotalProcessorTime - idle > TimeSpan.FromMilliseconds(500);
-        }, TimeSpan.FromSeconds(30)), $"Engine host {id} did not start computing.");
-    }
-
-    /// <summary>The processor time host <paramref name="id"/> has used so far.</summary>
-    public static TimeSpan ComputedBy(int id)
-    {
-        using var process = Process.GetProcessById(id);
-        return process.TotalProcessorTime;
-    }
-
-    /// <summary>The bytes host <paramref name="id"/> has read so far; once it has loaded, only requests on its standard input.</summary>
-    public static ulong ReadBy(int id)
-    {
-        using var process = Process.GetProcessById(id);
-        Assert.True(GetProcessIoCounters(process.Handle, out var counters), $"Engine host {id}'s reads could not be counted.");
-        return counters.ReadTransferCount;
-    }
-
-    /// <summary>Waits until host <paramref name="id"/> has read more than <paramref name="read"/> bytes: a request written since reached it.</summary>
-    public static void WaitUntilRead(int id, ulong read) =>
-        Assert.True(SpinWait.SpinUntil(() => ReadBy(id) > read, EventWait.Limit), $"Engine host {id} read no request.");
-
     /// <summary>When <paramref name="process"/> started and, once it has exited, when it exited (UTC), as Windows records them.</summary>
     public static (DateTime Started, DateTime Exited) TimesOf(Process process)
     {
         Assert.True(GetProcessTimes(process.Handle, out var created, out var exited, out _, out _), $"Process {process.Id}'s times could not be read.");
         return (DateTime.FromFileTimeUtc(created), DateTime.FromFileTimeUtc(exited));
-    }
-
-    /// <summary>Suspends every thread of host <paramref name="id"/>: it reads, computes and answers nothing until it is ended.</summary>
-    public static void Freeze(int id)
-    {
-        using var process = Process.GetProcessById(id);
-        Assert.Equal(0, NtSuspendProcess(process.Handle));
     }
 
     /// <summary>The one host this process runs, once there is exactly one other than <paramref name="not"/>, within 30 s.</summary>
@@ -265,22 +233,4 @@ internal sealed class RealLocalEngine : IDisposable
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool CloseHandle(IntPtr handle);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct IoCounters
-    {
-        public ulong ReadOperationCount;
-        public ulong WriteOperationCount;
-        public ulong OtherOperationCount;
-        public ulong ReadTransferCount;
-        public ulong WriteTransferCount;
-        public ulong OtherTransferCount;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetProcessIoCounters(IntPtr process, out IoCounters counters);
-
-    [DllImport("ntdll.dll")]
-    private static extern int NtSuspendProcess(IntPtr process);
 }

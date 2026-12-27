@@ -59,6 +59,21 @@ public static partial class SpokenNumbers
     public static string English(string text)
     {
         var said = ReplaceComparisons(text, "less than", "greater than");
+        said = EnglishOperator().Replace(said, match =>
+        {
+            var words = match.Value[0] switch
+            {
+                '≥' => "greater than or equal to",
+                '≤' => "less than or equal to",
+                '≠' or '!' => "does not equal",
+                '=' => "equals",
+                '÷' => "divided by",
+                '+' => "plus",
+                _ => throw new InvalidOperationException(),
+            };
+            var before = match.Index > 0 && !char.IsWhiteSpace(said[match.Index - 1]) ? " " : "";
+            return before + words + (match.Index + match.Length < said.Length ? " " : "");
+        });
         said = Fraction().Replace(said, fraction => (fraction.Groups["units"].Success ? Spoken(Number().Match(fraction.Groups["units"].Value)) + " and " : "") +
             Fraction(fraction.Groups["over"].Value, fraction.Groups["under"].Value));
         said = Slash().Replace(said, " slash ");
@@ -245,6 +260,10 @@ public static partial class SpokenNumbers
     // Unambiguous numeric < or > comparison, excluding <<, >>, <>, ><, <=, >=, ->, and =>.
     [GeneratedRegex(@"(?<![<>=-])(?<op>[<>])[ \t]*(?=[-−]?(?:(?:CN|JP)?¥|[$£€])?[ \t]?(?:\d|\.\d))", RegexOptions.IgnoreCase)]
     private static partial Regex Comparison();
+
+    // Plus can also follow a word or number ("C++", "5+"). Leave other incomplete signs for the front end to reject.
+    [GeneratedRegex(@"(?:!=|[≥≤≠=÷])[ \t]*(?=[-−]?(?:[\p{L}\d(]|\.\d|[$£€¥]))|\+[ \t]*")]
+    private static partial Regex EnglishOperator();
 
     // A fraction written with the fraction slash, as Unicode's fraction characters normalize, after any whole units.
     [GeneratedRegex(@"(?:(?<units>\d+) )?(?<over>\d+)⁄(?<under>\d+)")]

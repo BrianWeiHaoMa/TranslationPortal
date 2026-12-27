@@ -8,6 +8,12 @@ internal static partial class StartupHook
 {
     internal static void Initialize()
     {
+        if (Environment.GetEnvironmentVariable(HeldHostStep.Variable) is { } name)
+        {
+            System.Diagnostics.DiagnosticListener.AllListeners.Subscribe(new HostStepObserver(name));
+            return;
+        }
+
         if (HoldToThisProcess())
         {
             return;

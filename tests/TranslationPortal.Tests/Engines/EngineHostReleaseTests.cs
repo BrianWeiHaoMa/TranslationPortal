@@ -74,6 +74,7 @@ public sealed class EngineHostReleaseTests
     [Fact]
     public async Task A_reload_lets_the_step_in_flight_answer_and_starts_the_next_host_only_after_the_old_one_has_exited()
     {
+        using var steps = new HeldHostStep();
         using var folder = new ScratchFolder();
         var other = folder.File("other.gguf");
         File.Copy(RealEngineHost.TestTranslationModel, other);
@@ -86,15 +87,21 @@ public sealed class EngineHostReleaseTests
             using var old = Process.GetProcessById(first);
             // Its handle opened now, so its times stay readable once it has exited.
             _ = old.Handle;
-            var heard = host.Recognize(RealLocalEngine.Noise(60), Language.English, CancellationToken.None);
-            RealLocalEngine.WaitUntilComputing(first, RealLocalEngine.ComputedBy(first));
+            steps.HoldNextRecognition();
+            var heard = host.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+            steps.WaitUntilRunning();
+            var queued = host.Recognize(new float[16_000], Language.English, CancellationToken.None);
+            steps.WaitUntilQueued();
 
             host.Retarget(new(RealEngineHost.TestModel, other, null));
             Assert.True(host.SetSwitchPending);
-            host.Reload();
+            Assert.True(host.Reload());
+            Assert.False(queued.IsCompleted);
             var prepared = host.Prepare(CancellationToken.None);
 
+            steps.Release();
             var result = await heard.WaitAsync(Generous);
+            Assert.Equal(FailureCause.NoSpeech, (await queued.WaitAsync(Generous)).Failure?.Cause);
             Assert.True(result.Failure is null or { Cause: FailureCause.NoSpeech }, $"The step in flight was stopped: {result.Failure}.");
             Assert.Null(await prepared.WaitAsync(Generous));
             using var next = Process.GetProcessById(RealLocalEngine.OneHost(not: first));
@@ -154,6 +161,7 @@ public sealed class EngineHostReleaseTests
     [Fact]
     public async Task A_shutdown_during_a_reloads_drain_ends_the_draining_host_and_fails_its_step()
     {
+        using var steps = new HeldHostStep();
         using var folder = new ScratchFolder();
         var other = folder.File("other.gguf");
         File.Copy(RealEngineHost.TestTranslationModel, other);
@@ -164,15 +172,20 @@ public sealed class EngineHostReleaseTests
             Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
             var first = RealLocalEngine.OneHost();
             using var draining = Process.GetProcessById(first);
-            var heard = host.Recognize(RealLocalEngine.Noise(60), Language.English, CancellationToken.None);
-            RealLocalEngine.WaitUntilComputing(first, RealLocalEngine.ComputedBy(first));
+            steps.HoldNextRecognition();
+            var heard = host.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+            steps.WaitUntilRunning();
+            var queued = host.Recognize(new float[16_000], Language.English, CancellationToken.None);
+            steps.WaitUntilQueued();
             host.Retarget(new(RealEngineHost.TestModel, other, null));
-            host.Reload();
+            Assert.True(host.Reload());
+            Assert.False(queued.IsCompleted);
 
             host.Shutdown();
 
             Assert.True(draining.HasExited, "The host draining the reload's step still runs after the shutdown.");
             Assert.Equal(StepFailure.EngineStopped, (await heard.WaitAsync(Generous)).Failure);
+            Assert.Equal(StepFailure.EngineStopped, (await queued.WaitAsync(Generous)).Failure);
             Assert.Empty(RealLocalEngine.Hosts());
         }
         finally
@@ -184,22 +197,29 @@ public sealed class EngineHostReleaseTests
     [Fact]
     public async Task A_load_waiting_on_a_host_that_has_not_exited_in_time_fails_and_starts_no_second_host()
     {
+        using var steps = new HeldHostStep();
         var host = new LocalEngineHost(
             RealLocalEngine.HostPath, RealEngineHost.TestModel, RealEngineHost.TestTranslationModel, () => { }, exitWait: TimeSpan.FromMilliseconds(200));
         try
         {
             Assert.Null(await host.Prepare(CancellationToken.None).WaitAsync(Generous));
             var first = RealLocalEngine.OneHost();
-            var heard = host.Recognize(RealLocalEngine.Noise(60), Language.English, CancellationToken.None);
-            RealLocalEngine.WaitUntilComputing(first, RealLocalEngine.ComputedBy(first));
+            steps.HoldNextRecognition();
+            var heard = host.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+            steps.WaitUntilRunning();
+            var queued = host.Recognize(new float[16_000], Language.English, CancellationToken.None);
+            steps.WaitUntilQueued();
             host.Retarget(new(RealEngineHost.TestModel, RealEngineHost.TestTranslationModel + ".unused", null));
-            host.Reload();
+            Assert.True(host.Reload());
+            Assert.False(queued.IsCompleted);
 
             // The old host is still answering its step, far past the wait.
             Assert.Equal(StepFailure.EngineStopped, await host.Prepare(CancellationToken.None).WaitAsync(Generous));
 
             Assert.Equal([first], RealLocalEngine.Hosts());
+            steps.Release();
             var result = await heard.WaitAsync(Generous);
+            Assert.Equal(FailureCause.NoSpeech, (await queued.WaitAsync(Generous)).Failure?.Cause);
             Assert.True(result.Failure is null or { Cause: FailureCause.NoSpeech }, $"The step in flight was stopped: {result.Failure}.");
             Assert.True(RealLocalEngine.Ends(first, Generous));
         }

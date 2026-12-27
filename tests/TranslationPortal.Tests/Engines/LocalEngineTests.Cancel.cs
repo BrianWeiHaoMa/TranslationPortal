@@ -13,6 +13,7 @@ public sealed partial class LocalEngineTests
     [InlineData("two taps")]
     public async Task Cancelling_a_queued_outgoing_utterance_while_incoming_runs_past_grace_voices_incoming_without_restarting_the_host(string cancelBy)
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine();
         var engine = new RealHostWithSynthesizedVoice(local.Engine);
         using var rig = new DirectionsRig(localEngine: engine) { AcknowledgeEachEntry = true };
@@ -24,14 +25,12 @@ public sealed partial class LocalEngineTests
         Assert.True(rig.SwitchIncoming(true).Accepted);
 
         var hostBefore = RealLocalEngine.OneHost();
-        var idle = RealLocalEngine.ComputedBy(hostBefore);
+        steps.HoldNextRecognition();
 
         callApp.LoopbackEndpoint!.Feed([.. SpeechSamples.Vowels(16_000), .. new float[16_000]]);
         rig.Advance(TimeSpan.FromMilliseconds(1_500));
-        await engine.IncomingRecognizeStarted.WaitAsync(Generous);
-        RealLocalEngine.WaitUntilComputing(hostBefore, idle);
+        steps.WaitUntilRunning();
 
-        var readBeforeOutgoing = RealLocalEngine.ReadBy(hostBefore);
         if (cancelBy == "two taps")
         {
             rig.Press(HotkeyAction.PushToTalk);
@@ -42,10 +41,11 @@ public sealed partial class LocalEngineTests
         else
         {
             Assert.True(rig.Ask(new Intent("say-text", new Dictionary<string, string> { ["text"] = "待って" })).Accepted);
+            // Typed speech waits for incoming context before sending its translation.
+            rig.Advance(CallTurnCoordination.IncomingContextGrace);
         }
 
-        await engine.OutgoingQueued.WaitAsync(Generous);
-        RealLocalEngine.WaitUntilRead(hostBefore, readBeforeOutgoing);
+        steps.WaitUntilQueued();
 
         if (cancelBy == "window")
         {
@@ -66,6 +66,8 @@ public sealed partial class LocalEngineTests
             }
         }
 
+        steps.WaitUntilAbandoned();
+        steps.Release();
         await engine.IncomingStepsEnded.WaitAsync(Generous);
         rig.Settle();
         rig.Advance(TimeSpan.FromMilliseconds(500));
@@ -92,13 +94,7 @@ public sealed partial class LocalEngineTests
     /// </summary>
     private sealed class RealHostWithSynthesizedVoice(LocalEngine inner) : IEngine
     {
-        private readonly TaskCompletionSource incomingRecognizeStarted = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private readonly TaskCompletionSource outgoingQueued = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly TaskCompletionSource incomingStepsEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
-
-        public Task IncomingRecognizeStarted => incomingRecognizeStarted.Task;
-
-        public Task OutgoingQueued => outgoingQueued.Task;
 
         public Task IncomingStepsEnded => incomingStepsEnded.Task;
 
@@ -124,8 +120,7 @@ public sealed partial class LocalEngineTests
         {
             if (language == Language.English)
             {
-                incomingRecognizeStarted.TrySetResult();
-                var result = await inner.Recognize(RealLocalEngine.Noise(60), language, abandon).ConfigureAwait(false);
+                var result = await inner.Recognize(RealLocalEngine.Noise(1), language, abandon).ConfigureAwait(false);
                 if (result.Failure is { } failure && failure.Cause != FailureCause.NoSpeech)
                 {
                     incomingStepsEnded.TrySetResult();
@@ -135,7 +130,6 @@ public sealed partial class LocalEngineTests
                 return StepResult<string>.Done("Nice, let's push now.");
             }
 
-            outgoingQueued.TrySetResult();
             return await inner.Recognize(new float[16_000], language, abandon).ConfigureAwait(false);
         }
 
@@ -144,7 +138,6 @@ public sealed partial class LocalEngineTests
         {
             if (from == Language.Japanese)
             {
-                outgoingQueued.TrySetResult();
                 return await inner.Translate(text, from, to, context, conversation, abandon).ConfigureAwait(false);
             }
 

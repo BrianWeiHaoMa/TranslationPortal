@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using TranslationPortal.Engines;
 using Whisper.net;
@@ -13,6 +14,8 @@ namespace TranslationPortal.EngineHost;
 /// </summary>
 internal sealed class HostSteps
 {
+    // In-process observations name only stages. No request data or diagnostics reach the answer channel.
+    private static readonly DiagnosticListener Stages = new("TranslationPortal.EngineHost");
     private readonly Action<EngineHostAnswer> answer;
     private readonly Queue<EngineHostRequest>[] buckets = [[], [], [], [], []];
     private readonly HashSet<long> queued = [];
@@ -33,17 +36,24 @@ internal sealed class HostSteps
     internal void Take(EngineHostRequest request)
     {
         EngineHostAnswer? immediate = null;
+        string? stage = null;
         lock (gate)
         {
             if (request.Op != EngineHostWire.Abandon)
             {
                 queued.Add(request.Id);
                 buckets[PriorityOf(request.Op)].Enqueue(request);
+                if (running is not null)
+                {
+                    stage = "QueuedBehindRunning";
+                }
+
                 Monitor.Pulse(gate);
             }
             else if (running is { } step && step.Id == request.Id)
             {
                 step.Abandon.Cancel();
+                stage = "Abandoned";
             }
             else if (queued.Remove(request.Id))
             {
@@ -57,6 +67,12 @@ internal sealed class HostSteps
         if (immediate is not null)
         {
             answer(immediate);
+            stage = "Abandoned";
+        }
+
+        if (stage is not null)
+        {
+            Stages.Write(stage, null);
         }
     }
 
@@ -278,10 +294,16 @@ internal sealed class HostSteps
 
     private static async Task<string?> RecognizeAsync(WhisperFactory factory, string language, float[] samples, CancellationToken abandon)
     {
-        var processor = factory.CreateBuilder()
+        var builder = factory.CreateBuilder()
             .WithLanguage(language)
-            .WithThreads(Math.Max(1, Environment.ProcessorCount / 2))
-            .Build();
+            .WithThreads(Math.Max(1, Environment.ProcessorCount / 2));
+        if (Stages.IsEnabled("Recognizing"))
+        {
+            // Only native progress establishes that cancellation would interrupt inference already in flight.
+            builder.WithProgressHandler(_ => Stages.Write("Recognizing", null));
+        }
+
+        var processor = builder.Build();
         try
         {
             List<string> segments = [];

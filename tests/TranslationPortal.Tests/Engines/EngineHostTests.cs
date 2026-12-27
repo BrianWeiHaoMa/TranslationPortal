@@ -58,21 +58,20 @@ public sealed class EngineHostTests
     [Fact]
     public async Task An_abandoned_recognition_stops_and_the_next_one_is_answered()
     {
-        using var host = new RealEngineHost();
+        using var steps = new HeldHostStep();
+        using var host = new RealEngineHost(EngineHostWire.CpuBuildsOnly);
         await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel), Generous);
-        // About 20 windows of 30 s, each about 2 s of computing here: some 40 s unless the abandon stops it.
-        var noise = new float[16_000 * 600];
-        var random = new Random(7);
-        for (var i = 0; i < noise.Length; i++)
-        {
-            noise[i] = (float)(random.NextDouble() - 0.5) * 0.2f;
-        }
-
-        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: noise);
+        steps.HoldNextRecognition();
+        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(600));
+        steps.WaitUntilRunning();
         var waiting = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
         var next = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
+        steps.WaitUntilQueued(2);
         host.Abandon(waiting);
+        steps.WaitUntilAbandoned();
         host.Abandon(held);
+        steps.WaitUntilAbandoned();
+        steps.Release();
 
         // A host that only discarded the answer would end the held step with its result, not as abandoned, and one
         // that let the model finish first would answer only after every window.
@@ -84,16 +83,16 @@ public sealed class EngineHostTests
     [Fact]
     public async Task Abandoning_a_queued_step_while_an_earlier_step_runs_answers_abandoned_once_immediately_and_never_again_on_drain()
     {
-        using var host = new RealEngineHost();
+        using var steps = new HeldHostStep();
+        using var host = new RealEngineHost(EngineHostWire.CpuBuildsOnly);
         await host.Answer(host.Send(EngineHostWire.Load, model: RealEngineHost.TestModel), Generous);
-        var idle = RealLocalEngine.ComputedBy(host.ProcessId);
-
-        // Two 30 s windows keep the host busy past the caller's 1 s abandon grace while still finishing on its own.
-        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(60));
-        RealLocalEngine.WaitUntilComputing(host.ProcessId, idle);
+        steps.HoldNextRecognition();
+        var held = host.Send(EngineHostWire.Recognize, language: "en", samples: RealLocalEngine.Noise(1));
+        steps.WaitUntilRunning();
 
         var queuedAbandoned = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
         var queuedAfter = host.Send(EngineHostWire.Recognize, language: "en", samples: new float[16_000]);
+        steps.WaitUntilQueued(2);
         host.Abandon(queuedAbandoned);
         // Duplicate and unknown abandons must emit nothing.
         host.Abandon(queuedAbandoned);
@@ -103,6 +102,7 @@ public sealed class EngineHostTests
         Assert.Equal(EngineHostWire.Causes.Abandoned, abandonedAnswer.Cause);
         Assert.False(host.HasAnswered(held), "The queued abandon waited for the running step to finish.");
 
+        steps.Release();
         var heldAnswer = await host.Answer(held, Generous);
         var afterAnswer = await host.Answer(queuedAfter, Generous);
         Assert.NotEqual(EngineHostWire.Causes.Abandoned, heldAnswer.Cause);

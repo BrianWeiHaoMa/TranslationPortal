@@ -8,7 +8,7 @@ namespace TranslationPortal.Tests.Engines;
 
 /// <summary>
 /// Which native builds the real engine host loads, from the checks' folder with the CUDA 12 builds beside the CPU builds,
-/// on this PC, which has no graphics card and no NVIDIA driver (Composition Engines, S10, R6, P5).
+/// with actual hardware and separately with CUDA devices hidden (Composition Engines, S10, R6, P5).
 /// </summary>
 [Collection(RealLocalEngine.Collection)]
 public sealed class EngineHostBuildsTests
@@ -17,26 +17,34 @@ public sealed class EngineHostBuildsTests
 
     [Fact]
     [Trait("Needs", "RuntimeFolders")]
-    public async Task A_host_allowed_the_card_tries_each_librarys_cuda_build_without_a_toolkit_and_names_the_cpu_builds_that_serve_here()
+    public async Task A_cardless_host_tries_cuda_without_a_toolkit_and_loads_the_bundled_runtime()
     {
-        // Started with no CUDA_PATH, as on a PC with the display driver and no CUDA toolkit.
+        // Hiding devices leaves the installed driver and its CUDA DLLs loadable. Only a driverless PC exercises
+        // the raw libraries' missing-driver fallback. On a driver PC exercise the app's required-card probe.
+        using var environment = EngineHostEnvironment.WithoutCard();
+        var installed = File.Exists(Path.Combine(Environment.SystemDirectory, NativeImports.DisplayDriverLibrary));
         using var host = new RealEngineHost();
-
         var loaded = await host.Answer(
-            host.Send(new EngineHostRequest(0, EngineHostWire.Load, RecognitionModel: RealEngineHost.TestModel, TranslationModel: RealEngineHost.TestTranslationModel)),
+            host.Send(new EngineHostRequest(0, EngineHostWire.Load, RecognitionModel: RealEngineHost.TestModel,
+                TranslationModel: RealEngineHost.TestTranslationModel, RequireCard: installed)),
             Generous);
 
-        Assert.Null(loaded.Cause);
-        Assert.Equal(EngineHostWire.Builds.Cpu, loaded.RecognitionBuild);
-        Assert.Equal(EngineHostWire.Builds.Cpu, loaded.TranslationBuild);
-        // No NVIDIA driver here: the host found no CUDA device to try.
         Assert.False(loaded.CardFound);
         var modules = ModulesOf(Assert.Single(RealLocalEngine.Hosts()));
-        // Each library reached into its CUDA 12 build folder before settling on a CPU build.
-        Assert.Contains(modules, module => In(module, WhisperCudaBuild));
-        Assert.Contains(modules, module => In(module, LlamaCudaBuild));
-        Assert.DoesNotContain(modules, module => IsLibrary(module, "whisper.dll") && In(module, WhisperCudaBuild));
-        Assert.DoesNotContain(modules, module => IsLibrary(module, "llama.dll") && In(module, LlamaCudaBuild));
+        if (installed)
+        {
+            Assert.Equal(EngineHostWire.Causes.LoadFailed, loaded.Cause);
+        }
+        else
+        {
+            Assert.Null(loaded.Cause);
+            Assert.Equal(EngineHostWire.Builds.Cpu, loaded.RecognitionBuild);
+            Assert.Equal(EngineHostWire.Builds.Cpu, loaded.TranslationBuild);
+            Assert.Contains(modules, module => In(module, LlamaCudaBuild));
+            Assert.DoesNotContain(modules, module => IsLibrary(module, "whisper.dll") && In(module, WhisperCudaBuild));
+            Assert.DoesNotContain(modules, module => IsLibrary(module, "llama.dll") && In(module, LlamaCudaBuild));
+        }
+
         // NVIDIA's three libraries, shipped once beside whisper.cpp's CUDA 12 build, loaded from there for both builds.
         Assert.All(HostBuilds.CudaRuntimeLibraries, library => Assert.Contains(modules, module => IsLibrary(module, library) && In(module, WhisperCudaBuild)));
     }
@@ -44,6 +52,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task A_card_required_load_on_a_cardless_pc_skips_loading_model_weights_and_reports_no_card()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var host = new RealEngineHost();
 
         var loaded = await host.Answer(
@@ -68,6 +77,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task Automatic_prepare_on_a_cardless_pc_skips_weight_loads_in_the_card_attempt_host_and_loads_once_in_the_cpu_host()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Task<StepFailure?> preparing;
         int serving;
@@ -108,6 +118,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task Once_the_card_did_not_serve_the_cpu_builds_serve_and_stay_across_a_killed_host_and_a_removal()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Assert.True(local.Engine.HostBuilds.CardAllowed);
         Assert.Null(local.Engine.ComputePolicy.LastLoad);
@@ -147,6 +158,7 @@ public sealed class EngineHostBuildsTests
     [Trait("Needs", "RuntimeFolders")]
     public async Task A_host_ended_from_outside_before_answering_a_card_load_is_followed_by_the_cpu_builds_in_the_same_prepare_for_the_rest_of_the_run()
     {
+        using var steps = new HeldHostStep();
         using var local = new RealLocalEngine();
         Task<StepFailure?> preparing;
         Task<StepResult<string>> waiting;
@@ -179,9 +191,9 @@ public sealed class EngineHostBuildsTests
 
         // Composition Engines: an exit fails every step its host held; the CPU builds that follow rescue none. Silence
         // was answered without computing, so the host is idle here.
-        var idle = RealLocalEngine.ComputedBy(serving);
-        var holding = local.Engine.Recognize(RealLocalEngine.Noise(600), Language.English, CancellationToken.None);
-        RealLocalEngine.WaitUntilComputing(serving, idle);
+        steps.HoldNextRecognition();
+        var holding = local.Engine.Recognize(RealLocalEngine.Noise(1), Language.English, CancellationToken.None);
+        steps.WaitUntilRunning();
         using (var process = Process.GetProcessById(serving))
         {
             process.Kill();
@@ -204,6 +216,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task A_removal_that_ends_a_held_card_load_settles_nothing_and_the_next_load_tries_the_card_again()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Task<StepFailure?> preparing;
         Task<bool> removing;
@@ -231,6 +244,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task A_shutdown_that_ends_a_held_card_load_settles_nothing()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         using var held = new HeldModelFile(local.Models.RecognitionModelPath!);
         var preparing = local.Engine.Prepare(CancellationToken.None);
@@ -248,6 +262,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task A_release_that_ends_a_held_card_load_settles_nothing_and_starts_no_host()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Task<StepFailure?> preparing;
         using (var held = new HeldModelFile(local.Models.RecognitionModelPath!))
@@ -270,6 +285,7 @@ public sealed class EngineHostBuildsTests
     [Fact]
     public async Task A_host_loaded_after_a_release_is_told_the_cpu_builds_the_run_committed_to()
     {
+        using var environment = EngineHostEnvironment.WithoutCard();
         using var local = new RealLocalEngine();
         Assert.Null(await local.Engine.Prepare(CancellationToken.None).WaitAsync(Generous));
         Assert.False(local.Engine.HostBuilds.CardAllowed);
