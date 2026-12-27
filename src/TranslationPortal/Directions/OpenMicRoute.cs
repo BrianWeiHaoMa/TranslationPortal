@@ -167,7 +167,14 @@ public sealed partial class DirectionsPart
             FailOpenMic(failure);
         }
 
-        if (OpenMicEffective && detectedSpeech is null)
+        FinishPendingStyleSwitch();
+    }
+
+    private void FinishPendingStyleSwitch()
+    {
+        // Once samples through the switch instant have been drained, a phrase may end earlier inside the final
+        // detector frame (or at a maximum in quiet); switch to Push-to-talk as soon as no eligible phrase remains.
+        if (OpenMicEffective && drainedToStyleChange && detectedSpeech is null)
         {
             SwitchToHold(Latest(clock.Now, capturedThrough));
         }
@@ -177,7 +184,7 @@ public sealed partial class DirectionsPart
     {
         // Each frame is judged at the sensitivity stamped when it was captured; a change keeps the detector and its state.
         var detector = speechDetector ??= new SpeechDetector(at => stamps.At(at)!.Timing, thresholdsAt: at => stamps.At(at)!.Sensitivity.Thresholds());
-        if (detector.Take(block, ObserveOpenMic) is { } failure)
+        if (detector.Take(block, ObserveOpenMic, FinishPendingStyleSwitch) is { } failure)
         {
             FailOpenMic(failure);
         }
@@ -187,7 +194,13 @@ public sealed partial class DirectionsPart
     {
         if (boundary is SpeechStarted started)
         {
-            if (started.At >= switchToHoldAfter || stamps.At(started.At)?.Utterance is not { } stamp)
+            if (started.At >= switchToHoldAfter)
+            {
+                SwitchToHold(Latest(clock.Now, capturedThrough));
+                return false;
+            }
+
+            if (stamps.At(started.At)?.Utterance is not { } stamp)
             {
                 return false;
             }

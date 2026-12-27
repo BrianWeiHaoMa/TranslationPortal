@@ -492,3 +492,9 @@ function bindListeningSwitch(input, getConfirmed, postConfirmedSetting) {
     postConfirmedSetting('set-listening', { value: String(proposed) });
   });
 }
+
+// One home for confirmed capture-style requests across Session and Settings → Outgoing (G6, G8, State: Settings).
+function requestConfirmedCaptureStyle(requested, confirmed, postConfirmedSetting, pendingSettingValue) {
+  if (!confirmed || requested === (pendingSettingValue('set-outgoing-capture-style') ?? confirmed)) return false;
+  return Boolean(postConfirmedSetting('set-outgoing-capture-style', { value: requested }));
+}

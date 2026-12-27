@@ -41,11 +41,10 @@ function makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue) {
   }
 
   function requestCaptureStyle(requested) {
-    if (!settings || requested === settings.captureStyle) {
+    if (!requestConfirmedCaptureStyle(requested, settings?.captureStyle, postConfirmedSetting, pendingSettingValue)) {
       return;
     }
     renderCaptureStyle(settings.captureStyle);
-    postConfirmedSetting('set-outgoing-capture-style', { value: requested });
   }
 
   for (let i = 0; i < captureButtons.length; i++) {

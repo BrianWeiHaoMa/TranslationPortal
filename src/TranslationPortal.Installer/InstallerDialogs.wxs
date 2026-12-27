@@ -44,13 +44,17 @@
         </Control>
       </Dialog>
 
-      <Dialog Id="CancelDlg" Width="260" Height="85" Title="TranslationPortal Setup" NoMinimize="yes">
-        <Control Id="Question" Type="Text" X="15" Y="15" Width="230" Height="30" NoPrefix="yes"
-                 Text="Stop now? Everything is put back as it was before you started." />
-        <Control Id="Yes" Type="PushButton" X="125" Y="57" Width="56" Height="17" Text="&amp;Yes">
+      <Dialog Id="CancelDlg" Width="310" Height="100" Title="TranslationPortal Setup" NoMinimize="yes">
+        <Control Id="Question" Type="Text" X="15" Y="15" Width="280" Height="48" NoPrefix="yes"
+                 Text="Stop now? Everything is put back as it was before you started."
+                 HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
+        <Control Id="RemoveQuestion" Type="Text" X="15" Y="15" Width="280" Height="48" NoPrefix="yes"
+                 Text="Stop uninstalling now? Any program files removed so far will be put back, but any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored."
+                 HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
+        <Control Id="Yes" Type="PushButton" X="175" Y="72" Width="56" Height="17" Text="&amp;Yes">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
-        <Control Id="No" Type="PushButton" X="189" Y="57" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;No">
+        <Control Id="No" Type="PushButton" X="239" Y="72" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;No">
           <Publish Event="EndDialog" Value="Return" />
         </Control>
       </Dialog>
@@ -69,7 +73,11 @@
 
       <Dialog Id="UserExitDlg" Width="370" Height="120" Title="TranslationPortal Setup">
         <Control Id="Words" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
-                 Text="Setup was cancelled. Nothing was changed." />
+                 Text="Setup was cancelled. Nothing was changed."
+                 HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
+        <Control Id="RemoveWords" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="Uninstall was cancelled. TranslationPortal's program files remain in place, but any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored."
+                 HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
         <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
@@ -77,7 +85,11 @@
 
       <Dialog Id="FatalErrorDlg" Width="370" Height="120" Title="TranslationPortal Setup">
         <Control Id="Words" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
-                 Text="Setup ended before it finished, and everything was put back as it was. If TranslationPortal is running, quit it, then try again." />
+                 Text="Setup ended before it finished, and everything was put back as it was. If TranslationPortal is running, quit it, then try again."
+                 HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
+        <Control Id="RemoveWords" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
+                 Text="Uninstall ended before it finished. TranslationPortal's program files remain in place, but any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored. If TranslationPortal is running, quit it, then try again."
+                 HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
         <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
           <Publish Event="EndDialog" Value="Exit" />
         </Control>
@@ -114,8 +126,9 @@
         </Control>
       </Dialog>
       <!-- A refusal from the installed copy (a copy running) ends its program nonzero, after the copy has said why. Windows
-           Installer's words for that would blame the package and send the person to its vendor. -->
-      <Error Id="1722" Message="Setup stopped and put everything back as it was. If TranslationPortal is running, quit it, then try again." />
+           Installer's words for that would blame the package and send the person to its vendor. On uninstall, cleanup runs
+           before RemoveFiles so rollback cannot restore deleted data or removed startup/crash-report entries. -->
+      <Error Id="1722" Message="Setup stopped and left TranslationPortal's program files as they were. During uninstall, any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored. If TranslationPortal is running, quit it, then try again." />
 
       <InstallUISequence>
         <Show Dialog="LicenceDlg" After="CostFinalize" Condition="NOT Installed" />

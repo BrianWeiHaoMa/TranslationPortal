@@ -33,7 +33,8 @@ internal static class InstallerRequests
 
     public static string DeleteDataQuestion(string dataFolder) =>
         $"Also delete {dataFolder}?\n\nIt holds the profiles, settings, cloud key and downloaded models of every copy of "
-        + "TranslationPortal on this Windows account. Choose No to keep them for a later install.";
+        + "TranslationPortal on this Windows account. Deleting this data is immediate and permanent, even if you cancel "
+        + "uninstall or setup fails later. Choose No to keep them for a later install.";
 
     /// <summary>True when <paramref name="args"/> are the installer's, not a person's start.</summary>
     public static bool IsRequest(string[] args) =>

@@ -323,17 +323,11 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     renderDevice(headphonesFoot, headphonesName, hp, hpMissing, ['No headphones', ' chosen']);
   }
 
-  // Confirmed-setting bindings: never leave an unsaved value shown before SettingsStore confirms via view (State: Settings).
+  // Confirmed-setting bindings: compare against the newest pending save so a quick reversal before host confirmation
+  // is never dropped, while never showing an unsaved value before SettingsStore confirms via view (State: Settings).
   for (const button of captureButtons) {
     button.addEventListener('click', () => {
-      if (!confirmedOutgoing) {
-        return;
-      }
-      const requested = button.dataset.sessionCaptureStyle;
-      if (requested === confirmedOutgoing.captureStyle) {
-        return;
-      }
-      postConfirmedSetting('set-outgoing-capture-style', { value: requested });
+      requestConfirmedCaptureStyle(button.dataset.sessionCaptureStyle, confirmedOutgoing?.captureStyle, postConfirmedSetting, pendingSettingValue);
     });
   }
 

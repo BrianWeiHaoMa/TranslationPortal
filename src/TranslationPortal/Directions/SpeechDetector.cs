@@ -34,7 +34,7 @@ internal sealed class SpeechDetector(
     /// its capture period. A discontinuity discards the affected delivery and returns a cause. A new delivery must wait
     /// until this call returns.
     /// </summary>
-    public string? Take(CapturedBlock block, Func<SpeechBoundary, bool> observe)
+    public string? Take(CapturedBlock block, Func<SpeechBoundary, bool> observe, Action? afterFrame = null)
     {
         ObjectDisposedException.ThrowIf(disposed, this);
         if (taking)
@@ -50,7 +50,7 @@ internal sealed class SpeechDetector(
         taking = true;
         try
         {
-            return TakeBlock(block, observe);
+            return TakeBlock(block, observe, afterFrame);
         }
         finally
         {
@@ -58,7 +58,7 @@ internal sealed class SpeechDetector(
         }
     }
 
-    private string? TakeBlock(CapturedBlock block, Func<SpeechBoundary, bool> observe)
+    private string? TakeBlock(CapturedBlock block, Func<SpeechBoundary, bool> observe, Action? afterFrame)
     {
         if (nextBlock is { } expected && block.First != expected)
         {
@@ -82,7 +82,7 @@ internal sealed class SpeechDetector(
             remaining = remaining[count..];
             first = first.PlusFrames(count, CapturedBlock.SampleRate);
 
-            if (buffered == frame.Length && TakeFrame(frame.Length, observe) is { } failure)
+            if (buffered == frame.Length && TakeFrame(frame.Length, observe, afterFrame) is { } failure)
             {
                 return failure;
             }
@@ -138,7 +138,7 @@ internal sealed class SpeechDetector(
         disposed = true;
     }
 
-    private string? TakeFrame(int length, Func<SpeechBoundary, bool> observe)
+    private string? TakeFrame(int length, Func<SpeechBoundary, bool> observe, Action? afterFrame = null)
     {
         buffered = 0;
         bool speech;
@@ -158,7 +158,7 @@ internal sealed class SpeechDetector(
         try
         {
             var samples = length == frame.Length ? frame : frame[..length];
-            return boundaries.Take(new CapturedBlock(samples, frameFirst), speech, boundary =>
+            var failure = boundaries.Take(new CapturedBlock(samples, frameFirst), speech, boundary =>
             {
                 if (observe(boundary))
                 {
@@ -168,6 +168,12 @@ internal sealed class SpeechDetector(
                 Reset();
                 return false;
             });
+            if (failure is null && nextBlock.HasValue)
+            {
+                afterFrame?.Invoke();
+            }
+
+            return failure;
         }
         catch
         {

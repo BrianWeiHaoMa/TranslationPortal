@@ -183,6 +183,9 @@ public sealed class InstallerRequestsTests : IDisposable
         var question = Assert.Single(asked);
         Assert.Contains(data.Path, question, StringComparison.Ordinal);
         Assert.Contains("profiles, settings, cloud key and downloaded models of every copy", question, StringComparison.Ordinal);
+        Assert.Contains("immediate and permanent", question, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("cancel", question, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("fails later", question, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(!yes, Directory.Exists(data.Path));
         Assert.Empty(told);
     }

@@ -1,7 +1,11 @@
+using System.Text.Json.Nodes;
+using System.Text.RegularExpressions;
 using TranslationPortal.Audio;
 using TranslationPortal.Engines;
 using TranslationPortal.Hotkeys;
+using TranslationPortal.Settings;
 using TranslationPortal.Tests.Support;
+using TranslationPortal.Window;
 using static TranslationPortal.Tests.Support.HeadlessPage;
 using static TranslationPortal.Tests.Support.OutgoingControlsPage;
 
@@ -160,6 +164,175 @@ public sealed class OutgoingCaptureAcceptanceTests
         Assert.Contains("Speak", opened.TextOf("headphone-test-status"), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("session")]
+    [InlineData("outgoing")]
+    [InlineData("outgoing-keys")]
+    [InlineData("session-to-outgoing")]
+    [InlineData("outgoing-to-session")]
+    public void Reversing_open_mic_back_to_push_to_talk_before_confirmation_settles_with_no_unheld_cable_output(string path)
+    {
+        using var app = new AppRig();
+        var microphone = app.MakeEverythingPresent(new(Rate, 1));
+        app.MakeHeadphonesPresent();
+        Assert.True(app.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        app.Settle();
+        app.PageLoaded();
+        StartTranslatingFromPage(app);
+
+        PageStep[] steps = path switch
+        {
+            "session" => [Show(app), Click("session-capture-open-mic"), Click("session-capture-push-to-talk")],
+            "outgoing" => [Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"), ChooseCaptureStyle("push-to-talk")],
+            "outgoing-keys" => [Show(app), Click(Outgoing), PressKey(StylePushToTalk, "ArrowRight"), PressKey(StyleOpenMic, "ArrowLeft")],
+            "session-to-outgoing" => [Show(app), Click("session-capture-open-mic"), Click(Outgoing), ChooseCaptureStyle("push-to-talk")],
+            "outgoing-to-session" => [Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"), Click("nav-session"), Click("session-capture-push-to-talk")],
+            _ => throw new ArgumentOutOfRangeException(nameof(path)),
+        };
+
+        var reversal = Run(steps);
+        var values = Intents(reversal)
+            .Select(text => JsonNode.Parse(text)!)
+            .Where(node => (string?)node["name"] == "set-outgoing-capture-style")
+            .Select(node => (string)node["arguments"]!["value"]!)
+            .ToArray();
+        Assert.Equal(["open-mic", "push-to-talk"], values);
+        Assert.Equal(2, SendIntents(app, reversal, firstId: 30));
+        app.Settle();
+
+        Assert.Equal("translating", app.Mode);
+        Assert.Equal(OutgoingCaptureStyle.PushToTalk, app.Settings.Current.OutgoingCaptureStyle);
+        Assert.Equal("push-to-talk", (string?)app.View["outgoingSettings"]!["captureStyle"]);
+        Assert.Equal("push-to-talk", (string?)app.View["outgoingSettings"]!["effectiveCaptureStyle"]);
+
+        var settledSession = Run(Show(app));
+        Assert.Equal("push-to-talk", SessionCaptureStyle(settledSession));
+        Assert.Equal("push-to-talk", SelectedCaptureStyle(Run(Show(app), Click(Outgoing))));
+
+        // At 50% original volume, unheld microphone sound must never reach the virtual microphone in Push-to-talk (G6, G8, G26).
+        microphone.Sound = _ => 0.125f;
+        app.Advance(Ms(300));
+        Assert.Empty(Signals.NonSilent(app.ClipFrames()));
+
+        // A push-to-talk hold still captures and carries original audio only while held (G8, G26).
+        app.Keyboard.Down(KeyboardKey.F8);
+        app.Advance(Ms(100));
+        app.Keyboard.Up(KeyboardKey.F8);
+        app.Advance(Ms(100));
+        Assert.Single(app.Steps.Given<RecognizeGiven>());
+        var heldCable = Signals.NonSilent(app.ClipFrames());
+        Assert.NotEmpty(heldCable);
+        Assert.All(heldCable, sample => Assert.InRange(sample, 0.06f, 0.065f));
+        var afterRelease = app.Cable!.Handed.Length;
+        app.Advance(Ms(200));
+        Assert.Empty(Signals.NonSilent(app.Cable.Handed[afterRelease..]));
+    }
+
+    [Theory]
+    [InlineData("session", true)]
+    [InlineData("session", false)]
+    [InlineData("outgoing", true)]
+    public void A_failed_second_save_during_a_capture_reversal_keeps_the_live_open_mic_state_visible(string surface, bool denyCreate)
+    {
+        using var storage = new ScratchFolder();
+        using var app = new AppRig(storage: storage);
+        var microphone = app.MakeEverythingPresent(new(Rate, 1));
+        app.MakeHeadphonesPresent();
+        Assert.True(app.Settings.SetOutgoingOriginalVolume(0.5).IsSaved);
+        app.Settle();
+        app.PageLoaded();
+        StartTranslatingFromPage(app);
+
+        var shown = Show(app);
+        var before = app.Sent.Count;
+        PageStep[] openSteps = surface == "session"
+            ? [shown, Click("session-capture-open-mic")]
+            : [shown, Click(Outgoing), ChooseCaptureStyle("open-mic")];
+        var secondClick = surface == "session" ? Click("session-capture-push-to-talk") : ChooseCaptureStyle("push-to-talk");
+        PageStep[] reversalSteps = [.. openSteps, secondClick];
+
+        // Clicking Open mic before host confirmation must not paint it active yet (State: Settings).
+        var beforeConfirm = Run(openSteps);
+        Assert.Equal("push-to-talk", surface == "session" ? SessionCaptureStyle(beforeConfirm) : SelectedCaptureStyle(beforeConfirm));
+
+        var reversal = Run(reversalSteps);
+        var posted = Intents(reversal).ToArray();
+        Assert.Equal(2, posted.Length);
+
+        var first = JsonNode.Parse(posted[0])!.AsObject();
+        var second = JsonNode.Parse(posted[1])!.AsObject();
+        first["id"] = 40;
+        second["id"] = 41;
+
+        app.PageSays(first.ToJsonString());
+        Assert.True((bool)Answer(app, 40)["accepted"]!);
+        var afterFirstCount = app.Sent.Count;
+
+        var path = storage.File(SettingsStore.FileName);
+        var savedAfterFirst = File.ReadAllBytes(path);
+        using (denyCreate ? app.DenyCreatingSettingsFiles() : new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            app.PageSays(second.ToJsonString());
+        }
+
+        Assert.Equal(savedAfterFirst, File.ReadAllBytes(path));
+        var refusal = Answer(app, 41);
+        Assert.False((bool)refusal["accepted"]!);
+        const string saveFailure = "The change could not be saved.";
+        Assert.Equal(saveFailure, (string?)refusal["reason"]);
+        Assert.Equal(OutgoingCaptureStyle.OpenMic, app.Settings.Current.OutgoingCaptureStyle);
+        Assert.Equal("open-mic", (string?)app.View["outgoingSettings"]!["effectiveCaptureStyle"]);
+
+        var firstReplies = app.Sent.Skip(before).Take(afterFirstCount - before).ToArray();
+        var secondReplies = app.Sent.Skip(afterFirstCount).ToArray();
+        var replies = app.Sent.Skip(before).ToArray();
+
+        // Both when both clicks precede the first view and when the second click follows it, the failed replacement leaves Open mic shown.
+        foreach (var afterFailure in new[]
+        {
+            Run([.. reversalSteps, .. replies.Select(Deliver)]),
+            Run([.. openSteps, .. firstReplies.Select(Deliver), secondClick, .. secondReplies.Select(Deliver)]),
+        })
+        {
+            Assert.True(afterFailure.IsShown("save-feedback"));
+            Assert.Equal(saveFailure, afterFailure.TextOf("save-feedback-text"));
+            if (surface == "session")
+            {
+                Assert.Equal("open-mic", SessionCaptureStyle(afterFailure));
+                Assert.Contains("open mic", afterFailure.TextOf(CaptureStatus), StringComparison.OrdinalIgnoreCase);
+            }
+            else
+            {
+                Assert.Equal("open-mic", SelectedCaptureStyle(afterFailure));
+            }
+        }
+
+        if (surface == "session")
+        {
+            Assert.Equal("open-mic", SelectedCaptureStyle(Run([.. reversalSteps, .. replies.Select(Deliver), Click(Outgoing)])));
+        }
+        else
+        {
+            var backToSession = Run([.. reversalSteps, .. replies.Select(Deliver), Click("nav-session")]);
+            Assert.Equal("open-mic", SessionCaptureStyle(backToSession));
+            Assert.Contains("open mic", backToSession.TextOf(CaptureStatus), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // After the refusal clears the pending save, clicking Push-to-talk again retries and stops unheld output.
+        var retry = Run([.. reversalSteps, .. replies.Select(Deliver), secondClick]);
+        var retryIntent = JsonNode.Parse(Intents(retry).Last())!.AsObject();
+        Assert.Equal("push-to-talk", (string?)retryIntent["arguments"]!["value"]);
+        retryIntent["id"] = 42;
+        app.PageSays(retryIntent.ToJsonString());
+        Assert.True((bool)Answer(app, 42)["accepted"]!);
+        app.Settle();
+
+        var afterRetry = app.Cable!.Handed.Length;
+        microphone.Sound = _ => 0.125f;
+        app.Advance(Ms(200));
+        Assert.Empty(Signals.NonSilent(app.Cable.Handed[afterRetry..]));
+    }
+
     private static void CompleteMaximumCuts(AppRig app, float[] signal, int length)
     {
         CompleteSpeech(app, "First translation.");
@@ -180,6 +353,16 @@ public sealed class OutgoingCaptureAcceptanceTests
         var page = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
             ChangeValue(Pause, "0.2"), ChangeValue(Maximum, maximum));
         Assert.Equal(3, SendIntents(app, page));
+    }
+
+    private static string SessionCaptureStyle(PageRun page)
+    {
+        var matches = Regex.Matches(page.Dom, """<button\b[^>]*data-session-capture-style="([^"]+)"[^>]*>""");
+        var pressed = matches
+            .Where(match => match.Value.Contains("aria-pressed=\"true\"", StringComparison.Ordinal))
+            .Select(match => match.Groups[1].Value)
+            .ToList();
+        return Assert.Single(pressed);
     }
 
     private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
