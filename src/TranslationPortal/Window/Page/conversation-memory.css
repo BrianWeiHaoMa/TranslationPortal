@@ -160,6 +160,7 @@
 .conversation-context .context-listening-row label { cursor: pointer; }
 .conversation-context .context-call-app { margin: 0; gap: 4px; min-width: 0; }
 .conversation-context .context-call-app .select { width: 100%; max-width: 100%; min-width: 0; }
+.conversation-context .context-call-app .btn { border-color: var(--edge); }
 .conversation-context .context-call-app .call-app-status { font-size: var(--type-sm); color: var(--text-2); }
 .conversation-context .context-call-app .call-app-status.is-missing { color: var(--red); }
 .conversation-context .context-blocked {

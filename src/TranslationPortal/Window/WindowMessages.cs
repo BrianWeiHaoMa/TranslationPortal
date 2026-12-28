@@ -129,9 +129,11 @@ public static class WindowMessages
                         ["title"] = testSetback.Refused ? "Headphone test refused" : "Headphone test ended",
                         ["occurrence"] = view.HeadphoneTest.SetbackOccurrence,
                         ["items"] = LackItems(LackWords.For(testSetback, view)),
+                        ["matching"] = testSetback.Matching,
                     }
                     : null,
             },
+            ["volumeMatch"] = VolumeMatchMessages.Match(view.VolumeMatch),
             ["microphone"] = DeviceMessages.Device(AudioDevice.Microphone, view.Microphone),
             ["microphoneMeter"] = new JsonObject
             {
@@ -270,6 +272,12 @@ public static class WindowMessages
             ["reason"] = answer.Reason,
             ["coveredBySetback"] = answer.CoveredBySetback,
         };
+        if (answer.VisitOnly)
+        {
+            // A refusal of what the control showed then, which a user who has left that view need not hear.
+            message["visitOnly"] = true;
+        }
+
         if (answer.Subject is { } subject)
         {
             // The selection the answer confirms, so the page joins the clearing of conversation memory it caused.

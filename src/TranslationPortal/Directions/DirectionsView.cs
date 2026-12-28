@@ -47,6 +47,9 @@ public sealed record OutgoingSetback(OutgoingMode Mode, bool Refused, OutgoingLa
 public sealed record HeadphoneTestSetback(bool Refused, OutgoingLacks Lacked)
 {
     internal HeadphoneOutput? LostOutput { get; init; }
+
+    /// <summary>Whether it was Match my volume's one-sentence test, which only its own panel may start again (G29).</summary>
+    internal bool Matching { get; init; }
 }
 
 /// <summary>The spoken test's current activity, prerequisites, and latest setback.</summary>

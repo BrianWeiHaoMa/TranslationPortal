@@ -20,11 +20,12 @@ function makeHeadphoneTestSwitch(postIntent) {
       return;
     }
     const test = view.headphoneTest;
-    const unready = !test.active && test.lacks.length > 0;
+    const matching = Boolean(view.volumeMatch?.activeToken);
+    const unready = !test.active && (matching || test.lacks.length > 0);
     toggle.hidden = view.outgoing.mode !== 'off' || (empty && !test.active);
     toggle.disabled = toggle.hidden || unready;
     toggle.setAttribute('aria-checked', String(test.active));
-    const reason = !toggle.hidden && unready ? headphoneTestReason(view) : '';
+    const reason = !toggle.hidden && unready ? (matching ? 'Finish or cancel Match my volume first.' : headphoneTestReason(view)) : '';
     toggle.title = reason;
     reasonNote.textContent = reason;
     if (reason) toggle.setAttribute('aria-describedby', reasonNote.id);

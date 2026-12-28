@@ -256,6 +256,7 @@ public sealed partial class WindowHost : IDirectionsListener
 
     private void PageHasLoaded()
     {
+        saveFeedback.PageLoaded();
         if (saveFeedback.HasRefusals || viewSent?.Incoming.CallApp.RelocationSaveFailure is not null)
         {
             SendSaveFeedback();
@@ -394,6 +395,20 @@ public sealed partial class WindowHost : IDirectionsListener
             return;
         }
 
+        if (VolumeMatchIntents.Handles(intent.Name))
+        {
+            WhenAnswered(VolumeMatchIntents.Ask(attached, intent), answer =>
+            {
+                if (VolumeMatchIntents.Saves(intent))
+                {
+                    RememberMatchSave(answer, generation);
+                }
+
+                SendAnswer(id, answer, generation);
+            });
+            return;
+        }
+
         if (settingsIntents?.TryQueue(intent) is { } save)
         {
             WhenAnswered(save, answer =>
@@ -415,6 +430,19 @@ public sealed partial class WindowHost : IDirectionsListener
         // Request numbers start over on reload. Only the originating page can join this refusal to its answer.
         long? refused = !answer.Accepted && !answer.VisitOnly && generation == pageGeneration ? id : null;
         SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp, confirmation, confirmation is null ? null : answer.Subject, refused));
+    }
+
+    // Its panel tells a failure itself; a page that is gone cannot, so the next one's standing refusals do.
+    private void RememberMatchSave(IntentAnswer answer, long generation)
+    {
+        if (generation != pageGeneration)
+        {
+            RememberSave(VolumeMatchIntents.Name, answer, generation);
+        }
+        else if (saveFeedback.RememberShown(VolumeMatchIntents.Name, answer))
+        {
+            SendSaveFeedback();
+        }
     }
 
     private void SendSaveFeedback() => SendIfLoaded(saveFeedback.Message(viewSent?.Incoming.CallApp));

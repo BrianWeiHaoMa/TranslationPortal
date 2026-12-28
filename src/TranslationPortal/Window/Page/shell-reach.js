@@ -82,7 +82,7 @@
   // A headphone test runs only in off (G29), and the user's own voice is carried by the mode, not by a held key (G26).
   function showBand(view) {
     const mode = view.outgoing.mode;
-    const test = mode === 'off' && Boolean(view.headphoneTest?.active);
+    const test = mode === 'off' && headphoneTestRuns(view);
     band.hidden = mode !== 'translating' && mode !== 'pass-through' && !test;
     band.dataset.mode = mode;
     band.classList.toggle('is-test', test);

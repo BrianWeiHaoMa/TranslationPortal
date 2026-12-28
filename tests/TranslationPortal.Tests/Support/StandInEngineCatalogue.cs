@@ -75,6 +75,7 @@ internal static class StandInEngineCatalogue
         ["lastFour"] = provider.Stored ? provider.LastFour : null,
         ["busy"] = false,
         ["feedback"] = null,
+        ["unreadable"] = false,
     }.ToJsonString());
 
     /// <summary>

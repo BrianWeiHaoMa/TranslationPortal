@@ -7,7 +7,7 @@ internal sealed record VolumeMatchOffer(string Token, int Entry, double Before, 
 
 internal sealed record VolumeMatchView(
     string? StartToken = null, string? ActiveToken = null, bool AwaitingHold = false, bool AwaitingSpeech = false,
-    bool ReleaseHoldFirst = false, VolumeMatchOffer? Offer = null, string? PreviewToken = null, string? Reason = null)
+    bool ReleaseHoldFirst = false, bool SentenceBegun = false, VolumeMatchOffer? Offer = null, string? PreviewToken = null, string? Reason = null)
 {
     internal bool Previewing => PreviewToken is not null;
 }
@@ -15,6 +15,7 @@ internal sealed record VolumeMatchView(
 public sealed partial class DirectionsPart
 {
     private const string StaleMatch = "The test or its settings changed. Run another spoken test.";
+    private static readonly IntentAnswer StaleAnswer = IntentAnswer.No(StaleMatch) with { VisitOnly = true };
     private sealed record MatchSource(long Revision, long Microphone, long? Stream, HeadphoneOutput Output);
     private long microphoneIdentity;
     private MatchSource? matchSource;
@@ -41,7 +42,7 @@ public sealed partial class DirectionsPart
     {
         var awaiting = calibration is not null && HeadphoneTestActive && matchEntry is null;
         return new(MatchStartToken, calibration, awaiting && !OpenMicEffective, awaiting && OpenMicEffective,
-            awaiting && HeadphoneTestNeedsHoldRelease, matchOffer, PreviewToken, matchReason);
+            awaiting && HeadphoneTestNeedsHoldRelease, calibration is not null && matchEntry is not null, matchOffer, PreviewToken, matchReason);
     }
 
     internal Task<IntentAnswer> HandVolumeMatch(string action, string token) => action is "apply" or "undo"
@@ -51,12 +52,12 @@ public sealed partial class DirectionsPart
     {
         if (string.IsNullOrEmpty(token))
         {
-            return IntentAnswer.No(StaleMatch);
+            return StaleAnswer;
         }
 
         if (action == "start")
         {
-            return token == MatchStartToken ? StartHeadphoneTest(token) : IntentAnswer.No(StaleMatch);
+            return token == MatchStartToken ? StartHeadphoneTest(token) : StaleAnswer;
         }
 
         if (action == "cancel" && token == calibration)
@@ -73,7 +74,7 @@ public sealed partial class DirectionsPart
 
         if (action != "preview" || CurrentOffer(token) is not { Applied: false } offer)
         {
-            return IntentAnswer.No(StaleMatch);
+            return StaleAnswer;
         }
 
         StartReplay(offer.Entry, offer.Suggested);
@@ -101,7 +102,7 @@ public sealed partial class DirectionsPart
         {
             if (CurrentOffer(token) is not { } offer || offer.Applied != (action == "undo"))
             {
-                return IntentAnswer.No(StaleMatch);
+                return StaleAnswer;
             }
 
             revision = matchSource!.Revision;
@@ -128,7 +129,7 @@ public sealed partial class DirectionsPart
             {
                 if (savingMatch != request)
                 {
-                    return IntentAnswer.No(StaleMatch);
+                    return StaleAnswer;
                 }
 
                 savingMatch = null;

@@ -59,7 +59,7 @@ function virtualCableDownload(cable) {
 
 // Session shows its setup list while a line is unready, except while translating or testing, when the transcript leads.
 function setupListShown(view, lines = setupLines(view)) {
-  return !view.headphoneTest.active && view.outgoing.mode !== 'translating' && lines.some(line => !line.ready);
+  return !headphoneTestRuns(view) && view.outgoing.mode !== 'translating' && lines.some(line => !line.ready);
 }
 
 // The first unready setup line the user can act on now. A local download already running (of any set) is passed over,
@@ -74,7 +74,7 @@ function actionableSetupLine(view, lines = setupLines(view)) {
 // the private test leads instead of the cable's own steps.
 function headphoneTestLeads(view, lines = setupLines(view)) {
   const unready = lines.filter(line => !line.ready);
-  return view.outgoing.mode === 'off' && !view.headphoneTest.active && view.headphoneTest.lacks.length === 0
+  return view.outgoing.mode === 'off' && !headphoneTestRuns(view) && view.headphoneTest.lacks.length === 0
     && unready.length === 1 && unready[0].id === 'virtual-microphone';
 }
 

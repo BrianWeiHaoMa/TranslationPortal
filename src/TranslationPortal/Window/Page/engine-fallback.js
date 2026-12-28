@@ -93,7 +93,7 @@ function requiredRouteLanguages(view) {
   const incomingProfile = profileById(view.profiles.incomingId ?? view.profiles.selectedId);
   const outgoingInUse = view.outgoing?.mode === 'translating'
     || Boolean(view.outgoing?.translatingPending)
-    || Boolean(view.headphoneTest?.active);
+    || headphoneTestRuns(view);
   if (outgoingInUse && outgoingProfile) {
     required.add(outgoingProfile.userLanguage);
     required.add(outgoingProfile.callLanguage);

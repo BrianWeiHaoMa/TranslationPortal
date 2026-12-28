@@ -37,7 +37,7 @@ function makeSessionEntriesBar(onLayout) {
   startSection.hidden = true;
 
   bar.append(setupSection, startSection);
-  testStatus.after(bar);
+  testStatus.parentElement.after(bar);
 
   let isEmpty = true;
   let onSession = true;

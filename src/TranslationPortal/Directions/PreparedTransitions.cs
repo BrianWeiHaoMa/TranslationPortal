@@ -363,7 +363,7 @@ public sealed partial class DirectionsPart
         if (route.TestRequested && HeadphoneTestLacks(routeFacts) is var testLacks && testLacks != OutgoingLacks.None)
         {
             route.TestRequested = false;
-            headphoneTestSetback = new HeadphoneTestSetback(Refused: true, testLacks);
+            headphoneTestSetback = new HeadphoneTestSetback(Refused: true, testLacks) { Matching = calibration is not null };
         }
 
         if (route.TranslatingRequested && OutgoingNeeds.Lacks(OutgoingMode.Translating, routeFacts) is var translatingLacks

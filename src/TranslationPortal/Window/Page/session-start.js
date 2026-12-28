@@ -50,7 +50,7 @@ function makeSessionStart(postIntent) {
     }
     const off = view.outgoing.mode === 'off';
     const test = view.headphoneTest;
-    const idle = off && !test.active;
+    const idle = off && !headphoneTestRuns(view);
     const idleEmpty = empty && idle;
     const lines = setupLines(view);
     const allSetupReady = lines.every(line => line.ready);

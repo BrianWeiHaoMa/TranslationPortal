@@ -144,7 +144,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
   }
 
   function renderEmptyHint(view) {
-    emptyHint.hidden = !readiness.hidden || view.headphoneTest.active || Boolean(view.outgoing.speechDetectionFailure);
+    emptyHint.hidden = !readiness.hidden || headphoneTestRuns(view) || Boolean(view.outgoing.speechDetectionFailure);
     const passKey = hotkeyWords.get('pass-through') || 'your Translate on/off key';
     const pttKey = hotkeyWords.get('push-to-talk') || 'your push-to-talk key';
     const translating = view?.outgoing.mode === 'translating';
@@ -166,7 +166,7 @@ function makeSessionView(postConfirmedSetting, pendingSettingValue, makeEl, down
     const pending = Boolean(outgoing.translatingPending);
     const startingWords = outgoingStartingWords(view);
     const capturing = Boolean(view.microphoneMeter && view.microphoneMeter.capturing);
-    const testActive = Boolean(view.headphoneTest && view.headphoneTest.active);
+    const testActive = headphoneTestRuns(view);
     const pttKey = hotkeyWords.get('push-to-talk');
     // Off names the first thing missing as the box's title, the microphone and the cable first (G21).
     const lack = outgoing.passThroughLacks[0] ?? outgoing.translatingLacks[0] ?? null;

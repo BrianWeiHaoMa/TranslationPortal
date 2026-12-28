@@ -89,14 +89,14 @@ public sealed partial class DirectionsPart
         var lacks = HeadphoneTestLacks(facts);
         if (lacks != OutgoingLacks.None)
         {
-            headphoneTestSetback = new HeadphoneTestSetback(Refused: true, lacks);
+            headphoneTestSetback = new HeadphoneTestSetback(Refused: true, lacks) { Matching = disclosure is not null };
             Publish();
             return IntentAnswer.WithSetback(OutgoingNeeds.Describe("The headphone test", lacks));
         }
 
         if (disclosure is not null && disclosure != MatchStartToken)
         {
-            return IntentAnswer.No(StaleMatch);
+            return StaleAnswer;
         }
 
         ForgetVolumeMatch();
@@ -204,7 +204,7 @@ public sealed partial class DirectionsPart
         var lacks = HeadphoneTestLacks(facts);
         if (lacks != OutgoingLacks.None)
         {
-            headphoneTestSetback = new HeadphoneTestSetback(Refused: false, lacks);
+            headphoneTestSetback = new HeadphoneTestSetback(Refused: false, lacks) { Matching = calibration is not null };
             EndHeadphoneTest();
         }
     }
@@ -218,6 +218,7 @@ public sealed partial class DirectionsPart
     /// <summary>A test utterance's end: <paramref name="completed"/> is its entry once its clip ended, null when it failed.</summary>
     private void HeadphoneTestFinished(bool lostHeadphones, TranscriptEntry? completed, OutgoingUtterance utterance)
     {
+        var matching = calibration is not null;
         FinishVolumeMatch(utterance, completed);
         var stamp = utterance.Stamp;
         // The text voiced whole is the one the entry shows (the G18 entry): translated, or recognized under G17.
@@ -232,6 +233,7 @@ public sealed partial class DirectionsPart
             headphoneTestSetback = new HeadphoneTestSetback(Refused: false, OutgoingLacks.Headphones)
             {
                 LostOutput = headphoneTestOutput,
+                Matching = matching,
             };
         }
 

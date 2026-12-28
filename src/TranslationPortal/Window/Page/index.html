@@ -21,6 +21,7 @@
 <link rel="stylesheet" href="incoming.css">
 <link rel="stylesheet" href="general.css">
 <link rel="stylesheet" href="open-mic-tuning.css">
+<link rel="stylesheet" href="volume-match.css">
 <link rel="stylesheet" href="hotkeys.css">
 <link rel="stylesheet" href="voices.css">
 <link rel="stylesheet" href="quit-question.css">
@@ -122,7 +123,7 @@
             <button type="button" class="btn btn-small btn-ghost" id="dock-open-session" aria-label="Open Session" hidden><span class="dock-open-word">Open </span>Session</button>
           </div>
         </div>
-        <p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p>
+        <div class="headphone-test-line"><p class="headphone-test-status" id="headphone-test-status" role="status" hidden></p><button type="button" class="btn btn-small" id="session-volume-match" aria-label="Match my volume" hidden>Match<span class="volume-match-rest">&nbsp;my volume</span></button></div>
         <div class="transcript-empty" id="transcript-empty">
           <div class="transcript-empty-inner">
             <i class="icon i-session empty-icon" aria-hidden="true"></i>
@@ -522,6 +523,7 @@
 <script src="voice-speed.js"></script>
 <script src="open-mic-tuning.js"></script>
 <script src="outgoing.js"></script>
+<script src="volume-match.js"></script>
 <script src="call-context-words.js"></script>
 <script src="incoming.js"></script>
 <script src="import-lacks.js"></script>

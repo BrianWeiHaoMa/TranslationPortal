@@ -44,7 +44,7 @@ function makeCloseToTrayQuestion(postIntent) {
     }
     const mode = view.outgoing?.mode ?? 'off';
     const carriesOwnVoice = Boolean(view.outgoing?.carriesOwnVoice);
-    const testActive = Boolean(view.headphoneTest?.active);
+    const testActive = headphoneTestRuns(view);
     const running = [];
     if (mode === 'translating') {
       running.push('Outgoing is translating (' + outgoingHeaderEffect(mode, carriesOwnVoice, testActive) + ')');

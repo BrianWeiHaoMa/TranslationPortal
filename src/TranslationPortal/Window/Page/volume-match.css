@@ -1,0 +1,29 @@
+/* Match my volume beside Translated voice (volume-match.js). All colours come from page.css tokens. */
+.volume-match-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; }
+.volume-match-panel { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.volume-match-panel[hidden] { display: none; }
+.volume-match-panel p { margin: 0; overflow-wrap: anywhere; }
+.volume-match-status { font-size: var(--type-md); font-weight: 600; }
+.volume-match-status:focus { outline: none; }
+.volume-match-status:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+.volume-match-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Session's way here shares the test prompt's line, so it takes no row of its own from the transcript while a test is
+   on. The dock leaves it out, since the view it opens may be the one in sight, and lays the prompt out as if alone. */
+.headphone-test-line { display: contents; }
+#session-volume-match { flex: none; gap: 0; margin: 4px 10px; }
+.live-transcript-dock #session-volume-match { display: none; }
+.view-content > .transcript-pane .headphone-test-line:has(> #session-volume-match:not([hidden])) {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  border-bottom: 1px solid var(--border);
+}
+.view-content > .transcript-pane .headphone-test-line:has(> #session-volume-match:not([hidden])):has(> .headphone-test-status:not([hidden])) { background: var(--teal-soft); }
+.view-content > .transcript-pane .headphone-test-line:has(> #session-volume-match:not([hidden])) .headphone-test-status { flex: 1 1 auto; min-width: 0; border-bottom: 0; }
+@container workspace (height < 250px) {
+  #session-volume-match { height: 22px; margin: 1px 4px; padding-inline: 4px; }
+  /* The prompt beside it keeps its one line. */
+  .volume-match-rest { display: none; }
+}

@@ -87,6 +87,11 @@ function capitalized(words) {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+// Whether any headphone test runs: the ordinary one, or Match my volume's, which stops after one sentence (G29).
+function headphoneTestRuns(view) {
+  return Boolean(view?.headphoneTest?.active || view?.volumeMatch?.activeToken);
+}
+
 // What runs on the selected engine now, named as the act that would stop it says it (G21): an engine's key or models
 // removed take away only what runs on that engine. Pass-through translates nothing, so it never stops.
 function engineRunsNow(view, engineName) {
@@ -97,14 +102,14 @@ function engineRunsNow(view, engineName) {
     view.outgoing?.mode === 'translating' && 'Translating',
     view.incoming?.on && 'Incoming',
     view.incoming?.listeningActive && 'Listening',
-    view.headphoneTest?.active && 'the headphone test',
+    headphoneTestRuns(view) && 'the headphone test',
   ].filter(Boolean);
 }
 
 // Whether anything of the call runs now: a mode other than off, Incoming, Listening or a headphone test.
 function callIsLive(view) {
   return Boolean(view) && ((view.outgoing?.mode ?? 'off') !== 'off' || Boolean(view.incoming?.on)
-    || Boolean(view.incoming?.listeningActive) || Boolean(view.headphoneTest?.active));
+    || Boolean(view.incoming?.listeningActive) || headphoneTestRuns(view));
 }
 
 // " Translating and Incoming will stop.", or nothing when nothing would.

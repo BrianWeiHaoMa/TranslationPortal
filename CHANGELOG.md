@@ -6,6 +6,12 @@ and starts a new, empty `Unreleased` above it.
 
 ## [Unreleased]
 
+### Added
+
+- Match my volume, beside Translated voice in Settings → Outgoing and after a spoken headphone test in Session: say one
+  sentence in your headphones and get a level for the translated voice that sits with your own, to preview, apply and
+  undo.
+
 ## [0.1.0] - 2026-12-17
 
 The first release.

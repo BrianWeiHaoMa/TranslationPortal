@@ -478,7 +478,7 @@ a { color: var(--teal); }
 /* On a monitor-clamped client, scroll the shell messages together so a live
    pane still has space. Their scrollbar is independent of the dialog and transcript. */
 @media (max-height: 400px) {
-  .view:has(.has-dock, .scrim:not([hidden]), .view-content > .transcript-pane > :is(.transcript, .headphone-test-status):not([hidden])) {
+  .view:has(.has-dock, .scrim:not([hidden]), .view-content > .transcript-pane > .transcript:not([hidden]), .view-content > .transcript-pane .headphone-test-status:not([hidden])) {
     padding-block: 2px;
     gap: 3px;
     /* With no room left above the view, a toast resting below the header's controls (toasts.css) would cover the

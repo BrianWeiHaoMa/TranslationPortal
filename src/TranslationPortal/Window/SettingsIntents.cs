@@ -11,6 +11,7 @@ namespace TranslationPortal.Window;
 internal sealed class SettingsIntents : IDisposable
 {
     internal const string ChooseMicrophoneName = "choose-microphone";
+    internal const string OutgoingVoiceVolumeName = "set-outgoing-voice-volume";
     internal const string ChooseHeadphonesName = "choose-headphones";
     internal const string UseDefaultsName = "use-windows-default-devices";
 
@@ -328,7 +329,7 @@ internal sealed class SettingsIntents : IDisposable
         Register<int>("set-open-mic-pause", "Open mic pause length", TryNonNegativeInteger, settings.SetOpenMicPauseMilliseconds);
         Register<int>("set-open-mic-maximum", "Open mic maximum utterance length", TryNonNegativeInteger, settings.SetOpenMicMaximumMilliseconds);
         Register<OpenMicSensitivity>("set-open-mic-sensitivity", "Open mic sensitivity", OpenMicSensitivities.TryParse, settings.SetOpenMicSensitivity);
-        Register<double>("set-outgoing-voice-volume", "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
+        Register<double>(OutgoingVoiceVolumeName, "Translated voice volume", TryVolume, settings.SetOutgoingVoiceVolume);
         Register<double>("set-outgoing-original-volume", "Your mic in the call", TryVolume, settings.SetOutgoingOriginalVolume);
         Register<double>("set-monitor-volume", "Hear the translation", TryVolume, settings.SetMonitorVolume);
         Register<int?>("set-outgoing-lag-limit", "Lag limit", TryLagLimit, settings.SetOutgoingLagLimitMilliseconds);

@@ -39,6 +39,7 @@
   let activeView = 'session-view';
   let currentMode = 'off';
   let headphoneTestActive = false;
+  let cancelCanAct = false;
   let dialogShown = false;
   let shownTest = [{ active: false }, null];
   let incomingOn = false;
@@ -50,6 +51,10 @@
   const profiles = makeProfilesView(postIntent, syncLiveDock);
   const conversationContext = makeConversationContext(postIntent, postConfirmedSetting, syncLiveDock);
   const outgoingSettings = makeOutgoingSettingsView(postConfirmedSetting, pendingSettingValue);
+  const volumeMatch = makeVolumeMatch(postIntent, () => session.pushToTalkWords(), {
+    sync: syncVolumeMatch,
+    clearNote: (words) => { if (document.getElementById('note-text').textContent === words) showNote(''); },
+  });
   const incoming = makeIncomingView(postIntent, postConfirmedSetting, pendingSettingValue, syncSetbacks);
   const general = makeGeneralView(postIntent);
   const hotkeys = makeHotkeysView(postIntent);
@@ -172,6 +177,7 @@
     if (keptInSight && !window.tpOverlays.inSight(keptInSight)) keptInSight.scrollIntoView({ block: 'nearest', container: 'nearest' });
     // A view change, a dialog, or the first entry can hide Session's setup list: a refusal then names its lacks again.
     refitSetbacks();
+    syncVolumeMatch();
   }
 
   // When the cards stack below the transcript, the meter needs the sticky position even before a scroll (G33).
@@ -195,8 +201,7 @@
   function openView(view, focusPanel = false, leadsIn = false, setupLine = null) {
     entrySync.flush();
     const arriving = activeView !== view;
-    if (arriving) deviceRequests.leave();
-    if (arriving) window.tpNumericDrafts.settle();
+    if (arriving) { deviceRequests.leave(); volumeMatch.leave(); window.tpNumericDrafts.settle(); }
     if (arriving && activeView === 'general-view') general.leave();
     // A profile dialog opens over any view and ends with it.
     if (arriving || leadsIn) { profiles.leave(); conversationContext.close(); }
@@ -232,6 +237,20 @@
     window.tpOverlays?.closeChipMenus();
     if (focusPanel) document.getElementById(view).focus();
     microphoneMeters.chooseMicrophoneIn(view === 'audio-devices-view');
+    syncVolumeMatch();
+  }
+
+  // Directions decides whether a cancel would act, by its own rule (G12). Match my volume's panel has its own prompt and
+  // Cancel or Stop, which end the same work; the transcript's stand in while the panel's cannot be reached.
+  function syncVolumeMatch() {
+    const inPanel = volumeMatch.showsCancel();
+    const offered = cancelCanAct && !inPanel;
+    session.offer(cancel, offered);
+    dockCollapse.cancelOffered(offered);
+    if (shownTest[0].active) return;
+    const prompt = inPanel ? '' : volumeMatch.prompt();
+    testStatus.hidden = !prompt;
+    if (testStatus.textContent !== prompt) testStatus.textContent = prompt;
   }
 
   window.tpShell = {
@@ -280,15 +299,18 @@
 
   function showHeadphoneTest(mode, test, settings) {
     const previousPrompt = testStatus.textContent;
-    testStatus.hidden = !test.active;
     shownTest = [test, settings];
-    testStatus.textContent = headphoneTestPrompt(test, settings, session.pushToTalkWords());
+    if (test.active) {
+      testStatus.hidden = false;
+      testStatus.textContent = headphoneTestPrompt(test, settings, session.pushToTalkWords());
+    }
     showTestSetback(test.setback, {
       currentLacks: test.lacks,
       restoredTitle: mode === 'off' ? 'Headphone test requirements are ready' : 'Switch Outgoing to Off to run another headphone test',
       setupLine: setupLineOfLack,
       retryAction: mode === 'off' && !test.active
-        ? { label: 'Start another test', run: startHeadphoneTest }
+        // A volume test says its engine and cost before each recording, which only its panel does.
+        ? test.setback?.matching ? { label: 'Match my volume', run: volumeMatch.open } : { label: 'Start another test', run: startHeadphoneTest }
         : null,
     });
     if ((test.awaitingHold || test.awaitingSpeech) && testStatus.textContent !== previousPrompt) {
@@ -304,7 +326,7 @@
     const outgoing = view.outgoing;
     const mode = outgoing.mode;
     currentMode = mode;
-    headphoneTestActive = Boolean(view.headphoneTest && view.headphoneTest.active);
+    headphoneTestActive = headphoneTestRuns(view);
     incomingOn = Boolean(view.incoming && view.incoming.on);
     listeningActive = Boolean(view.incoming && view.incoming.listeningActive);
     syncLiveDock();
@@ -335,9 +357,8 @@
     sessionStart.show(view);
     testSwitch.show(view);
     showHeadphoneTest(mode, view.headphoneTest, view.outgoingSettings);
-    // Directions decides whether a cancel would act, by the rule the cancel runs on; the page infers nothing (G12).
-    session.offer(cancel, Boolean(outgoing.cancelCanAct));
-    dockCollapse.cancelOffered(Boolean(outgoing.cancelCanAct));
+    cancelCanAct = Boolean(outgoing.cancelCanAct);
+    volumeMatch.show(view);
     session.offer(emptyConversation, canEmptyConversation(view));
     showDetectorFailure(outgoing.speechDetectionFailure
       ? outgoing.speechDetectionFailure + ' Use Cancel speech to retry capture.'
@@ -372,7 +393,7 @@
       }
       return;
     }
-    if (audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || transcriptReadings.answered(answer) || transcriptType.answered(answer)) {
+    if (volumeMatch.answer(answer) || audioDevices.answer(answer) || engines.answer(answer) || hotkeys.answer(answer) || voices.answer(answer) || quitQuestion.answered(answer) || closeToTrayQuestion.answered(answer) || transcriptReadings.answered(answer) || transcriptType.answered(answer)) {
       return;
     }
     if (emptyConversationIntents.delete(answer.id)) {
@@ -441,8 +462,9 @@
       sessionStart.showHotkeys(message);
       sessionEntriesBar.sync();
       // A reassigned push-to-talk key rewords a waiting test's prompt; no new view follows it.
-      testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
+      if (shownTest[0].active) testStatus.textContent = headphoneTestPrompt(...shownTest, session.pushToTalkWords());
       outgoingSettings.showHotkeys(message);
+      volumeMatch.refresh();
     } else if (message.type === 'settings-import') {
       // An import's comparison keeps its precedence: one arriving late ends a profile dialog opened meanwhile.
       if (message.pending) profiles.leave();
