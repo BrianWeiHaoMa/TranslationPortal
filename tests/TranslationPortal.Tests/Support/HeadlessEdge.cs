@@ -30,8 +30,11 @@ internal static class HeadlessEdge
 
     // An expected end: a page loads in well under a second, and one that never finishes still fails.
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
-    // An operated page makes a DevTools round trip per pointer move and reading, hundreds for a census of controls.
+    // An operated page makes a DevTools round trip per pointer move and reading, over a thousand for a census of controls,
+    // and each waits behind every other page of the shared browser. The first limit is on loading, then on each call, so
+    // that a page which stops answering fails and a slow one does not; the second ends a check that never stops asking.
     public static readonly TimeSpan OperateLimit = TimeSpan.FromSeconds(120);
+    public static readonly TimeSpan OperateWholeLimit = TimeSpan.FromMinutes(10);
     private static readonly object Starting = new();
     private static readonly Dictionary<string, Browser> Browsers = [];
 
@@ -176,7 +179,16 @@ internal static class HeadlessEdge
                 }
             }
 
-            return read(Page);
+            if (limit is not { } each)
+            {
+                return read(Page);
+            }
+
+            return read((method, parameters) =>
+            {
+                var left = OperateWholeLimit - Stopwatch.GetElapsedTime(started);
+                return browser.Pipe.Call(method, parameters, session, left < each ? left : each);
+            });
         }
         catch (TimeoutException)
         {

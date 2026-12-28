@@ -49,7 +49,7 @@ public sealed partial class EnglishFrontEnd
             return null;
         }
 
-        var normalized = Normalized(text);
+        var normalized = DrawnOutWord().Replace(Normalized(text), "");
         if (UnsupportedArithmetic().IsMatch(normalized))
         {
             return null;
@@ -171,6 +171,16 @@ public sealed partial class EnglishFrontEnd
     // Between a digit and one of Unicode's fraction characters.
     [GeneratedRegex(@"(?<=\d)(?=[¼-¾⅐-⅞])")]
     private static partial Regex FractionAfterDigit();
+
+    // The tilde of "Let's go~" or "See you later ~" draws a word out and says nothing. One that can stand for a range or
+    // an approximation ("5~10", "~20", "7 pm~", "Monday ~ Friday") or belong to a name ("report.txt~") stays, for the
+    // front end to reject. Taking each run whole keeps a long one from being read again from every tilde in it.
+    [GeneratedRegex(@"(?<!~)(?>~+)(?:(?<=" + WordBeforeTilde + @"~+)(?=" + ClosingMarks + @"(?:\s|$))" +
+        "|(?<=" + WordBeforeTilde + @"[ \t]+~+)(?=" + ClosingMarks + @"\s*$))")]
+    private static partial Regex DrawnOutWord();
+
+    private const string ClosingMarks = @"[.,;:!?'""”)]*";
+    private const string WordBeforeTilde = @"(?<![^\s(""“'‘-])(?<!\p{N}[ \t]*)\p{L}[\p{L}\p{M}'’]+" + ClosingMarks;
 
     // ASCII operators can look like emphasis or hyphens. Include uneven spacing between variables and
     // a minus before a nonnumeric operand, leaving signed amounts (including -CN¥ and -JP¥) to SpokenNumbers.

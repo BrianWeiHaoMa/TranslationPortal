@@ -96,7 +96,7 @@ public static class HeadlessPage
     {
         using var files = HeadlessPageFiles.ForRun(steps, inspectionScript: inspectionScript);
         return HeadlessEdge.OperateAtCssViewport(files.Address, ["--force-device-scale-factor=1"], (width, height),
-            $"Headless Edge did not finish within {HeadlessEdge.OperateLimit.TotalSeconds:0} seconds.", page =>
+            $"Headless Edge did not answer within {HeadlessEdge.OperateLimit.TotalSeconds:0} seconds, or finish within {HeadlessEdge.OperateWholeLimit.TotalMinutes:0} minutes.", page =>
         {
             var session = new PointerSession(page);
             Assert.Equal("", session.Evaluate<string>("document.getElementById('stand-in-error')?.textContent ?? ''"));

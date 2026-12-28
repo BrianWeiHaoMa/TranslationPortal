@@ -41,6 +41,23 @@ public sealed class FrontEndsTests
         }
     }
 
+    [Theory]
+    [InlineData("Let's go~", "Let's go")]
+    [InlineData("Yay~ We did it!", "Yay We did it!")]
+    [InlineData("Hey～ 10 enemies!", "Hey ten enemies!")]
+    [InlineData("So cool~~!", "So cool!")]
+    [InlineData("Really?~", "Really?")]
+    [InlineData("Okay~; see you tomorrow.", "Okay; see you tomorrow.")]
+    [InlineData("See you later ~", "See you later ")]
+    [InlineData("Nice shot♪~", "Nice shot ")]
+    public void A_tilde_that_only_draws_a_word_out_changes_nothing_said(string text, string words)
+    {
+        foreach (var voice in new[] { "af_heart", "bm_george" })
+        {
+            Assert.Equal(Symbols(words, voice), Symbols(text, voice));
+        }
+    }
+
     private static long[] Symbols(string text, string voice)
     {
         Assert.True(FrontEnds.CanSay(text, "en"));
@@ -80,6 +97,20 @@ public sealed class FrontEndsTests
     [InlineData("a < b")]
     [InlineData("x>=5")]
     [InlineData("Use <tag> here.")]
+    [InlineData("Wait 5~10 minutes")]
+    [InlineData("About ~20 people")]
+    [InlineData("Wait ~an hour")]
+    [InlineData("Open 7~")]
+    [InlineData("Open 7pm~")]
+    [InlineData("Open 7 pm~")]
+    [InlineData("Wait 5 min~ 10 min.")]
+    [InlineData("Open report.txt~")]
+    [InlineData("Monday~Friday")]
+    [InlineData("Monday ~ Friday")]
+    [InlineData("rate~.5")]
+    [InlineData("Use addr~!=5")]
+    [InlineData("x~ y")]
+    [InlineData("~")]
     public void Unreadable_English_signs_fail_translation_preflight_and_synthesis(string text)
     {
         Assert.False(FrontEnds.CanSay(text, "en"));

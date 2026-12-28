@@ -42,6 +42,23 @@ public sealed class TypedSpeechEnglishTests
         Assert.NotEmpty(rig.ClipFrames());
     }
 
+    [Fact]
+    public async Task A_line_ending_in_a_drawn_out_word_is_voiced_as_it_was_typed()
+    {
+        using var local = new RealLocalEngine(testVoice: true);
+        Assert.True(local.Engine.SetProcessing(LocalProcessing.ProcessorOnly));
+        Assert.Null(await local.Engine.Prepare(default).WaitAsync(EventWait.Limit));
+        using var rig = new DirectionsRig(localEngine: local.Engine) { AcknowledgeEachEntry = true };
+        rig.MakeEverythingPresentUnderLagLimit(null);
+        rig.SelectNewProfile(Language.English, Language.English);
+        Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
+
+        Say(rig, "Let's go~", 1, UtteranceOutcome.Voiced);
+
+        Assert.Equal("Let's go~", rig.Entry(1).RecognizedText);
+        Assert.NotEmpty(rig.ClipFrames());
+    }
+
     private static void Say(DirectionsRig rig, string text, int number, UtteranceOutcome expected)
     {
         Assert.True(rig.Ask(new Intent(Intent.SayTextName, new Dictionary<string, string> { [Intent.SayTextText] = text })).Accepted);
