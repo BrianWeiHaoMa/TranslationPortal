@@ -1,19 +1,19 @@
 using System.Security.Cryptography;
 using Microsoft.ML.OnnxRuntime;
-using TranslationPortal.Audio;
-using TranslationPortal.Settings;
 
 namespace TranslationPortal.Directions;
 
 internal sealed class SileroVad : IDisposable
 {
+    /// <summary>The rate its model takes, in samples per second, at which the app captures.</summary>
+    public const int SampleRate = 16_000;
     public const int FrameLength = 512;
     private const int ContextLength = 64;
     private const int StateLength = 2 * 128;
     private const int ModelSize = 2_327_524;
     private static readonly string[] InputNames = ["input", "state", "sr"];
     private static readonly string[] OutputNames = ["output", "stateN"];
-    private static readonly long[] SampleRate = [CapturedBlock.SampleRate];
+    private static readonly long[] Rate = [SampleRate];
     private static readonly byte[] ModelHash =
         Convert.FromHexString("1a153a22f4509e292a94e67d6f9b85e8deb25b4988682b7e174c65279d8788e3");
     private readonly float[] window = new float[ContextLength + FrameLength];
@@ -29,7 +29,8 @@ internal sealed class SileroVad : IDisposable
         session = new InferenceSession(model, options);
     }
 
-    public bool Classify(float[] frame, SpeechThresholds thresholds)
+    /// <summary>Whether <paramref name="frame"/> holds speech; the thresholds are Silero's own pair unless the caller has others.</summary>
+    public bool Classify(float[] frame, float onset = 0.50f, float sustain = 0.35f)
     {
         if (Array.Exists(frame, static sample => !float.IsFinite(sample)))
         {
@@ -39,7 +40,7 @@ internal sealed class SileroVad : IDisposable
         frame.CopyTo(window, ContextLength);
         using var input = OrtValue.CreateTensorValueFromMemory<float>(window, [1, window.Length]);
         using var memory = OrtValue.CreateTensorValueFromMemory<float>(state, [2, 1, 128]);
-        using var sampleRate = OrtValue.CreateTensorValueFromMemory<long>(SampleRate, []);
+        using var sampleRate = OrtValue.CreateTensorValueFromMemory<long>(Rate, []);
         using var options = new RunOptions { LogSeverityLevel = OrtLoggingLevel.ORT_LOGGING_LEVEL_FATAL };
         OnnxCpuRuntime.SuppressTelemetry();
         using var outputs = session.Run(options, InputNames, [input, memory, sampleRate], OutputNames);
@@ -53,7 +54,7 @@ internal sealed class SileroVad : IDisposable
         nextState.CopyTo(state);
         frame.AsSpan(FrameLength - ContextLength).CopyTo(window);
         // Silero uses a lower threshold once speech begins so scores near the onset threshold do not flicker.
-        speaking = probability[0] >= (speaking ? thresholds.Sustain : thresholds.Onset);
+        speaking = probability[0] >= (speaking ? sustain : onset);
         return speaking;
     }
 

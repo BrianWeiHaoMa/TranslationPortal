@@ -146,6 +146,112 @@ public sealed class EngineHostTests
     public void Annotations_and_blanks_are_not_words(string[] segments, string? expected) =>
         Assert.Equal(expected, RecognizedText.From(segments));
 
+    // Each pair is what large-v3-turbo and the speech detector gave over a generated recording.
+    [Theory]
+    [InlineData(0.58, 0, false)] // nine seconds of hiss, told Japanese: 「ご視聴ありがとうございました」
+    [InlineData(0.82, 0, false)] // hiss at -65 dBFS, told Spanish: "Gracias."
+    [InlineData(0.29, 0.45, false)] // a cough, told Japanese: 「ああ」
+    [InlineData(0.38, 0.45, false)] // a cough, told Spanish: "Ah..."
+    [InlineData(0.94, 0.03, true)] // 「はい」 whispered
+    [InlineData(0.72, 0.32, true)] // 「はい」 in a noisy hold of 20 seconds
+    [InlineData(0.49, 0.51, true)] // "No"
+    [InlineData(0.23, 0.64, true)] // 「好」
+    [InlineData(0.16, 0.99, true)] // "Thanks for watching!"
+    [InlineData(0.20, 1.66, true)] // a sentence at -48 dBFS after a cough
+    public void Words_were_said_when_they_open_surely_or_the_detector_hears_long_enough_speech(double opening, double heard, bool said) =>
+        Assert.Equal(said, RecognizedText.WasSaid(opening, TimeSpan.FromSeconds(heard)));
+
+    [Fact]
+    public void A_phrase_known_to_be_invented_is_dropped_over_noise_and_kept_when_it_was_said()
+    {
+        const string phrase = "ご視聴ありがとうございました";
+
+        Assert.Null(RecognizedText.From([Segment(phrase, 0, 9, 0.58f)], []));
+        Assert.Equal(phrase, RecognizedText.From([Segment(phrase, 0, 2, 0.99f)], [Run(0.5, 2.4)]));
+    }
+
+    [Fact]
+    public void Words_invented_in_a_pause_are_dropped_and_the_speech_on_both_sides_stays()
+    {
+        RecognizedSegment[] segments = [Segment("左の建物に入った", 0, 3, 0.68f), Segment("はい", 3, 13, 0.51f), Segment("まだいる", 13, 15, 0.5f)];
+
+        Assert.Equal("左の建物に入った まだいる", RecognizedText.From(segments, [Run(0.5, 2.2), Run(13.2, 14)]));
+        Assert.Equal("左の建物に入った", RecognizedText.From(segments, [Run(0.5, 2.2)]));
+    }
+
+    [Fact]
+    public void Speech_far_from_the_time_of_a_segment_does_not_make_its_words_said()
+    {
+        Assert.Null(RecognizedText.From([Segment("はい", 110, 112, 0.51f)], [Run(1, 2)]));
+        Assert.Equal("はい", RecognizedText.From([Segment("はい", 0, 1, 0.94f), Segment("はい", 100, 101, 0.51f)], [Run(0.5, 1), Run(50, 52)]));
+        Assert.Equal("はい", RecognizedText.From([Segment("はい", 0, 1, 0.51f)], [Run(1, 1.7)]));
+    }
+
+    [Fact]
+    public void One_run_of_speech_counts_for_both_segments_that_share_it()
+    {
+        Assert.Equal("Yes please", RecognizedText.From([Segment("Yes", 0, 1, 0.2f), Segment(" please", 1, 2, 0.2f)], [Run(0.6, 1.4)]));
+        Assert.Equal("Yes", RecognizedText.From([Segment("Yes", 0, 1, 0.2f), Segment(" please", 1, 2, 0.2f)], [Run(0.2, 1.1)]));
+    }
+
+    [Fact]
+    public void A_quiet_phrase_is_heard_before_and_after_one_far_louder_in_the_same_recording()
+    {
+        using var hearing = new SpeechInRecording();
+        var quiet = AtLevel(SpeechSamples.Vowels(12_800), -60);
+        var pause = new float[3 * 16_000];
+        float[] recording = [.. pause, .. quiet, .. pause, .. AtLevel(SpeechSamples.Vowels(12_800), -13), .. pause, .. quiet, .. pause];
+
+        var heard = hearing.Runs(recording, CancellationToken.None).Where(run => run.End - run.Start > TimeSpan.FromSeconds(0.7));
+
+        Assert.Equal([3, 7, 11], heard.Select(run => Math.Round(run.Start.TotalSeconds)));
+    }
+
+    [Fact]
+    public void Whisper_is_given_the_speech_with_a_second_of_the_recording_around_it_and_a_recording_without_any_whole()
+    {
+        float[] recording = [.. Enumerable.Range(0, 20 * 16_000)];
+
+        var (spoken, speech) = SpeechInRecording.Around(recording, [Run(5, 6), Run(16, 17)]);
+        var (start, early) = SpeechInRecording.Around(recording, [Run(0.5, 19.5)]);
+
+        Assert.Equal(recording[(4 * 16_000)..(18 * 16_000)], spoken);
+        Assert.Equal([Run(1, 2), Run(12, 13)], speech);
+        Assert.Equal(recording, start);
+        Assert.Equal([Run(0.5, 19.5)], early);
+        Assert.Same(recording, SpeechInRecording.Around(recording, []).Samples);
+    }
+
+    [Fact]
+    public void A_segment_opens_with_its_first_letter_and_what_comes_before_it()
+    {
+        RecognizedSegment sure = new(" ¿Dónde", TimeSpan.Zero, TimeSpan.FromSeconds(1), [new(" ¿", 0.9f), new("D", 0.9f), new("ónde", 0.1f)]);
+        RecognizedSegment guessed = sure with { Tokens = [new(" ¿", 0.9f), new("D", 0.3f), new("ónde", 1)] };
+
+        Assert.Equal(0.81, sure.Opening, 3);
+        Assert.Equal(0.27, guessed.Opening, 3);
+    }
+
+    [Theory]
+    [InlineData(-20)]
+    [InlineData(-45)]
+    [InlineData(-62)]
+    public void Speech_over_hiss_is_heard_whole_at_any_level_and_hiss_alone_never(double level)
+    {
+        using var hearing = new SpeechInRecording();
+        var hiss = AtLevel(RealLocalEngine.Noise(3), level - 12);
+        var speech = AtLevel(SpeechSamples.Vowels(12_800), level);
+        var recording = hiss.Select((sample, i) => i is >= 16_000 and < 28_800 ? sample + speech[i - 16_000] : sample).ToArray();
+
+        var heard = Assert.Single(hearing.Runs(recording, CancellationToken.None));
+        Assert.InRange(heard.Start.TotalSeconds, 0.9, 1.1);
+        Assert.InRange((heard.End - heard.Start).TotalSeconds, 0.9, 1.1);
+
+        // A recording that ends in the middle of speech leaves none of it to be heard in the next.
+        hearing.Runs(AtLevel(SpeechSamples.Vowels(24_000), level), CancellationToken.None);
+        Assert.Empty(hearing.Runs(hiss, CancellationToken.None));
+    }
+
     // Each form is one as the voice front end sees it after its normalization, in brackets the annotations do not drop.
     [Theory]
     [InlineData(new[] { " ［hello］﹙/kˈæt/﹚ there" }, "hello there")]
@@ -192,5 +298,17 @@ public sealed class EngineHostTests
             var match = forbidden.Match(File.ReadAllText(file));
             Assert.False(match.Success, $"{Path.GetFileName(file)} names {match.Value}.");
         }
+    }
+
+    private static RecognizedSegment Segment(string text, double start, double end, float opening) =>
+        new(text, TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end), [new(text[..1], opening), new(text[1..], 1)]);
+
+    private static SpeechRun Run(double start, double end) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end));
+
+    /// <summary>The samples with their mean power brought to <paramref name="level"/> dBFS.</summary>
+    private static float[] AtLevel(float[] samples, double level)
+    {
+        var gain = Math.Pow(10, level / 20) / Math.Sqrt(samples.Average(sample => (double)sample * sample));
+        return [.. samples.Select(sample => (float)(sample * gain))];
     }
 }

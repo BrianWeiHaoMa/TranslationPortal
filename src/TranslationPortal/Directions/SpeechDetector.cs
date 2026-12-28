@@ -145,7 +145,8 @@ internal sealed class SpeechDetector(
         try
         {
             vad ??= new SileroVad();
-            speech = vad.Classify(frame, thresholdsAt?.Invoke(frameFirst) ?? OpenMicSensitivity.Normal.Thresholds());
+            var thresholds = thresholdsAt?.Invoke(frameFirst) ?? OpenMicSensitivity.Normal.Thresholds();
+            speech = vad.Classify(frame, thresholds.Onset, thresholds.Sustain);
         }
         catch (Exception error) when (SileroVad.IsFailure(error))
         {

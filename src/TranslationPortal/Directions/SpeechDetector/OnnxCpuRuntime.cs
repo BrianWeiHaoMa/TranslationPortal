@@ -9,6 +9,7 @@ internal static class OnnxCpuRuntime
 {
     private static readonly byte[] LibraryHash =
         Convert.FromHexString("b95efb2113b603bbbf3f191061c5516a871ed546893c820e4f3b7b6c358dbf2a");
+    private const string ResolverSet = "TranslationPortal.OnnxCpuRuntime";
     private static readonly object LoadGate = new();
     private static bool loaded;
 
@@ -42,9 +43,15 @@ internal static class OnnxCpuRuntime
             try
             {
                 DisablePlatformTelemetry(handle);
-                // The binding keeps native delegates for the life of the process.
-                NativeLibrary.SetDllImportResolver(assembly, (name, _, _) =>
-                    name is "onnxruntime" or "onnxruntime.dll" ? handle : IntPtr.Zero);
+                // The binding keeps native delegates for the life of the process, and takes one resolver in it. The app and
+                // the engine host each compile this file in; where a check runs both in one process, the first has set it.
+                if (AppContext.GetData(ResolverSet) is null)
+                {
+                    NativeLibrary.SetDllImportResolver(assembly, (name, _, _) =>
+                        name is "onnxruntime" or "onnxruntime.dll" ? handle : IntPtr.Zero);
+                    AppContext.SetData(ResolverSet, true);
+                }
+
                 loaded = true;
             }
             catch

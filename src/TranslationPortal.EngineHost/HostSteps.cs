@@ -23,6 +23,7 @@ internal sealed class HostSteps
     private readonly object gate = new();
     private (long Id, CancellationTokenSource Abandon)? running;
     private WhisperFactory? recognition;
+    private SpeechInRecording? speech;
     private HostTranslation? translation;
     private HostVoice? voice;
     private FrontEnds? frontEnds;
@@ -155,9 +156,9 @@ internal sealed class HostSteps
     }
 
     /// <summary>
-    /// Loads the recognition model and, when the request names them, the translation model and the voice model with its
-    /// voices and the four languages' front ends; any failing loads none. A success names the build serving recognition
-    /// and translation each.
+    /// Loads the recognition model with the speech detector and, when the request names them, the translation model and the
+    /// voice model with its voices and the four languages' front ends; any failing loads none. A success names the build
+    /// serving recognition and translation each.
     /// </summary>
     private EngineHostAnswer Load(EngineHostRequest request)
     {
@@ -189,6 +190,7 @@ internal sealed class HostSteps
             }
 
             recognition = loaded;
+            speech = new SpeechInRecording();
             translation = request.TranslationModel is { } model ? HostTranslation.Load(model) : null;
             voice = request.VoiceModel is { } voiceModel ? HostVoice.Load(voiceModel, request.Voices ?? new Dictionary<string, string>()) : null;
             frontEnds = voice is null ? null : FrontEnds.Load();
@@ -207,6 +209,8 @@ internal sealed class HostSteps
     {
         recognition?.Dispose();
         recognition = null;
+        speech?.Dispose();
+        speech = null;
         translation?.Dispose();
         translation = null;
         voice?.Dispose();
@@ -264,7 +268,7 @@ internal sealed class HostSteps
     private EngineHostAnswer Recognize(EngineHostRequest request, CancellationToken abandon)
     {
         // Recognition is told its language and never guesses one (Composition Engines): only the four stored names.
-        if (recognition is null || request.Language is not ("en" or "ja" or "zh" or "es") || request.Samples is null)
+        if (recognition is null || speech is null || request.Language is not ("en" or "ja" or "zh" or "es") || request.Samples is null)
         {
             return new(request.Id, Cause: EngineHostWire.Causes.StepFailed);
         }
@@ -277,7 +281,7 @@ internal sealed class HostSteps
                 return new(request.Id, Cause: EngineHostWire.Causes.NoSpeech);
             }
 
-            var text = RecognizeAsync(recognition, request.Language, samples, abandon).GetAwaiter().GetResult();
+            var text = RecognizeAsync(recognition, speech, request.Language, samples, abandon).GetAwaiter().GetResult();
             return text is null
                 ? new(request.Id, Cause: EngineHostWire.Causes.NoSpeech)
                 : new(request.Id, Text: text);
@@ -292,27 +296,37 @@ internal sealed class HostSteps
         }
     }
 
-    private static async Task<string?> RecognizeAsync(WhisperFactory factory, string language, float[] samples, CancellationToken abandon)
+    private static async Task<string?> RecognizeAsync(
+        WhisperFactory factory, SpeechInRecording speech, string language, float[] samples, CancellationToken abandon)
     {
         var builder = factory.CreateBuilder()
             .WithLanguage(language)
-            .WithThreads(Math.Max(1, Environment.ProcessorCount / 2));
+            .WithThreads(Math.Max(1, Environment.ProcessorCount / 2))
+            // RecognizedText judges by Whisper's probabilities, which two of its habits raise over noise until a phrase it
+            // invents is nearly certain: decoding a window again at a raised temperature because it was unsure of it, and
+            // reading what it wrote for the window before, where 30 seconds of noise have already given it the phrase. A
+            // window that only repeats itself is still decoded again.
+            .WithLogProbThreshold(float.MinValue)
+            .WithMaxLastTextTokens(0);
         if (Stages.IsEnabled("Recognizing"))
         {
             // Only native progress establishes that cancellation would interrupt inference already in flight.
             builder.WithProgressHandler(_ => Stages.Write("Recognizing", null));
         }
 
+        var (spoken, heard) = SpeechInRecording.Around(samples, speech.Runs(samples, abandon));
         var processor = builder.Build();
         try
         {
-            List<string> segments = [];
-            await foreach (var segment in processor.ProcessAsync(samples, abandon))
+            List<RecognizedSegment> segments = [];
+            await foreach (var segment in processor.ProcessAsync(spoken, abandon))
             {
-                segments.Add(segment.Text);
+                segments.Add(new(segment.Text, segment.Start, segment.End, [.. (segment.Tokens ?? [])
+                    .Where(token => token.Id < RecognizedToken.EndOfText)
+                    .Select(token => new RecognizedToken(token.Text ?? "", token.Probability))]));
             }
 
-            return RecognizedText.From(segments);
+            return RecognizedText.From(segments, heard);
         }
         finally
         {

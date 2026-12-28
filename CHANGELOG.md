@@ -12,6 +12,11 @@ and starts a new, empty `Unreleased` above it.
   sentence in your headphones and get a level for the translated voice that sits with your own, to preview, apply and
   undo.
 
+### Fixed
+
+- The local engine no longer invents a phrase, such as "Thanks for watching!", for a recording that holds only room
+  noise, hiss or a cough: nothing is voiced and Session says "No speech heard". Quiet speech is still recognized.
+
 ## [0.1.0] - 2026-12-17
 
 The first release.

@@ -91,6 +91,8 @@
     <Compile Include="..\TranslationPortal\Engines\Local\EngineHostWire.cs" Link="EngineHostWire.cs" />
     <!-- The one rule that loads the pinned ONNX Runtime app-locally and turns its telemetry off, shared with the speech detector. -->
     <Compile Include="..\TranslationPortal\Directions\SpeechDetector\OnnxCpuRuntime.cs" Link="OnnxCpuRuntime.cs" />
+    <!-- The speech detector itself, over the model the app ships beside the host for open mic. -->
+    <Compile Include="..\TranslationPortal\Directions\SpeechDetector\SileroVad.cs" Link="SileroVad.cs" />
   </ItemGroup>
 
 </Project>
