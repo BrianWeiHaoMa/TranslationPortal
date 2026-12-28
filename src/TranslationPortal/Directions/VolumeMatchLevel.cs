@@ -22,7 +22,7 @@ internal readonly record struct VolumeMatchLevel(double Active, double Peak)
         for (var i = 0; i < samples.Length; i++)
         {
             var magnitude = Math.Abs(samples[i]);
-            if (!float.IsFinite(magnitude) || magnitude >= Clipped)
+            if (!float.IsFinite(magnitude))
             {
                 return null;
             }
@@ -115,8 +115,9 @@ internal readonly record struct VolumeMatchLevel(double Active, double Peak)
         var gain = Active * (original == 0 ? 1 : original) / voice.Active;
         // The cable can preserve individual channels whose peaks cancel in the mono handoff.
         var peak = Math.Max(inputPeak, Peak);
+        // Only the mic clips at full scale: a voice model's float samples can pass 1 and still play clean at the gain.
         // Allow 3 dB of headroom for interpolation overshoot when both signals can play together.
-        var safeMix = original == 0 || peak * original + voice.Peak * gain <= Math.Sqrt(0.5);
+        var safeMix = original == 0 ? voice.Peak * gain <= 1 : peak * original + voice.Peak * gain <= Math.Sqrt(0.5);
         return peak < Clipped && gain is >= SettingsRules.MinOutgoingVoiceVolume and <= 1 && safeMix
             ? gain : null;
     }

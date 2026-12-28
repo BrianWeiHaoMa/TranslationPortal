@@ -94,7 +94,7 @@ public sealed class VolumeMatchTests
     [InlineData("short")]
     [InlineData("clipped")]
     [InlineData("nonfinite")]
-    [InlineData("voice clipped")]
+    [InlineData("voice above full")]
     [InlineData("voice nonfinite")]
     [InlineData("above full")]
     [InlineData("below minimum")]
@@ -140,7 +140,7 @@ public sealed class VolumeMatchTests
             case "short": mic = mic[..800]; break;
             case "clipped": mic[700] = -1; break;
             case "nonfinite": mic[700] = float.NaN; break;
-            case "voice clipped": voice[100] = 1; break;
+            case "voice above full": mic = Phrase(0.24f); voice[100] = 1.2f; break;
             case "voice nonfinite": voice[700] = float.PositiveInfinity; break;
             case "above full": mic = Phrase(0.5f); break;
             case "below minimum": mic = Phrase(0.002f); break;
@@ -156,6 +156,22 @@ public sealed class VolumeMatchTests
         Assert.False(string.IsNullOrWhiteSpace(run.Match.Reason));
         Assert.Same(original, run.Settings.Current);
         Assert.Empty(rig.ClipFrames());
+    }
+
+    [Theory]
+    [InlineData(1f)]
+    [InlineData(1.24f)]
+    public void A_voice_whose_clip_reaches_past_full_scale_is_matched_when_the_suggested_gain_keeps_it_clean(float peak)
+    {
+        using var run = new VolumeMatchRig();
+        run.Start();
+        run.Speak();
+        var voice = Phrase(0.25f, 24_000);
+        voice[100] = peak;
+        run.Voice(voice);
+        run.Rig.Acknowledge(1);
+        run.Rig.Advance(TimeSpan.FromSeconds(1));
+        Assert.Equal(0.5, Assert.IsType<VolumeMatchOffer>(run.Match.Offer).Suggested, 3);
     }
 
     [Fact]
