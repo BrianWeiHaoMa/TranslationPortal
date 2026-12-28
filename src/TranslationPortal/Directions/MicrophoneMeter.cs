@@ -75,11 +75,16 @@ public sealed partial class DirectionsPart
         meterSince = clock.Now;
         nextMeterUpdate = meterSince;
         pendingPeak = 0;
-        router!.SetMicrophoneLevelFrom(WantsMicrophoneLevel ? meterSince : null);
+        router!.SetMicrophoneLevelFrom(WantsMicrophoneLevel || (HeadphoneTestActive && CapturingOutgoing) ? meterSince : null);
     }
 
     private void OnMicrophoneLevel(MicrophoneReading reading)
     {
+        if (HeadphoneTestActive && CapturingOutgoing && reading.StreamNumber == meterStream && reading.First >= meterSince)
+        {
+            matchInputPeak = Math.Max(matchInputPeak, reading.Peak);
+        }
+
         // A packet can already be on its way when the user opens a view or starts a hold.
         if (!WantsMicrophoneLevel || reading.StreamNumber != meterStream || reading.First < meterSince)
         {

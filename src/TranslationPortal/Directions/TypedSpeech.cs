@@ -13,7 +13,7 @@ namespace TranslationPortal.Directions;
 public sealed partial class DirectionsPart
 {
     // A ready test only: while its preparation runs no stamp would carry its line (G29).
-    private bool CanSayText => mode == OutgoingMode.Translating || HeadphoneTestActive;
+    private bool CanSayText => mode == OutgoingMode.Translating || OrdinaryTestActive;
 
     private IntentAnswer? SayTextIntent(Intent intent)
     {

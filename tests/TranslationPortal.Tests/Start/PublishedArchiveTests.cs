@@ -118,6 +118,7 @@ public sealed partial class PublishedArchiveTests
 
         Assert.DoesNotContain("In Settings,", UserText, StringComparison.Ordinal);
         Assert.DoesNotContain("Settings under", UserText, StringComparison.Ordinal);
+        Assert.Contains("Hear each translation when it plays to the call, at your own headphone volume.", UserText);
 
         foreach (var name in new[] { "Translate on/off", "Conversation memory", "Your mic in the call", "Hear the translation" })
         {

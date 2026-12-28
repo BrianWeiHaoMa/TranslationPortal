@@ -121,7 +121,8 @@ public sealed partial class DirectionsPart
 
     private void TakeOpenMic(CapturedBlock block)
     {
-        if (openMicSince is not { } start || block.End <= start || speechDetectionFailure is not null)
+        if (openMicSince is not { } start || block.End <= start || speechDetectionFailure is not null
+            || (detectedSpeech is null && !TestIntakeAllowed))
         {
             return;
         }
@@ -200,7 +201,7 @@ public sealed partial class DirectionsPart
                 return false;
             }
 
-            if (stamps.At(started.At)?.Utterance is not { } stamp)
+            if (!TestIntakeAllowed || stamps.At(started.At)?.Utterance is not { } stamp)
             {
                 return false;
             }
@@ -212,6 +213,11 @@ public sealed partial class DirectionsPart
             NoteOpenMicMeterEnd(ended);
             detectedSpeech = null;
             outgoing.CompleteDetection(active, ended);
+            if (calibration is not null)
+            {
+                return false;
+            }
+
             if (ended.At >= switchToHoldAfter)
             {
                 SwitchToHold(Latest(clock.Now, capturedThrough));

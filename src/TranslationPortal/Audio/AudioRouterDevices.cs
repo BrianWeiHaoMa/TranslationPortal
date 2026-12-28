@@ -6,6 +6,9 @@ namespace TranslationPortal.Audio;
 // A direct answer can overtake queued reports. Remember a real loss even if a retry has already recovered.
 internal sealed record DeviceAnswer(PresenceReport Report, long? Stream, long Order, long LastMissingOrder)
 {
+    // A default can move away and back while the microphone has no stream to distinguish the two visits.
+    internal long LastEndpointChange { get; init; }
+
     public static DeviceAnswer Unchosen(AudioDevice device) => new(new PresenceReport(device, null, false), null, 0, 0);
 }
 
@@ -118,7 +121,10 @@ public sealed partial class AudioRouter
         }
 
         var order = previous.Order + 1;
-        var next = new DeviceAnswer(report, stream, order, report.IsPresent ? previous.LastMissingOrder : order);
+        var next = new DeviceAnswer(report, stream, order, report.IsPresent ? previous.LastMissingOrder : order)
+        {
+            LastEndpointChange = previous.Report.EndpointId == endpointId ? previous.LastEndpointChange : order,
+        };
         previous = next;
         if (choice is not null)
         {

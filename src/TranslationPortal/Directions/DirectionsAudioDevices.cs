@@ -38,6 +38,7 @@ public sealed partial class DirectionsPart
     // A preparation can finish before Audio delivers a loss. Check each route's actual devices before activation.
     private void RefreshPreparingDevices()
     {
+        CheckVolumeMatch();
         if (preparingRoute is { TranslatingRequested: true } or { TestRequested: true })
         {
             DemandMicrophone();
@@ -80,6 +81,11 @@ public sealed partial class DirectionsPart
         // Recovery cannot keep a live route on across an actual loss that is still in the outbox.
         var missedLoss = answer.LastMissingOrder > order && answer.Report.IsPresent;
         order = answer.Order;
+        if (mic)
+        {
+            microphoneIdentity = answer.LastEndpointChange;
+        }
+
         if (missedLoss && (mic ? runningMicrophoneId is not null : headphones.IsPresent))
         {
             SetRunningDevice(mic, null, null);

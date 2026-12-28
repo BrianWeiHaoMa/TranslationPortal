@@ -18,6 +18,46 @@ public sealed class VoiceSampleTests
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
     [Theory]
+    [Trait("Needs", "Browser")]
+    [InlineData(1, 0.1, "100%")]
+    [InlineData(0.1, 1, "10%")]
+    public void A_sample_names_the_confirmed_call_level_before_playback(double outgoing, double incoming, string level)
+    {
+        using var app = NewApp();
+        app.MakeEverythingPresent();
+        app.MakeHeadphonesPresent();
+        Assert.True(app.Settings.SetOutgoingVoiceVolume(outgoing).IsSaved);
+        Assert.True(app.Settings.SetIncomingVoiceVolume(incoming).IsSaved);
+        app.PageLoaded();
+        var page = HeadlessPage.Run([.. app.Sent.Select(HeadlessPage.Deliver), HeadlessPage.Click("nav-voices")]);
+        Assert.True(page.IsShown("voice-sample-level"));
+        var hint = page.TextOf("voice-sample-level");
+        Assert.Contains($"Settings → Outgoing → Translated voice ({level})", hint);
+        Assert.Contains("call", hint);
+        Assert.Contains("Hear the translation", hint);
+        Assert.Contains("headphones only", hint);
+        Assert.Matches("""<button(?=[^>]*id="sample-voice-ja-ja-voice-1")[^>]*aria-describedby="voice-sample-level"[^>]*>""", page.Dom);
+    }
+
+    [Theory]
+    [InlineData(1, 0.1, 0.25f)]
+    [InlineData(0.1, 1, 0.025f)]
+    public void A_sample_uses_the_call_level_even_for_the_incoming_language(double outgoing, double incoming, float expected)
+    {
+        using var app = NewApp();
+        app.MakeEverythingPresent();
+        var headphones = app.MakeHeadphonesPresent();
+        Assert.True(app.Settings.SetOutgoingVoiceVolume(outgoing).IsSaved);
+        Assert.True(app.Settings.SetIncomingVoiceVolume(incoming).IsSaved);
+        app.PageLoaded();
+        Assert.True(Accepted(Sample(app, "local", "ja", "ja-voice-1", id: 2)));
+        app.Steps.EndSynthesize(Clip(0.25f, Second / 5));
+        app.Advance(Second);
+        Assert.Equal(expected, Assert.Single(Played(headphones).Distinct()));
+        Assert.Empty(Signals.NonSilent(app.Cable!.HandedToEveryStream));
+    }
+
+    [Theory]
     [InlineData("off")]
     [InlineData("pass-through")]
     [InlineData("translating")]

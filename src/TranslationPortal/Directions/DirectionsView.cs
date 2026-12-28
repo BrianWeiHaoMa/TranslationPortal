@@ -98,6 +98,8 @@ public sealed record DirectionsView(
     /// <summary>A typed line would be spoken now: translating, or a headphone test that is ready (G7, G29).</summary>
     internal bool CanSayText { get; init; }
 
+    internal VolumeMatchView VolumeMatch { get; init; } = new();
+
     /// <summary>The newest outgoing utterance had no words, and no outgoing utterance has begun since (G19).</summary>
     internal bool NoSpeechHeard { get; init; }
     internal OutgoingSettingsView? OutgoingSettings { get; init; }

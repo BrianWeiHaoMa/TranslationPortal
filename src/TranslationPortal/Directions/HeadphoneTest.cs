@@ -14,6 +14,8 @@ public sealed partial class DirectionsPart
 
     private bool HeadphoneTestActive => mode == OutgoingMode.Off && headphoneTestOn;
 
+    private bool OrdinaryTestActive => HeadphoneTestActive && calibration is null;
+
     // A push-to-talk key held before the test armed (or still held after a cancel) cannot capture until released and pressed again (G8, G29).
     private bool HeadphoneTestNeedsHoldRelease =>
         HeadphoneTestActive && !OpenMicEffective && outgoing.Held is null && (pushToTalkDown || waitingForCancelledHoldRelease);
@@ -21,11 +23,11 @@ public sealed partial class DirectionsPart
     private HeadphoneTestView HeadphoneTestState(OutgoingFacts facts)
     {
         var lost = headphoneTestSetback?.LostOutput;
-        return new(HeadphoneTestActive || preparingRoute is { TestRequested: true },
-            HeadphoneTestActive && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
+        return new(OrdinaryTestActive || (calibration is null && preparingRoute is { TestRequested: true }),
+            OrdinaryTestActive && !OpenMicEffective, HeadphoneTestLacks(facts), headphoneTestSetback)
         {
-            ReleaseHoldFirst = HeadphoneTestNeedsHoldRelease,
-            AwaitingSpeech = HeadphoneTestActive && OpenMicEffective,
+            ReleaseHoldFirst = OrdinaryTestActive && HeadphoneTestNeedsHoldRelease,
+            AwaitingSpeech = OrdinaryTestActive && OpenMicEffective,
             SetbackOutputStillReported = headphones.LostOutputStillReported(lost),
             SetbackOutputChanged = headphones.WorkingOutputChanged(lost),
         };
@@ -69,7 +71,7 @@ public sealed partial class DirectionsPart
 
     private OutgoingLacks HeadphoneTestLacks(OutgoingFacts facts) => OutgoingNeeds.HeadphoneTestLacks(facts, headphones.IsPresent);
 
-    private IntentAnswer StartHeadphoneTest()
+    private IntentAnswer StartHeadphoneTest(string? disclosure = null)
     {
         if (mode != OutgoingMode.Off)
         {
@@ -92,6 +94,18 @@ public sealed partial class DirectionsPart
             return IntentAnswer.WithSetback(OutgoingNeeds.Describe("The headphone test", lacks));
         }
 
+        if (disclosure is not null && disclosure != MatchStartToken)
+        {
+            return IntentAnswer.No(StaleMatch);
+        }
+
+        ForgetVolumeMatch();
+        if (disclosure is not null)
+        {
+            calibration = NextMatchToken();
+            matchSource = CurrentMatchSource();
+        }
+
         speechDetectionFailure = null;
         PrepareRoute(isTest: true, facts.Engine!);
         return IntentAnswer.Yes;
@@ -100,6 +114,11 @@ public sealed partial class DirectionsPart
     /// <summary>Turns the test off at the user's request (G29), whether it is on or still being prepared; incoming is untouched.</summary>
     private IntentAnswer StopHeadphoneTest()
     {
+        if (calibration is not null)
+        {
+            return IntentAnswer.No("Cancel the volume test first.");
+        }
+
         if (EndHeadphoneTest())
         {
             failedPreparation?.TakeFailure();
@@ -111,6 +130,14 @@ public sealed partial class DirectionsPart
 
     private void TurnHeadphoneTestOn()
     {
+        if (calibration is not null && !MatchEngineCurrent)
+        {
+            calibration = null;
+            ForgetVolumeMatch(StaleMatch);
+            Publish();
+            return;
+        }
+
         headphoneTestSetback = null;
         var at = clock.Now;
         headphoneTestOn = true;
@@ -125,6 +152,12 @@ public sealed partial class DirectionsPart
     /// </summary>
     private bool EndHeadphoneTest()
     {
+        if (calibration is not null)
+        {
+            calibration = null;
+            ForgetVolumeMatch();
+        }
+
         var pendingTest = preparingRoute is { TestRequested: true } pending ? pending : null;
         if (pendingTest is not null)
         {
@@ -183,8 +216,10 @@ public sealed partial class DirectionsPart
     }
 
     /// <summary>A test utterance's end: <paramref name="completed"/> is its entry once its clip ended, null when it failed.</summary>
-    private void HeadphoneTestFinished(bool lostHeadphones, TranscriptEntry? completed, UtteranceStamp stamp)
+    private void HeadphoneTestFinished(bool lostHeadphones, TranscriptEntry? completed, OutgoingUtterance utterance)
     {
+        FinishVolumeMatch(utterance, completed);
+        var stamp = utterance.Stamp;
         // The text voiced whole is the one the entry shows (the G18 entry): translated, or recognized under G17.
         var voicedText = stamp.Profile.IsSameLanguage ? completed?.RecognizedText : completed?.TranslatedText;
         if (completed is { Outcome: UtteranceOutcome.Voiced } && !string.IsNullOrWhiteSpace(voicedText))

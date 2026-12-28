@@ -126,8 +126,8 @@ Optional
   recognizes the call app's speech after your first direction switch in a run, marks it Heard in the transcript
   without voicing it, and keeps it in Conversation memory so your replies keep context.
 - Conversation memory: Session shows how many recent utterances translations draw on; Clear empties it.
-- Your mic in the call and Hear the translation, on Session or in Settings → Outgoing, let the call hear your own
-  voice beside the translation and let you hear the translation as the call does.
+- On Session or in Settings → Outgoing, Your mic in the call lets the call hear your own voice beside the translation.
+  Use Hear the translation for your monitor. Hear each translation when it plays to the call, at your own headphone volume.
 - Settings → Outgoing chooses push-to-talk or open mic, voice volumes and a lag limit.
 - Settings → Hotkeys & sounds changes the default F8 push-to-talk and F9 Translate on/off keys or assigns Off,
   Cancel and Incoming hotkeys: select Assign or Change and, while the row shows Stop, press the key or combination,

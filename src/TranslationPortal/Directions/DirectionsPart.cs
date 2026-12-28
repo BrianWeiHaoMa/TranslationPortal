@@ -64,7 +64,7 @@ public sealed partial class DirectionsPart : IDisposable
         transcript = new Transcript(listener);
         coordination = new CallTurnCoordination(conversation);
         outgoing = new OutgoingUtterances(
-            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, HeadphoneTestFinished, noSpeechHeard,
+            transcript, conversation, thread.Post, new OutgoingVoice(this), clips, clock, PlayFailureSound, BeginTestEntry, HeadphoneTestFinished, noSpeechHeard,
             replayClips.Offer, coordination);
         incoming = new IncomingUtterances(
             transcript, conversation, thread.Post, new IncomingVoice(this), clips, clock, PlayIncomingFailureSound, replayClips.Offer,
@@ -105,9 +105,14 @@ public sealed partial class DirectionsPart : IDisposable
     public Task<IntentAnswer> HandIntent(Intent intent)
     {
         ArgumentNullException.ThrowIfNull(intent);
+        return HandAction(() => OnIntent(intent));
+    }
+
+    private Task<IntentAnswer> HandAction(Func<IntentAnswer> act)
+    {
         // Let WindowHost.WhenAnswered's ExecuteSynchronously continuation post directly to the window thread instead of queueing on the ThreadPool.
         var answer = new TaskCompletionSource<IntentAnswer>();
-        if (!thread.Post(() => answer.SetResult(shuttingDown ? IntentAnswer.No(Quitting) : OnIntent(intent))))
+        if (!thread.Post(() => answer.SetResult(shuttingDown ? IntentAnswer.No(Quitting) : act())))
         {
             answer.SetResult(IntentAnswer.No("TranslationPortal is closing."));
         }
@@ -179,17 +184,20 @@ public sealed partial class DirectionsPart : IDisposable
         subscription = settings.Subscribe(handed =>
         {
             var choices = settings.DeviceChoices;
-            thread.Post(() => OnDocument(handed, choices));
+            var revision = settings.VolumeMatchRevision;
+            thread.Post(() => OnDocument(handed, choices, revision));
         });
     }
 
-    private void OnDocument(SettingsDocument handed, (long Microphone, long Headphones) choices)
+    private void OnDocument(SettingsDocument handed, (long Microphone, long Headphones) choices, long revision)
     {
         var before = document;
         var monitorBefore = document?.MonitorVolume;
         var engineBefore = document?.Engine;
         var takenAt = clock.Now;
         document = handed;
+        matchRevision = revision;
+        CheckVolumeMatch();
         TakeConversationSettings(before, handed);
         RememberOutgoingStamp(takenAt);
         RememberPreviewStamp(takenAt);
@@ -279,7 +287,7 @@ public sealed partial class DirectionsPart : IDisposable
         var isTest = mode == OutgoingMode.Off;
         if (outgoing.Held is not null || waitingForCancelledHoldRelease
             || holdAllowedFrom is not { } since || at < since
-            || (isTest ? !HeadphoneTestActive : mode != OutgoingMode.Translating))
+            || (isTest ? !HeadphoneTestActive || !TestIntakeAllowed : mode != OutgoingMode.Translating))
         {
             NoteUncapturedPushToTalkPress(wasDown);
             return;
@@ -434,6 +442,7 @@ public sealed partial class DirectionsPart : IDisposable
         var now = clock.Now;
         stamps.Reset();
         mode = target;
+        matchSequence++;
         waitingForCancelledHoldRelease = false;
         ResetOutgoingCapture(now);
         RememberOutgoingStamp(now);
@@ -458,10 +467,11 @@ public sealed partial class DirectionsPart : IDisposable
 
         KeepOpenMicPreviewToState();
         KeepMicrophoneCaptureToDemand();
+        CheckVolumeMatch();
         // Engine and clip reports can change the recent conversation (its count, a budget eviction at the same count, whether
         // Clear would act), whether a cancel can act, or whether no speech was heard, alone.
         if (lastView is { } view && (view.RecentConversation != RecentConversationState() || view.CancelCanAct != CancelCanAct
-            || view.NoSpeechHeard != noSpeechHeard.Shown))
+            || view.NoSpeechHeard != noSpeechHeard.Shown || view.VolumeMatch != VolumeMatchState()))
         {
             Publish();
         }
@@ -509,6 +519,7 @@ public sealed partial class DirectionsPart : IDisposable
             RoutePreparing = preparingRoute is not null,
             TranslatingPending = preparingRoute is { TranslatingRequested: true },
             OpenMicPreview = OpenMicPreviewForView(),
+            VolumeMatch = VolumeMatchState(),
         };
         view = WithSetbackOccurrences(view);
         if (view != lastView)

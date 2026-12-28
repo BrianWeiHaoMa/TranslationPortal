@@ -177,7 +177,7 @@ public sealed class SettingsLayoutPageTests
         var page = RunAtCssViewport(800, 580, [
             Show(app), Click("nav-outgoing"),
             Hint(Original, "microphone.*translation.*(key|push-to-talk).*open mic"),
-            Hint(MonitorVolume, "translation.*headphones"),
+            Hint(MonitorVolume, "Hear each translation when it plays to the call, at your own headphone volume"),
             Hint(Pause, "default 0.8 s \\(0.1–5 s\\).*sentences cut off.*longer.*slow to start.*shorter"),
             Hint(Maximum, "default 15 s \\(1–60 s\\).*utterance ends.*capture.*new one"),
             .. OpenedHint("outgoing-lag-info", LagLimit, "translation.*skipped.*not voiced"),

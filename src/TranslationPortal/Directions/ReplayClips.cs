@@ -114,7 +114,7 @@ public sealed partial class DirectionsPart
         // The entry's own button stops what it started; a stop for a replay already over changes nothing.
         if (arguments.Count == 2)
         {
-            if (replaying?.Number == number)
+            if (replaying is { VolumePreview: false } current && current.Number == number)
             {
                 StopReplay();
             }
@@ -145,15 +145,15 @@ public sealed partial class DirectionsPart
         }
     }
 
-    private void StartReplay(int number)
+    private void StartReplay(int number, double? previewVolume = null)
     {
         var held = replayClips.Find(number)!;
         SupersedeSample();
         StopReplay();
-        replaying = new Replaying(number, clips.Take(new ReplayClipOwner(this)));
+        replaying = new Replaying(number, clips.Take(new ReplayClipOwner(this)), previewVolume.HasValue);
         // At the volume its direction's voice now plays at (G7, G13).
         var volume = held.Direction == Direction.Incoming ? document!.IncomingVoiceVolume : document!.OutgoingVoiceVolume;
-        router!.PlayOnHeadphones(new Clip(replaying.ClipId, held.Clip.Samples, held.Clip.SampleRate, volume));
+        router!.PlayOnHeadphones(new Clip(replaying.ClipId, held.Clip.Samples, held.Clip.SampleRate, previewVolume ?? volume));
         // The Voices view shows a superseded sample no more.
         Publish();
     }
@@ -180,14 +180,15 @@ public sealed partial class DirectionsPart
     // After every event, and once for a page that loaded. An entry dropped by the bound while it replays plays out.
     private void PublishReplay()
     {
-        var now = (replayClips.Revision, replaying?.Number);
+        var playing = replaying is { VolumePreview: false } ? replaying.Number : (int?)null;
+        var now = (replayClips.Revision, playing);
         if (replaySent == now)
         {
             return;
         }
 
         replaySent = now;
-        listener.ReplayChanged(new ReplayState(replayClips.Numbers, replaying?.Number));
+        listener.ReplayChanged(new ReplayState(replayClips.Numbers, playing));
     }
 
     // A report for a replay since superseded or stopped names an identifier no longer replaying, and changes nothing.
@@ -199,7 +200,7 @@ public sealed partial class DirectionsPart
         }
     }
 
-    private sealed record Replaying(int Number, long ClipId);
+    private sealed record Replaying(int Number, long ClipId, bool VolumePreview);
 
     private sealed class ReplayClipOwner(DirectionsPart part) : IClipOwner
     {

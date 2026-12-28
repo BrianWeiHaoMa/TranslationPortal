@@ -181,7 +181,7 @@ public sealed partial class SettingsStore
         Change(document => document with { OpenMicMaximumMilliseconds = milliseconds });
 
     public SettingsResult SetOutgoingVoiceVolume(double volume) =>
-        Change(document => document with { OutgoingVoiceVolume = volume });
+        Change(document => document with { OutgoingVoiceVolume = volume }, voiceVolumeEdit: true);
 
     public SettingsResult SetOutgoingOriginalVolume(double volume) =>
         Change(document => document with { OutgoingOriginalVolume = volume });
@@ -377,7 +377,7 @@ public sealed partial class SettingsStore
     private static SettingsDocument Refuse(string reason) => throw new RefusedChange(reason);
 
     private SettingsResult Change(Func<SettingsDocument, SettingsDocument> edit, bool explicitEngineChoice = false,
-        bool chooseMicrophone = false, bool chooseHeadphones = false)
+        bool chooseMicrophone = false, bool chooseHeadphones = false, bool voiceVolumeEdit = false, VolumeMatchWrite? match = null)
     {
         lock (gate)
         {
@@ -402,12 +402,18 @@ public sealed partial class SettingsStore
                 return new SettingsResult(SettingsOutcome.Refused, reason);
             }
 
-            if (!TryReplaceFile(SettingsJson.Write(next)))
+            if (!TryReplaceFile(SettingsJson.Write(next), match))
             {
+                if (match is { Cancelled: true })
+                {
+                    return new SettingsResult(SettingsOutcome.Refused, "The volume test ended before the change was saved.");
+                }
+
                 return new SettingsResult(SettingsOutcome.NotSaved, NotSavedReason);
             }
 
             // Only now, with the new document under settings.json, does anyone see it.
+            RecordVolumeMatchChange(next, voiceVolumeEdit || explicitEngineChoice || chooseMicrophone || chooseHeadphones);
             current = next;
             RecordDeviceChoices(chooseMicrophone, chooseHeadphones);
             if (explicitEngineChoice)
@@ -456,7 +462,7 @@ public sealed partial class SettingsStore
     /// moment leaves the old document or the new one whole under that name (S4). A replacement file left by a kill is
     /// deleted by the next save and never read.
     /// </summary>
-    private bool TryReplaceFile(byte[] bytes)
+    private bool TryReplaceFile(byte[] bytes, VolumeMatchWrite? match)
     {
         try
         {
@@ -468,7 +474,14 @@ public sealed partial class SettingsStore
                 replacement.Write(bytes);
             }
 
+            if (match?.BeginMove() == false)
+            {
+                File.Delete(replacementPath);
+                return false;
+            }
+
             File.Move(replacementPath, documentPath, overwrite: true);
+            match?.ConfirmMove();
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -20,6 +20,7 @@ public sealed class OutgoingVolumeAcceptanceTests
         var edit = Run(Show(app), Click(Outgoing), ChooseCaptureStyle("open-mic"),
             ChangeValue(Voice, "40"), ChangeValue(Original, "50"), ChangeValue(MonitorVolume, "60"));
         Assert.Equal(4, SendIntents(app, edit));
+        Assert.Equal("Hear each translation when it plays to the call, at your own headphone volume.", edit.TextOf("outgoing-monitor-hint"));
 
         var cable = app.Cable!;
         microphone.Sound = _ => 0.125f;

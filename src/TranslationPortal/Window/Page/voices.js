@@ -242,6 +242,7 @@ function makeVoicesView(postIntent, makeEl) {
     const sample = makeEl('button', 'btn btn-small btn-ghost voice-sample');
     sample.type = 'button';
     sample.id = 'sample-voice-' + suffix;
+    sample.setAttribute('aria-describedby', 'voice-sample-level');
     // Every face sits in one grid cell, so the control keeps the widest face's size whichever one shows.
     const faces = makeEl('span', 'voice-sample-faces');
     faces.setAttribute('aria-hidden', 'true');
@@ -423,6 +424,10 @@ function makeVoicesView(postIntent, makeEl) {
 
     headphonesPresent = view.headphones?.present !== false;
     renderUsedNow(voices, view.profiles, view.headphones);
+    const gain = view.outgoingSettings?.voiceVolume;
+    const level = gain == null ? '' : ' (' + inUnits(gain, 2) + '%)';
+    document.getElementById('voice-sample-level').textContent =
+      'Sample uses the call level in Settings → Outgoing → Translated voice' + level + '. Hear the translation affects headphones only.';
 
     showSampleState(sample ?? null);
     offerSamples();

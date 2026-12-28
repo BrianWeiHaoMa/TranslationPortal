@@ -83,6 +83,8 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
 
     public bool IsTest { get; } = isTest;
 
+    public VolumeMatchLevel? MicrophoneLevel { get; private set; }
+
     public bool Detected { get; } = detected;
 
     /// <summary>A line the user typed: its submitted text stands as its recognized text, with no samples (G7).</summary>
@@ -161,6 +163,11 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     public float[] TakeSamples()
     {
         var all = detectedSamples ?? heldSamples!.ToArray();
+        if (IsTest)
+        {
+            MicrophoneLevel = VolumeMatchLevel.Measure(all, CapturedBlock.SampleRate);
+        }
+
         detectedSamples = null;
         heldSamples = null;
         return all;

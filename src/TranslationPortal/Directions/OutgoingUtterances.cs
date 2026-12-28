@@ -19,7 +19,7 @@ namespace TranslationPortal.Directions;
 /// </summary>
 internal sealed partial class OutgoingUtterances(
     Transcript transcript, RecentConversation conversation, Func<Action, bool> handBack, IOutgoingVoice voice, ClipReports clips,
-    IClock clock, Action playFailureSound, Action<bool, TranscriptEntry?, UtteranceStamp> testFinished, NoSpeechHeard noSpeech,
+    IClock clock, Action playFailureSound, Action<int> testBegan, Action<bool, TranscriptEntry?, OutgoingUtterance> testFinished, NoSpeechHeard noSpeech,
     Action<TranscriptEntry, SynthesizedClip> offerForReplay, CallTurnCoordination coordination) : IClipOwner
 {
     // Mode changes discard the queue before entering the next mode. Only test utterances are admitted while off.
@@ -73,6 +73,10 @@ internal sealed partial class OutgoingUtterances(
             Direction.Outgoing, isTest, stamp.Profile.UserLanguage, stamp.Profile.CallLanguage, stamp.Engine.Name, capturing: typed is null, recognizedText: typed);
         var utterance = new OutgoingUtterance(entry.Number, begun, stamp, isTest, detected);
         inOrder.Add(utterance);
+        if (isTest)
+        {
+            testBegan(entry.Number);
+        }
         noSpeech.Began(utterance.Number);
         return utterance;
     }
@@ -251,7 +255,7 @@ internal sealed partial class OutgoingUtterances(
         voicing = null;
         if (current.Utterance.IsTest)
         {
-            testFinished(!current.Stopping && end == ClipEnd.LostWithEndpoint, completed, current.Utterance.Stamp);
+            testFinished(!current.Stopping && end == ClipEnd.LostWithEndpoint, completed, current.Utterance);
         }
 
         VoiceNext();
@@ -401,7 +405,7 @@ internal sealed partial class OutgoingUtterances(
         inOrder.Remove(utterance);
         if (utterance.IsTest)
         {
-            testFinished(false, null, utterance.Stamp);
+            testFinished(false, null, utterance);
         }
 
         VoiceNext();
@@ -496,7 +500,7 @@ internal sealed partial class OutgoingUtterances(
         inOrder.Remove(utterance);
         if (utterance.IsTest)
         {
-            testFinished(false, null, utterance.Stamp);
+            testFinished(false, null, utterance);
         }
 
         VoiceNext();

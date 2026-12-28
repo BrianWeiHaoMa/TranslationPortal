@@ -12,6 +12,7 @@ public sealed partial class DirectionsPart
     /// <see cref="CancelHeadphoneTestWork"/> act on, and nothing incoming.
     /// </summary>
     private bool CancelCanAct =>
+        calibration is not null || replaying is { VolumePreview: true } ||
         (mode == OutgoingMode.Translating || HeadphoneTestActive)
         && (outgoing.CanStopOrDiscard || failedPreparation?.Pending == true || speechDetectionFailure is not null);
 
@@ -36,9 +37,20 @@ public sealed partial class DirectionsPart
     {
         if (mode != OutgoingMode.Translating)
         {
+            if (CancelCanAct)
+            {
+                ForgetVolumeMatch();
+            }
+
             if (HeadphoneTestActive && CancelHeadphoneTestWork(at))
             {
                 PlayCancelSound();
+            }
+
+            if (calibration is not null)
+            {
+                EndHeadphoneTest();
+                Publish();
             }
 
             return;
