@@ -101,6 +101,17 @@ public sealed partial class RepositoryReadmeTests
     }
 
     [Fact]
+    public void The_packages_text_says_what_a_stopped_uninstall_leaves_and_how_to_clear_what_an_uninstall_left()
+    {
+        // Seen on installed packages: an uninstall cancelled at its very end puts no file back, and one after an update from
+        // 0.1.0 that was cancelled at its very end takes no file.
+        Assert.Contains("the files are put back, unless all of them had already gone", Flat(UserText), StringComparison.Ordinal);
+        Assert.Contains(
+            @"If an uninstall finishes and TranslationPortal is no longer listed there, but %LOCALAPPDATA%\Programs\TranslationPortal is still there, delete that folder",
+            Flat(UserText), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Speech_stays_on_the_pc_only_with_the_local_models_downloaded_and_goes_to_google_under_the_users_key_with_gemini()
     {
         var claims = Fragment().Split(Flat(Readme + "\n\n" + Read("CHANGELOG.md"))).Where(fragment => StaysClaim().IsMatch(fragment)).ToList();

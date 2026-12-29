@@ -49,7 +49,7 @@
                  Text="Stop now? Everything is put back as it was, unless an update has already put the new version in place: it then stays, and the old version may still be listed beside it."
                  HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
         <Control Id="RemoveQuestion" Type="Text" X="15" Y="15" Width="280" Height="48" NoPrefix="yes"
-                 Text="Stop uninstalling now? Any program files removed so far will be put back, but any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored."
+                 Text="Stop uninstalling now? The program files are put back, unless all of them have already gone. Any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored."
                  HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
         <Control Id="Yes" Type="PushButton" X="175" Y="72" Width="56" Height="17" Text="&amp;Yes">
           <Publish Event="EndDialog" Value="Exit" />
@@ -76,7 +76,7 @@
                  Text="Setup was cancelled, and everything is as it was, unless an update had already put the new version in place: it then stays, and the old version may still be listed beside it in Installed apps."
                  HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
         <Control Id="RemoveWords" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
-                 Text="Uninstall was cancelled. TranslationPortal's program files remain in place, but any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored."
+                 Text="Uninstall was cancelled. TranslationPortal's program files are in place, unless all of them had already gone: it then stays listed in Installed apps, where you can finish uninstalling it. Any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored."
                  HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
         <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
           <Publish Event="EndDialog" Value="Exit" />
@@ -88,7 +88,7 @@
                  Text="Setup ended before it finished, and everything was put back as it was, unless an update had already put the new version in place: it then stays, and the old version may still be listed beside it in Installed apps. If TranslationPortal is running, quit it, then try again."
                  HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
         <Control Id="RemoveWords" Type="Text" X="15" Y="15" Width="340" Height="60" NoPrefix="yes"
-                 Text="Uninstall ended before it finished. TranslationPortal's program files remain in place, but any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored. If TranslationPortal is running, quit it, then try again."
+                 Text="Uninstall ended before it finished. TranslationPortal's program files are in place, unless all of them had already gone: it then stays listed in Installed apps. Any shared data folder you chose to delete and any startup or crash-report entry already removed were not restored. If TranslationPortal is running, quit it, then try again."
                  HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
         <Control Id="Finish" Type="PushButton" X="299" Y="93" Width="56" Height="17" Default="yes" Cancel="yes" Text="&amp;Finish">
           <Publish Event="EndDialog" Value="Exit" />

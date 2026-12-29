@@ -211,8 +211,11 @@ quit it and changes nothing. Uninstalling removes the installed files and the St
 it starts the installed copy, and both Windows Error Reporting entries described in step 5 below (a copy you keep
 adds them again when it starts). It then asks whether to delete %LOCALAPPDATA%\TranslationPortal as well, which holds
 the settings, profiles, Gemini key and downloaded models of every copy on your Windows account: No, the default, keeps
-it. If you cancel uninstalling, or it fails, TranslationPortal stays installed and listed there, and you can uninstall it
-again; data you chose to delete and the entries above are not put back.
+it. If you cancel uninstalling, or it fails, the files are put back, unless all of them had already gone. Either way
+TranslationPortal stays listed there: uninstall it again, or open its installer to keep it. Data you chose to delete,
+Start with Windows and the two Windows Error Reporting entries are not put back. If an uninstall finishes and
+TranslationPortal is no longer listed there, but %LOCALAPPDATA%\Programs\TranslationPortal is still there, delete that
+folder and TranslationPortal in the Start menu: an update from 0.1.0 that was cancelled at its very end can leave them.
 
 If you extracted the archive:
 

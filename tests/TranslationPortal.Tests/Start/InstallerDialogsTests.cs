@@ -74,6 +74,8 @@ public sealed class InstallerDialogsTests(InstallerDialogsTests.CompiledInstalle
         Assert.DoesNotContain("everything is put back as it was", uninstallText, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("everything was put back as it was", uninstallText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("program files", uninstallText, StringComparison.OrdinalIgnoreCase);
+        // Cancelled once every file has gone, while Windows Installer deletes its backups, an uninstall puts none back.
+        Assert.Contains("unless all of them", uninstallText, StringComparison.Ordinal);
         Assert.Contains("data folder", uninstallText, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("startup", uninstallText, StringComparison.OrdinalIgnoreCase);
         Assert.Matches("(?i)(cannot be restored|were not restored)", uninstallText);
