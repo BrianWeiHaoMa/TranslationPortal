@@ -64,6 +64,18 @@ public sealed class InstallerRequestsTests : IDisposable
     }
 
     [Fact]
+    public void A_refusal_never_says_that_nothing_was_changed()
+    {
+        using var running = OneCopy.TryTake();
+        Assert.NotNull(running);
+
+        Assert.Equal(InstallerRequests.CopyRunning, Request(InstallerRequests.CheckArgument, WithInterface));
+
+        // An update asks again as it removes the old version: a copy started since is refused with the new one in place.
+        Assert.DoesNotContain("changed", Assert.Single(told), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void The_check_takes_no_place_of_its_own()
     {
         Assert.Equal(Program.Ended, Request(InstallerRequests.CheckArgument, WithInterface));

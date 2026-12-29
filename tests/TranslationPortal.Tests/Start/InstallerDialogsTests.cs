@@ -92,6 +92,8 @@ public sealed class InstallerDialogsTests(InstallerDialogsTests.CompiledInstalle
         Assert.DoesNotContain("problem with this Windows Installer package", message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("put everything back as it was", message, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("Nothing was changed", message, StringComparison.OrdinalIgnoreCase);
+        // An update's removal of the old version can be refused too, and the new version's files are in place then.
+        Assert.Contains("unless an update had already put the new version in place", message, StringComparison.Ordinal);
         Assert.Contains("program files", message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("data folder", message, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("cannot be restored", message, StringComparison.OrdinalIgnoreCase);

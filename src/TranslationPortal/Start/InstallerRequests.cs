@@ -34,9 +34,11 @@ internal static class InstallerRequests
     /// </summary>
     private const MessageBoxOptions Topmost = (MessageBoxOptions)0x1000;
 
+    // It says nothing of what was changed: an update asks again as it removes the old version, and a copy started since is
+    // refused with the new version already in place.
     public const string QuitFirst =
         "TranslationPortal is running. Quit it first: close its window, or right-click its icon in the notification area "
-        + "and choose Quit TranslationPortal. Then run the installer or uninstall again. Nothing was changed.";
+        + "and choose Quit TranslationPortal. Then run the installer or uninstall again.";
 
     public static string DeleteDataQuestion(string dataFolder) =>
         $"Also delete {dataFolder}?\n\nIt holds the profiles, settings, cloud key and downloaded models of every copy of "

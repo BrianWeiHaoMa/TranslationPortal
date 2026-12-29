@@ -128,7 +128,7 @@
       <!-- A refusal from the installed copy (a copy running) ends its program nonzero, after the copy has said why. Windows
            Installer's words for that would blame the package and send the person to its vendor. On uninstall, cleanup runs
            before RemoveFiles so rollback cannot restore deleted data or removed startup/crash-report entries. -->
-      <Error Id="1722" Message="Setup stopped and left TranslationPortal's program files as they were. During uninstall, any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored. If TranslationPortal is running, quit it, then try again." />
+      <Error Id="1722" Message="Setup stopped and left TranslationPortal's program files as they were, unless an update had already put the new version in place. During uninstall, any shared data folder you chose to delete and any startup or crash-report entry already removed cannot be restored. If TranslationPortal is running, quit it, then try again." />
 
       <InstallUISequence>
         <Show Dialog="LicenceDlg" After="CostFinalize" Condition="NOT Installed" />
