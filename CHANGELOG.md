@@ -12,8 +12,27 @@ and starts a new, empty `Unreleased` above it.
   sentence in your headphones and get a level for the translated voice that sits with your own, to preview, apply and
   undo.
 
+### Changed
+
+- Voices names the volume a sample plays at before you press Sample, and Hear the translation is described as what it
+  is: a copy in your headphones at a volume of its own.
+
 ### Fixed
 
+- Changing from Open mic to Push-to-talk just as a phrase ends always takes effect. Before, Open mic could stay on: the
+  next push-to-talk hold did nothing and, with Your mic in the call raised, the call kept hearing you with no key held.
+  Choosing Open mic and then Push-to-talk again at once now ends in Push-to-talk too.
+- Choosing your microphone again, Windows' default included, opens it again if it had failed to open. Changing to
+  another working microphone or headphones no longer turns translating or a headphone test off when Windows is slow to
+  report it.
+- A call app Windows can't verify is shown as that, with Refresh, instead of as not running.
+- A saved Gemini key that can't be read no longer keeps TranslationPortal from starting: the local engine still works,
+  and Engines offers to retry, replace or remove the key.
+- The local engine's English voice says ≥, ≤, ≠, =, ÷ and + in words. A line with a sign it cannot say, such as ± or →,
+  now fails and shows as failed in the transcript, instead of being voiced without the sign.
+- A microphone or headphones choice that is refused is told once, where you made it.
+- The uninstall question says that deleting your data is immediate and permanent, and nothing the installer shows
+  promises to put deleted data back.
 - The local engine no longer invents a phrase, such as "Thanks for watching!", for a recording that holds only room
   noise, hiss or a cough: nothing is voiced and Session says "No speech heard". Quiet speech is still recognized.
 - Uninstalling or updating, TranslationPortal's own messages, to quit it first and whether to delete your data, open in
