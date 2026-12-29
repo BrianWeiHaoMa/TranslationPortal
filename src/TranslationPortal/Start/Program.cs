@@ -31,8 +31,7 @@ public static class Program
         {
             return InstallerRequests.Run(
                 args, AppDataFolder(), WindowsStartup.ForThisExecutable(),
-                [Path.GetFileName(Environment.ProcessPath!), EngineHostWire.HostFileName],
-                InstallerRequests.AskOnDesktop, InstallerRequests.TellOnDesktop);
+                [Path.GetFileName(Environment.ProcessPath!), EngineHostWire.HostFileName]);
         }
 
         // The G22 entry: the first act, before any device, file, or engine is opened.

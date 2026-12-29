@@ -27,6 +27,13 @@ internal static class InstallerRequests
     /// <summary>Windows Installer's <c>UILevel</c> for an installation with no interface.</summary>
     private const int NoInterface = 2;
 
+    /// <summary>
+    /// Windows' <c>MB_SYSTEMMODAL</c>, which <see cref="MessageBoxOptions"/> does not name: the box has the topmost style and
+    /// blocks no other window. <c>MB_TOPMOST</c> is not enough: on Windows 11 build 26300 the first box of a process started
+    /// behind another program's window came up without that style.
+    /// </summary>
+    private const MessageBoxOptions Topmost = (MessageBoxOptions)0x1000;
+
     public const string QuitFirst =
         "TranslationPortal is running. Quit it first: close its window, or right-click its icon in the notification area "
         + "and choose Quit TranslationPortal. Then run the installer or uninstall again. Nothing was changed.";
@@ -39,6 +46,10 @@ internal static class InstallerRequests
     /// <summary>True when <paramref name="args"/> are the installer's, not a person's start.</summary>
     public static bool IsRequest(string[] args) =>
         args.Length > 0 && (args[0] == CheckArgument || args[0] == RemoveArgument);
+
+    /// <summary>As the other <c>Run</c>, asking and telling with message boxes in front of the installer's window.</summary>
+    public static int Run(string[] args, string dataFolder, WindowsStartup windowsStartup, IReadOnlyList<string> exclusionNames) =>
+        Run(args, dataFolder, windowsStartup, exclusionNames, AskOnDesktop, TellOnDesktop);
 
     /// <summary>Carries out the request in <paramref name="args"/> and returns the installer's exit code.</summary>
     /// <param name="exclusionNames">The executable names the copies exclude from Windows Error Reporting.</param>
@@ -103,22 +114,19 @@ internal static class InstallerRequests
         return Program.Ended;
     }
 
-    /// <summary>Asks with a message box in front of the installer's window, No chosen unless changed.</summary>
-    public static bool AskOnDesktop(string question)
-    {
-        using var front = InFront();
-        return MessageBox.Show(front, question, "TranslationPortal", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2)
-            == DialogResult.Yes;
-    }
+    // No is chosen unless the person changes it.
+    private static bool AskOnDesktop(string question) =>
+        ShowInFront(question, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) == DialogResult.Yes;
 
-    public static void TellOnDesktop(string words)
-    {
-        using var front = InFront();
-        _ = MessageBox.Show(front, words, "TranslationPortal", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-    }
+    private static void TellOnDesktop(string words) =>
+        _ = ShowInFront(words, MessageBoxButtons.OK, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button1);
 
-    // A topmost window never shown: a message box it owns is topmost too, so it stays in front of the installer's window.
-    private static Form InFront() => new() { TopMost = true, ShowInTaskbar = false };
+    // The installer starts this process behind its own window, and Windows refuses it the foreground there, so only a topmost
+    // box lies in front. A topmost form as its owner does not make the box topmost. The box asks for no foreground, which
+    // would send it keys the person means for another window, an Enter or a Y among them.
+    private static DialogResult ShowInFront(
+        string words, MessageBoxButtons buttons, MessageBoxIcon icon, MessageBoxDefaultButton chosen) =>
+        MessageBox.Show(words, "TranslationPortal", buttons, icon, chosen, Topmost);
 
     // A running copy holds the one-copy mutex for its whole run (G22); the mutex exists only while some copy holds it open.
     private static bool CopyRuns()

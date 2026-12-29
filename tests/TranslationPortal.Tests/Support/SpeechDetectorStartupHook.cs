@@ -19,6 +19,7 @@ internal static partial class StartupHook
             return;
         }
 
+        RunInstallerRemoval();
         RunEngineHostCheck();
         RunCheck();
         Environment.Exit(0);

@@ -16,6 +16,9 @@ and starts a new, empty `Unreleased` above it.
 
 - The local engine no longer invents a phrase, such as "Thanks for watching!", for a recording that holds only room
   noise, hiss or a cough: nothing is voiced and Session says "No speech heard". Quiet speech is still recognized.
+- Uninstalling or updating, TranslationPortal's own messages, to quit it first and whether to delete your data, open in
+  front of the installer's window instead of behind it. The installed version shows them, so updating from 0.1.0 can still
+  open its message behind.
 
 ## [0.1.0] - 2026-12-17
 

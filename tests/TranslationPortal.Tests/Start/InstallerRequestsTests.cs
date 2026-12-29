@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Windows.Forms;
 using Microsoft.Win32;
 using TranslationPortal.Start;
 using TranslationPortal.Tests.Support;
@@ -9,7 +10,8 @@ namespace TranslationPortal.Tests.Start;
 /// <summary>
 /// What the installed copy does for the per-user installer (T4, Uninstalling): refuses while any copy runs, saying to quit
 /// it when there is an interface; on an uninstall, removes a Start with Windows entry naming this copy but not another
-/// copy's, removes the crash-report exclusions, and deletes the data folder only when a person is asked and says yes.
+/// copy's, removes the crash-report exclusions, and deletes the data folder only when a person is asked and says yes. On
+/// a desktop, each message opens in front of the windows other programs show, the installer's among them.
 /// </summary>
 [Collection(OneCopyPlace.Name)]
 public sealed class InstallerRequestsTests : IDisposable
@@ -213,17 +215,100 @@ public sealed class InstallerRequestsTests : IDisposable
         Assert.True(InstallerRequests.IsRequest([InstallerRequests.RemoveArgument, NoInterface]));
     }
 
+    [DesktopFact]
+    public void The_quit_first_message_opens_in_front_of_other_programs_windows()
+    {
+        using var other = new OtherProgramsWindow();
+        using var running = OneCopyTests.TakeOrFail();
+
+        foreach (var start in new[] { StartOf(InstallerRequests.CheckArgument, WithInterface), StartOfRemoval() })
+        {
+            using var child = new ChildProcess(start);
+            var box = MessageBoxWindow.ShownBy(child.Process);
+
+            AssertInFront(box);
+            Assert.Equal(InstallerRequests.QuitFirst, box.Words);
+            box.PressEnter();
+            child.Exits(EventWait.Limit, "The installer's request");
+            Assert.Equal(InstallerRequests.CopyRunning, child.Process.ExitCode);
+        }
+    }
+
+    [DesktopFact]
+    public void The_data_question_opens_in_front_of_other_programs_windows_and_an_enter_keeps_the_data()
+    {
+        using var other = new OtherProgramsWindow();
+        var settings = DataFile("settings.json");
+        using var child = new ChildProcess(StartOfRemoval());
+        var question = MessageBoxWindow.ShownBy(child.Process);
+
+        AssertInFront(question);
+        Assert.Equal(InstallerRequests.DeleteDataQuestion(Path.GetDirectoryName(settings)!), question.Words);
+        Assert.Equal(MessageBoxWindow.No, question.DefaultButton);
+        question.PressEnter();
+        child.Exits(EventWait.Limit, "The installer's request");
+
+        Assert.Equal(Program.Ended, child.Process.ExitCode);
+        Assert.True(File.Exists(settings));
+    }
+
+    [DesktopFact]
+    public void What_a_yes_could_not_delete_is_said_in_front_of_other_programs_windows()
+    {
+        using var other = new OtherProgramsWindow();
+        var settings = DataFile("settings.json");
+        var held = DataFile("held.txt");
+        using var holder = new FileStream(held, FileMode.Open, FileAccess.Read, FileShare.None);
+        using var child = new ChildProcess(StartOfRemoval());
+        MessageBoxWindow.ShownBy(child.Process).Choose(MessageBoxWindow.Yes);
+        var left = MessageBoxWindow.ShownBy(child.Process);
+
+        AssertInFront(left);
+        Assert.StartsWith($"Some of {Path.GetDirectoryName(held)} could not be deleted", left.Words, StringComparison.Ordinal);
+        left.PressEnter();
+        child.Exits(EventWait.Limit, "The installer's request");
+
+        Assert.Equal(Program.Ended, child.Process.ExitCode);
+        Assert.True(File.Exists(held));
+        Assert.False(File.Exists(settings));
+    }
+
+    private static void AssertInFront(MessageBoxWindow box) =>
+        Assert.Equal((true, 0), (box.IsTopmost, box.OrdinaryWindowsAbove));
+
+    private string DataFile(string name)
+    {
+        var file = Path.Combine(Directory.CreateDirectory(data.File("TranslationPortal")).FullName, name);
+        File.WriteAllText(file, "{}");
+        return file;
+    }
+
     private int Request(string request, string uiLevel, bool answer = false) => Run([request, uiLevel], answer);
 
-    // The built executable, as the installer starts it, on this check's scratch data folder and startup key.
     private int RunExecutable(string request, string uiLevel)
+    {
+        using var child = new ChildProcess(StartOf(request, uiLevel));
+        child.Exits(TimeSpan.FromSeconds(30), "the installer's request");
+        return child.Process.ExitCode;
+    }
+
+    // The built executable, as the installer starts it, on this check's scratch data folder and startup key.
+    private ProcessStartInfo StartOf(string request, string uiLevel)
     {
         var start = new ProcessStartInfo(ExecutableTests.Executable) { ArgumentList = { request, uiLevel }, UseShellExecute = false };
         start.Environment["LOCALAPPDATA"] = data.Path;
         start.Environment[WindowsStartup.RunKeyVariable] = run.Path;
-        using var child = new ChildProcess(start);
-        child.Exits(TimeSpan.FromSeconds(30), "the installer's request");
-        return child.Process.ExitCode;
+        return start;
+    }
+
+    // The removal takes this account's own crash-report exclusions away, so here it is always given this check's instead, even
+    // where a running copy should refuse it: a run ended midway frees the one-copy place for a removal it has just started.
+    private ProcessStartInfo StartOfRemoval()
+    {
+        var start = StartOf(InstallerRequests.RemoveArgument, WithInterface);
+        start.Environment["DOTNET_STARTUP_HOOKS"] = typeof(InstallerRequestsTests).Assembly.Location;
+        start.Environment[StartupHook.InstallerRemovalExclusions] = string.Join(';', exclusions);
+        return start;
     }
 
     // The installer's request runs in a process of its own; here on a thread of its own, since a thread that holds the
@@ -238,6 +323,49 @@ public sealed class InstallerRequestsTests : IDisposable
                 return answer;
             },
             told.Add));
+
+    /// <summary>
+    /// A window of a process other than the message box's, as the installer's is. It takes the foreground unless Windows
+    /// refuses that because another program's window has it, so one or the other holds it while the box opens.
+    /// </summary>
+    private sealed class OtherProgramsWindow : IDisposable
+    {
+        private readonly CleanupSteps cleanup = new();
+
+        public OtherProgramsWindow()
+        {
+            var window = new Form { Text = "TranslationPortal checks", StartPosition = FormStartPosition.CenterScreen };
+            var shown = new TaskCompletionSource();
+            window.Shown += (_, _) => shown.TrySetResult();
+            var thread = new Thread(() => Application.Run(window)) { IsBackground = true };
+            thread.SetApartmentState(ApartmentState.STA);
+            try
+            {
+                thread.Start();
+                cleanup.Add(() => Assert.True(thread.Join(EventWait.Limit), "The other program's window did not close."));
+                cleanup.Add(() => Close(window));
+                Assert.True(shown.Task.Wait(EventWait.Limit), "The other program's window was not shown.");
+            }
+            catch (Exception e)
+            {
+                cleanup.RollBack(e);
+            }
+        }
+
+        public void Dispose() => cleanup.Run();
+
+        private static void Close(Form window)
+        {
+            try
+            {
+                window.Invoke(window.Close);
+            }
+            catch (InvalidOperationException)
+            {
+                // A person at this desktop closed it already.
+            }
+        }
+    }
 
     [DllImport("wer.dll", CharSet = CharSet.Unicode)]
     private static extern int WerRemoveExcludedApplication(string pwzExeName, [MarshalAs(UnmanagedType.Bool)] bool bAllUsers);
