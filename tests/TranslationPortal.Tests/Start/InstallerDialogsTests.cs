@@ -4,8 +4,8 @@ using static TranslationPortal.Tests.Support.InstallerPackageChecks;
 namespace TranslationPortal.Tests.Start;
 
 /// <summary>
-/// Non-skipped verification of the compiled per-user MSI's dialogs, uninstall cancellation/error wording, custom-action
-/// schedule, and Segoe UI 9 / 96 DPI control bounds over a minimal scratch payload (G23, T4).
+/// Non-skipped verification of the compiled per-user MSI's dialogs, cancellation and error wording, scope, removal and
+/// update order, and Segoe UI 9 / 96 DPI control bounds over a minimal scratch payload (G23, T4).
 /// </summary>
 public sealed class InstallerDialogsTests(InstallerDialogsTests.CompiledInstallerFixture installer)
     : IClassFixture<InstallerDialogsTests.CompiledInstallerFixture>
@@ -101,12 +101,37 @@ public sealed class InstallerDialogsTests(InstallerDialogsTests.CompiledInstalle
     {
         using var msi = MsiDatabase.Open(installer.MsiPath);
         Assert.Equal("ErrorDlg", Properties(msi).GetValueOrDefault("ErrorDialog"));
-        var sequence = msi.Rows("SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`")
-            .ToDictionary(row => row[0]!, row => (Condition: row[1], At: int.Parse(row[2]!)));
+        AsksTheInstalledCopy(msi);
+    }
 
-        Assert.Equal("INSTALLEDEXE", sequence["RefuseWhileTranslationPortalRuns"].Condition);
-        Assert.True(sequence["RefuseWhileTranslationPortalRuns"].At < sequence["InstallValidate"].At);
-        Assert.Equal("INSTALLEDEXE AND REMOVE~=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", sequence["RemoveTranslationPortalTraces"].Condition);
-        Assert.InRange(sequence["RemoveTranslationPortalTraces"].At, sequence["InstallInitialize"].At + 1, sequence["RemoveFiles"].At - 1);
+    [Fact]
+    public void A_cancelled_or_failed_removal_and_a_failed_update_keep_the_product_registered()
+    {
+        using var msi = MsiDatabase.Open(installer.MsiPath);
+        KeepsItsRegistrationThroughRollback(msi);
+    }
+
+    [Fact]
+    public void The_installer_stays_this_accounts_own_unelevated_and_replaces_the_versions_already_installed()
+    {
+        using var msi = MsiDatabase.Open(installer.MsiPath);
+        InstallsForThisAccountAlone(msi);
+        HoldsNoCodeOfItsOwn(msi);
+        ReplacesUpTo(msi, Properties(msi)["ProductVersion"]!);
+    }
+
+    [Theory]
+    [InlineData("CancelDlg", "Question")]
+    [InlineData("UserExitDlg", "Words")]
+    [InlineData("FatalErrorDlg", "Words")]
+    public void A_stopped_update_says_the_new_version_may_already_be_in_place(string dialog, string control)
+    {
+        using var msi = MsiDatabase.Open(installer.MsiPath);
+        var text = Assert.Single(msi.Rows($"SELECT `Text` FROM `Control` WHERE `Dialog_` = '{dialog}' AND `Control` = '{control}'"))[0]!;
+        // The old version is removed after the new one is committed: stopped then, the new one stays.
+        Assert.Contains("unless an update", text, StringComparison.Ordinal);
+        Assert.Contains("new version in place", text, StringComparison.Ordinal);
+        Assert.Contains("old version may still be listed", text, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nothing was changed", text, StringComparison.OrdinalIgnoreCase);
     }
 }

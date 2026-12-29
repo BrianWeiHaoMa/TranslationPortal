@@ -19,6 +19,10 @@ and starts a new, empty `Unreleased` above it.
 - Uninstalling or updating, TranslationPortal's own messages, to quit it first and whether to delete your data, open in
   front of the installer's window instead of behind it. The installed version shows them, so updating from 0.1.0 can still
   open its message behind.
+- An uninstall that is cancelled or fails partway leaves TranslationPortal installed and listed in Installed apps, where
+  you can uninstall it again. Before, its files stayed but it left the list, and uninstalling or installing it again asked
+  for administrator rights. An update that fails partway did the same and now keeps the version you had, 0.1.0 included,
+  unless the new version was already in place. Uninstalling 0.1.0 itself still has the fault: update it first.
 
 ## [0.1.0] - 2026-12-17
 

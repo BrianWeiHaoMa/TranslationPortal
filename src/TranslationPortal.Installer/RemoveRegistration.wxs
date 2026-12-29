@@ -1,0 +1,33 @@
+<!-- The second transaction of a removal (Package.wxs, KeepRegistrationWhileFilesGo): Windows Installer's own SEQUENCE action runs
+     this table's actions after the first transaction is committed, in the same session, with all of the product marked for
+     removal. Every file, shortcut and registry value has gone in the first: Windows Installer lists what it removes once in a
+     session, so an action that removes any would repeat the first transaction's list here. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <Property Id="SEQUENCE" Value="RemoveRegistration" />
+    <!-- WiX does not know the standard action SEQUENCE and schedules it only under a declared name; Windows Installer runs its
+         own action of that name, never this one. -->
+    <CustomAction Id="SEQUENCE" Property="SequenceIsStandard" Value="no" />
+    <CustomAction Id="RemoveEveryFeature" Property="REMOVE" Value="ALL" />
+    <CustomTable Id="RemoveRegistration">
+      <Column Id="Action" PrimaryKey="yes" Type="string" Width="72" Category="identifier" Description="A standard or custom action" />
+      <Column Id="Condition" Type="string" Width="255" Nullable="yes" Category="condition" Description="When it runs" />
+      <Column Id="Sequence" Type="int" Width="2" MinValue="1" MaxValue="32767" Description="Its place" />
+      <Row><Data Column="Action" Value="RemoveEveryFeature" /><Data Column="Sequence" Value="100" /></Row>
+      <!-- The files are gone, and half a registration is one only an administrator could remove: nothing is put back from
+           here on, and InstallValidate, which takes most of a second here for nothing, is left out, so that hardly any time
+           is left to cancel in. -->
+      <Row><Data Column="Action" Value="DisableRollback" /><Data Column="Sequence" Value="200" /></Row>
+      <Row><Data Column="Action" Value="CostFinalize" /><Data Column="Sequence" Value="1000" /></Row>
+      <Row><Data Column="Action" Value="InstallInitialize" /><Data Column="Sequence" Value="1500" /></Row>
+      <Row><Data Column="Action" Value="ProcessComponents" /><Data Column="Sequence" Value="1600" /></Row>
+      <Row><Data Column="Action" Value="UnpublishFeatures" /><Data Column="Sequence" Value="1800" /></Row>
+      <!-- Windows Installer's own leftovers go with this one. -->
+      <Row><Data Column="Action" Value="PublishProduct" /><Data Column="Sequence" Value="6400" /></Row>
+      <Row><Data Column="Action" Value="InstallFinalize" /><Data Column="Sequence" Value="6600" /></Row>
+    </CustomTable>
+    <InstallExecuteSequence>
+      <Custom Action="SEQUENCE" After="InstallFinalize" Condition="REMOVE=&quot;Program&quot;" />
+    </InstallExecuteSequence>
+  </Fragment>
+</Wix>

@@ -14,8 +14,11 @@
          made once empty, at uninstall. ICE20 passes the error dialog but asks for a FilesInUse dialog and for dialogs in
          the administrative installation's sequence, which this package does without: the installed copy refuses while any
          copy of TranslationPortal, the usual holder of its files, runs, before Windows Installer looks for files in use.
-         ICE61 objects to replacing the same version, which Package.wxs allows on purpose. -->
-    <SuppressIces>ICE20;ICE38;ICE61;ICE64;ICE91</SuppressIces>
+         ICE61 objects to replacing the same version, which Package.wxs allows on purpose, and ICE40 to its REINSTALLMODE.
+         The rest object to a removal in two transactions (RemoveRegistration.wxs): ICE26 to SEQUENCE in the execute sequence,
+         ICE27 to its place after InstallFinalize, ICE93 to a custom action of its name, which WiX needs before it schedules
+         it, and ICE84 to the conditions on RegisterProduct and PublishProduct. -->
+    <SuppressIces>ICE20;ICE26;ICE27;ICE38;ICE40;ICE61;ICE64;ICE84;ICE91;ICE93</SuppressIces>
     <LicenceRtf>$(MSBuildProjectDirectory)\obj\$(Configuration)\Licence.rtf</LicenceRtf>
     <DefineConstants>ProductVersion=$(ProductVersion);PublishFolder=$(PublishFolder);LicenceRtf=$(LicenceRtf)</DefineConstants>
   </PropertyGroup>

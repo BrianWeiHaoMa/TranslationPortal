@@ -185,7 +185,9 @@ If you installed TranslationPortal:
    extracted from an archive too.
 2. Open the new version's installer and choose Install. It replaces the installed version in the same place, and Start
    with Windows keeps starting it. If a copy of TranslationPortal is still running, the installer says to quit it and
-   changes nothing; if the update fails, the version you had stays installed.
+   changes nothing. If the update fails or you cancel it, the version you had stays installed, unless the new one was
+   already in place: that one then stays, and Installed apps may still list the old version beside it. Uninstall the
+   old one there, answering No about your data, then turn Start with Windows back on if you use it.
 
 If you extracted the archive:
 
@@ -209,7 +211,8 @@ quit it and changes nothing. Uninstalling removes the installed files and the St
 it starts the installed copy, and both Windows Error Reporting entries described in step 5 below (a copy you keep
 adds them again when it starts). It then asks whether to delete %LOCALAPPDATA%\TranslationPortal as well, which holds
 the settings, profiles, Gemini key and downloaded models of every copy on your Windows account: No, the default, keeps
-it.
+it. If you cancel uninstalling, or it fails, TranslationPortal stays installed and listed there, and you can uninstall it
+again; data you chose to delete and the entries above are not put back.
 
 If you extracted the archive:
 

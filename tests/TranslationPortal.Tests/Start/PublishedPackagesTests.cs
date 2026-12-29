@@ -13,7 +13,7 @@ namespace TranslationPortal.Tests.Start;
 /// under 2 GiB and holding the published folder's files less this repository's debugging symbols. The MSI installs for
 /// the signed-in account only, without elevation, into a program folder beside the data folder; it holds no code but the
 /// published folder's, opens no network, shows the licence and terms for acceptance before placing files, refuses while
-/// a copy runs, removes the old version inside its own transaction, and clears the app's traces only on a real uninstall.
+/// a copy runs, keeps its registration through a cancelled or failed removal or update, and clears the app's traces only on a real uninstall.
 /// Read from the package's tables, and laid out by an administrative installation, which installs nothing.
 /// </summary>
 public sealed class PublishedPackagesTests
@@ -22,8 +22,6 @@ public sealed class PublishedPackagesTests
     internal const string PackagesFolderVariable = "TRANSLATIONPORTAL_PACKAGES_FOLDER";
 
     private const long GitHubFileLimit = 2L * 1024 * 1024 * 1024;
-    private const int CurrentUserRoot = 1;
-    private const int ExeFromProperty = 50;
 
     private static readonly string[] OwnDebuggingSymbols = ["TranslationPortal.pdb", "TranslationPortal.EngineHost.pdb"];
 
@@ -100,48 +98,20 @@ public sealed class PublishedPackagesTests
             .Select(row => (Path: Relative(componentFolder[row[1]!]) + LongName(row[0]!), Length: long.Parse(row[2]!)))
             .OrderBy(file => file.Path, StringComparer.OrdinalIgnoreCase);
         Assert.Equal(Expected(), files);
-
-        // %LOCALAPPDATA%\Programs\TranslationPortal: beside the data folder, %LOCALAPPDATA%\TranslationPortal, never in it.
-        Assert.Equal(("LocalProgramsFolder", "TranslationPortal"), directories["ProgramFolder"]);
-        Assert.Equal(("LocalAppDataFolder", "Programs"), directories["LocalProgramsFolder"]);
     }
 
     [PublishedPackagesFact]
     public void The_installer_needs_no_elevation_and_writes_only_to_this_accounts_profile_and_registry()
     {
         using var msi = MsiDatabase.Open(Msi);
-        Assert.True((msi.WordCount & ElevationNotRequired) != 0, $"Word Count {msi.WordCount} does not mark elevated privileges as not required.");
-        var properties = Properties(msi);
-        Assert.False(properties.ContainsKey("ALLUSERS"), "ALLUSERS is set: the package may install for every user.");
-        Assert.False(properties.ContainsKey("MSIINSTALLPERUSER") && properties["MSIINSTALLPERUSER"] != "1");
-
-        // Every folder lies under the account's local application data or its own Start menu.
-        foreach (var row in msi.Rows("SELECT `Directory`, `Directory_Parent` FROM `Directory`"))
-        {
-            Assert.True(row[0] is "TARGETDIR" or "LocalAppDataFolder" or "ProgramMenuFolder" || row[1] is not null and not "TARGETDIR",
-                $"{row[0]} lies outside the account's profile.");
-        }
-
-        Assert.Contains(msi.Rows("SELECT `Condition` FROM `LaunchCondition`"), row => row[0] == "Installed OR NOT ALLUSERS");
-        Assert.All(msi.Rows("SELECT `Root` FROM `Registry`"), row => Assert.Equal(CurrentUserRoot.ToString(), row[0]));
-        Assert.All(msi.TablesNamed("RemoveRegistry").SelectMany(_ => msi.Rows("SELECT `Root` FROM `RemoveRegistry`")), row => Assert.Equal(CurrentUserRoot.ToString(), row[0]));
-        Assert.Empty(msi.TablesNamed("ServiceInstall", "ServiceControl", "Driver", "ODBCDriver"));
+        InstallsForThisAccountAlone(msi);
     }
 
     [PublishedPackagesFact]
     public void The_installer_holds_no_code_but_the_published_folders_and_opens_no_network()
     {
         using var msi = MsiDatabase.Open(Msi);
-        // No custom action library, WiX's or another's, is carried: the Binary table, when present, is empty.
-        Assert.Empty(msi.TablesNamed("Binary").SelectMany(_ => msi.Rows("SELECT `Name` FROM `Binary`")));
-        var actions = msi.Rows("SELECT `Action`, `Type`, `Source`, `Target` FROM `CustomAction`").ToList();
-        Assert.Equal(2, actions.Count);
-        Assert.All(actions, action =>
-        {
-            Assert.Equal(ExeFromProperty, int.Parse(action[1]!) & 0x3F);
-            Assert.Equal("INSTALLEDEXE", action[2]);
-            Assert.Matches(@"^--installer-(check|remove) \[UILevel\]$", action[3]);
-        });
+        HoldsNoCodeOfItsOwn(msi);
 
         // Every cabinet is inside the package: nothing is fetched.
         Assert.All(msi.Rows("SELECT `Cabinet` FROM `Media`"), row => Assert.StartsWith("#", row[0], StringComparison.Ordinal));
@@ -160,30 +130,12 @@ public sealed class PublishedPackagesTests
     }
 
     [PublishedPackagesFact]
-    public void The_installer_refuses_while_a_copy_runs_replaces_the_old_version_inside_its_transaction_and_cleans_up_only_on_uninstall()
+    public void The_installer_refuses_while_a_copy_runs_keeps_its_registration_through_rollback_and_cleans_up_only_on_uninstall()
     {
         using var msi = MsiDatabase.Open(Msi);
-        var sequence = msi.Rows("SELECT `Action`, `Condition`, `Sequence` FROM `InstallExecuteSequence`")
-            .ToDictionary(row => row[0]!, row => (Condition: row[1], At: int.Parse(row[2]!)));
-
-        Assert.Equal("INSTALLEDEXE", sequence["RefuseWhileTranslationPortalRuns"].Condition);
-        Assert.True(sequence["RefuseWhileTranslationPortalRuns"].At < sequence["InstallValidate"].At, "The running copy is looked for after files in use are.");
-        // Inside the transaction: a failure while new files are placed rolls the old version back in.
-        Assert.InRange(sequence["RemoveExistingProducts"].At, sequence["InstallInitialize"].At + 1, sequence["InstallFiles"].At - 1);
-        Assert.InRange(sequence["RemoveExistingProducts"].At, sequence["InstallInitialize"].At + 1, sequence["RemoveFiles"].At - 1);
-
-        // An upgrade runs the old version's removal: the clean-up and the data question are for a real uninstall only.
-        Assert.Equal("INSTALLEDEXE AND REMOVE~=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", sequence["RemoveTranslationPortalTraces"].Condition);
-        Assert.InRange(sequence["RemoveTranslationPortalTraces"].At, sequence["InstallInitialize"].At + 1, sequence["RemoveFiles"].At - 1);
-        var deferred = 0x400;
-        Assert.Equal(deferred, int.Parse(Assert.Single(msi.Rows("SELECT `Type` FROM `CustomAction` WHERE `Action` = 'RemoveTranslationPortalTraces'"))[0]!) & deferred);
-
-        var upgrade = Assert.Single(msi.Rows("SELECT `UpgradeCode`, `VersionMin`, `VersionMax`, `Attributes`, `ActionProperty` FROM `Upgrade` WHERE `ActionProperty` = 'WIX_UPGRADE_DETECTED'"));
-        Assert.Equal(Properties(msi)["UpgradeCode"], upgrade[0]);
-        Assert.Equal(Version, upgrade[2]);
-        // The same version included: a rebuilt package replaces the installed one rather than registering beside it.
-        var versionMaxInclusive = 0x200;
-        Assert.Equal(versionMaxInclusive, int.Parse(upgrade[3]!) & versionMaxInclusive);
+        AsksTheInstalledCopy(msi);
+        KeepsItsRegistrationThroughRollback(msi);
+        ReplacesUpTo(msi, Version);
     }
 
     [PublishedPackagesFact]
@@ -326,11 +278,4 @@ public sealed class PublishedPackagesTests
     // Text as rich text writes it: braces and backslashes escaped, every character past ASCII as \uN?.
     private static string RichText(string text) =>
         string.Concat(text.Select(c => c is '\\' or '{' or '}' ? $"\\{c}" : c > 126 ? $"\\u{(short)c}?" : c.ToString()));
-
-    // A file or folder name as "short|long", "long", or a folder's "target:source": the long target name.
-    private static string LongName(string name)
-    {
-        var target = name.Split(':')[0];
-        return target.Contains('|') ? target[(target.IndexOf('|') + 1)..] : target;
-    }
 }

@@ -13,12 +13,149 @@ namespace TranslationPortal.Tests.Support;
 /// </summary>
 internal static class InstallerPackageChecks
 {
-    public const int ElevationNotRequired = 8;
+    private const int ElevationNotRequired = 8;
 
     private const int MsiDbOpenReadOnly = 0;
 
     public static Dictionary<string, string?> Properties(MsiDatabase msi) =>
         msi.Rows("SELECT `Property`, `Value` FROM `Property`").ToDictionary(row => row[0]!, row => row[1]);
+
+    /// <summary>The conditions and places of a sequence table's actions, by action.</summary>
+    public static Dictionary<string, (string? Condition, int At)> Sequence(MsiDatabase msi, string table = "InstallExecuteSequence") =>
+        msi.Rows($"SELECT `Action`, `Condition`, `Sequence` FROM `{table}`").ToDictionary(row => row[0]!, row => (row[1], int.Parse(row[2]!)));
+
+    /// <summary>
+    /// The package installs for the signed-in account alone, unelevated: its scope, its folder, its registry and its codes (T4).
+    /// </summary>
+    public static void InstallsForThisAccountAlone(MsiDatabase msi)
+    {
+        Assert.True((msi.WordCount & ElevationNotRequired) != 0, $"Word Count {msi.WordCount} does not mark elevated privileges as not required.");
+        var properties = Properties(msi);
+        Assert.False(properties.ContainsKey("ALLUSERS"), "ALLUSERS is set: the package may install for every user.");
+        Assert.False(properties.ContainsKey("MSIINSTALLPERUSER") && properties["MSIINSTALLPERUSER"] != "1");
+        Assert.Equal("{C00A9EA9-05B2-49CE-8EF8-7C819705AFCC}", properties["UpgradeCode"]);
+
+        // Every folder lies under the account's local application data or its own Start menu.
+        var directories = msi.Rows("SELECT `Directory`, `Directory_Parent`, `DefaultDir` FROM `Directory`").ToDictionary(row => row[0]!, row => (Parent: row[1], Name: LongName(row[2]!)));
+        Assert.All(directories, directory => Assert.True(
+            directory.Key is "TARGETDIR" or "LocalAppDataFolder" or "ProgramMenuFolder" || directory.Value.Parent is not null and not "TARGETDIR",
+            $"{directory.Key} lies outside the account's profile."));
+        // %LOCALAPPDATA%\Programs\TranslationPortal: beside the data folder, %LOCALAPPDATA%\TranslationPortal, never in it.
+        Assert.Equal(("LocalProgramsFolder", "TranslationPortal"), directories["ProgramFolder"]);
+        Assert.Equal(("LocalAppDataFolder", "Programs"), directories["LocalProgramsFolder"]);
+
+        Assert.Contains(msi.Rows("SELECT `Condition` FROM `LaunchCondition`"), row => row[0] == "Installed OR NOT ALLUSERS");
+        Assert.All(msi.Rows("SELECT `Root`, `Key` FROM `Registry`"), row => Assert.Equal(("1", @"Software\TranslationPortal"), (row[0], row[1])));
+        Assert.All(msi.TablesNamed("RemoveRegistry").SelectMany(_ => msi.Rows("SELECT `Root` FROM `RemoveRegistry`")), row => Assert.Equal("1", row[0]));
+        Assert.Empty(msi.TablesNamed("ServiceInstall", "ServiceControl", "Driver", "ODBCDriver"));
+    }
+
+    /// <summary>
+    /// What keeps a cancelled or failed removal, and a failed update, registered for an account without elevation (T4). In such
+    /// an installation Windows Installer's rollback may not write its own records under HKEY_LOCAL_MACHINE, and it removes them
+    /// first of all when every feature of a product goes. So the transaction that removes the files may neither remove every
+    /// feature nor touch those records, and the old version of an update goes only once the new one is committed. Seen on
+    /// installed packages, since nothing here installs one.
+    /// </summary>
+    public static void KeepsItsRegistrationThroughRollback(MsiDatabase msi)
+    {
+        const string KeepsRegistration = "REMOVE=\"Program\"";
+        const int SetsProperty = 51;
+        var actions = msi.Rows("SELECT `Action`, `Type`, `Source`, `Target` FROM `CustomAction`").ToDictionary(row => row[0]!, row => (Type: int.Parse(row[1]!), Source: row[2], Target: row[3]));
+        var first = Sequence(msi);
+
+        // The first transaction: a removal of everything, an update's of the old version included, removes Program alone.
+        Assert.Equal((SetsProperty, "REMOVE", "Program"), actions["KeepRegistrationWhileFilesGo"]);
+        Assert.Equal("REMOVE~=\"ALL\"", first["KeepRegistrationWhileFilesGo"].Condition);
+        Assert.True(first["KeepRegistrationWhileFilesGo"].At < first["CostFinalize"].At, "The features to remove are settled before the removal is narrowed.");
+        // Registration has a component, without which Windows Installer counts the feature as gone; Program has every other.
+        var features = msi.Rows("SELECT `Feature_`, `Component_` FROM `FeatureComponents`").ToLookup(row => row[0]!, row => row[1]!);
+        Assert.Equal(["Program", "Registration"], msi.Rows("SELECT `Feature` FROM `Feature`").Select(row => row[0]!).Order(StringComparer.Ordinal));
+        Assert.Equal("Registration", Assert.Single(features["Registration"]));
+        Assert.Equal(
+            msi.Rows("SELECT `Component` FROM `Component`").Select(row => row[0]!).Where(component => component != "Registration").Order(StringComparer.Ordinal),
+            features["Program"].Order(StringComparer.Ordinal));
+        // It owns nothing the second transaction, which removes no file, shortcut or registry value, would leave behind.
+        foreach (var table in new[] { "File", "Registry", "Shortcut", "RemoveFile" })
+        {
+            Assert.DoesNotContain(msi.Rows($"SELECT `Component_` FROM `{table}`"), row => row[0] == "Registration");
+        }
+
+        // None of the actions that write those records runs in it.
+        Assert.All(["RegisterUser", "RegisterProduct", "PublishFeatures", "PublishProduct"], (string action) => Assert.Equal($"NOT {KeepsRegistration}", first[action].Condition));
+
+        // The second transaction, once the first is committed: every feature, with no rollback and nothing placed or removed.
+        Assert.Equal(KeepsRegistration, first["SEQUENCE"].Condition);
+        Assert.True(first["SEQUENCE"].At > first["InstallFinalize"].At, "The registration goes before the files' transaction is committed.");
+        Assert.Equal("RemoveRegistration", Properties(msi)["SEQUENCE"]);
+        Assert.Equal((SetsProperty, "REMOVE", "ALL"), actions["RemoveEveryFeature"]);
+        var second = Sequence(msi, "RemoveRegistration");
+        Assert.All(second.Values, action => Assert.Null(action.Condition));
+        Assert.Equal(
+            ["RemoveEveryFeature", "DisableRollback", "CostFinalize", "InstallInitialize", "ProcessComponents", "UnpublishFeatures", "PublishProduct", "InstallFinalize"],
+            second.OrderBy(action => action.Value.At).Select(action => action.Key));
+
+        // An update: the old version goes after the new one is committed, whose files are placed whatever their file versions.
+        Assert.True(first["RemoveExistingProducts"].At > first["InstallFinalize"].At, "The old version is removed inside the new one's transaction.");
+        Assert.Equal("amus", Properties(msi)["REINSTALLMODE"]);
+        Assert.DoesNotContain("MigrateFeatureStates", first.Keys);
+        // The installer opened again places what a removal stopped between the two transactions took.
+        Assert.Equal((SetsProperty, "ADDLOCAL", "ALL"), actions["PlaceEveryFeatureAgain"]);
+        Assert.Equal("Installed AND NOT REMOVE AND NOT REINSTALL AND NOT ADDLOCAL", first["PlaceEveryFeatureAgain"].Condition);
+        Assert.True(first["PlaceEveryFeatureAgain"].At < first["CostFinalize"].At);
+    }
+
+    /// <summary>An installer replaces every older version, and a rebuilt one of the same version, rather than registering beside it.</summary>
+    public static void ReplacesUpTo(MsiDatabase msi, string version)
+    {
+        var upgrade = Assert.Single(msi.Rows("SELECT `UpgradeCode`, `VersionMax`, `Attributes` FROM `Upgrade` WHERE `ActionProperty` = 'WIX_UPGRADE_DETECTED'"));
+        Assert.Equal(Properties(msi)["UpgradeCode"], upgrade[0]);
+        Assert.Equal(version, upgrade[1]);
+        const int VersionMaxInclusive = 0x200;
+        Assert.Equal(VersionMaxInclusive, int.Parse(upgrade[2]!) & VersionMaxInclusive);
+    }
+
+    /// <summary>
+    /// The installed copy is asked twice: before anything changes, whether a copy runs, and on a removal that is no update's,
+    /// while its files are still there, to clear its traces (G22, G23).
+    /// </summary>
+    public static void AsksTheInstalledCopy(MsiDatabase msi)
+    {
+        var sequence = Sequence(msi);
+        Assert.Equal("INSTALLEDEXE", sequence["RefuseWhileTranslationPortalRuns"].Condition);
+        Assert.True(sequence["RefuseWhileTranslationPortalRuns"].At < sequence["InstallValidate"].At, "The running copy is looked for after files in use are.");
+        // An update runs the old version's removal: the clean-up and the data question are for a real uninstall only.
+        Assert.Equal("INSTALLEDEXE AND REMOVE=\"Program\" AND NOT UPGRADINGPRODUCTCODE", sequence["RemoveTranslationPortalTraces"].Condition);
+        Assert.InRange(sequence["RemoveTranslationPortalTraces"].At, sequence["InstallInitialize"].At + 1, sequence["RemoveFiles"].At - 1);
+        const int Deferred = 0x400;
+        Assert.Equal(Deferred, int.Parse(Assert.Single(msi.Rows("SELECT `Type` FROM `CustomAction` WHERE `Action` = 'RemoveTranslationPortalTraces'"))[0]!) & Deferred);
+    }
+
+    /// <summary>
+    /// The package carries no code but the published folder's: its actions ask the installed copy or set a property (T4, R9).
+    /// </summary>
+    public static void HoldsNoCodeOfItsOwn(MsiDatabase msi)
+    {
+        const int ExeFromProperty = 50;
+        const int SetsProperty = 51;
+        // No custom action library, WiX's or another's, is carried: the Binary table, when present, is empty.
+        Assert.Empty(msi.TablesNamed("Binary").SelectMany(_ => msi.Rows("SELECT `Name` FROM `Binary`")));
+        var actions = msi.Rows("SELECT `Action`, `Type`, `Source`, `Target` FROM `CustomAction`").ToLookup(row => int.Parse(row[1]!) & 0x3F);
+        Assert.Equal([ExeFromProperty, SetsProperty], actions.Select(kind => kind.Key).Order());
+        Assert.Equal(2, actions[ExeFromProperty].Count());
+        Assert.All(actions[ExeFromProperty], action =>
+        {
+            Assert.Equal("INSTALLEDEXE", action[2]);
+            Assert.Matches(@"^--installer-(check|remove) \[UILevel\]$", action[3]);
+        });
+    }
+
+    /// <summary>A file or folder name as "short|long", "long", or a folder's "target:source": the long target name.</summary>
+    public static string LongName(string name)
+    {
+        var target = name.Split(':')[0];
+        return target.Contains('|') ? target[(target.IndexOf('|') + 1)..] : target;
+    }
 
     public static List<string> ControlsOutsideDialog(MsiDatabase msi)
     {

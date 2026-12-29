@@ -5,12 +5,17 @@
            UpgradeCode="c00a9ea9-05b2-49ce-8ef8-7c819705afcc" Scope="perUser" Language="1033">
     <SummaryInformation Description="TranslationPortal $(var.ProductVersion)" Manufacturer="Brian Wei Hao Ma" />
 
-    <!-- The old version is removed inside this installation's transaction, after InstallInitialize: a failure while the new
-         files are placed rolls back to the old version installed. WiX's default (afterInstallValidate) removes it first,
-         outside the transaction, and leaves neither when the new one fails. -->
-    <!-- A rebuilt package of the same version replaces the installed one too, rather than registering beside it. -->
-    <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
+    <!-- The new version is placed over the old one and committed before the old one is removed, which then takes only what the
+         new one lacks: an update that fails while its files are placed leaves the old version registered. Removed inside the
+         new one's transaction, the old one would lose its registration when that rolls back (KeepRegistrationWhileFilesGo,
+         below). -->
+    <!-- A rebuilt package of the same version replaces the installed one too, rather than registering beside it. An update
+         places every feature, whatever an interrupted removal left of the old version's. -->
+    <MajorUpgrade Schedule="afterInstallFinalize" AllowSameVersionUpgrades="yes" MigrateFeatures="no"
                   DowngradeErrorMessage="A newer version of TranslationPortal is already installed. Uninstall it first to install this one." />
+    <!-- Every file is the new version's own, over the old one's: Windows Installer would otherwise keep a file of the same or a
+         higher file version, as a rebuilt package's or a library taken back a version is. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
     <MediaTemplate EmbedCab="yes" />
     <!-- Per user only: a deployment tool asking for every user is refused rather than half obeyed. -->
     <Launch Condition="Installed OR NOT ALLUSERS" Message="TranslationPortal installs for one Windows account only. Install it without ALLUSERS." />
@@ -22,16 +27,16 @@
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <StandardDirectory Id="LocalAppDataFolder">
+      <!-- What the Registration feature below holds: a feature with no component would not keep the product registered. It is
+           %LOCALAPPDATA% itself, which is always there: the transaction that removes this feature removes nothing from disk. -->
+      <Component Id="Registration" Guid="5a0b7d0e-5c0d-4c43-9d55-1c6a5f0f2b7e" KeyPath="yes">
+        <CreateFolder />
+      </Component>
       <!-- %LOCALAPPDATA%\Programs\TranslationPortal: beside, never inside, %LOCALAPPDATA%\TranslationPortal, the data
            folder every copy shares, which an upgrade or an uninstall must not take with the program files. -->
       <Directory Id="LocalProgramsFolder" Name="Programs">
         <!-- Mixed case, so a private property: no command line moves it, and the search below finds it where it is. -->
         <Directory Id="ProgramFolder" Name="TranslationPortal">
-          <Files Include="$(var.PublishFolder)\**">
-            <!-- The repository's own debugging symbols name the building PC's folders; the archive leaves them out too. -->
-            <Exclude Files="$(var.PublishFolder)\TranslationPortal.pdb" />
-            <Exclude Files="$(var.PublishFolder)\TranslationPortal.EngineHost.pdb" />
-          </Files>
           <Component Id="InstallFolder" Guid="83c55273-f9b4-4890-9230-0dd61f995562">
             <RegistryValue Root="HKCU" Key="Software\TranslationPortal" Name="InstallFolder" Type="string" Value="[ProgramFolder]" KeyPath="yes" />
             <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
@@ -50,6 +55,17 @@
       </Component>
     </StandardDirectory>
 
+    <!-- Two features, for the removal below: everything a person uses is in Program, and Registration keeps the product
+         registered while Program is removed. A person never chooses between them. -->
+    <Feature Id="Program" Level="1" AllowAbsent="yes">
+      <ComponentGroupRef Id="PublishedFiles" />
+      <ComponentRef Id="InstallFolder" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+    <Feature Id="Registration" Level="1">
+      <ComponentRef Id="Registration" />
+    </Feature>
+
     <!-- The installed copy, when there is one: it answers the installer's requests (Start/InstallerRequests.cs). The path is
          ProgramFolder's, above. -->
     <Property Id="INSTALLEDEXE" Secure="yes">
@@ -67,12 +83,39 @@
          started since the check fails it, and the uninstall rolls back. -->
     <CustomAction Id="RemoveTranslationPortalTraces" Property="INSTALLEDEXE" ExeCommand="--installer-remove [UILevel]"
                   Execute="deferred" Impersonate="yes" Return="check" />
+
+    <!-- A removal is two transactions. Windows Installer unregisters a product first of all when every feature goes, and in an
+         installation without elevation its rollback is refused the records under HKEY_LOCAL_MACHINE (error 5): a cancelled or
+         failed removal would leave the files and lose the registration. So the first transaction removes Program alone, and
+         its rollback touches only what this account may write; the second (RemoveRegistration.wxs), once that is committed,
+         removes the registration. -->
+    <CustomTableRef Id="RemoveRegistration" />
+    <SetProperty Id="REMOVE" Action="KeepRegistrationWhileFilesGo" Value="Program" Before="CostFinalize" Sequence="execute"
+                 Condition="REMOVE~=&quot;ALL&quot;" />
+    <!-- Opened again when a removal was stopped between its two transactions, the installer puts the program back. -->
+    <SetProperty Id="ADDLOCAL" Action="PlaceEveryFeatureAgain" Value="ALL" Before="CostFinalize" Sequence="execute"
+                 Condition="Installed AND NOT REMOVE AND NOT REINSTALL AND NOT ADDLOCAL" />
     <InstallExecuteSequence>
+      <!-- They would rewrite the registration for the features that stay, which a rollback could not put back. -->
+      <RegisterUser Condition="NOT REMOVE=&quot;Program&quot;" />
+      <RegisterProduct Condition="NOT REMOVE=&quot;Program&quot;" />
+      <PublishFeatures Condition="NOT REMOVE=&quot;Program&quot;" />
+      <PublishProduct Condition="NOT REMOVE=&quot;Program&quot;" />
       <Custom Action="RefuseWhileTranslationPortalRuns" Before="InstallValidate" Condition="INSTALLEDEXE" />
       <Custom Action="RemoveTranslationPortalTraces" Before="RemoveFiles"
-              Condition="INSTALLEDEXE AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+              Condition="INSTALLEDEXE AND REMOVE=&quot;Program&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
 
     <UIRef Id="TranslationPortalDialogs" />
   </Package>
+
+  <Fragment>
+    <ComponentGroup Id="PublishedFiles" Directory="ProgramFolder">
+      <Files Include="$(var.PublishFolder)\**">
+        <!-- The repository's own debugging symbols name the building PC's folders; the archive leaves them out too. -->
+        <Exclude Files="$(var.PublishFolder)\TranslationPortal.pdb" />
+        <Exclude Files="$(var.PublishFolder)\TranslationPortal.EngineHost.pdb" />
+      </Files>
+    </ComponentGroup>
+  </Fragment>
 </Wix>
