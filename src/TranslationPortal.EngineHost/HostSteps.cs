@@ -314,7 +314,7 @@ internal sealed class HostSteps
             builder.WithProgressHandler(_ => Stages.Write("Recognizing", null));
         }
 
-        var (spoken, heard) = SpeechInRecording.Around(samples, speech.Runs(samples, abandon));
+        var (spoken, heard) = speech.Hear(samples, abandon);
         var processor = builder.Build();
         try
         {

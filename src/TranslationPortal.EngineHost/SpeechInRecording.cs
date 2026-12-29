@@ -2,8 +2,11 @@ using TranslationPortal.Directions;
 
 namespace TranslationPortal.EngineHost;
 
-/// <summary>An unbroken run of a recording in which the speech detector hears speech.</summary>
-public readonly record struct SpeechRun(TimeSpan Start, TimeSpan End);
+/// <summary>
+/// An unbroken run of a recording in which the speech detector hears speech, and the longest part of it, <paramref name="Sure"/>,
+/// in which it is sure: a cough can hold it at speech as long as a word does, but seldom sure of it.
+/// </summary>
+public readonly record struct SpeechRun(TimeSpan Start, TimeSpan End, TimeSpan Sure);
 
 /// <summary>
 /// Hears where a whole recording holds speech, with the detector that cuts open mic (Foundations Local inference), so
@@ -19,6 +22,10 @@ public sealed class SpeechInRecording : IDisposable
     private const int LouderFrames = 5;
     private const int LevelFrame = SileroVad.SampleRate / 50;
 
+    // The detector is sure from the first of these on, until it falls below the second.
+    private const float SureOnset = 0.9f;
+    private const float SureSustain = 0.75f;
+
     // -80 dBFS: sound in a few frames of an otherwise empty recording is not raised without limit.
     private const double LowestLevel = 0.0001;
 
@@ -28,7 +35,35 @@ public sealed class SpeechInRecording : IDisposable
     // Enough for a soft first or last sound the detector misses. Two seconds already cost short words their certainty.
     private static readonly TimeSpan Margin = TimeSpan.FromSeconds(1);
 
+    // The detector has settled well within this long.
+    private const int Lead = SileroVad.SampleRate / 2;
+
     private readonly SileroVad detector = new();
+
+    /// <summary>
+    /// What Whisper is given of <paramref name="samples"/>, mono at 16 kHz, and every run of speech in it. Open mic starts
+    /// its recordings inside the first word, which costs a lone short word its certainty: a recording that begins so is heard
+    /// with part of the pause it ends in put before it. Silence would not do: it hides the start of a quiet word.
+    /// </summary>
+    public (float[] Samples, IReadOnlyList<SpeechRun> Speech) Hear(float[] samples, CancellationToken abandon)
+    {
+        ArgumentNullException.ThrowIfNull(samples);
+        var speech = Runs(samples, abandon);
+        // Several runs are no lone word, and a fit of coughing heard from earlier makes Whisper repeat itself, each time surer.
+        if (speech.Count > 1 || (speech.Count == 1 && SampleAt(speech[0].Start) >= Lead))
+        {
+            return Around(samples, speech);
+        }
+
+        // The later half of the pause, since the earlier can hold a soft end of the word that the detector misses.
+        var lead = Math.Min(Lead, (samples.Length - (speech.Count == 0 ? 0 : SampleAt(speech[0].End))) / 2);
+        float[] led = [.. samples[^lead..], .. samples];
+        var heard = Runs(led, abandon);
+        // The detector can find a word only now, at the end of a hold released on it. What was copied is then no pause, and
+        // Whisper would be given the word twice.
+        var isPause = heard.Count > 0 && heard[0].End > At(lead) && heard[^1].End <= At(samples.Length);
+        return isPause ? Around(led, heard) : Around(samples, speech);
+    }
 
     /// <summary>
     /// Every run of speech in <paramref name="samples"/>, mono at 16 kHz, in order. Each stretch in which none was heard is
@@ -38,7 +73,7 @@ public sealed class SpeechInRecording : IDisposable
     {
         ArgumentNullException.ThrowIfNull(samples);
         var heard = RunsWithin(samples, 0, samples.Length, abandon);
-        List<(int First, int End)> runs = [.. heard];
+        List<(int First, int End, int Sure)> runs = [.. heard];
         for (var i = 0; heard.Count > 0 && i <= heard.Count; i++)
         {
             var (from, to) = (i == 0 ? 0 : heard[i - 1].End, i == heard.Count ? samples.Length : heard[i].First);
@@ -48,20 +83,22 @@ public sealed class SpeechInRecording : IDisposable
             }
         }
 
-        return [.. runs.Order().Select(run => new SpeechRun(At(run.First), At(run.End)))];
+        return [.. runs.Order().Select(run => new SpeechRun(At(run.First), At(run.End), At(run.Sure)))];
     }
 
-    private List<(int First, int End)> RunsWithin(float[] samples, int from, int to, CancellationToken abandon)
+    private List<(int First, int End, int Sure)> RunsWithin(float[] samples, int from, int to, CancellationToken abandon)
     {
         detector.Reset();
         var gain = (float)(StandardLevel / Math.Max(LowestLevel, LevelOf(samples.AsSpan(from, to - from))));
-        List<(int First, int End)> runs = [];
+        List<(int First, int End, int Sure)> runs = [];
         int? start = null;
+        var (sure, longest) = (0, 0);
         for (var first = from; first < to; first += SileroVad.FrameLength)
         {
             abandon.ThrowIfCancellationRequested();
             var frame = new float[SileroVad.FrameLength];
-            for (var i = 0; i < Math.Min(frame.Length, to - first); i++)
+            var count = Math.Min(frame.Length, to - first);
+            for (var i = 0; i < count; i++)
             {
                 var sample = samples[first + i] * gain;
                 frame[i] = float.IsFinite(sample) ? Math.Clamp(sample, -1, 1) : 0;
@@ -70,17 +107,20 @@ public sealed class SpeechInRecording : IDisposable
             if (detector.Classify(frame))
             {
                 start ??= first;
+                sure = SileroVad.Holds(sure > 0, detector.Probability, SureOnset, SureSustain) ? sure + count : 0;
+                longest = Math.Max(longest, sure);
             }
             else if (start is { } began)
             {
-                runs.Add((began, first));
+                runs.Add((began, first, longest));
                 start = null;
+                (sure, longest) = (0, 0);
             }
         }
 
         if (start is { } open)
         {
-            runs.Add((open, to));
+            runs.Add((open, to, longest));
         }
 
         return runs;
@@ -102,7 +142,7 @@ public sealed class SpeechInRecording : IDisposable
 
         var first = Math.Max(0, SampleAt(speech[0].Start - Margin));
         var end = Math.Min(samples.Length, SampleAt(speech[^1].End + Margin));
-        return (samples[first..end], [.. speech.Select(run => new SpeechRun(run.Start - At(first), run.End - At(first)))]);
+        return (samples[first..end], [.. speech.Select(run => run with { Start = run.Start - At(first), End = run.End - At(first) })]);
     }
 
     public void Dispose() => detector.Dispose();

@@ -60,13 +60,17 @@ public static partial class RecognizedText
     }
 
     // Over noise Whisper guesses an opening and is then nearly sure of the phrase it knows from there, so only the opening
-    // tells. Speech can open less surely than that, so the detector is asked too. Fitted to 250 segments large-v3-turbo made
-    // of generated noise and speech in the four languages: hiss opened at up to 0.82 with no speech heard, coughs mostly
-    // below 0.4 with under half a second of it, single words at 0.2 to 1 with 0.3 to 0.7 s, and sentences at any opening
-    // with more. The two overlap a little: a cough told Mandarin passes as 「啊」 at 0.54 to 0.63, and a quiet "Sí." does not.
+    // tells. Speech can open less surely than that, so the detector is asked too: how long it hears speech, and for how long
+    // it is sure, which tells a word from a cough of the same length and which a whispered word seldom gets.
+    // Fitted to what large-v3-turbo and the detector made of recorded one-word answers, coughs and other noises, held and
+    // cut as open mic cuts them, and of generated noise and speech in the four languages. Hiss opened at up to 0.82 with no
+    // speech heard; coughs mostly below 0.3, the detector sure for 0.32 s at most; words of 0.3 to 0.6 s at 0.1 to 0.9, the
+    // detector sure for most of them. A little overlaps: some words that open below 0.2 are dropped, and a cough told
+    // Mandarin can pass as 「啊」, as can a fit of coughing whose second segment repeats the first.
     // Whisper's own no-speech probability is no help: this model's is the same over noise and speech.
     private const double SureOpening = 0.9;
-    private static readonly TimeSpan CertainSpeech = TimeSpan.FromSeconds(0.7);
+    private static readonly TimeSpan CertainHeard = TimeSpan.FromSeconds(0.7);
+    private static readonly TimeSpan CertainSure = TimeSpan.FromSeconds(0.4);
 
     // How far Whisper's times stray from the speech they belong to.
     private static readonly TimeSpan Stray = TimeSpan.FromSeconds(1);
@@ -84,25 +88,28 @@ public static partial class RecognizedText
             // Speech between two segments belongs to the nearer, and speech far from both to neither.
             var from = segment.Start - (i == 0 ? Stray : Least(Stray, (segment.Start - segments[i - 1].End) / 2));
             var to = segment.End + (i == segments.Count - 1 ? Stray : Least(Stray, (segments[i + 1].Start - segment.End) / 2));
-            return WasSaid(segment.Opening, LongestWithin(speech, from, to));
+            return WasSaid(segment.Opening, speech, from, to);
         }).Select(segment => segment.Text));
     }
 
     /// <summary>
-    /// Whether words with this <paramref name="opening"/> were said, where the longest run of speech heard lasts
-    /// <paramref name="heard"/>: the opening must be sure where none is, may be less so the longer the speech, and does not
-    /// matter once the speech is certain.
+    /// Whether words with this <paramref name="opening"/> were said, where the detector hears an unbroken run of speech that
+    /// lasts <paramref name="heard"/> and is <paramref name="sure"/> of it for that long: the opening must be sure where there
+    /// is none, may be less so the longer either lasts, and does not matter once one of them is certain.
     /// </summary>
-    public static bool WasSaid(double opening, TimeSpan heard) =>
-        opening >= SureOpening * (1 - Math.Pow(heard / CertainSpeech, 1.5));
+    public static bool WasSaid(double opening, TimeSpan heard, TimeSpan sure) =>
+        opening >= SureOpening * (1 - Math.Pow(Math.Max(heard / CertainHeard, sure / CertainSure), 1.25));
 
-    // Whisper can end one segment and start the next in the middle of a run: at least half of it counts as the whole.
-    private static TimeSpan LongestWithin(IReadOnlyList<SpeechRun> speech, TimeSpan from, TimeSpan to) =>
-        speech.Select(run =>
+    private static bool WasSaid(double opening, IReadOnlyList<SpeechRun> speech, TimeSpan from, TimeSpan to) =>
+        WasSaid(opening, TimeSpan.Zero, TimeSpan.Zero) || speech.Any(run =>
         {
-            var within = (run.End < to ? run.End : to) - (run.Start > from ? run.Start : from);
-            return within * 2 >= run.End - run.Start ? run.End - run.Start : within;
-        }).Append(TimeSpan.Zero).Max();
+            // Whisper can end one segment and start the next in the middle of a run: at least half of it counts as the whole,
+            // and less as the time that lies within, which need not be where the detector was sure.
+            var within = Least(run.End, to) - (run.Start > from ? run.Start : from);
+            return within > TimeSpan.Zero && (within * 2 >= run.End - run.Start
+                ? WasSaid(opening, run.End - run.Start, run.Sure)
+                : WasSaid(opening, within, TimeSpan.Zero));
+        });
 
     private static TimeSpan Least(TimeSpan first, TimeSpan second) => first < second ? first : second;
 

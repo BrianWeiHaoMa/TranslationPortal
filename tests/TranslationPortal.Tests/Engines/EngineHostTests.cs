@@ -146,20 +146,28 @@ public sealed class EngineHostTests
     public void Annotations_and_blanks_are_not_words(string[] segments, string? expected) =>
         Assert.Equal(expected, RecognizedText.From(segments));
 
-    // Each pair is what large-v3-turbo and the speech detector gave over a generated recording.
+    // What large-v3-turbo and the speech detector gave over a recording: how probable the opening, and for how many seconds
+    // speech was heard and the detector was sure of it. A word whose third number is 0 is kept without the detector being sure.
     [Theory]
-    [InlineData(0.58, 0, false)] // nine seconds of hiss, told Japanese: 「ご視聴ありがとうございました」
-    [InlineData(0.82, 0, false)] // hiss at -65 dBFS, told Spanish: "Gracias."
-    [InlineData(0.29, 0.45, false)] // a cough, told Japanese: 「ああ」
-    [InlineData(0.38, 0.45, false)] // a cough, told Spanish: "Ah..."
-    [InlineData(0.94, 0.03, true)] // 「はい」 whispered
-    [InlineData(0.72, 0.32, true)] // 「はい」 in a noisy hold of 20 seconds
-    [InlineData(0.49, 0.51, true)] // "No"
-    [InlineData(0.23, 0.64, true)] // 「好」
-    [InlineData(0.16, 0.99, true)] // "Thanks for watching!"
-    [InlineData(0.20, 1.66, true)] // a sentence at -48 dBFS after a cough
-    public void Words_were_said_when_they_open_surely_or_the_detector_hears_long_enough_speech(double opening, double heard, bool said) =>
-        Assert.Equal(said, RecognizedText.WasSaid(opening, TimeSpan.FromSeconds(heard)));
+    [InlineData(0.58, 0, 0, false)] // nine seconds of hiss, told Japanese: 「ご視聴ありがとうございました」
+    [InlineData(0.82, 0, 0, false)] // hiss at -65 dBFS, told Spanish: "Gracias."
+    [InlineData(0.29, 0.45, 0, false)] // a generated cough, told Japanese: 「ああ」
+    [InlineData(0.38, 0.45, 0, false)] // a generated cough, told Spanish: "Ah..."
+    [InlineData(0.17, 0.35, 0.29, false)] // a generated cough inside quiet, told Japanese: 「あ」
+    [InlineData(0.30, 0.32, 0.19, false)] // the same cough as open mic cuts it
+    [InlineData(0.18, 0.42, 0.16, false)] // a real cough, told Japanese: 「ご視聴ありがとうございました」
+    [InlineData(0.57, 0.35, 0, true)] // a real "Go."
+    [InlineData(0.35, 0.32, 0.29, true)] // a real "Stop." as open mic cuts it
+    [InlineData(0.23, 0.45, 0.38, true)] // "Sí."
+    [InlineData(0.94, 0.03, 0, true)] // 「はい」 whispered
+    [InlineData(0.72, 0.32, 0, true)] // 「はい」 in a noisy hold of 20 seconds
+    [InlineData(0.49, 0.51, 0, true)] // "No"
+    [InlineData(0.23, 0.64, 0, true)] // 「好」
+    [InlineData(0.16, 0.99, 0, true)] // "Thanks for watching!"
+    [InlineData(0.20, 1.66, 0, true)] // a sentence at -48 dBFS after a cough
+    public void Words_were_said_when_they_open_surely_or_the_detector_hears_long_or_sure_enough_speech(
+        double opening, double heard, double sure, bool said) =>
+        Assert.Equal(said, RecognizedText.WasSaid(opening, TimeSpan.FromSeconds(heard), TimeSpan.FromSeconds(sure)));
 
     [Fact]
     public void A_phrase_known_to_be_invented_is_dropped_over_noise_and_kept_when_it_was_said()
@@ -195,6 +203,15 @@ public sealed class EngineHostTests
     }
 
     [Fact]
+    public void The_time_the_detector_is_sure_counts_for_the_segment_that_holds_the_run_and_for_no_other()
+    {
+        Assert.Null(RecognizedText.From([Segment("Stop.", 0, 1, 0.35f)], [Run(0.4, 0.72)]));
+        Assert.Equal("Stop.", RecognizedText.From([Segment("Stop.", 0, 1, 0.35f)], [Run(0.4, 0.72, sure: 0.29)]));
+        // A breath after the word, over which Whisper writes the word again: the detector was sure of the word alone.
+        Assert.Equal("Yes", RecognizedText.From([Segment("Yes", 0, 0.7, 0.9f), Segment(" Yes", 0.7, 1.4, 0.6f)], [Run(0.2, 0.9, sure: 0.42)]));
+    }
+
+    [Fact]
     public void A_quiet_phrase_is_heard_before_and_after_one_far_louder_in_the_same_recording()
     {
         using var hearing = new SpeechInRecording();
@@ -220,6 +237,67 @@ public sealed class EngineHostTests
         Assert.Equal(recording, start);
         Assert.Equal([Run(0.5, 19.5)], early);
         Assert.Same(recording, SpeechInRecording.Around(recording, []).Samples);
+    }
+
+    [Fact]
+    public void A_recording_that_begins_inside_a_word_is_heard_with_part_of_its_closing_pause_before_it()
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(1), -58);
+        var word = AtLevel(SpeechSamples.Vowels(8_000), -40);
+        float[] cut = [.. word, .. room[..12_800]];
+        float[] held = [.. room, .. word, .. room];
+
+        var (spoken, speech) = hearing.Hear(cut, CancellationToken.None);
+
+        var lead = spoken.Length - cut.Length;
+        Assert.InRange(lead, 4_800, 8_000);
+        Assert.Equal(cut, spoken[lead..]);
+        Assert.Equal(cut[^lead..], spoken[..lead]);
+        Assert.InRange(Assert.Single(speech).Start.TotalSeconds, (lead / 16_000d) - 0.1, (lead / 16_000d) + 0.1);
+
+        Assert.Equal(held, hearing.Hear(held, CancellationToken.None).Samples);
+        Assert.Equal(word, hearing.Hear(word, CancellationToken.None).Samples);
+        Assert.Same(room, hearing.Hear(room, CancellationToken.None).Samples);
+    }
+
+    [Fact]
+    public void Nothing_is_put_before_a_fit_of_coughing_or_a_word_that_ends_its_recording()
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(1), -58);
+        var cough = AtLevel(SpeechSamples.Cough(14), -30);
+        float[] fit = [.. cough, .. room[..6_400], .. cough, .. room[..12_800]];
+
+        Assert.Equal(fit, hearing.Hear(fit, CancellationToken.None).Samples);
+
+        // The detector hears these only with their own end put before them: the first then twice, the second in the copy alone.
+        foreach (var (pause, length) in new[] { (5_600, 800), (5_280, 400) })
+        {
+            float[] releasedOnIt = [.. room[..pause], .. AtLevel(SpeechSamples.Vowels(length), -40)];
+            Assert.Same(releasedOnIt, hearing.Hear(releasedOnIt, CancellationToken.None).Samples);
+        }
+    }
+
+    [Fact]
+    public void The_detector_is_sure_of_most_of_a_word_and_of_a_cough_only_briefly()
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(1), -62);
+
+        var heard = hearing.Runs(
+            [.. room, .. AtLevel(SpeechSamples.Vowels(6_720), -22), .. room, .. AtLevel(SpeechSamples.Cough(14), -22), .. room],
+            CancellationToken.None);
+        var word = heard[0];
+        var cough = heard.Where(run => run.Start > TimeSpan.FromSeconds(2)).MaxBy(run => run.End - run.Start);
+
+        Assert.InRange(word.Sure.TotalSeconds, 0.35, 0.45);
+        Assert.InRange((cough.End - cough.Start).TotalSeconds, 0.22, 0.45);
+        Assert.InRange(cough.Sure.TotalSeconds, 0.05, 0.2);
+
+        // Released in the middle of a word, whose last frame the detector is given is then partly empty.
+        var released = hearing.Runs([.. room, .. AtLevel(SpeechSamples.Vowels(2_600), -40)], CancellationToken.None)[^1];
+        Assert.InRange(released.Sure, TimeSpan.FromTicks(1), released.End - released.Start);
     }
 
     [Fact]
@@ -303,7 +381,8 @@ public sealed class EngineHostTests
     private static RecognizedSegment Segment(string text, double start, double end, float opening) =>
         new(text, TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end), [new(text[..1], opening), new(text[1..], 1)]);
 
-    private static SpeechRun Run(double start, double end) => new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end));
+    private static SpeechRun Run(double start, double end, double sure = 0) =>
+        new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end), TimeSpan.FromSeconds(sure));
 
     /// <summary>The samples with their mean power brought to <paramref name="level"/> dBFS.</summary>
     private static float[] AtLevel(float[] samples, double level)

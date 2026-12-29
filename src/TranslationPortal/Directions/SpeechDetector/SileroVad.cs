@@ -21,6 +21,9 @@ internal sealed class SileroVad : IDisposable
     private readonly InferenceSession session;
     private bool speaking;
 
+    /// <summary>How probable the model held speech in the frame last classified, from 0 to 1.</summary>
+    public float Probability { get; private set; }
+
     public SileroVad()
     {
         var model = ReadModel();
@@ -53,10 +56,17 @@ internal sealed class SileroVad : IDisposable
 
         nextState.CopyTo(state);
         frame.AsSpan(FrameLength - ContextLength).CopyTo(window);
-        // Silero uses a lower threshold once speech begins so scores near the onset threshold do not flicker.
-        speaking = probability[0] >= (speaking ? sustain : onset);
+        Probability = probability[0];
+        speaking = Holds(speaking, Probability, onset, sustain);
         return speaking;
     }
+
+    /// <summary>
+    /// Whether what is <paramref name="under"/> way goes on, or begins, at this <paramref name="probability"/>. Silero uses a
+    /// lower threshold once speech begins so scores near the onset threshold do not flicker.
+    /// </summary>
+    public static bool Holds(bool under, float probability, float onset, float sustain) =>
+        probability >= (under ? sustain : onset);
 
     public void Reset()
     {

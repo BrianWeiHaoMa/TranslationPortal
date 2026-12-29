@@ -44,6 +44,38 @@ internal static class SpeechSamples
         return samples;
     }
 
+    /// <summary>
+    /// A cough made at 16 kHz: a burst of throat noise that falls into a voiced tail, through three resonances, 0.42 s long.
+    /// </summary>
+    public static float[] Cough(int seed)
+    {
+        var random = new Random(seed);
+        var source = new double[6_720];
+        for (var i = 0; i < source.Length; i++)
+        {
+            var at = (double)i / CapturedBlock.SampleRate;
+            var envelope = at < 0.012 ? at / 0.012
+                : Math.Exp(-(at - 0.012) / 0.07) + (at > 0.1 ? 0.5 * Math.Exp(-(at - 0.1) / 0.12) : 0);
+            var voice = at > 0.05 ? 1.5 * (1 - 2 * (at * (190 - 120 * at) % 1)) : 0;
+            source[i] = envelope * (random.NextDouble() + random.NextDouble() + random.NextDouble() - 1.5 + voice);
+        }
+
+        var samples = new float[source.Length];
+        foreach (var (centre, width, gain) in new[] { (720, 160, 1.0), (1250, 200, 0.7), (2700, 320, 0.4) })
+        {
+            var radius = Math.Exp(-Math.PI * width / CapturedBlock.SampleRate);
+            var turn = 2 * radius * Math.Cos(2 * Math.PI * centre / CapturedBlock.SampleRate);
+            var (last, before) = (0d, 0d);
+            for (var i = 0; i < source.Length; i++)
+            {
+                (last, before) = ((1 - radius) * source[i] + turn * last - radius * radius * before, last);
+                samples[i] += (float)(gain * last);
+            }
+        }
+
+        return samples;
+    }
+
     private static double Resonance(double frequency, double formant, int width)
     {
         var distance = (frequency - formant) / width;
