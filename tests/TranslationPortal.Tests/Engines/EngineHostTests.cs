@@ -304,6 +304,9 @@ public sealed class EngineHostTests
         {
             Assert.Equal([.. cut[^given..], .. cut], spoken);
             Assert.InRange(speech[0].Start.TotalSeconds, (given / 16_000d) - 0.1, (given / 16_000d) + 0.1);
+            // Judged as the one word it is then heard as, which an opening too unsure for either piece can pass.
+            Assert.Equal(hearing.Runs(spoken, CancellationToken.None), speech);
+            Assert.True(speech.Max(run => run.End - run.Start) > pieces.Max(run => run.End - run.Start));
         }
     }
 
@@ -319,6 +322,25 @@ public sealed class EngineHostTests
         Assert.NotEqual(TimeSpan.Zero, hearing.Runs(spoken, CancellationToken.None).Max(run => run.Sure));
         Assert.Equal(TimeSpan.Zero, Assert.Single(speech).Sure);
         Assert.Equal(Assert.Single(hearing.Runs(cough, CancellationToken.None)).Start + TimeSpan.FromSeconds((spoken.Length - cough.Length) / 16_000d), speech[0].Start);
+    }
+
+    // As close as the pieces of a quiet word, and after the pause heard as one long word, over which any words would pass.
+    [Theory]
+    [InlineData(6)]
+    [InlineData(22)]
+    public void Two_coughs_that_run_into_each_other_are_judged_as_heard_without_the_pause_put_before_them(int seed)
+    {
+        using var hearing = new SpeechInRecording();
+        var cough = AtLevel(SpeechSamples.Cough(seed), -25);
+        float[] coughs = [.. cough, .. cough, .. AtLevel(RealLocalEngine.Noise(1), -62)[..12_800]];
+        var alone = hearing.Runs(coughs, CancellationToken.None);
+        Assert.Equal(2, alone.Count);
+
+        var (spoken, speech) = hearing.Hear(coughs, CancellationToken.None);
+
+        var given = TimeSpan.FromSeconds((spoken.Length - coughs.Length) / 16_000d);
+        Assert.True(given > TimeSpan.Zero);
+        Assert.Equal(alone.Select(run => run with { Start = run.Start + given, End = run.End + given }), speech);
     }
 
     [Fact]

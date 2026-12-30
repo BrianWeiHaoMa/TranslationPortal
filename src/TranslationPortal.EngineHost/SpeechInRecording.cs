@@ -42,6 +42,9 @@ public sealed class SpeechInRecording : IDisposable
     // pieces this close. Most coughs of a fit are further apart, some by only 0.1 s.
     private static readonly TimeSpan WithinWord = TimeSpan.FromSeconds(0.07);
 
+    // The pieces of a quiet 「はい」 last 0.3 s together. Two coughs that run into each other are as close, and last 0.7 s.
+    private static readonly TimeSpan ShortWord = TimeSpan.FromSeconds(0.5);
+
     // -100 dBFS, below any microphone's own noise: one that gates its noise, or a sound that stops, ends the pause in this.
     private const double DigitalSilence = 0.00001;
 
@@ -73,8 +76,7 @@ public sealed class SpeechInRecording : IDisposable
         if (speech.Count > 0 && FrameLevels(pause).Any(level => level < DigitalSilence))
         {
             // The speech stays what the detector hears without the noise: after it, it also hears coughs it is else deaf to.
-            var later = At(Lead);
-            return Around([.. NoiseLike(samples, end), .. samples], [.. speech.Select(run => run with { Start = run.Start + later, End = run.End + later })]);
+            return Around([.. NoiseLike(samples, end), .. samples], Later(speech, Lead));
         }
 
         float[] led = [.. pause, .. samples];
@@ -82,8 +84,19 @@ public sealed class SpeechInRecording : IDisposable
         // The detector can find a word only now, at the end of a hold released on it. What was copied is then no pause, and
         // Whisper would be given the word twice.
         var isPause = heard.Count > 0 && heard[0].End > At(pause.Length) && heard[^1].End <= At(samples.Length);
-        return isPause ? Around(led, heard) : Around(samples, speech);
+        if (!isPause)
+        {
+            return Around(samples, speech);
+        }
+
+        // Longer pieces stay as heard without the pause: after it two coughs are heard as one, so long that any words pass.
+        var longPieces = speech.Count > 1 && speech[^1].End - speech[0].Start >= ShortWord;
+        return Around(led, longPieces ? Later(speech, pause.Length) : heard);
     }
+
+    /// <summary>The same runs once <paramref name="samples"/> samples are put before their recording.</summary>
+    private static IReadOnlyList<SpeechRun> Later(IReadOnlyList<SpeechRun> speech, int samples) =>
+        [.. speech.Select(run => run with { Start = run.Start + At(samples), End = run.End + At(samples) })];
 
     /// <summary>Whether the runs of <paramref name="speech"/> are so close that they are pieces of one word.</summary>
     private static bool IsOneWord(IReadOnlyList<SpeechRun> speech) =>
