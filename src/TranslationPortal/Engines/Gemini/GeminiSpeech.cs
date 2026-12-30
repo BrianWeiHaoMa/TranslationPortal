@@ -127,7 +127,7 @@ internal sealed partial class GeminiSpeech(
 
         var request = new Interaction(
             GeminiCatalogue.SynthesisModel,
-            Input: new[] { new { type = "user_input", content = new[] { SpokenText(text, Delivery(trimmedStyle, speed)) } } },
+            Input: new[] { new { type = "user_input", content = new[] { SpokenText(text, Delivery(trimmedStyle, language, speed)) } } },
             GenerationConfig: new { speech_config = new[] { new { voice, language = GeminiCatalogue.SynthesisCode(language) } } },
             ResponseFormat: new { type = "audio", mime_type = GeminiWave.MediaType, sample_rate = GeminiWave.VoiceRate });
         return Interact(request, parts => ReadSynthesis(parts, abandon), SynthesisError, abandon);
@@ -144,10 +144,14 @@ internal sealed partial class GeminiSpeech(
             annotations = new[] { new { type = "speech_metadata", style = ValidUnicode(delivery) } },
         };
 
-    // The speech model takes no numeric speed, so a non-normal one is said as part of the delivery, after the profile's
-    // own voice style (Composition Engines, G16). Each phrase speaks of pace alone, adding no manner the style may not want.
-    private static string Delivery(string trimmedStyle, VoiceSpeed speed)
+    // What the request asks of the voice beyond the profile's own style, said after it as part of the delivery (Composition
+    // Engines, G16). The speech model takes no numeric speed, so a non-normal one is a phrase of pace alone, adding no manner
+    // the style may not want. Given Cantonese's code alone, it was heard to read 你好, whose characters Mandarin shares, in
+    // Mandarin, so every Cantonese clip asks for Cantonese (G7, G13) in the words heard to work, and after the style, so that
+    // a style asking for another language never has the last word on it.
+    private static string Delivery(string trimmedStyle, Language language, VoiceSpeed speed)
     {
+        var languageAsked = language == Language.Cantonese ? "Speak in Hong Kong Cantonese" : "";
         var pace = speed switch
         {
             VoiceSpeed.Slowest => "speaking slowly",
@@ -156,7 +160,7 @@ internal sealed partial class GeminiSpeech(
             VoiceSpeed.Fastest => "speaking quickly",
             _ => "",
         };
-        return pace.Length == 0 ? trimmedStyle : trimmedStyle.Length == 0 ? pace : $"{trimmedStyle}; {pace}";
+        return string.Join("; ", new[] { trimmedStyle, languageAsked, pace }.Where(part => part.Length > 0));
     }
 
     // Encoding a long hold and decoding a complete clip both belong off Directions' event thread.

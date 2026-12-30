@@ -30,6 +30,8 @@ and starts a new, empty `Unreleased` above it.
 - A call app Windows can't verify is shown as that, with Refresh, instead of as not running.
 - A saved Gemini key that can't be read no longer keeps TranslationPortal from starting: the local engine still works,
   and Engines offers to retry, replace or remove the key.
+- Gemini's voice is always asked for Cantonese when the language it voices is Cantonese, whatever the profile's voice
+  style. Before, a short line written in characters Mandarin shares, such as 你好, could be voiced in Mandarin.
 - The local engine's English voice says ≥, ≤, ≠, =, ÷ and + in words. A line with a sign it cannot say, such as ± or →,
   now fails and shows as failed in the transcript, instead of being voiced without the sign.
 - A microphone or headphones choice that is refused is told once, where you made it.
