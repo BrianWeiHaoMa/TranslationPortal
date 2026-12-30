@@ -155,6 +155,9 @@ public sealed class EngineHostTests
     [InlineData(0.38, 0.45, 0, false)] // a generated cough, told Spanish: "Ah..."
     [InlineData(0.17, 0.35, 0.29, false)] // a generated cough inside quiet, told Japanese: 「あ」
     [InlineData(0.30, 0.32, 0.19, false)] // the same cough as open mic cuts it
+    [InlineData(0.91, 0.16, 0, true)] // a quiet 「はい」 as open mic cuts it, heard in pieces after part of its pause
+    [InlineData(0.71, 0.16, 0, false)] // the same with nothing put before it
+    [InlineData(0.37, 0.22, 0, false)] // a real fit of coughing heard in pieces as close, told Spanish: "Cough, cough, cough."
     [InlineData(0.18, 0.42, 0.16, false)] // a real cough, told Japanese: 「ご視聴ありがとうございました」
     [InlineData(0.57, 0.35, 0, true)] // a real "Go."
     [InlineData(0.35, 0.32, 0.29, true)] // a real "Stop." as open mic cuts it
@@ -259,6 +262,63 @@ public sealed class EngineHostTests
         Assert.Equal(held, hearing.Hear(held, CancellationToken.None).Samples);
         Assert.Equal(word, hearing.Hear(word, CancellationToken.None).Samples);
         Assert.Same(room, hearing.Hear(room, CancellationToken.None).Samples);
+    }
+
+    [Theory]
+    [InlineData(6_400, -79)] // silence once the word's own noise has faded, as when what is played stops
+    [InlineData(0, -86)] // at once, as a microphone that gates its noise ends a word: 45 dB below the word
+    public void A_pause_that_ends_in_digital_silence_puts_none_of_it_before_the_word(int noisy, double level)
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(1), -79);
+        float[] cut = [.. AtLevel(SpeechSamples.Vowels(5_120), -44), .. room[..noisy], .. new float[19_200 - noisy]];
+
+        var (spoken, speech) = hearing.Hear(cut, CancellationToken.None);
+
+        Assert.Single(speech);
+        Assert.Equal(cut[..(spoken.Length - 8_000)], spoken[8_000..]);
+        foreach (var part in spoken[..8_000].Chunk(1_600))
+        {
+            Assert.InRange(LevelOf(part), level - 3, level + 3);
+        }
+    }
+
+    // The shape a quiet 「はい」 has when open mic cuts it inside its first sound: two short sounds, the detector sure of neither.
+    [Theory]
+    [InlineData(1_000, true)]
+    [InlineData(4_000, false)]
+    public void Pieces_of_one_word_are_heard_after_its_pause_and_sounds_further_apart_are_not(int apart, bool oneWord)
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(2), -79);
+        var sounds = AtLevel([.. SpeechSamples.Vowels(1_000), .. new float[apart], .. SpeechSamples.Vowels(2_400)], -44);
+        var cut = room[..(sounds.Length + 12_800)].Select((sample, i) => i < sounds.Length ? sample + sounds[i] : sample).ToArray();
+        var pieces = hearing.Runs(cut, CancellationToken.None);
+        Assert.Equal(2, pieces.Count);
+
+        var (spoken, speech) = hearing.Hear(cut, CancellationToken.None);
+
+        var given = spoken.Length - cut.Length;
+        Assert.Equal(oneWord, given > 0);
+        if (oneWord)
+        {
+            Assert.Equal([.. cut[^given..], .. cut], spoken);
+            Assert.InRange(speech[0].Start.TotalSeconds, (given / 16_000d) - 0.1, (given / 16_000d) + 0.1);
+        }
+    }
+
+    [Fact]
+    public void What_the_detector_hears_only_after_the_noise_put_before_a_cough_does_not_count_for_it()
+    {
+        using var hearing = new SpeechInRecording();
+        float[] cough = [.. AtLevel(SpeechSamples.Cough(17), -25), .. AtLevel(RealLocalEngine.Noise(1), -62)[..3_200], .. new float[9_600]];
+
+        var (spoken, speech) = hearing.Hear(cough, CancellationToken.None);
+
+        Assert.True(spoken.Length > cough.Length);
+        Assert.NotEqual(TimeSpan.Zero, hearing.Runs(spoken, CancellationToken.None).Max(run => run.Sure));
+        Assert.Equal(TimeSpan.Zero, Assert.Single(speech).Sure);
+        Assert.Equal(Assert.Single(hearing.Runs(cough, CancellationToken.None)).Start + TimeSpan.FromSeconds((spoken.Length - cough.Length) / 16_000d), speech[0].Start);
     }
 
     [Fact]
@@ -383,6 +443,8 @@ public sealed class EngineHostTests
 
     private static SpeechRun Run(double start, double end, double sure = 0) =>
         new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end), TimeSpan.FromSeconds(sure));
+
+    private static double LevelOf(float[] samples) => 10 * Math.Log10(samples.Average(sample => (double)sample * sample));
 
     /// <summary>The samples with their mean power brought to <paramref name="level"/> dBFS.</summary>
     private static float[] AtLevel(float[] samples, double level)

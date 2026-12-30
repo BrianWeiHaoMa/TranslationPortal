@@ -38,31 +38,67 @@ public sealed class SpeechInRecording : IDisposable
     // The detector has settled well within this long.
     private const int Lead = SileroVad.SampleRate / 2;
 
+    // Two of the detector's frames, with room for rounding: a quiet 「はい」 that begins inside its first sound is heard in
+    // pieces this close. Most coughs of a fit are further apart, some by only 0.1 s.
+    private static readonly TimeSpan WithinWord = TimeSpan.FromSeconds(0.07);
+
+    // -100 dBFS, below any microphone's own noise: one that gates its noise, or a sound that stops, ends the pause in this.
+    private const double DigitalSilence = 0.00001;
+
+    // Fewer frames than this tell too little of the noise around a word, which is then taken to lie 45 dB below it.
+    private const int ShortestPause = 5;
+    private const double WordOverNoise = 180;
+
     private readonly SileroVad detector = new();
 
     /// <summary>
     /// What Whisper is given of <paramref name="samples"/>, mono at 16 kHz, and every run of speech in it. Open mic starts
     /// its recordings inside the first word, which costs a lone short word its certainty: a recording that begins so is heard
-    /// with part of the pause it ends in put before it. Silence would not do: it hides the start of a quiet word.
+    /// with part of the pause it ends in put before it, or with noise as faint where that part holds digital silence, which
+    /// hides the start of a quiet word.
     /// </summary>
     public (float[] Samples, IReadOnlyList<SpeechRun> Speech) Hear(float[] samples, CancellationToken abandon)
     {
         ArgumentNullException.ThrowIfNull(samples);
         var speech = Runs(samples, abandon);
-        // Several runs are no lone word, and a fit of coughing heard from earlier makes Whisper repeat itself, each time surer.
-        if (speech.Count > 1 || (speech.Count == 1 && SampleAt(speech[0].Start) >= Lead))
+        // Several words are no lone word, and a fit of coughing heard from earlier makes Whisper repeat itself, each time surer.
+        if (speech.Count > 0 && (SampleAt(speech[0].Start) >= Lead || !IsOneWord(speech)))
         {
             return Around(samples, speech);
         }
 
         // The later half of the pause, since the earlier can hold a soft end of the word that the detector misses.
-        var lead = Math.Min(Lead, (samples.Length - (speech.Count == 0 ? 0 : SampleAt(speech[0].End))) / 2);
-        float[] led = [.. samples[^lead..], .. samples];
+        var end = speech.Count == 0 ? 0 : SampleAt(speech[^1].End);
+        var pause = samples[^Math.Min(Lead, (samples.Length - end) / 2)..];
+        if (speech.Count > 0 && FrameLevels(pause).Any(level => level < DigitalSilence))
+        {
+            // The speech stays what the detector hears without the noise: after it, it also hears coughs it is else deaf to.
+            var later = At(Lead);
+            return Around([.. NoiseLike(samples, end), .. samples], [.. speech.Select(run => run with { Start = run.Start + later, End = run.End + later })]);
+        }
+
+        float[] led = [.. pause, .. samples];
         var heard = Runs(led, abandon);
         // The detector can find a word only now, at the end of a hold released on it. What was copied is then no pause, and
         // Whisper would be given the word twice.
-        var isPause = heard.Count > 0 && heard[0].End > At(lead) && heard[^1].End <= At(samples.Length);
+        var isPause = heard.Count > 0 && heard[0].End > At(pause.Length) && heard[^1].End <= At(samples.Length);
         return isPause ? Around(led, heard) : Around(samples, speech);
+    }
+
+    /// <summary>Whether the runs of <paramref name="speech"/> are so close that they are pieces of one word.</summary>
+    private static bool IsOneWord(IReadOnlyList<SpeechRun> speech) =>
+        speech.Zip(speech.Skip(1)).All(pair => pair.Second.Start - pair.First.End < WithinWord);
+
+    // Noise as loud as most of the second after a word that ends at a sample, silence aside. The same recording always gets
+    // the same noise.
+    private static float[] NoiseLike(float[] samples, int end)
+    {
+        var levels = FrameLevels(samples.AsSpan(end, Math.Min(SileroVad.SampleRate, samples.Length - end)))
+            .Where(level => level >= DigitalSilence).Order().ToList();
+        var level = levels.Count < ShortestPause ? LevelOf(samples) / WordOverNoise : levels[levels.Count / 2];
+        var random = new Random(1);
+        // The mean power of three uniform draws about zero is a quarter, so twice their sum has the level asked.
+        return [.. Enumerable.Range(0, Lead).Select(_ => (float)((random.NextDouble() + random.NextDouble() + random.NextDouble() - 1.5) * 2 * level))];
     }
 
     /// <summary>
@@ -150,6 +186,14 @@ public sealed class SpeechInRecording : IDisposable
     // The RMS of the loudest 20 ms once the few louder frames are left out.
     private static double LevelOf(ReadOnlySpan<float> samples)
     {
+        var levels = FrameLevels(samples);
+        levels.Sort((one, other) => other.CompareTo(one));
+        return levels.Count == 0 ? 0 : levels[Math.Min(levels.Count - 1, LouderFrames)];
+    }
+
+    // The RMS of each 20 ms.
+    private static List<double> FrameLevels(ReadOnlySpan<float> samples)
+    {
         List<double> levels = [];
         for (var first = 0; first < samples.Length; first += LevelFrame)
         {
@@ -163,8 +207,7 @@ public sealed class SpeechInRecording : IDisposable
             levels.Add(Math.Sqrt(power / frame.Length));
         }
 
-        levels.Sort((one, other) => other.CompareTo(one));
-        return levels.Count == 0 ? 0 : levels[Math.Min(levels.Count - 1, LouderFrames)];
+        return levels;
     }
 
     private static int SampleAt(TimeSpan time) => (int)(time.TotalSeconds * SileroVad.SampleRate);

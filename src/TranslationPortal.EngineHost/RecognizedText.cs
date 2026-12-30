@@ -67,6 +67,9 @@ public static partial class RecognizedText
     // speech heard; coughs mostly below 0.3, the detector sure for 0.32 s at most; words of 0.3 to 0.6 s at 0.1 to 0.9, the
     // detector sure for most of them. A little overlaps: some words that open below 0.2 are dropped, and a cough told
     // Mandarin can pass as 「啊」, as can a fit of coughing whose second segment repeats the first.
+    // They rest on what SpeechInRecording.Hear prepares: a lone word or cough after part of its pause, or after faint noise.
+    // A quiet 「はい」 cut inside its first sound is heard in pieces of 0.1 to 0.3 s, the detector sure of none, and passes only
+    // because it opens at about 0.9 there; with nothing before it, it opened at 0.4 to 0.7 and was dropped.
     // Whisper's own no-speech probability is no help: this model's is the same over noise and speech.
     private const double SureOpening = 0.9;
     private static readonly TimeSpan CertainHeard = TimeSpan.FromSeconds(0.7);
