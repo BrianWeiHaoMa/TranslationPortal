@@ -263,8 +263,10 @@ public sealed class OutgoingConversationTests
         {
             var seen = rig.EndRecognize($"source {index}");
             Assert.Equal(index < 2 ? oldProfile.UserLanguage : Language.MandarinChinese, seen.Language);
-            var from = 512 + index * rate;
-            Assert.Equal(signal[from..Math.Min(from + rate, signal.Length)], seen.Samples.Take(Math.Min(from + rate, signal.Length) - from));
+            // The first is detected at sample 512 and keeps the sound before it.
+            var from = index == 0 ? 0 : 512 + index * rate;
+            var to = Math.Min(512 + (index + 1) * rate, signal.Length);
+            Assert.Equal(signal[from..to], seen.Samples.Take(to - from));
             Assert.Empty(rig.EndTranslate($"translation {index}").Conversation);
             rig.EndSynthesize();
             rig.Advance(Ms(500));

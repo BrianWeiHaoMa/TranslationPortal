@@ -343,6 +343,28 @@ public sealed class EngineHostTests
         Assert.Equal(alone.Select(run => run with { Start = run.Start + given, End = run.End + given }), speech);
     }
 
+    // Open mic puts the half second before its utterance in the recording, after which the detector hears both as one sound.
+    [Theory]
+    [InlineData(7, 7_616)]
+    [InlineData(16, 7_744)]
+    public void Two_coughs_heard_as_one_long_sound_after_the_room_before_them_count_as_a_short_word(int seed, int before)
+    {
+        using var hearing = new SpeechInRecording();
+        var room = AtLevel(RealLocalEngine.Noise(3), -62);
+        var cough = AtLevel(SpeechSamples.Cough(seed), -25);
+        float[] two = [.. cough, .. cough];
+        var coughs = room[..(before + two.Length + 12_800)].Select((sample, i) => i >= before && i < before + two.Length ? sample + two[i - before] : sample).ToArray();
+        // Whisper opens the 「あ」 it writes over such a pair at up to 0.28.
+        Assert.Contains(hearing.Runs(coughs, CancellationToken.None), run => RecognizedText.WasSaid(0.28, run.End - run.Start, run.Sure));
+
+        var (spoken, speech) = hearing.Hear(coughs, CancellationToken.None);
+
+        Assert.Equal(coughs, spoken);
+        Assert.InRange(speech[0].Start.TotalSeconds, 0.4, 0.6);
+        Assert.DoesNotContain(speech, run => RecognizedText.WasSaid(0.28, run.End - run.Start, run.Sure));
+        Assert.Contains(speech, run => RecognizedText.WasSaid(0.35, run.End - run.Start, run.Sure));
+    }
+
     [Fact]
     public void Nothing_is_put_before_a_fit_of_coughing_or_a_word_that_ends_its_recording()
     {

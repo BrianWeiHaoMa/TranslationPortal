@@ -8,7 +8,14 @@ internal abstract record SpeechBoundary(Instant At);
 internal sealed record SpeechStarted(Instant At) : SpeechBoundary(At);
 
 /// <summary>An utterance's end and what ended it: its pause reaching the pause length, or the maximum length (G9, G10).</summary>
-internal sealed record SpeechEnded(Instant At, float[] Samples, SpeechCut Cut = SpeechCut.Pause) : SpeechBoundary(At);
+internal sealed record SpeechEnded(Instant At, float[] Samples, SpeechCut Cut = SpeechCut.Pause) : SpeechBoundary(At)
+{
+    /// <summary>
+    /// The sound captured right before the utterance began, at most <see cref="SpeechBoundaries.LongestBefore"/> of it: only
+    /// what the same period captured and no earlier utterance holds. It is no part of the utterance or its length.
+    /// </summary>
+    public float[] Before { get; init; } = [];
+}
 
 public enum SpeechCut
 {
@@ -32,7 +39,18 @@ internal readonly record struct SpeechProgress(Instant? Begun, Instant? QuietSin
 internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, string sourceName = "microphone")
 {
     private const int SampleRate = CapturedBlock.SampleRate;
+
+    /// <summary>
+    /// The detector finds a quiet word only after its first sound, most of which lies within this long before; without it a
+    /// recognizer loses short words.
+    /// </summary>
+    internal static readonly TimeSpan LongestBefore = TimeSpan.FromMilliseconds(500);
+    private static readonly int LongestBeforeSamples = (int)(LongestBefore.TotalSeconds * SampleRate);
+
     private List<float> captured = [];
+
+    // The latest samples in no utterance; while one is captured, those right before its start.
+    private List<float> before = [];
     private Instant? nextFrame;
     private Instant? begun;
     private Instant? quietSince;
@@ -78,7 +96,13 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, str
         }
 
         nextFrame = frame.End;
-        if (begun is null && (!speech || !Begin(frame.First, speech, observe)))
+        if (begun is null && !speech)
+        {
+            KeepBefore(frame.Samples);
+            return null;
+        }
+
+        if (begun is null && !Begin(frame.First, speech, observe))
         {
             return null;
         }
@@ -100,6 +124,13 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, str
         quietSince = null;
         reportedStart = false;
         captured = [];
+        before = [];
+    }
+
+    private void KeepBefore(ReadOnlySpan<float> samples)
+    {
+        before.AddRange(samples);
+        before.RemoveRange(0, Math.Max(0, before.Count - LongestBeforeSamples));
     }
 
     private void TakeSamples(CapturedBlock frame, bool speech, Func<SpeechBoundary, bool> observe)
@@ -120,9 +151,17 @@ internal sealed class SpeechBoundaries(Func<Instant, SpeechTiming> timingAt, str
             }
 
             var cut = endsInPause ? SpeechCut.Pause : SpeechCut.Maximum;
-            if (reportedStart && !Report(new SpeechEnded(end, captured.ToArray(), cut), observe))
+            if (reportedStart && !Report(new SpeechEnded(end, captured.ToArray(), cut) { Before = before.ToArray() }, observe))
             {
                 return;
+            }
+
+            before.Clear();
+            if (endsInPause)
+            {
+                // A reserved interval in which speech never resumed went to no utterance.
+                KeepBefore(reportedStart ? [] : captured.ToArray());
+                KeepBefore(frame.Samples.AsSpan(to));
             }
 
             captured.Clear();

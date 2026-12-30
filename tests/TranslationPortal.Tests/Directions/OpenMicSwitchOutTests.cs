@@ -194,7 +194,7 @@ public sealed class OpenMicSwitchOutTests
             microphone.Feed(signal);
             translating.Advance(Ms(1200));
 
-            Assert.Equal(signal[Onset..(Onset + Rate)], translating.EndRecognize("one").Samples);
+            Assert.Equal(signal[..(Onset + Rate)], translating.EndRecognize("one").Samples);
             translating.EndTranslate("one");
             translating.EndSynthesize(Clip(FirstClip));
             translating.Advance(Ms(1800));

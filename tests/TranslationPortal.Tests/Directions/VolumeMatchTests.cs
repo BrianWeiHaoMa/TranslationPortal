@@ -289,6 +289,23 @@ public sealed class VolumeMatchTests
     }
 
     [Fact]
+    public void A_click_before_an_open_mic_sentence_is_in_its_recording_and_not_in_its_level()
+    {
+        using var run = new VolumeMatchRig();
+        Assert.True(run.Settings.SetOutgoingCaptureStyle(OutgoingCaptureStyle.OpenMic).IsSaved);
+        Assert.True(run.Settings.SetOpenMicMaximumMilliseconds(1000).IsSaved);
+        run.Rig.Settle();
+        run.Start();
+        run.Mic.Feed([.. Enumerable.Repeat(1f, 16), .. new float[5_104], .. SpeechSamples.Vowels(20_000)]);
+        run.Rig.Advance(TimeSpan.FromMilliseconds(1600));
+        Assert.Equal(1f, Assert.Single(run.Rig.Given<RecognizeGiven>()).Samples[0]);
+        run.Voice();
+        run.Rig.Acknowledge(1);
+        run.Rig.Advance(TimeSpan.FromMilliseconds(500));
+        Assert.NotNull(run.Match.Offer);
+    }
+
+    [Fact]
     public void Ordinary_tests_offer_the_latest_spoken_result_and_typed_tests_never_qualify()
     {
         using var run = new VolumeMatchRig();

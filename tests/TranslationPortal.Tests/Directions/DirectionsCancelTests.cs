@@ -69,7 +69,7 @@ public sealed class DirectionsCancelTests
         var fresh = SpeechSamples.Vowels(20_000);
         microphone.Feed(fresh);
         rig.Advance(1.2 * Second);
-        Assert.Equal(fresh[512..16_512], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(fresh[..16_512], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
 
         void SaveOpenMic()
         {

@@ -45,6 +45,11 @@ public sealed class SpeechInRecording : IDisposable
     // The pieces of a quiet 「はい」 last 0.3 s together. Two coughs that run into each other are as close, and last 0.7 s.
     private static readonly TimeSpan ShortWord = TimeSpan.FromSeconds(0.5);
 
+    // With sound before them the detector hears two such coughs as one sound of 0.67 to 0.83 s, so long that any words pass,
+    // and is sure of 0.35 s of it at most. From their own start it hears them apart, and nearly every word whole.
+    private static readonly TimeSpan ShortestTwoCoughs = TimeSpan.FromSeconds(0.65);
+    private static readonly TimeSpan LongestTwoCoughs = TimeSpan.FromSeconds(0.9);
+
     // -100 dBFS, below any microphone's own noise: one that gates its noise, or a sound that stops, ends the pause in this.
     private const double DigitalSilence = 0.00001;
 
@@ -56,13 +61,24 @@ public sealed class SpeechInRecording : IDisposable
 
     /// <summary>
     /// What Whisper is given of <paramref name="samples"/>, mono at 16 kHz, and every run of speech in it. Open mic starts
-    /// its recordings inside the first word, which costs a lone short word its certainty: a recording that begins so is heard
-    /// with part of the pause it ends in put before it, or with noise as faint where that part holds digital silence, which
-    /// hides the start of a quiet word.
+    /// its recordings half a second before the first word at most, and inside it where nothing came before, which costs a lone
+    /// short word its certainty: one that begins within that time is heard with part of the pause its recording ends in put
+    /// before it, or with noise as faint where that part holds digital silence, which hides the start of a quiet word.
     /// </summary>
     public (float[] Samples, IReadOnlyList<SpeechRun> Speech) Hear(float[] samples, CancellationToken abandon)
     {
         ArgumentNullException.ThrowIfNull(samples);
+        var (given, speech) = Prepare(samples, abandon);
+        // Two coughs count as a short word, not as nothing: Whisper opens them below 0.3, and the few words heard so above it.
+        return (given, [.. speech.Select(run => MayBeTwoCoughs(run, given, abandon) ? run with { End = run.Start + ShortWord } : run)]);
+    }
+
+    private bool MayBeTwoCoughs(SpeechRun run, float[] samples, CancellationToken abandon) =>
+        run.Sure < RecognizedText.CertainSure && run.End - run.Start >= ShortestTwoCoughs && run.End - run.Start <= LongestTwoCoughs
+        && Runs(samples[SampleAt(run.Start)..SampleAt(run.End)], abandon).All(piece => piece.End - piece.Start < ShortestTwoCoughs);
+
+    private (float[] Samples, IReadOnlyList<SpeechRun> Speech) Prepare(float[] samples, CancellationToken abandon)
+    {
         var speech = Runs(samples, abandon);
         // Several words are no lone word, and a fit of coughing heard from earlier makes Whisper repeat itself, each time surer.
         if (speech.Count > 0 && (SampleAt(speech[0].Start) >= Lead || !IsOneWord(speech)))

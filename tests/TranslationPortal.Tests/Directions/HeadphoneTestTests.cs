@@ -40,7 +40,7 @@ public sealed class HeadphoneTestTests
         rig.Advance(Ms(2200));
 
         var input = Assert.Single(rig.Given<RecognizeGiven>());
-        Assert.Equal(phrase[Onset..(Onset + Rate)], input.Samples);
+        Assert.Equal(phrase[..(Onset + Rate)], input.Samples);
         Assert.True(rig.Entry(1).IsTest);
         // The test stays on (G29), so the maximum-length continuation is a test too (G10).
         Assert.All(rig.Entries, entry => Assert.True(entry.IsTest));
@@ -105,7 +105,7 @@ public sealed class HeadphoneTestTests
         rig.Advance(Ms(2000));
 
         var recognition = rig.EndRecognize("recognized");
-        Assert.Equal(phrase[Onset..(Onset + Rate)], recognition.Samples);
+        Assert.Equal(phrase[..(Onset + Rate)], recognition.Samples);
         Assert.Equal(Language.Japanese, recognition.Language);
         var translation = rig.EndTranslate("translated");
         Assert.Equal(profile.Context, translation.Context);
@@ -195,7 +195,7 @@ public sealed class HeadphoneTestTests
         var phrase = SpeechSamples.Vowels(2 * Rate);
         mic.Feed(phrase);
         rig.Advance(Ms(1400));
-        Assert.Equal(phrase[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(phrase[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
     }
 
     [Theory]
@@ -274,8 +274,9 @@ public sealed class HeadphoneTestTests
         mic.Feed(phrase);
         rig.Advance(Ms(1400));
         // The detector restarts on its own window grid after the cut, so where the fresh utterance starts shifts with
-        // it; what it must hold is fresh speech alone, a run of the new phrase with nothing from before the end.
-        var recognized = rig.Given<RecognizeGiven>().Last().Samples;
+        // it; what it must hold is fresh sound alone, a run of the new phrase after the silence right before it, with
+        // nothing from before the end.
+        var recognized = rig.Given<RecognizeGiven>().Last().Samples.SkipWhile(sample => sample == 0).ToArray();
         Assert.True(recognized.Length >= Rate / 2, $"The fresh utterance held {recognized.Length} samples.");
         Assert.True(IsRunOf(phrase, recognized), "The fresh utterance holds samples that are not a run of the new phrase.");
         Assert.True(rig.Entry(fresh).IsTest);

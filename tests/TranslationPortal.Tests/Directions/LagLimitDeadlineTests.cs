@@ -96,7 +96,7 @@ public sealed class LagLimitDeadlineTests
         var origin = microphone.Feed(signal);
         rig.Advance(Ms(2260));
         var ended = origin.PlusFrames(34960, Rate);
-        Assert.Equal(signal[5120..34960], rig.EndRecognize("phrase").Samples);
+        Assert.Equal(signal[..34960], rig.EndRecognize("phrase").Samples);
         rig.EndTranslate("translation");
         rig.EndSynthesize();
 

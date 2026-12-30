@@ -39,7 +39,7 @@ public sealed class WindowsDefaultMicrophoneTests
         var next = SpeechSamples.Vowels(20_000);
         second.Feed(next);
         rig.Advance(Ms(1200));
-        Assert.Equal(next[Onset..(Onset + Rate)], rig.Given<RecognizeGiven>().Last().Samples);
+        Assert.Equal(next[..(Onset + Rate)], rig.Given<RecognizeGiven>().Last().Samples);
     }
 
     [Fact]

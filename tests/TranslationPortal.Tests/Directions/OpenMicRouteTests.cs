@@ -33,7 +33,7 @@ public sealed class OpenMicRouteTests
         Assert.Empty(rig.Given<RecognizeGiven>());
 
         rig.Advance(Ms(650));
-        Assert.Equal(signal[Onset..(Onset + Rate)], rig.EndRecognize("first").Samples);
+        Assert.Equal(signal[..(Onset + Rate)], rig.EndRecognize("first").Samples);
         rig.EndTranslate("first translation");
         rig.EndSynthesize(Clip(FirstClip));
         rig.Advance(Ms(1500));
@@ -71,7 +71,7 @@ public sealed class OpenMicRouteTests
         Assert.True(rig.View.MicrophoneMeter.Capturing);
         Assert.Empty(rig.Given<RecognizeGiven>());
         rig.Advance(Ms(260));
-        Assert.Equal(signal[5120..34960], rig.EndRecognize("phrase").Samples);
+        Assert.Equal(signal[..34960], rig.EndRecognize("phrase").Samples);
         Assert.False(rig.View.MicrophoneMeter.Capturing);
         rig.EndTranslate("translation");
         rig.EndSynthesize(Clip(FirstClip));
@@ -147,7 +147,7 @@ public sealed class OpenMicRouteTests
         rig.Release(HotkeyAction.PushToTalk);
         rig.Advance(Ms(30));
 
-        float[][] expected = [vowels[Onset..(Onset + Rate)], vowels[(Onset + Rate)..(Onset + 2 * Rate)],
+        float[][] expected = [vowels[..(Onset + Rate)], vowels[(Onset + Rate)..(Onset + 2 * Rate)],
             vowels[(Onset + 2 * Rate)..(Onset + 3 * Rate)], held];
         foreach (var (samples, index) in expected.Select((samples, index) => (samples, index)))
         {
@@ -192,7 +192,7 @@ public sealed class OpenMicRouteTests
         rig.EndTranslate("held translation");
         rig.EndSynthesize();
         rig.Advance(Ms(1100));
-        Assert.Equal(vowels[Onset..(Onset + Rate)], rig.EndRecognize("open").Samples);
+        Assert.Equal(vowels[..(Onset + Rate)], rig.EndRecognize("open").Samples);
     }
 
     [Fact]
@@ -212,7 +212,7 @@ public sealed class OpenMicRouteTests
         Assert.True(rig.View.MicrophoneMeter.Capturing);
         rig.Advance(Ms(1100));
         Assert.False(rig.View.MicrophoneMeter.Capturing);
-        Assert.Equal(speech[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(speech[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
         // One utterance: its entry's revisions mark its opening and the end of its capture.
         Assert.Equal([1], rig.Entries.Select(entry => entry.Number).Distinct());
     }
@@ -235,7 +235,7 @@ public sealed class OpenMicRouteTests
         rig.Settle();
         rig.Advance(Ms(1700));
 
-        Assert.Equal(speech[Onset..(Onset + Rate)], rig.EndRecognize("first").Samples);
+        Assert.Equal(speech[..(Onset + Rate)], rig.EndRecognize("first").Samples);
         rig.EndTranslate("first translation");
         rig.EndSynthesize();
         Assert.Equal(speech[(Onset + Rate)..(Onset + 2 * Rate)], rig.EndRecognize("second").Samples);
@@ -260,7 +260,7 @@ public sealed class OpenMicRouteTests
         rig.Settle();
         Assert.True(rig.View.MicrophoneMeter.Capturing);
         rig.Advance(Ms(750));
-        Assert.Equal(signal[Onset..(Onset + Rate)], rig.EndRecognize("still one interval").Samples);
+        Assert.Equal(signal[..(Onset + Rate)], rig.EndRecognize("still one interval").Samples);
         Assert.Equal(OutgoingCaptureStyle.OpenMic, rig.Settings.Current.OutgoingCaptureStyle);
     }
 
@@ -390,7 +390,7 @@ public sealed class OpenMicRouteTests
         rig.Advance(Ms(1200));
         Assert.Equal(UtteranceOutcome.CutShort, rig.Entry(1).Outcome);
         Assert.Equal(3, rig.Given<RecognizeGiven>().Count);
-        Assert.Equal(next[Onset..(Onset + Rate)], rig.Given<RecognizeGiven>()[2].Samples);
+        Assert.Equal(next[..(Onset + Rate)], rig.Given<RecognizeGiven>()[2].Samples);
         Assert.InRange(rig.ClipFrames().Count, 1, 3 * 48_000 - 1);
         Assert.All(rig.ClipFrames(), sample => Assert.Equal(FirstClip, sample));
     }
@@ -417,7 +417,7 @@ public sealed class OpenMicRouteTests
         preparation.Finish();
         rig.WaitForView(view => view.Mode == OutgoingMode.Translating);
         rig.Advance(Ms(1200));
-        Assert.Equal(next[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(next[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
         Assert.DoesNotContain(rig.Entries, entry => entry.Number > 2);
     }
 
@@ -434,7 +434,7 @@ public sealed class OpenMicRouteTests
         rig.Clock.Advance(TimeSpan.FromTicks(1));
         Assert.True(rig.Switch(OutgoingMode.Translating).Accepted);
         rig.Advance(Ms(1200));
-        Assert.Equal(next[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(next[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
         Assert.Null(rig.View.SpeechDetectionFailure);
     }
 
@@ -459,7 +459,7 @@ public sealed class OpenMicRouteTests
         var signal = SpeechSamples.Vowels(20_000);
         microphone.Feed(signal);
         rig.Advance(Ms(1200));
-        Assert.Equal(signal[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(signal[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
         Assert.Equal(1, rig.Entries.Count(entry => entry.Outcome == UtteranceOutcome.Failed));
     }
 
@@ -489,7 +489,7 @@ public sealed class OpenMicRouteTests
         var next = SpeechSamples.Vowels(20_000);
         microphone.Feed(next);
         rig.Advance(Ms(1200));
-        Assert.Equal(next[Onset..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(next[..(Onset + Rate)], Assert.Single(rig.Given<RecognizeGiven>()).Samples);
         Assert.Empty(rig.ClipFrames());
     }
 

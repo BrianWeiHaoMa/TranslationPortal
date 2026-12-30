@@ -129,9 +129,10 @@ public sealed class HeadphoneTestAcceptanceTests
         Assert.Empty(rig.Steps.Given<RecognizeGiven>());
 
         rig.Advance(TimeSpan.FromMilliseconds(160));
-        // With this fixture the detector starts speech at sample 5120 and starts the final pause at 31744.
+        // With this fixture the detector starts speech at sample 5120, the silence before it still in the recording, and
+        // starts the final pause at 31744.
         const int pauseEnd = 31_744 + pause * CaptureRate / 1000;
-        Assert.Equal(signal[5120..pauseEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(signal[..pauseEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
         Assert.False((bool)rig.View["microphoneMeter"]!["capturing"]!);
         AssertOpenMicTestPlayback(rig, headphones);
 
@@ -157,7 +158,7 @@ public sealed class HeadphoneTestAcceptanceTests
 
         const int onset = 512;
         const int maximumEnd = onset + maximum * CaptureRate / 1000;
-        Assert.Equal(signal[onset..maximumEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
+        Assert.Equal(signal[..maximumEnd], Assert.Single(rig.Steps.Given<RecognizeGiven>()).Samples);
         AssertOpenMicTestPlayback(rig, headphones);
 
         rig.Advance(3 * Second);

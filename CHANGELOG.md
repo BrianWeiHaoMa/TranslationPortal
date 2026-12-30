@@ -16,6 +16,8 @@ and starts a new, empty `Unreleased` above it.
 
 - Voices names the volume a sample plays at before you press Sample, and Hear the translation is described as what it
   is: a copy in your headphones at a volume of its own.
+- What Open mic records of an utterance now starts up to half a second before speech is detected, so a short answer keeps
+  its first sound. A cloud engine is sent that half second too.
 
 ### Fixed
 
@@ -34,7 +36,8 @@ and starts a new, empty `Unreleased` above it.
 - The uninstall question says that deleting your data is immediate and permanent, and nothing the installer shows
   promises to put deleted data back.
 - The local engine no longer invents a phrase, such as "Thanks for watching!", for a recording that holds only room
-  noise, hiss or a cough: nothing is voiced and Session says "No speech heard". Quiet speech is still recognized.
+  noise, hiss or a cough: nothing is voiced and Session says "No speech heard". Quiet speech is still recognized, though
+  Open mic can now and then miss a quiet one-word answer.
 - Uninstalling or updating, TranslationPortal's own messages, to quit it first and whether to delete your data, open in
   front of the installer's window instead of behind it. The installed version shows them, so updating from 0.1.0 can still
   open its message behind.

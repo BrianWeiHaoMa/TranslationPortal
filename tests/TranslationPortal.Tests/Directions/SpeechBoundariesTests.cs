@@ -92,6 +92,73 @@ public sealed class SpeechBoundariesTests
             boundary => Assert.Equal(At(1168), Assert.IsType<SpeechEnded>(boundary).At));
     }
 
+    [Theory]
+    [InlineData(319)]
+    [InlineData(512)]
+    [InlineData(8192)]
+    public void AnEndCarriesHalfASecondOfTheSoundBeforeItsStartAndNothingAnEarlierUtteranceHolds(int delivery)
+    {
+        var stream = new SpeechBoundaries(Pause, TimeSpan.FromSeconds(2));
+        var sound = Numbered(40_000);
+        List<SpeechBoundary> boundaries = [];
+        Feed(0, 10_000, false);
+        Feed(10_000, 14_000, true);
+        Feed(14_000, 21_000, false);
+        Feed(21_000, 25_000, true);
+        Feed(25_000, 40_000, false);
+
+        // The pause of 201 ms ends the first utterance at 17,216, inside a delivery.
+        var ends = boundaries.OfType<SpeechEnded>().ToList();
+        Assert.Equal([At(10_000), At(21_000)], boundaries.OfType<SpeechStarted>().Select(start => start.At));
+        Assert.Equal([sound[2_000..10_000], sound[17_216..21_000]], ends.Select(end => end.Before));
+        Assert.Equal([sound[10_000..17_216], sound[21_000..28_216]], ends.Select(end => end.Samples));
+
+        void Feed(int from, int to, bool speech) => Deliver(stream, sound[from..to], from, delivery, speech, boundaries);
+    }
+
+    [Fact]
+    public void SpeechCutAtAMaximumCarriesNoneOfTheUtteranceBeforeItAndLaterSpeechAllTheQuietSince()
+    {
+        // The first maximum, 1,168 samples on, falls in speech; the second in a pause that no speech ends.
+        var stream = new SpeechBoundaries(TimeSpan.FromMilliseconds(51), TimeSpan.FromMilliseconds(73));
+        var sound = Numbered(8_192);
+        List<SpeechBoundary> boundaries = [];
+        Deliver(stream, sound[..512], 0, 512, false, boundaries);
+        Deliver(stream, sound[512..2_560], 512, 512, true, boundaries);
+        Deliver(stream, sound[2_560..5_120], 2_560, 512, false, boundaries);
+        Deliver(stream, sound[5_120..5_632], 5_120, 512, true, boundaries);
+        Deliver(stream, sound[5_632..], 5_632, 512, false, boundaries);
+
+        var ends = boundaries.OfType<SpeechEnded>().ToList();
+        Assert.Equal([sound[..512], [], sound[2_848..5_120]], ends.Select(end => end.Before));
+        Assert.Equal([sound[512..1_680], sound[1_680..2_848], sound[5_120..6_288]], ends.Select(end => end.Samples));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NoSoundFromBeforeAResetOrAnInterruptionIsCarried(bool interruption)
+    {
+        var stream = new SpeechBoundaries(Pause, TimeSpan.FromSeconds(2));
+        var sound = Numbered(12_000);
+        List<SpeechBoundary> boundaries = [];
+        Deliver(stream, sound[..3_000], 0, 512, false, boundaries);
+        if (interruption)
+        {
+            Assert.NotNull(stream.Take(new CapturedBlock(sound[3_000..3_500], At(3_001)), false, _ => true));
+        }
+        else
+        {
+            stream.Reset();
+        }
+
+        Deliver(stream, sound[4_000..4_700], 4_000, 512, false, boundaries);
+        Deliver(stream, sound[4_700..6_000], 4_700, 512, true, boundaries);
+        Deliver(stream, sound[6_000..], 6_000, 512, false, boundaries);
+
+        Assert.Equal(sound[4_000..4_700], Assert.Single(boundaries.OfType<SpeechEnded>()).Before);
+    }
+
     [Fact]
     public void AMaximumThatConsumesTheLastSampleDoesNotCarryACompletedPauseIntoNewSpeech()
     {
@@ -248,6 +315,9 @@ public sealed class SpeechBoundariesTests
     }
 
     private static Instant At(int sample) => new(Origin.Ticks + sample * 625L);
+
+    // Every sample tells its own place.
+    private static float[] Numbered(int count) => [.. Enumerable.Range(1, count).Select(sample => sample / 65_536f)];
 
     private static void Deliver(SpeechBoundaries stream, float[] samples, int first, int delivery, bool speech,
         List<SpeechBoundary> boundaries)

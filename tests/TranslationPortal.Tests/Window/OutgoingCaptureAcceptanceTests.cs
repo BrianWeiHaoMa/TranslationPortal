@@ -38,8 +38,8 @@ public sealed class OutgoingCaptureAcceptanceTests
         Assert.Empty(app.Steps.Given<RecognizeGiven>());
         app.Advance(Ms(160));
 
-        // The detector sees the speech and its final pause at these samples in this fixture.
-        Assert.Equal(signal[5120..(31_744 + 200 * Rate / 1000)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
+        // The detector sees the final pause at this sample in this fixture; the recording keeps the silence before the speech.
+        Assert.Equal(signal[..(31_744 + 200 * Rate / 1000)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
         Assert.Equal(Language.Japanese, CompleteSpeech(app, Translation).Language);
         app.Advance(Ms(400));
         Assert.Empty(app.ClipFrames());
@@ -64,7 +64,7 @@ public sealed class OutgoingCaptureAcceptanceTests
             app.Advance(Ms(1600));
 
             const int length = Rate;
-            Assert.Equal(signal[Onset..(Onset + length)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
+            Assert.Equal(signal[..(Onset + length)], Assert.Single(app.Steps.Given<RecognizeGiven>()).Samples);
             Assert.Equal(1, SendIntents(app, Run(Show(app), Click(Outgoing), ChooseCaptureStyle("push-to-talk")), 20));
             var profile = app.Settings.Current.SelectedProfile!;
             Assert.True(app.Settings.EditProfile(profile.Id, profile.Name, profile.UserLanguage, profile.CallLanguage,
@@ -129,7 +129,7 @@ public sealed class OutgoingCaptureAcceptanceTests
         var signal = SpeechSamples.Vowels(3 * Rate);
         microphone.Feed(signal);
         app.Advance(Ms(1800));
-        Assert.Equal(signal[Onset..(Onset + Rate)], CompleteSpeech(app, Translation).Samples);
+        Assert.Equal(signal[..(Onset + Rate)], CompleteSpeech(app, Translation).Samples);
         app.Advance(Ms(200));
         Assert.Empty(Signals.NonSilent(headphones.HandedToEveryStream));
         AcknowledgeOnOutgoingView(app, 1, Translation);

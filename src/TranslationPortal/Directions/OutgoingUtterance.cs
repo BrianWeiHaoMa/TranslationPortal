@@ -57,7 +57,7 @@ internal enum UtterancePhase
 internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStamp stamp, bool isTest, bool detected)
 {
     private List<float>? heldSamples = detected ? null : [];
-    private float[]? detectedSamples;
+    private SpeechEnded? detection;
 
     /// <summary>Its transcript entry's number, which the transcript keeps for the run.</summary>
     public int Number { get; } = number;
@@ -136,7 +136,7 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
     {
         End = end.At;
         Ended = end.At;
-        detectedSamples = end.Samples;
+        detection = end;
         Phase = UtterancePhase.Captured;
     }
 
@@ -159,17 +159,21 @@ internal sealed class OutgoingUtterance(int number, Instant begun, UtteranceStam
         }
     }
 
-    /// <summary>Hands over every sample for recognition; the utterance keeps none afterwards.</summary>
+    /// <summary>
+    /// Hands over every sample for recognition, a detected utterance's after the sound right before it; the utterance keeps
+    /// none afterwards.
+    /// </summary>
     public float[] TakeSamples()
     {
-        var all = detectedSamples ?? heldSamples!.ToArray();
+        var all = detection?.Samples ?? heldSamples!.ToArray();
         if (IsTest)
         {
             MicrophoneLevel = VolumeMatchLevel.Measure(all, CapturedBlock.SampleRate);
         }
 
-        detectedSamples = null;
+        var before = detection?.Before ?? [];
+        detection = null;
         heldSamples = null;
-        return all;
+        return before.Length == 0 ? all : [.. before, .. all];
     }
 }
