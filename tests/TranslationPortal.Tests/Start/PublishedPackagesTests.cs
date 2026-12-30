@@ -218,6 +218,13 @@ public sealed class PublishedPackagesTests
     }
 
     [PublishedPackagesFact]
+    public void The_installer_shows_its_own_words_while_it_copies_or_removes_files()
+    {
+        using var msi = MsiDatabase.Open(Msi);
+        ShowsItsOwnWordsWhileFilesMove(msi);
+    }
+
+    [PublishedPackagesFact]
     public void The_installer_names_its_product_and_publisher_and_starts_the_installed_copy_from_the_Start_menu()
     {
         using var msi = MsiDatabase.Open(Msi);

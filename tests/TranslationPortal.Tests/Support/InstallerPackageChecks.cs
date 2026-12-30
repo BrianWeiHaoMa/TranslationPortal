@@ -170,6 +170,29 @@ internal static class InstallerPackageChecks
         ];
     }
 
+    /// <summary>
+    /// The words above the progress bar are the package's own. A control that follows the running action shows Windows
+    /// Installer's words for it, placeholders unfilled ("Copying new files File: [1]"); action texts of the package's own would
+    /// still leave them while an update removes an old version. Seen in the installer's window: nothing here installs a package.
+    /// </summary>
+    public static void ShowsItsOwnWordsWhileFilesMove(MsiDatabase msi)
+    {
+        // Of what Windows Installer reports as it runs, a control follows the bar's place alone.
+        var followed = Assert.Single(msi.Rows("SELECT `Dialog_`, `Control_`, `Event`, `Attribute` FROM `EventMapping`"));
+        Assert.Equal("ProgressDlg|ProgressBar|SetProgress|Progress", string.Join('|', followed));
+
+        // Beside the two headings, one of which a condition hides, stands one line: shown, true of whatever runs, above the bar.
+        const int Visible = 1;
+        var conditioned = msi.Rows("SELECT `Control_` FROM `ControlCondition` WHERE `Dialog_` = 'ProgressDlg'").Select(row => row[0]!).ToHashSet();
+        var line = Assert.Single(
+            msi.Rows("SELECT `Control`, `Text`, `Attributes`, `Y`, `Height` FROM `Control` WHERE `Dialog_` = 'ProgressDlg' AND `Type` = 'Text'"),
+            row => !conditioned.Contains(row[0]!));
+        Assert.Equal("Please wait. This can take a few minutes.", line[1]);
+        Assert.Equal(Visible, int.Parse(line[2]!) & Visible);
+        var bar = Assert.Single(msi.Rows("SELECT `Y` FROM `Control` WHERE `Dialog_` = 'ProgressDlg' AND `Type` = 'ProgressBar'"));
+        Assert.True(int.Parse(line[3]!) + int.Parse(line[4]!) <= int.Parse(bar[0]!), "The line covers the progress bar.");
+    }
+
     public static List<string> OverflowingDialogControls(MsiDatabase msi)
     {
         var styles = msi.Rows("SELECT `TextStyle`, `FaceName`, `Size`, `StyleBits` FROM `TextStyle`")

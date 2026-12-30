@@ -33,9 +33,11 @@
                  HideCondition="REMOVE~=&quot;ALL&quot;" ShowCondition="NOT REMOVE~=&quot;ALL&quot;" />
         <Control Id="Removing" Type="Text" X="15" Y="10" Width="340" Height="18" NoPrefix="yes" Text="{\Heading}Removing TranslationPortal"
                  HideCondition="NOT REMOVE~=&quot;ALL&quot;" ShowCondition="REMOVE~=&quot;ALL&quot;" />
-        <Control Id="ActionText" Type="Text" X="15" Y="34" Width="340" Height="15" NoPrefix="yes">
-          <Subscribe Event="ActionText" Attribute="Text" />
-        </Control>
+        <!-- Fixed words, never the running action's (ActionText). Windows Installer's words for an action show unfilled
+             placeholders, such as "Copying new files File: [1]", and an ActionText table here would not replace them while an
+             update removes an old version: that runs from the old version's package. The words stay true while a stopped setup
+             puts files back. -->
+        <Control Id="Wait" Type="Text" X="15" Y="34" Width="340" Height="15" NoPrefix="yes" Text="Please wait. This can take a few minutes." />
         <Control Id="ProgressBar" Type="ProgressBar" X="15" Y="52" Width="340" Height="12" ProgressBlocks="yes" Text="Progress">
           <Subscribe Event="SetProgress" Attribute="Progress" />
         </Control>

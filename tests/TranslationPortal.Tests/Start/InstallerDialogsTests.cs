@@ -49,6 +49,13 @@ public sealed class InstallerDialogsTests(InstallerDialogsTests.CompiledInstalle
         Assert.Empty(OverflowingDialogControls(msi));
     }
 
+    [Fact]
+    public void The_installer_shows_its_own_words_while_it_copies_or_removes_files()
+    {
+        using var msi = MsiDatabase.Open(installer.MsiPath);
+        ShowsItsOwnWordsWhileFilesMove(msi);
+    }
+
     [Theory]
     [InlineData("CancelDlg")]
     [InlineData("UserExitDlg")]

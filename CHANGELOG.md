@@ -41,6 +41,8 @@ and starts a new, empty `Unreleased` above it.
 - Uninstalling or updating, TranslationPortal's own messages, to quit it first and whether to delete your data, open in
   front of the installer's window instead of behind it. The installed version shows them, so updating from 0.1.0 can still
   open its message behind.
+- While it copies or removes files, the installer asks you to wait in plain words instead of showing raw text such as
+  "File: [1]".
 - An uninstall that is cancelled or fails partway puts TranslationPortal's files back, unless all of them had already
   gone, and leaves it listed in Installed apps, where you can uninstall it again. Before, its files stayed but it left
   the list, and uninstalling or installing it again asked for administrator rights. An update that fails partway did the
