@@ -84,9 +84,10 @@ git push origin v<version>
 
 ## 7. Publish the GitHub release
 
-The release is titled `TranslationPortal <version>`. Its notes are the version's section of `CHANGELOG.md` without its
-heading, a pointer to the README's *Install*, and the SHA-256 of each package. Join the changelog's wrapped lines:
-GitHub shows a release's line breaks as written.
+The release is titled `TranslationPortal <version>`. Its notes are for someone deciding whether to download: the few
+changes that matter most in a call, a short line each, never the changelog's section pasted; a link to that section at
+the tag for the rest; what someone updating must know; a pointer to the README's *Install*; and the SHA-256 of each
+package. Keep each paragraph and list item on one line: GitHub shows a release's line breaks as written.
 
 Create it as a draft, upload both packages, and publish only then, so `releases/latest`, which `README.md` links, never
 names a release without its packages. GitHub's web page and its `gh` command do this; so does its REST API, here with

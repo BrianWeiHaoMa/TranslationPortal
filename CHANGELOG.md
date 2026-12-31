@@ -6,6 +6,8 @@ and starts a new, empty `Unreleased` above it.
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-30
+
 ### Added
 
 - Match my volume, beside Translated voice in Settings → Outgoing and after a spoken headphone test in Session: say one
